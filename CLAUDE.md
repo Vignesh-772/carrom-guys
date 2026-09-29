@@ -1,0 +1,101 @@
+# Carrom Guys — working notes
+
+A 3D carrom game for Android (iOS later), built in Unity 6 with URP. Online
+play runs on the shared vickyapp server (the ChessMate server, grown into a
+multi-app server at `api.vickyapp.in/{app}/v1`). Read `docs/adr/` before
+changing architecture; each ADR says what would make us reverse it.
+
+## Shape of the system
+
+- `core-rs/` — the **authoritative** simulation, rules and wire protocol in
+  Rust. The server links it and decides every online shot.
+- `unity/Assets/Carrom/Core/` — `Carrom.Core`, the C# twin of core-rs. The
+  phone uses it to animate shots, run offline games and plan the computer's
+  moves. It must agree with Rust to the bit.
+- `conformance/` — authored shots (`shots.json`) and the corpus generated
+  from them by Rust (`corpus.json`), plus golden wire messages (`wire/`).
+- `unity/Assets/Carrom/Game/` — everything on screen. `IMatchSession` is the
+  seam: the table never knows whether a shot came from a finger, the
+  computer or the server.
+- `docs/api.md` — REST contract with the server.
+
+## Non-obvious constraints
+
+- **No floating point in the simulation, ever.** IL2CPP on ARM64 may fuse a
+  multiply and an add into an FMA; the server's x86-64 Rust will not. Floats
+  would put the server and the phones a hair apart after one break, and the
+  hash check would fail on every shot. Positions are i64 in 1/256 µm, unit
+  vectors are Q16, and every scaling divides with `/` (truncates toward zero
+  in both languages). Never `>>` a signed value — it floors, and mirrored
+  shots stop landing mirrored.
+- **Squares must fit in i64.** Unity's C# has no `Int128`. The 1/256 µm unit
+  was chosen so the largest squared distance on the board is ~7e16. Finer
+  units need a different plan, not a quick change.
+- **The order of operations in a physics step is contract.** Move → piece
+  contacts (i ascending, j ascending) → cushions → pockets → friction. The
+  order of `returned` coins and of centre-return spots is observable too.
+- **Two implementations exist on purpose; the corpus keeps them honest.**
+  Change a formula in Rust → `cd core-rs && cargo run --example gen_corpus`
+  → port it to C# → `tool/check.sh`. Never hand-edit `corpus.json`; author
+  inputs in `shots.json` and regenerate. Same for `wire/`
+  (`cargo run --example gen_wire_golden`).
+- **Tuning constants live in two files.** `core-rs/src/params.rs` and
+  `Carrom.Core/Params.cs`. The corpus embeds the Rust values and the C#
+  test compares them by name, so a one-sided change fails loudly.
+- **Authored multi-shot cases are nudged, not rejected.** A later shot in
+  `shots.json` cannot know where earlier shots left the coins, so the
+  generator slides an illegal placement toward the centre and records the
+  shot it actually played.
+- **The computer may use floats.** `ShotPlanner` runs only on the phone and
+  its output is just an input like a finger's. It must never play a shot it
+  has simulated to be a foul when a clean one exists, at any level.
+- **Art is generated, not shipped.** Board markings are painted from the
+  same `Params` the physics uses, so the printed baseline is exactly where
+  the striker may sit. Edit `ProceduralTextures`/`ProceduralMeshes`, never
+  commit baked textures for these.
+- **Textures are painted off the main thread.** Anything called from
+  `ProceduralTextures` must be pure managed code: `Mathf.PerlinNoise` is a
+  native engine call and is not safe there — use `Art/Noise`.
+- **Materials are cloned from templates in `Resources/Carrom/`.** Those
+  `.mat` files are what guarantee URP's Lit/Unlit shaders (and the
+  `_NORMALMAP` / transparent variants) are in the build. `Shader.Find` alone
+  returns null on devices when no shipped material references the shader.
+- **The UI is built in code with no theme.** Every style is set by `Ui.cs`.
+  Don't rely on default UI Toolkit styling — without a theme there is none.
+  Board touches arrive through `UiRoot`'s full-screen layer; any overlay
+  element must set `pickingMode = Ignore` or it will swallow aiming.
+- **Input System only.** `activeInputHandler` is the new Input System; the
+  legacy `UnityEngine.Input` throws. Code that touches `UnityEngine.InputSystem`
+  goes inside `#if ENABLE_INPUT_SYSTEM` so the compile harness (which has no
+  Input System) still builds.
+- **Sound and haptics are decoration and fail silently.** A phone speaker
+  plays almost nothing below 500 Hz, so knocks are built around 1–2.5 kHz.
+- **Unknown feature flags count as ON** (inherited from the shared server).
+  A new flag that must start off — `stake_tables` — has to be written as
+  `false` in the config document before any client that knows it ships.
+- **Stake tables stay off** until legal advice on India's Online Gaming Act
+  2025. Coins buy skins and room cards; they are never wagered by default.
+
+## Working in this repo
+
+- Branch from `main` and open a PR; don't commit on `main` once it has a
+  remote. Commit only the files your change touches.
+- Before a PR: `tool/check.sh` (Rust core, C# twin vs corpus, compile of all
+  Unity scripts). With a Unity licence also `tool/unity.sh test`.
+- New behaviour ships with tests that state the rule they protect in the
+  name, with a failure message. Any non-obvious constraint you hit goes here.
+- Comments explain why, not what.
+
+## Commands
+
+```sh
+tool/check.sh                       # everything that needs no Unity licence
+tool/unity.sh test                  # Unity EditMode tests (needs a licence)
+tool/unity.sh apk                   # dev APK -> build/carrom-dev.apk
+tool/unity.sh aab 7 0.1.0           # signed release AAB (CARROM_KEYSTORE…)
+cd core-rs && cargo run --example gen_corpus        # after any Rust rule/physics change
+cd core-rs && cargo run --example gen_wire_golden   # after any wire.rs change
+```
+
+Tooling: Unity 6000.3.25f1 (Hub at /Applications/Unity Hub.app), Rust 1.95
+(`core-rs/rust-toolchain.toml`), .NET SDK 10 at `~/.dotnet`.

@@ -1,0 +1,99 @@
+// Command-line builds. Everything a release depends on is set here from
+// arguments and environment, not left to whatever the editor last had
+// selected, so a CI build and a laptop build are the same build.
+//
+//   Unity -batchmode -quit -projectPath unity -executeMethod Carrom.Editor.BuildScript.AndroidDev \
+//         -output ../build/carrom-dev.apk
+//   Unity -batchmode -quit -projectPath unity -executeMethod Carrom.Editor.BuildScript.AndroidRelease \
+//         -versionCode 7 -versionName 0.1.0 -output ../build/carrom.aab
+//
+// Release signing comes from CARROM_KEYSTORE, CARROM_KEYSTORE_PASS,
+// CARROM_KEY_ALIAS and CARROM_KEY_PASS. A release build without them fails
+// rather than quietly producing a debug-signed bundle Play would reject.
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace Carrom.Editor
+{
+    public static class BuildScript
+    {
+        public const string ApplicationId = "in.vickapp.carromguys";
+
+        [MenuItem("Carrom/Build Android dev APK")]
+        public static void AndroidDev()
+        {
+            Configure(development: true);
+            EditorUserBuildSettings.buildAppBundle = false;
+            PlayerSettings.Android.useCustomKeystore = false;
+            Build(Arg("-output") ?? "../build/carrom-dev.apk", BuildOptions.Development);
+        }
+
+        public static void AndroidRelease()
+        {
+            Configure(development: false);
+            var code = Arg("-versionCode") ?? throw new ArgumentException("-versionCode is required for a release");
+            PlayerSettings.Android.bundleVersionCode = int.Parse(code);
+            PlayerSettings.bundleVersion = Arg("-versionName") ?? PlayerSettings.bundleVersion;
+            EditorUserBuildSettings.buildAppBundle = true;
+            Sign();
+            Build(Arg("-output") ?? "../build/carrom.aab", BuildOptions.None);
+        }
+
+        static void Configure(bool development)
+        {
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+            PlayerSettings.productName = "Carrom Guys";
+            PlayerSettings.companyName = "vickyapp";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, ApplicationId);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
+            PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.Android.forceInternetPermission = true;
+            EditorUserBuildSettings.development = development;
+        }
+
+        static void Sign()
+        {
+            string store = Environment.GetEnvironmentVariable("CARROM_KEYSTORE");
+            if (string.IsNullOrEmpty(store) || !File.Exists(store))
+                throw new InvalidOperationException("Release builds must be signed: set CARROM_KEYSTORE (and its passwords).");
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = store;
+            PlayerSettings.Android.keystorePass = Environment.GetEnvironmentVariable("CARROM_KEYSTORE_PASS");
+            PlayerSettings.Android.keyaliasName = Environment.GetEnvironmentVariable("CARROM_KEY_ALIAS");
+            PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("CARROM_KEY_PASS");
+        }
+
+        static void Build(string output, BuildOptions options)
+        {
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            if (scenes.Length == 0) throw new InvalidOperationException("No scenes in the build settings");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)) ?? ".");
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = output,
+                target = BuildTarget.Android,
+                options = options,
+            });
+            var summary = report.summary;
+            Debug.Log($"[carrom-build] {summary.result}: {output} ({summary.totalSize / (1024 * 1024)} MB, {summary.totalErrors} errors)");
+            if (Application.isBatchMode) EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        static string Arg(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+    }
+}

@@ -16,8 +16,10 @@ namespace Carrom.Game.Play
         public event Action<ResolvedShot> ShotResolved;
         public event Action<int, long> TurnStarted;
         public event Action<int, ShotInput> AimChanged;
+#pragma warning disable CS0067 // Offline games never skip turns or get corrected.
         public event Action<int, GameState> TurnSkipped;
         public event Action<GameState> StateReplaced;
+#pragma warning restore CS0067
         public event Action<string> Notice;
         public event Action<GameOverInfo> Ended;
 
