@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compile-only check of the Editor scripts (BuildScript) against UnityEditor, on top of the runtime check. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0649;CS0414;CS0067</NoWarn>
+    <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">/Applications/Unity/Hub/Editor/6000.3.25f1</UnityEditorDir>
+    <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Carrom/Editor/**/*.cs" />
+    <ProjectReference Include="../Carrom.UnityCompile/Carrom.UnityCompile.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEditor.CoreModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEditor.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEditor.BuildProfileModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.SharedInternalsModule.dll" Private="false" />
+  </ItemGroup>
+</Project>

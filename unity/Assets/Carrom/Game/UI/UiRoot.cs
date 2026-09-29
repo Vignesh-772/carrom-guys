@@ -25,8 +25,14 @@ namespace Carrom.Game.UI
             settings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
             settings.match = 0f;
             settings.clearColor = false;
-            _doc = gameObject.AddComponent<UIDocument>();
+            // Add the document while inactive and give it its panel before it is
+            // enabled: UIDocument builds its root in OnEnable, from the panel it has then.
+            var host = new GameObject("UI");
+            host.transform.SetParent(transform, false);
+            host.SetActive(false);
+            _doc = host.AddComponent<UIDocument>();
             _doc.panelSettings = settings;
+            host.SetActive(true);
             _root = _doc.rootVisualElement;
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (font != null) _root.style.unityFontDefinition = FontDefinition.FromFont(font);

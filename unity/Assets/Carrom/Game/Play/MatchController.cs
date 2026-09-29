@@ -89,8 +89,11 @@ namespace Carrom.Game.Play
         void Update()
         {
             if (_session == null) return;
-            _session.Tick(Time.deltaTime);
             while (!_animating && _pending.Count > 0) _pending.Dequeue()();
+            // The session only moves on once the table has caught up: the computer's
+            // visible line-up (and any queued network message) waits for the last
+            // shot to finish animating, instead of happening behind it.
+            if (!_animating && _pending.Count == 0) _session.Tick(Time.deltaTime);
         }
 
         void FaceFor(int player, bool instant = false)

@@ -175,6 +175,7 @@ namespace Carrom.Game.Play
             if (!visible) return;
             var w = ToWorld(x, y);
             p.localPosition = w;
+            p.localRotation = Quaternion.identity; // a drop interrupted mid-fall leaves a tilt
             _shadows[id].localPosition = w + new Vector3(0.002f, 0.0004f, -0.002f);
         }
 
@@ -242,6 +243,7 @@ namespace Carrom.Game.Play
             if (!Mathf.Approximately(stepped, _lastPower))
             {
                 _lastPower = stepped;
+                if (_powerMesh.sharedMesh != null) Destroy(_powerMesh.sharedMesh);
                 _powerMesh.sharedMesh = ProceduralMeshes.Ring(StrikerRadius * 1.7f, StrikerRadius * 2.1f, 64, Mathf.Max(0.02f, stepped));
             }
         }

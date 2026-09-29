@@ -13,7 +13,7 @@ echo "== core-rs: fmt, clippy, tests (incl. conformance corpus)"
 echo "== Carrom.Core (C#): corpus replay, wire goldens, AI"
 "$DOTNET" test dotnet/Carrom.Core.Tests -v q --nologo
 
-echo "== Unity runtime scripts compile against the engine"
-"$DOTNET" build dotnet/Carrom.UnityCompile -v q --nologo
+echo "== Unity runtime and editor scripts compile against the engine"
+"$DOTNET" build dotnet/Carrom.UnityEditorCompile -v q --nologo
 
 echo "All checks passed."
