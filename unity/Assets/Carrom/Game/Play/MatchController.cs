@@ -146,8 +146,22 @@ namespace Carrom.Game.Play
             _hud.ShowPlacement(false, 0);
             _board.HideAim();
             _board.HideStrikerHalo();
+            ShotPlayer.Recording rec;
+            try
+            {
+                rec = ShotPlayer.Record(r.Before, r.Shot);
+            }
+            catch (Exception e)
+            {
+                // Our copy of the table disagrees so much that the shot is not even
+                // legal here (online, after a missed message). Show the authority's
+                // result without the animation rather than freezing the table.
+                Debug.LogWarning($"Could not replay shot {r.Before.ShotNumber}: {e.Message}");
+                _board.ShowState(r.After);
+                _hud.ShowScores(r.After);
+                return;
+            }
             _animating = true;
-            var rec = ShotPlayer.Record(r.Before, r.Shot);
             bool agrees = StateHash.Of(rec.After) == StateHash.Of(r.After);
             if (!agrees) Debug.LogWarning($"Replay of shot {r.Before.ShotNumber} disagreed with the authority; showing the authority's result.");
             StartCoroutine(_player.Play(rec, 1f, this, () =>
