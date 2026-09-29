@@ -76,3 +76,37 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 - **Keepalive:** the client sends `ping` every 15 s. The server closes a socket that has been silent for 45 s.
 - **Duplicate connections:** a second socket for the same account closes the first with code `4005 replaced`.
 - **Reconnecting:** a reconnect within the grace period gets `state_resume` before anything else.
+
+## Differences in the implementation
+
+Verified against the server on `feat/multi-app-platform` by the client's live check.
+
+**Sessions**
+- Session answers also carry `expires_in`.
+- An expired access token gives `401 invalid_token`.
+- Reusing a refresh token gives `401 refresh_token_reused`.
+
+**Rooms**
+- Creating a room with no room card gives `402 no_room_cards`.
+- A room needs 2 or 4 seats, and every seat must be filled before the host can start.
+- Deleting a room during a match gives `409 already_playing`. When a host deletes a room, its members get `error{code:"room_closed"}`.
+- Codes are 5 characters and not case-sensitive.
+
+**Other REST behaviour**
+- A flag that is switched off gives `403 feature_disabled`.
+- `store/play/verify` can also answer:
+  - `no_such_product`
+  - `purchase_invalid`
+  - `purchase_not_paid`
+  - `purchase_mismatch`
+  - `store_unavailable`
+  - `409 order_owned_by_other`
+- `ads/ssv` answers `200 {credited, reason}`, or `403 bad_signature`.
+- The daily reward resets at midnight UTC.
+
+**The socket**
+- A bad token is upgraded and then closed with 4002. An outdated build is upgraded and then closed with 4001: the REST gate does not apply to `/ws`.
+- A silent socket is closed with 1001, and a flooding one with 1008.
+- Socket errors can also be `not_host`, `room_not_full`, `bad_players`, `not_playing` or `internal`.
+- A rejected shot gives `turn_over`, `not_yet`, `forfeited` or `not_your_turn`, or one of the rule codes.
+- A `game_over` sent while a player is disconnected is not replayed on reconnect. The client ends that match as `lost_connection`. Server to do: keep the last `game_over` for the grace period.

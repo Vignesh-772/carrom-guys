@@ -7,7 +7,9 @@
 // thread too: the supervisor loop resumes on Unity's synchronization context,
 // which is what lets it call back into the Session (UnityWebRequest) safely.
 //
-// Close codes (Carrom.Core.CloseCode): 4001 stops and raises UpdateRequired;
+// Close codes (Carrom.Core.CloseCode): 4001 stops and raises UpdateRequired
+// (the server actually refuses an old build's upgrade with HTTP 426, which is
+// treated the same);
 // 4002 refreshes the session and reconnects; 4003 stops (Restricted); 4005
 // stops and raises Replaced. Anything else reconnects with backoff
 // 400 ms · 2^(n-1), n capped at 6, for as long as the socket is running.

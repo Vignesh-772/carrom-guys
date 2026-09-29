@@ -155,6 +155,10 @@ namespace Carrom.Game.Net
             catch (Exception e)
             {
                 NetLog.Info("socket failed: " + e.Message);
+                // The server's version gate answers the upgrade request itself
+                // with HTTP 426, so a too-old build never gets as far as a 4001
+                // close. netstandard2.1 exposes no status code; the message does.
+                if (!opened && Mentions(e, "'426'")) code = CloseCode.UpdateRequired;
             }
             finally
             {
@@ -177,7 +181,14 @@ namespace Carrom.Game.Net
                 }
             }
             if (opened && !stop.IsCancellationRequested) Post(Kind.Disconnected, code);
-            return opened ? code : -1;
+            return opened || code == CloseCode.UpdateRequired ? code : -1;
+        }
+
+        static bool Mentions(Exception e, string text)
+        {
+            for (; e != null; e = e.InnerException)
+                if (e.Message != null && e.Message.Contains(text)) return true;
+            return false;
         }
 
         async Task<int> ReceiveLoop(ClientWebSocket ws, CancellationToken ct)
