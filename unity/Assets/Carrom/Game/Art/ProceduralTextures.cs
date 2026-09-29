@@ -32,7 +32,7 @@ namespace Carrom.Game.Art
 
         public static readonly WoodStyle Birch = new WoodStyle
         {
-            Light = Rgb(236, 206, 158), Dark = Rgb(201, 158, 103), RingFrequency = 38, Turbulence = 5.5f, Seed = 11,
+            Light = Rgb(238, 212, 166), Dark = Rgb(214, 178, 124), RingFrequency = 14, Turbulence = 2.6f, Seed = 11,
         };
 
         public static readonly WoodStyle Rosewood = new WoodStyle
@@ -48,12 +48,14 @@ namespace Carrom.Game.Art
         /// <summary>Plank-sawn grain running along v.</summary>
         public static Color32 WoodAt(Noise n, WoodStyle w, float u, float v)
         {
-            float warp = n.Fbm(u * 3f, v * 0.6f, 4) * w.Turbulence;
+            // Growth rings seen edge-on: a slowly wandering stripe pattern…
+            float warp = n.Fbm(u * 1.7f + 3.1f, v * 0.9f, 4) * w.Turbulence;
             float rings = (float)Math.Sin((u * w.RingFrequency + warp) * Math.PI);
-            float grain = 0.5f + 0.5f * rings;
-            grain = (float)Math.Pow(grain, 2.2);
-            float fibre = n.Fbm(u * 90f, v * 6f, 2) * 0.12f;
-            float t = Mathf.Clamp01(grain * 0.75f + fibre + 0.1f);
+            float grain = (float)Math.Pow(0.5f + 0.5f * rings, 3.0);
+            // …broken up by broad colour variation and fine fibres along the grain.
+            float patch = n.Fbm(u * 2.3f + 11f, v * 1.1f + 5f, 3) * 0.35f;
+            float fibre = n.Fbm(u * 140f, v * 4f, 2) * 0.22f;
+            float t = Mathf.Clamp01(grain * 0.55f + patch + fibre + 0.2f);
             return Color32.Lerp(w.Light, w.Dark, t);
         }
 
@@ -115,9 +117,12 @@ namespace Carrom.Game.Art
                 var end = start + dir * 265f;
                 px.Line(Uv(start.x, start.y), Uv(end.x, end.y), line, ink);
                 var side = new Vector2(-dir.y, dir.x);
-                var tip = start - dir * 6f;
-                px.Line(Uv(tip.x, tip.y), Uv(tip.x + (dir.x + side.x) * 14f, tip.y + (dir.y + side.y) * 14f), line, ink);
-                px.Line(Uv(tip.x, tip.y), Uv(tip.x + (dir.x - side.x) * 14f, tip.y + (dir.y - side.y) * 14f), line, ink);
+                // Arrowhead pointing into the pocket.
+                var tip = start;
+                var wingA = tip + (dir + side * 0.45f).normalized * 16f;
+                var wingB = tip + (dir - side * 0.45f).normalized * 16f;
+                px.Line(Uv(tip.x, tip.y), Uv(wingA.x, wingA.y), line, ink);
+                px.Line(Uv(tip.x, tip.y), Uv(wingB.x, wingB.y), line, ink);
                 var arcCentre = end + dir * 20f;
                 px.Ring(Uv(arcCentre.x, arcCentre.y), Mm(20f), line, ink);
                 // Worn, darker lacquer around each pocket mouth.

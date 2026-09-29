@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Renders the procedural art to PNGs without Unity, so the board, coins and
+    striker can be reviewed (and iterated on) as images. Runs the real
+    ProceduralTextures code: the UnityEngine types it uses (Color32, Vector2,
+    Mathf, Rect) are plain managed structs.
+
+    dotnet run -project dotnet/Carrom.ArtPreview   -> build/art-preview/*.png
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0649;CS0414;CS1701;CS1702</NoWarn>
+    <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">/Applications/Unity/Hub/Editor/6000.3.25f1</UnityEditorDir>
+    <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../unity/Assets/Carrom/Core/Fixed.cs;../../unity/Assets/Carrom/Core/Params.cs;../../unity/Assets/Carrom/Core/Layout.cs;../../unity/Assets/Carrom/Core/Physics.cs;../../unity/Assets/Carrom/Core/Rules.cs" />
+    <Compile Include="../../unity/Assets/Carrom/Game/Art/Noise.cs;../../unity/Assets/Carrom/Game/Art/Pixels.cs;../../unity/Assets/Carrom/Game/Art/ProceduralTextures.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)/UnityEngine.CoreModule.dll" Private="true" />
+  </ItemGroup>
+</Project>
