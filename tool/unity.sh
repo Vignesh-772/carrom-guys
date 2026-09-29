@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the Unity editor headless against unity/.
-#   tool/unity.sh test        EditMode tests (results in build/editmode.xml)
+#   tool/unity.sh test        EditMode + PlayMode tests (build/editmode.xml, build/playmode.xml)
 #   tool/unity.sh apk         development APK  -> build/carrom-dev.apk
 #   tool/unity.sh aab CODE    signed release AAB -> build/carrom.aab (needs CARROM_KEYSTORE…)
 #   tool/unity.sh open        open the project in the editor
@@ -15,6 +15,8 @@ case "${1:-}" in
   test)
     "$UNITY" -batchmode -nographics -projectPath unity -runTests -testPlatform EditMode \
       -testResults "$PWD/build/editmode.xml" -logFile build/unity-test.log
+    "$UNITY" -batchmode -projectPath unity -runTests -testPlatform PlayMode \
+      -testResults "$PWD/build/playmode.xml" -logFile build/unity-playtest.log
     ;;
   apk)
     "$UNITY" -batchmode -nographics -quit -projectPath unity \

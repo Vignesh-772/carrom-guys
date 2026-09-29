@@ -1,0 +1,14 @@
+{
+    "name": "Carrom.Play.Tests",
+    "rootNamespace": "Carrom.Play.Tests",
+    "references": ["Carrom.Core", "Carrom.Game", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
