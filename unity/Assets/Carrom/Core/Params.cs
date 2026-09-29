@@ -15,9 +15,9 @@ namespace Carrom.Core
         public static readonly long PocketInset = Mm100(2225);
         public static readonly long PocketCapture = Mm100(2225);
         public const long EPiece = Q16 * 90 / 100;
-        public const long ECushion = Q16 * 70 / 100;
-        public const long Friction = 410;
-        public const long MaxSpeed = 1_792_000;
+        public const long ECushion = Q16 * 72 / 100;
+        public const long Friction = 154;
+        public const long MaxSpeed = 1_536_000;
         public const int MaxSteps = 20_000;
         public static readonly long BaselineOffset = Mm(252);
         public static readonly long BaselineHalf = Mm(219);

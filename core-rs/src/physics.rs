@@ -257,17 +257,20 @@ mod tests {
     fn a_lone_coin_slides_to_a_stop_in_a_straight_line() {
         let mut b = empty();
         b[1] = at(0, 0);
-        b[1].vel = V2::new(0, 256_000); // 1 m/s
+        let v = 128_000; // 0.5 m/s
+        b[1].vel = V2::new(0, v);
         let r = simulate(&mut b, |_, _| {});
         assert!(
             r.steps < PARAMS.max_steps,
             "a gentle slide must stop on its own"
         );
         assert_eq!(b[1].pos.x, 0, "nothing pushed it sideways");
+        // Constant deceleration: distance = v² / 2a, whatever friction is tuned to.
+        let expected = v * v / (2 * PARAMS.friction);
+        let travelled = b[1].pos.y;
         assert!(
-            b[1].pos.y > mm(250),
-            "1 m/s at 1.6 m/s² should travel ~312 mm, got {}",
-            b[1].pos.y
+            (travelled - expected).abs() * 20 < expected,
+            "0.5 m/s should slide v²/2a = {expected} units (±5%), got {travelled}"
         );
         assert!(b[1].vel.is_zero(), "at rest at the end");
     }

@@ -30,7 +30,9 @@ pub struct Params {
     pub e_piece: i64,
     /// Coefficient of restitution against the cushion, Q16.
     pub e_cushion: i64,
-    /// Sliding deceleration in units/step². 1 m/s² is 256.
+    /// Sliding deceleration in units/step². 1 m/s² is 256. 0.6 m/s² is a
+    /// powdered board: a full break settles in ~2.2 s with the coins spread
+    /// across it (`cargo run --release --example feel` prints the numbers).
     pub friction: i64,
     /// Striker speed at full power, units/step. 1 m/s is 256_000.
     pub max_speed: i64,
@@ -55,9 +57,9 @@ pub const PARAMS: Params = Params {
     pocket_inset: mm100(2225),
     pocket_capture: mm100(2225),
     e_piece: Q16 * 90 / 100,
-    e_cushion: Q16 * 70 / 100,
-    friction: 410,
-    max_speed: 1_792_000,
+    e_cushion: Q16 * 72 / 100,
+    friction: 154,
+    max_speed: 1_536_000,
     max_steps: 20_000,
     baseline_offset: mm(252),
     baseline_half: mm(219),
