@@ -1,0 +1,11 @@
+{
+  "match_id": "m_01HZX",
+  "reason": "finished",
+  "rewards": {
+    "coins": 50
+  },
+  "t": "game_over",
+  "winners": [
+    0
+  ]
+}

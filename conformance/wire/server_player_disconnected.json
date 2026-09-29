@@ -1,0 +1,5 @@
+{
+  "grace_seconds": 60,
+  "player": 1,
+  "t": "player_disconnected"
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "name": "straight_break",
+    "why": "The most common first shot: full power, dead centre. Exercises the whole opening cluster at once.",
+    "mode": "freestyle", "players": 2,
+    "shots": [{"place": 0, "dir_x": 0, "dir_y": 1000, "power": 1000}]
+  },
+  {
+    "name": "angled_soft_break",
+    "why": "An off-centre, half-power break leaves coins touching at low speed, where rounding in the contact code shows first.",
+    "mode": "freestyle", "players": 2,
+    "shots": [{"place": 38400000, "dir_x": -180, "dir_y": 1000, "power": 480}]
+  },
+  {
+    "name": "edge_of_baseline_cut",
+    "why": "Placement at the very end of the baseline and a steep cut: cushions on both axes in one shot.",
+    "mode": "classic", "players": 2,
+    "shots": [
+      {"place": -56064000, "dir_x": 700, "dir_y": 1000, "power": 900},
+      {"place": 56064000, "dir_x": -650, "dir_y": 1000, "power": 950}
+    ]
+  },
+  {
+    "name": "sideways_power_shot",
+    "why": "dir_y = 0 is the most extreme legal aim; the striker runs along its own baseline into the cushion.",
+    "mode": "disc_pool", "players": 2,
+    "shots": [{"place": 0, "dir_x": 1, "dir_y": 0, "power": 1000}]
+  },
+  {
+    "name": "four_player_round",
+    "why": "One full round of four seats: every seat rotation is exercised against the same board.",
+    "mode": "classic", "players": 4,
+    "shots": [
+      {"place": 0, "dir_x": 0, "dir_y": 1000, "power": 1000},
+      {"place": 12800000, "dir_x": -120, "dir_y": 1000, "power": 800},
+      {"place": -25600000, "dir_x": 300, "dir_y": 1000, "power": 700},
+      {"place": 0, "dir_x": 40, "dir_y": 1000, "power": 1000}
+    ]
+  },
+  {"name": "seeded_freestyle_2p", "why": "Long random game: aims at real coins so pockets, fouls and returns all happen.", "mode": "freestyle", "players": 2, "seed": 1, "shots_count": 60},
+  {"name": "seeded_classic_2p", "why": "Classic rules under a long random sequence: dues, queen cover, last-coin returns.", "mode": "classic", "players": 2, "seed": 7, "shots_count": 60},
+  {"name": "seeded_disc_pool_4p", "why": "Four seats, relaxed colour rules, long sequence.", "mode": "disc_pool", "players": 4, "seed": 42, "shots_count": 60},
+  {"name": "seeded_freestyle_4p", "why": "Four freestyle scorers.", "mode": "freestyle", "players": 4, "seed": 2026, "shots_count": 80}
+]

@@ -1,0 +1,15 @@
+[package]
+name = "carrom-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "LicenseRef-Proprietary"
+publish = false
+description = "Deterministic fixed-point carrom physics, rules and wire protocol. Mirrored bit-for-bit by Carrom.Core (C#)."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"

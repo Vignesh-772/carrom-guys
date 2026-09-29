@@ -1,0 +1,38 @@
+.DS_Store
+*.pyc
+__pycache__/
+
+# Rust
+core-rs/target/
+
+# .NET
+dotnet/**/bin/
+dotnet/**/obj/
+
+# Unity (project lives in unity/)
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/[Ll]ogs/
+unity/[Uu]ser[Ss]ettings/
+unity/[Mm]emoryCaptures/
+unity/*.csproj
+unity/*.sln
+unity/*.slnx
+unity/.vs/
+unity/.idea/
+unity/*.apk
+unity/*.aab
+unity/*.symbols.zip
+unity/Assets/StreamingAssets/aa*
+unity/crashlytics-build.properties
+
+# Build outputs and signing material never enter the repo
+build/
+*.keystore
+*.jks
+key.properties
+*.p8
+*service-account*.json

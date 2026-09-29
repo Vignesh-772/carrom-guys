@@ -1,0 +1,23 @@
+{
+  "code": "QX7KD",
+  "host": 0,
+  "room_id": "r_01HZX",
+  "seats": [
+    {
+      "player": {
+        "name": "Vicky",
+        "player": 0,
+        "public_id": "k7q2m9",
+        "striker_skin": "striker.gold"
+      },
+      "ready": true,
+      "seat": 0
+    },
+    {
+      "player": null,
+      "ready": false,
+      "seat": 1
+    }
+  ],
+  "t": "room_update"
+}
