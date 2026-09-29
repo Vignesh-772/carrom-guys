@@ -1,0 +1,269 @@
+// The pre-game flow the menus drive: quick match, private rooms, and picking
+// a match back up after a reconnect. Owns the MatchSocket and lends it to the
+// OnlineSession while a match runs.
+//
+// Call Tick every frame from whatever screen is up (it is not a
+// MonoBehaviour). While a match is live the OnlineSession drains the socket
+// instead, and the lobby resumes at game_over. The async methods never throw:
+// they report failures through Error (friendly text) and return false/null.
+// Dispose when leaving online play: it closes the socket.
+using System;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using Carrom.Core;
+using UnityEngine;
+
+namespace Carrom.Game.Net
+{
+    public sealed partial class OnlineLobby : IDisposable
+    {
+        readonly Session _session;
+        readonly Economy _economy;
+
+        public MatchSocket Socket { get; }
+        /// <summary>The match in progress, if any (also set after one ends, until the next starts).</summary>
+        public OnlineSession ActiveSession { get; private set; }
+        public ServerMsg.RoomUpdate Room { get; private set; }
+        public string RoomId { get; private set; }
+        public string RoomCode { get; private set; }
+        public bool IsHost { get; private set; }
+        public bool IsQueued { get; private set; }
+        public bool InRoom => RoomId != null;
+
+        public event Action<ServerMsg.RoomUpdate> RoomUpdated;
+        public event Action<OnlineSession> MatchStarted;
+        /// <summary>Nobody to play after 30 s in the queue: offer a game against the computer (still queued).</summary>
+        public event Action OfferBotGame;
+        /// <summary>Something failed; the text is ready to show.</summary>
+        public event Action<string> Error;
+        /// <summary>The room this player was in has gone (the host closed it).</summary>
+        public event Action RoomClosed;
+        public event Action UpdateRequired;
+        public event Action Replaced;
+        public event Action SessionExpired;
+        public event Action Restricted;
+
+        Mode _queuedMode;
+        int _queuedPlayers;
+
+        public OnlineLobby() : this(Session.Shared, Economy.Shared)
+        {
+        }
+
+        public OnlineLobby(Session session, Economy economy)
+        {
+            _session = session;
+            _economy = economy;
+            Socket = new MatchSocket(SocketUrl, RefreshForSocket);
+            Socket.Connected += OnConnected;
+            Socket.UpdateRequired += () => Stopped(UpdateRequired, ErrorCodes.UpdateRequired);
+            Socket.SessionExpired += () => Stopped(SessionExpired, ErrorCodes.SignedOut);
+            Socket.Restricted += () => Stopped(Restricted, "restricted");
+            Socket.Replaced += () => Stopped(Replaced, "replaced");
+        }
+
+        /// <summary>Opens the socket and waits (up to the timeout) for it to connect.</summary>
+        public async Awaitable<bool> Connect(float timeoutSeconds = 10f)
+        {
+            try
+            {
+                await _session.EnsureSignedIn();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+                return false;
+            }
+            Socket.Start();
+            var waited = Stopwatch.StartNew();
+            while (!Socket.IsConnected)
+            {
+                if (!Socket.IsRunning) return false; // stopped for a reason already reported
+                if (waited.Elapsed.TotalSeconds > timeoutSeconds)
+                {
+                    Error?.Invoke(Friendly.Error(ErrorCodes.Network));
+                    return false;
+                }
+                await Awaitable.NextFrameAsync();
+            }
+            return true;
+        }
+
+        /// <summary>Joins the quick-match queue for a mode and player count (2 or 4).</summary>
+        public async Awaitable<bool> QuickMatch(Mode mode, int players)
+        {
+            if (!await Connect()) return false;
+            _queuedMode = mode;
+            _queuedPlayers = players;
+            IsQueued = Socket.Send(new ClientMsg.QueueJoin { Mode = mode, Players = players });
+            if (!IsQueued) Error?.Invoke(Friendly.Error(ErrorCodes.Network));
+            return IsQueued;
+        }
+
+        /// <summary>Stops looking for a quick match, and leaves any room this player is waiting in.</summary>
+        public void Cancel()
+        {
+            if (IsQueued) Socket.Send(new ClientMsg.QueueLeave());
+            IsQueued = false;
+            if (InRoom) _ = LeaveRoom();
+        }
+
+        /// <summary>Creates a private room and returns its code (null on failure). Needs a room card.</summary>
+        public async Awaitable<string> CreateRoom(int seats, Mode mode)
+        {
+            if (!await Connect()) return null;
+            LeaveQueue();
+            try
+            {
+                var room = await _economy.CreateRoom(seats, mode);
+                RoomId = room.RoomId;
+                RoomCode = room.Code;
+                IsHost = true;
+                return room.Code;
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+                return null;
+            }
+        }
+
+        /// <summary>Takes a seat in a friend's room. Lobby updates follow as RoomUpdated.</summary>
+        public async Awaitable<bool> JoinRoom(string code)
+        {
+            if (!await Connect()) return false;
+            LeaveQueue();
+            try
+            {
+                var room = await _economy.JoinRoom(code);
+                RoomId = room.RoomId;
+                RoomCode = room.Code;
+                IsHost = false;
+                return true;
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+                return false;
+            }
+        }
+
+        /// <summary>The host starts the room's game (every seat must be filled). Refusals arrive as Error.</summary>
+        public bool StartRoom()
+        {
+            if (!InRoom)
+            {
+                Error?.Invoke(Friendly.Error(ErrorCodes.NoSuchRoom));
+                return false;
+            }
+            if (Socket.Send(new ClientMsg.RoomStart { RoomId = RoomId })) return true;
+            Error?.Invoke(Friendly.Error(ErrorCodes.Network));
+            return false;
+        }
+
+        /// <summary>Leaves the room (the host closing it for everyone).</summary>
+        public async Awaitable<bool> LeaveRoom()
+        {
+            string id = RoomId;
+            ClearRoom();
+            if (id == null) return true;
+            try
+            {
+                await _economy.DeleteRoom(id);
+                return true;
+            }
+            catch (ApiException e) when (e.Code == ErrorCodes.NoSuchRoom)
+            {
+                return true;
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+                return false;
+            }
+        }
+
+        public void Dispose()
+        {
+            ActiveSession?.Dispose();
+            Socket.Dispose();
+        }
+
+        void LeaveQueue()
+        {
+            if (IsQueued) Socket.Send(new ClientMsg.QueueLeave());
+            IsQueued = false;
+        }
+
+        void ClearRoom()
+        {
+            RoomId = null;
+            RoomCode = null;
+            Room = null;
+            IsHost = false;
+        }
+
+        void OnConnected()
+        {
+            // The server drops a socket's queue place with the socket; take it again.
+            if (IsQueued) Socket.Send(new ClientMsg.QueueJoin { Mode = _queuedMode, Players = _queuedPlayers });
+        }
+
+        void Stopped(Action specific, string code)
+        {
+            IsQueued = false;
+            specific?.Invoke();
+            Error?.Invoke(code switch
+            {
+                "replaced" => "You're playing on another device.",
+                "restricted" => "Online play isn't available for this account.",
+                _ => Friendly.Error(code),
+            });
+        }
+
+        void Fail(Exception e)
+        {
+            NetLog.Info("lobby: " + e.Message);
+            Error?.Invoke(Friendly.Error(e));
+        }
+
+        async Task<string> SocketUrl()
+        {
+            try
+            {
+                return ServerConfig.SocketUrl(await _session.FreshAccessToken());
+            }
+            catch (ApiException e) when (!e.IsNetwork && e.Status == 401)
+            {
+                // No refreshable session: a guest can still sign in by device id.
+                return await SignInAgain() ? ServerConfig.SocketUrl(_session.AccessToken) : null;
+            }
+        }
+
+        async Task<bool> RefreshForSocket()
+        {
+            try
+            {
+                await _session.Refresh();
+                return true;
+            }
+            catch (ApiException e) when (!e.IsNetwork && (e.Status == 400 || e.Status == 401))
+            {
+                return await SignInAgain();
+            }
+        }
+
+        async Task<bool> SignInAgain()
+        {
+            try
+            {
+                await _session.EnsureSignedIn();
+                return _session.IsSignedIn;
+            }
+            catch (ApiException e) when (!e.IsNetwork)
+            {
+                return false;
+            }
+        }
+    }
+}

@@ -1,0 +1,123 @@
+// Coins, room cards, cosmetics, rooms, ads and store receipts over REST. Every
+// call is authenticated through the Session (refresh-and-retry on 401).
+//
+// Money-moving calls take an idempotency key. Make one per player intent (one
+// tap of "Buy") and reuse it for retries of that intent: a replayed key
+// returns the first result and never charges twice.
+using System;
+using Carrom.Core;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace Carrom.Game.Net
+{
+    public sealed class Economy
+    {
+        static Economy _shared;
+        public static Economy Shared => _shared ??= new Economy(Session.Shared);
+
+        /// <summary>The last wallet seen, from any answer or a socket wallet_update.</summary>
+        public static Wallet LastWallet { get; private set; }
+
+        /// <summary>Raised (main thread) whenever a newer wallet is known.</summary>
+        public static event Action<Wallet> WalletChanged;
+
+        readonly Session _session;
+
+        public Economy(Session session) => _session = session;
+
+        public static string NewIdempotencyKey() => Guid.NewGuid().ToString("N");
+
+        /// <summary>Records a wallet from anywhere (a REST answer, the socket) and tells listeners.</summary>
+        public static void Publish(Wallet wallet)
+        {
+            if (wallet == null) return;
+            LastWallet = wallet;
+            WalletChanged?.Invoke(wallet);
+        }
+
+        /// <summary>GET /app-config: flags, economy numbers, update policy. No sign-in needed.</summary>
+        public static async Awaitable<JObject> AppConfig() => (JObject)await Api.Get(
+            $"/app-config?platform={Api.Q(ServerConfig.Platform)}&build={ServerConfig.Build}");
+
+        public async Awaitable<Wallet> Wallet()
+        {
+            var wallet = Net.Wallet.From(await _session.Authed("GET", "/wallet"));
+            Publish(wallet);
+            return wallet;
+        }
+
+        public async Awaitable<Catalog> Catalog() => Net.Catalog.From(await _session.Authed("GET", "/catalog"));
+
+        /// <summary>Buys one cosmetic. 402 insufficient_funds, 409 already_owned.</summary>
+        public async Awaitable<Purchase> BuyItem(string itemId, string idempotencyKey)
+        {
+            var body = new JObject { ["item_id"] = itemId, ["idempotency_key"] = Key(idempotencyKey) };
+            return Bought(Purchase.From(await _session.Authed("POST", "/shop/buy", body)));
+        }
+
+        /// <summary>Buys room cards with coins. 402 insufficient_funds.</summary>
+        public async Awaitable<Purchase> BuyRoomCards(int count, string idempotencyKey)
+        {
+            var body = new JObject { ["room_cards"] = count, ["idempotency_key"] = Key(idempotencyKey) };
+            return Bought(Purchase.From(await _session.Authed("POST", "/shop/buy", body)));
+        }
+
+        /// <summary>slot is "striker", "board" or "coins" (see CatalogItem.Slot). 409 not_owned.</summary>
+        public async Awaitable<Equipped> Equip(string slot, string itemId)
+        {
+            var body = new JObject { ["slot"] = slot, ["item_id"] = itemId };
+            return Equipped.From((await _session.Authed("POST", "/shop/equip", body))?["equipped"]);
+        }
+
+        /// <summary>The daily bonus. 409 already_claimed once per UTC day.</summary>
+        public async Awaitable<DailyClaim> ClaimDaily()
+        {
+            var claim = DailyClaim.From(await _session.Authed("POST", "/daily/claim", new JObject()));
+            Publish(claim.Wallet);
+            return claim;
+        }
+
+        /// <summary>A private room. Needs a room card (402 no_room_cards); it is charged at the first start.</summary>
+        public async Awaitable<RoomInfo> CreateRoom(int seats, Mode mode)
+        {
+            var body = new JObject { ["seats"] = seats, ["mode"] = CoreJson.ModeName(mode) };
+            return RoomInfo.From(await _session.Authed("POST", "/rooms", body));
+        }
+
+        /// <summary>404 no_such_room, 409 room_full, 409 already_playing.</summary>
+        public async Awaitable<RoomInfo> JoinRoom(string code)
+        {
+            var body = new JObject { ["code"] = (code ?? "").Trim().ToUpperInvariant() };
+            return RoomInfo.From(await _session.Authed("POST", "/rooms/join", body));
+        }
+
+        /// <summary>The host closes the room; anyone else leaves it.</summary>
+        public async Awaitable DeleteRoom(string roomId)
+        {
+            await _session.Authed("DELETE", "/rooms/" + Uri.EscapeDataString(roomId));
+        }
+
+        /// <summary>A ticket for one rewarded ad: reward is "coins" or "room_card". 429 ad_cap_reached.</summary>
+        public async Awaitable<AdTicket> AdTicket(string reward)
+        {
+            var body = new JObject { ["reward"] = reward };
+            return Net.AdTicket.From(await _session.Authed("POST", "/ads/ticket", body));
+        }
+
+        /// <summary>Hands a Google Play purchase to the server, which grants it once per order id.</summary>
+        public async Awaitable<Purchase> VerifyPlayPurchase(string productId, string purchaseToken, string orderId)
+        {
+            var body = new JObject { ["product_id"] = productId, ["purchase_token"] = purchaseToken, ["order_id"] = orderId };
+            return Bought(Purchase.From(await _session.Authed("POST", "/store/play/verify", body)));
+        }
+
+        static string Key(string key) => string.IsNullOrWhiteSpace(key) ? NewIdempotencyKey() : key;
+
+        static Purchase Bought(Purchase p)
+        {
+            Publish(p.Wallet);
+            return p;
+        }
+    }
+}

@@ -1,0 +1,229 @@
+// An online match: the server decides, this relays. A local shot is sent as
+// `shoot` and nothing changes until the server's shot_result arrives; then the
+// shot is replayed here from the state before it, only to check this build's
+// physics agrees (StateHash). The server's state is adopted either way.
+//
+// Built by OnlineLobby from match_found or state_resume. The lobby owns the
+// socket; this drains it from Tick while the match lasts and hands anything
+// that is not about the match (wallet_update, room_update…) back to the lobby.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Carrom.Core;
+using Carrom.Game.Play;
+
+namespace Carrom.Game.Net
+{
+    public sealed partial class OnlineSession : IMatchSession
+    {
+        /// <summary>Aim frames per second at most (the server relays no more than this).</summary>
+        public const int AimsPerSecond = 10;
+        /// <summary>After a reconnect, how long to wait for state_resume before calling the match lost.</summary>
+        public const int ResumeTimeoutMs = 8000;
+
+        public GameState State { get; private set; }
+        public SeatInfo[] Seats { get; private set; }
+        public int Viewer { get; }
+
+        public string MatchId { get; }
+        public int TurnSeconds { get; private set; }
+        /// <summary>The private room's code, or null for a quick match.</summary>
+        public string RoomCode { get; }
+        public IReadOnlyList<PlayerView> Players { get; private set; }
+        /// <summary>game_over has arrived; the socket belongs to the lobby again.</summary>
+        public bool IsOver { get; private set; }
+        /// <summary>Disposed: no longer reading the socket, whether or not the match ended.</summary>
+        public bool IsDisposed => _disposed;
+        /// <summary>A local shot is on its way and the server has not answered yet.</summary>
+        public bool AwaitingServer => _pending.HasValue;
+        public bool IsConnected => _socket.IsConnected;
+        /// <summary>Hash mismatches seen: this build's physics disagreeing with the server's.</summary>
+        public int Desyncs { get; private set; }
+
+        public event Action<ResolvedShot> ShotResolved;
+        public event Action<int, long> TurnStarted;
+        public event Action<int, ShotInput> AimChanged;
+        public event Action<int, GameState> TurnSkipped;
+        public event Action<GameState> StateReplaced;
+        public event Action<string> Notice;
+        public event Action<GameOverInfo> Ended;
+        /// <summary>Not in IMatchSession yet: (player, emote id) from someone else.</summary>
+        public event Action<int, int> EmoteReceived;
+
+        readonly MatchSocket _socket;
+        readonly Action<ServerMsg> _passThrough;
+        readonly Stopwatch _clock = Stopwatch.StartNew();
+
+        (long Turn, ShotInput Shot)? _pending;
+        long _resumeRemainingMs = -1;
+        long _resumeDeadlineMs = -1;
+        bool _started;
+        bool _disposed;
+        long _lastAimMs = -1000;
+        ShotInput? _unsentAim;
+
+        OnlineSession(MatchSocket socket, Action<ServerMsg> passThrough, string matchId, int you,
+            List<PlayerView> players, GameState state, int turnSeconds, string roomCode)
+        {
+            _socket = socket ?? throw new ArgumentNullException(nameof(socket));
+            _passThrough = passThrough;
+            MatchId = matchId;
+            Viewer = you;
+            State = state;
+            TurnSeconds = turnSeconds;
+            RoomCode = roomCode;
+            SetPlayers(players);
+            _socket.Connected += OnConnected;
+            _socket.Disconnected += OnDisconnected;
+            _socket.Replaced += OnReplaced;
+            _socket.UpdateRequired += OnUpdateRequired;
+            _socket.SessionExpired += OnSessionExpired;
+            _socket.Restricted += OnRestricted;
+        }
+
+        /// <summary>A new match. Its first `turn` message follows on the socket.</summary>
+        public static OnlineSession FromMatchFound(MatchSocket socket, ServerMsg.MatchFound m, Action<ServerMsg> passThrough = null) =>
+            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, m.RoomCode);
+
+        /// <summary>A match in progress (reconnect or relaunch). The first Tick announces the turn.</summary>
+        public static OnlineSession FromResume(MatchSocket socket, ServerMsg.StateResume m, Action<ServerMsg> passThrough = null) =>
+            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, null)
+            {
+                _resumeRemainingMs = m.RemainingMs,
+            };
+
+        void SetPlayers(List<PlayerView> players)
+        {
+            Players = players ?? new List<PlayerView>();
+            int count = Math.Max(State.Config.Players, Players.Count == 0 ? 0 : Players.Max(p => p.Player) + 1);
+            Seats = Enumerable.Range(0, count).Select(i =>
+            {
+                var p = Players.FirstOrDefault(v => v.Player == i);
+                return new SeatInfo
+                {
+                    Name = p?.Name ?? $"Player {i + 1}",
+                    Kind = i == Viewer ? SeatKind.Local : SeatKind.Remote,
+                    StrikerSkin = p?.StrikerSkin,
+                };
+            }).ToArray();
+        }
+
+        string NameOf(int player) => player >= 0 && player < Seats.Length ? Seats[player].Name : "Opponent";
+
+        public void SubmitShot(ShotInput shot)
+        {
+            if (IsOver || State.Status.Over) return;
+            if (State.Turn != Viewer)
+            {
+                Notice?.Invoke("Not your turn");
+                return;
+            }
+            if (_pending.HasValue) return;
+            var error = State.Validate(shot);
+            if (error.HasValue)
+            {
+                Notice?.Invoke(Friendly.ShotRejected(error.Value.Code()));
+                return;
+            }
+            _pending = (State.ShotNumber, shot);
+            _unsentAim = null;
+            if (!_socket.Send(new ClientMsg.Shoot { Turn = State.ShotNumber, Shot = shot }))
+                Notice?.Invoke("Reconnecting… your shot will be sent");
+        }
+
+        public void ReportAim(ShotInput aim)
+        {
+            if (IsOver || State.Turn != Viewer || _pending.HasValue) return;
+            _unsentAim = aim;
+            FlushAim();
+        }
+
+        void FlushAim()
+        {
+            if (!_unsentAim.HasValue) return;
+            long now = _clock.ElapsedMilliseconds;
+            if (now - _lastAimMs < 1000 / AimsPerSecond) return;
+            var a = _unsentAim.Value;
+            _unsentAim = null;
+            _lastAimMs = now;
+            _socket.Send(new ClientMsg.Aim { Turn = State.ShotNumber, Place = a.Place, DirX = a.DirX, DirY = a.DirY, Power = a.Power });
+        }
+
+        public void Resign()
+        {
+            if (IsOver) return;
+            if (!_socket.Send(new ClientMsg.Resign())) Notice?.Invoke("Not connected: can't resign right now");
+        }
+
+        /// <summary>Sends an emote (not in IMatchSession yet).</summary>
+        public void SendEmote(int id) => _socket.Send(new ClientMsg.Emote { Id = id });
+
+        public void Tick(float deltaSeconds)
+        {
+            if (_disposed) return;
+            if (!_started)
+            {
+                _started = true;
+                if (_resumeRemainingMs >= 0 && !State.Status.Over) TurnStarted?.Invoke(State.Turn, _resumeRemainingMs);
+            }
+            // Stops at game_over: whatever follows belongs to the lobby.
+            while (!IsOver && !_disposed && _socket.TryDequeue(out var msg)) Handle(msg);
+            FlushAim();
+            if (_resumeDeadlineMs >= 0 && !IsOver && _clock.ElapsedMilliseconds > _resumeDeadlineMs) MatchLost();
+        }
+
+        /// <summary>
+        /// Reconnected, but the server had no match to resume: it restarted (the
+        /// hub is in memory), or the match ended while we were away and its
+        /// game_over went nowhere.
+        /// </summary>
+        void MatchLost() => EndHere("lost_connection", "This match ended while you were away");
+
+        // The socket has stopped for good: this device cannot play on. The
+        // server still runs the match (another device may be playing it).
+        void OnReplaced() => EndHere("replaced", "You're playing on another device");
+        void OnUpdateRequired() => EndHere("update_required", Friendly.Error(ErrorCodes.UpdateRequired));
+        void OnSessionExpired() => EndHere("signed_out", Friendly.Error(ErrorCodes.SignedOut));
+        void OnRestricted() => EndHere("restricted", Friendly.Error("restricted"));
+
+        /// <summary>Ends the match on this device only, with no winners: the result is not known here.</summary>
+        void EndHere(string reason, string text)
+        {
+            if (IsOver || _disposed) return;
+            _resumeDeadlineMs = -1;
+            IsOver = true;
+            _pending = null;
+            Notice?.Invoke(text);
+            Ended?.Invoke(new GameOverInfo { Winners = new int[0], Reason = reason });
+        }
+
+        void OnConnected()
+        {
+            if (IsOver) return;
+            Notice?.Invoke("Connected");
+            // The server sends state_resume before anything else when the match
+            // is still on; it decides whether a shot lost with the old link is
+            // sent again. No resume means no match (see MatchLost).
+            _resumeDeadlineMs = _clock.ElapsedMilliseconds + ResumeTimeoutMs;
+        }
+
+        void OnDisconnected(int code)
+        {
+            _resumeDeadlineMs = -1;
+            if (!IsOver) Notice?.Invoke("Connection lost. Reconnecting…");
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _socket.Connected -= OnConnected;
+            _socket.Disconnected -= OnDisconnected;
+            _socket.Replaced -= OnReplaced;
+            _socket.UpdateRequired -= OnUpdateRequired;
+            _socket.SessionExpired -= OnSessionExpired;
+            _socket.Restricted -= OnRestricted;
+        }
+    }
+}

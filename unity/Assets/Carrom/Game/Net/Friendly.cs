@@ -1,0 +1,62 @@
+// Server codes → short text a player can read on the HUD or a dialog.
+using System;
+
+namespace Carrom.Game.Net
+{
+    public static class Friendly
+    {
+        /// <summary>A REST or socket error code.</summary>
+        public static string Error(string code, string serverMessage = null) => code switch
+        {
+            ErrorCodes.Network => "No connection. Check your internet and try again.",
+            ErrorCodes.UpdateRequired => "Please update the game to keep playing online.",
+            ErrorCodes.Maintenance => "The server is down for maintenance. Back shortly!",
+            ErrorCodes.FeatureDisabled => "That's switched off right now. Try again later.",
+            ErrorCodes.AgeBracketRequired => "Tell us your age group to play online.",
+            ErrorCodes.WrongApp => "This server isn't set up for Carrom Guys.",
+            ErrorCodes.InsufficientFunds => "Not enough coins.",
+            ErrorCodes.AlreadyOwned => "You already own that.",
+            ErrorCodes.NotOwned => "You don't own that yet.",
+            ErrorCodes.AlreadyClaimed => "Already claimed today. Come back tomorrow!",
+            ErrorCodes.AdCapReached => "That's all the ad rewards for today.",
+            ErrorCodes.NoRoomCards => "You need a room card for a private room.",
+            ErrorCodes.NoSuchRoom => "No open room with that code.",
+            ErrorCodes.RoomFull => "That room is full.",
+            ErrorCodes.RoomNotFull => "Waiting for every seat to fill.",
+            ErrorCodes.RoomClosed => "The host closed the room.",
+            ErrorCodes.AlreadyPlaying => "Finish your current game first.",
+            ErrorCodes.NotHost => "Only the host can start the game.",
+            "bad_players" => "Carrom is played by 2 or 4.",
+            "no_such_product" => "That pack isn't sold any more.",
+            "purchase_invalid" or "purchase_mismatch" => "The store couldn't confirm that purchase.",
+            "purchase_not_paid" => "That purchase hasn't been paid yet.",
+            "store_unavailable" => "The store isn't answering. Your purchase is safe; try again soon.",
+            "order_owned_by_other" => "That purchase belongs to another account.",
+            "bad_signature" => "The ad couldn't be verified.",
+            "restricted" => "Online play isn't available for this account.",
+            "not_playing" => "You're not in a game.",
+            "internal" => "Something went wrong. Try again.",
+            _ when ErrorCodes.EndsSession(code) => "Please sign in again.",
+            _ => string.IsNullOrEmpty(serverMessage) ? "Something went wrong. Try again." : Capitalise(serverMessage),
+        };
+
+        public static string Error(Exception e) => e is ApiException a ? Error(a.Code, a.Message) : "Something went wrong. Try again.";
+
+        /// <summary>A shot_rejected reason: the hub's turn checks, or the rules' ShotError codes.</summary>
+        public static string ShotRejected(string reason) => reason switch
+        {
+            "turn_over" => "Too late: that turn is over",
+            "not_yet" => "Not your turn yet",
+            "not_your_turn" => "Not your turn",
+            "forfeited" => "You've left this game",
+            "game_over" => "The game is over",
+            "bad_power" => "Shot rejected: power out of range",
+            "bad_direction" => "Shot rejected: aim forward",
+            "off_baseline" => "Place the striker on your baseline",
+            "overlap" => "The striker is touching a coin",
+            _ => "Shot rejected",
+        };
+
+        static string Capitalise(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+    }
+}

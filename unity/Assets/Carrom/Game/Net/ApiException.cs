@@ -1,0 +1,67 @@
+// Every server error is {"error": code, "message": text}; this carries both,
+// plus the HTTP status. Status 0 with code "network" means no answer at all.
+using System;
+
+namespace Carrom.Game.Net
+{
+    public sealed class ApiException : Exception
+    {
+        public readonly int Status;
+        public readonly string Code;
+
+        public ApiException(int status, string code, string message)
+            : base(string.IsNullOrEmpty(message) ? code : message)
+        {
+            Status = status;
+            Code = code ?? ErrorCodes.Unknown;
+        }
+
+        public bool IsNetwork => Code == ErrorCodes.Network;
+        public bool IsUnauthorized => Status == 401;
+
+        public override string ToString() => $"ApiException({Status} {Code}: {Message})";
+    }
+
+    /// <summary>The error codes the client acts on. The server may send others.</summary>
+    public static class ErrorCodes
+    {
+        public const string Network = "network";
+        public const string Unknown = "unknown";
+
+        // accounts
+        public const string AgeBracketRequired = "age_bracket_required";
+        public const string InvalidToken = "invalid_token";
+        public const string MissingToken = "missing_token";
+        public const string WrongApp = "wrong_app";
+        public const string InvalidRefreshToken = "invalid_refresh_token";
+        public const string RefreshTokenReused = "refresh_token_reused";
+        public const string NoSuchUser = "no_such_user";
+        public const string BadIdentity = "bad_identity";
+        public const string SignedOut = "signed_out";
+
+        // gates
+        public const string UpdateRequired = "update_required";
+        public const string Maintenance = "maintenance";
+        public const string FeatureDisabled = "feature_disabled";
+
+        // economy
+        public const string InsufficientFunds = "insufficient_funds";
+        public const string AlreadyOwned = "already_owned";
+        public const string NotOwned = "not_owned";
+        public const string AlreadyClaimed = "already_claimed";
+        public const string AdCapReached = "ad_cap_reached";
+        public const string NoRoomCards = "no_room_cards";
+
+        // rooms and matches
+        public const string NoSuchRoom = "no_such_room";
+        public const string RoomFull = "room_full";
+        public const string RoomNotFull = "room_not_full";
+        public const string RoomClosed = "room_closed";
+        public const string AlreadyPlaying = "already_playing";
+        public const string NotHost = "not_host";
+
+        /// <summary>True when the stored session cannot be refreshed and the player must sign in again.</summary>
+        public static bool EndsSession(string code) =>
+            code == InvalidRefreshToken || code == RefreshTokenReused || code == NoSuchUser || code == SignedOut;
+    }
+}

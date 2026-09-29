@@ -57,6 +57,9 @@ namespace Carrom.Editor
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.Android.forceInternetPermission = true;
+            // Dev builds talk to a laptop server over plain HTTP (http://10.0.2.2:8080
+            // from the emulator); release builds only ever use HTTPS.
+            PlayerSettings.insecureHttpOption = development ? InsecureHttpOption.DevelopmentOnly : InsecureHttpOption.NotAllowed;
             EditorUserBuildSettings.development = development;
         }
 
