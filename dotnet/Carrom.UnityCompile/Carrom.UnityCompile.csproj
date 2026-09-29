@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compile-only check of the Unity runtime scripts, without a Unity licence:
+    the game's .cs files against the installed editor's engine assemblies, at
+    Unity's C# version. It proves the code compiles; it proves nothing about
+    how it behaves — only Play mode and a device can do that.
+
+    Excluded: Editor scripts (need UnityEditor), tests, and Carrom.Rendering
+    (needs URP's source package, which only Unity compiles).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>CS0649;CS0414</NoWarn>
+    <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">/Applications/Unity/Hub/Editor/6000.3.25f1</UnityEditorDir>
+    <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Carrom/**/*.cs" Exclude="../../unity/Assets/Carrom/**/Editor/**;../../unity/Assets/Carrom/Tests/**;../../unity/Assets/Carrom/Rendering/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.UIElementsModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.TextCoreTextEngineModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.TextCoreFontEngineModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.AndroidJNIModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.UnityWebRequestModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.JSONSerializeModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.ParticleSystemModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.AnimationModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.SharedInternalsModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.PropertiesModule.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>
