@@ -24,6 +24,7 @@ namespace Carrom.Game
         /// <summary>Hook for the online layer to add its screens without App knowing about networking.</summary>
         public static Action<App> OpenOnline;
         public static Action<App> OpenShop;
+        public static Action<App> OpenAccount;
 
         bool _onHome;
         Action _rematch;
@@ -107,7 +108,7 @@ namespace Carrom.Game
                 () => ShowSetup(vsComputer: false),
                 () => { if (OpenOnline != null) OpenOnline(this); else Ui.Toast("Online play is coming soon"); },
                 () => { if (OpenShop != null) OpenShop(this); else Ui.Toast("The shop is coming soon"); },
-                () => Ui.Show(Screens.SettingsScreen(GoHome, null))));
+                () => Ui.Show(Screens.SettingsScreen(GoHome, null, OpenAccount == null ? null : (Action)(() => OpenAccount(this))))));
         }
 
         void ShowSetup(bool vsComputer)

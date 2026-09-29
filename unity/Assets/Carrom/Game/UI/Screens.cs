@@ -112,7 +112,7 @@ namespace Carrom.Game.UI
             return seats;
         }
 
-        public static VisualElement SettingsScreen(Action back, Action onQualityChanged)
+        public static VisualElement SettingsScreen(Action back, Action onQualityChanged, Action account = null)
         {
             var sheet = Ui.Sheet();
             void Render()
@@ -145,6 +145,7 @@ namespace Carrom.Game.UI
                 server.RegisterValueChangedCallback(e => Settings.ServerOverride = e.newValue.Trim());
                 sheet.Add(server);
                 sheet.Add(Ui.Text("e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 26, Ui.Muted));
+                if (account != null) sheet.Add(Ui.Button("Account", account, primary: false));
                 sheet.Add(Ui.Text($"Version {Application.version}", 28, Ui.Muted).Margin(12));
                 sheet.Add(Ui.Button("Done", back));
             }

@@ -1,0 +1,57 @@
+# Status — 30 September 2026 (overnight build)
+
+## What exists and is verified
+
+| Piece | Where | Verified by |
+|---|---|---|
+| Deterministic carrom core in Rust: fixed-point physics, Freestyle/Classic/Disc Pool for 2 or 4 players, wire protocol | `core-rs/` | 33 tests, including a 9-case conformance corpus |
+| Bit-exact C# twin in Unity | `unity/Assets/Carrom/Core` | replays every corpus shot with identical hashes; wire goldens round-trip |
+| Computer opponent, 5 levels | `Core/ShotPlanner.cs` | every planned shot is legal; level 5 sinks sitting coins; computer vs computer finishes every mode |
+| 3D table (procedural wood, ICF markings, real pocket holes, bevelled coins), aiming, shot playback with sound and haptics, HUD, menus | `unity/Assets/Carrom/Game` | compiles against Unity 6.3's engine and editor assemblies (`tool/check.sh`); art reviewed as images (`dotnet/Carrom.ArtPreview`) |
+| Online client: sessions, REST, WebSocket with reconnect, online session, lobby, fake store and fake ads | `unity/Assets/Carrom/Game/Net`, `Services/Online` | compiles; talks the protocol the server tests use |
+| Shared multi-app server serving `/chess/v1` + `/carrom/v1` (legacy `/v1` kept), with a database per app, the carrom realtime hub, rooms and room cards, wallet/ledger, shop, daily reward, Play purchase verification, AdMob SSV | ChessMate repo, worktree `../chessmate-platform`, branch `feat/multi-app-platform` (local commits, not pushed) | every existing ChessMate test passes unchanged, plus ~100 new; two bots finish full 2- and 4-player games against a live local server |
+
+## Not verified yet: needs you
+
+1. **Sign in to Unity Hub** once (a free Personal licence). Nothing in Unity can run until then — not play mode, not builds.
+2. Then run:
+   ```sh
+   tool/unity.sh test     # EditMode + PlayMode smoke tests
+   tool/unity.sh open     # press Play: home screen → Play vs Computer
+   tool/unity.sh apk      # dev APK for a phone or emulator
+   ```
+   The game code has only been compiled, never run, so expect a first round of fixes in Play mode. Likely spots:
+   - UI Toolkit with no theme asset
+   - first-time URP material import
+   - camera framing
+
+## Run the whole thing locally
+
+```sh
+# server (ChessMate worktree)
+cd ../chessmate-platform
+docker compose -f infra/docker-compose.yml up -d postgres
+ADS_SSV_MODE=insecure-dev cargo run -p server        # :8080, /carrom/v1 and /chess/v1
+cargo run -p server --example carrom_sparring -- --queue   # (twice) two bots play a game
+
+# game
+cd ../carrom-guys
+tool/check.sh
+tool/unity.sh open      # Settings → Server: http://localhost:8080 (editor) / http://10.0.2.2:8080 (emulator)
+```
+
+## Next (from the plan)
+
+- **P2:** create the Play Console app (`in.vickapp.carromguys`), generate the upload keystore, and upload the first dev build to internal testing.
+  - Then open the **closed test and recruit 12+ testers**. The 14-day clock is the critical path to production.
+  - Publish `site/` to `carrom.vickyapp.in` after filling in the contact email.
+- **Server:**
+  - Make `carrom-core` a git dependency so Docker and CI can build the branch.
+  - Point DNS for `api.vickyapp.in` at the box and add the Caddy site with the `/v1` → `/chess/v1` rewrite.
+  - Open a PR from `feat/multi-app-platform`.
+- **SDKs:**
+  - Real AdMob (with UMP consent) behind `IRewardedAds`.
+  - Unity IAP (Play Billing) behind `IStore`.
+  - Google sign-in through Credential Manager.
+  - Firebase Crashlytics.
+- **Feel:** play it and retune `params.rs` / `Params.cs` together (`cargo run --release --example feel` prints the numbers).
