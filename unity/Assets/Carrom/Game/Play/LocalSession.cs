@@ -1,0 +1,155 @@
+// Offline games: pass-and-play and against the computer. Everything is
+// decided on this device by the same core the server uses online.
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Carrom.Core;
+
+namespace Carrom.Game.Play
+{
+    public sealed class LocalSession : IMatchSession
+    {
+        public GameState State { get; private set; }
+        public SeatInfo[] Seats { get; }
+        public int Viewer { get; }
+
+        public event Action<ResolvedShot> ShotResolved;
+        public event Action<int, long> TurnStarted;
+        public event Action<int, ShotInput> AimChanged;
+        public event Action<int, GameState> TurnSkipped;
+        public event Action<GameState> StateReplaced;
+        public event Action<string> Notice;
+        public event Action<GameOverInfo> Ended;
+
+        bool _started;
+        bool _over;
+        Task<ShotInput> _thinking;
+        int _thinkingFor = -1;
+        float _thinkClock;
+        ShotInput _planned;
+        bool _hasPlan;
+        readonly int _seed = Environment.TickCount;
+
+        public LocalSession(GameConfig config, SeatInfo[] seats)
+        {
+            State = new GameState(config);
+            Seats = seats;
+            int humans = seats.Count(s => s.Kind == SeatKind.Local);
+            Viewer = humans == 1 ? Array.FindIndex(seats, s => s.Kind == SeatKind.Local) : -1;
+        }
+
+        public void SubmitShot(ShotInput shot)
+        {
+            if (_over || State.Status.Over) return;
+            var error = State.Validate(shot);
+            if (error.HasValue)
+            {
+                Notice?.Invoke("That shot isn't allowed");
+                return;
+            }
+            var before = State.Clone();
+            int player = State.Turn;
+            var outcome = Rules.ApplyShot(State, shot);
+            ShotResolved?.Invoke(new ResolvedShot { Player = player, Shot = shot, Before = before, After = State.Clone(), Outcome = outcome });
+            AfterShot();
+        }
+
+        void AfterShot()
+        {
+            if (State.Status.Over)
+            {
+                _over = true;
+                Ended?.Invoke(new GameOverInfo { Winners = State.Status.Winners.ToArray(), Reason = "finished" });
+                return;
+            }
+            StartTurn();
+        }
+
+        void StartTurn()
+        {
+            _hasPlan = false;
+            _thinking = null;
+            _thinkingFor = -1;
+            TurnStarted?.Invoke(State.Turn, -1);
+        }
+
+        public void ReportAim(ShotInput aim)
+        {
+        }
+
+        public void Resign()
+        {
+            if (_over) return;
+            _over = true;
+            int me = Viewer >= 0 ? Viewer : State.Turn;
+            var winners = Enumerable.Range(0, Seats.Length)
+                .Where(p => State.Config.Mode == Mode.Freestyle ? p != me : State.TeamOf(p) != State.TeamOf(me))
+                .ToArray();
+            Ended?.Invoke(new GameOverInfo { Winners = winners, Reason = "resigned" });
+        }
+
+        public void Tick(float dt)
+        {
+            if (!_started)
+            {
+                _started = true;
+                StartTurn();
+                return;
+            }
+            if (_over) return;
+            var seat = Seats[State.Turn];
+            if (seat.Kind != SeatKind.Computer) return;
+
+            if (_thinkingFor != (int)State.ShotNumber)
+            {
+                _thinkingFor = (int)State.ShotNumber;
+                _thinkClock = 0;
+                var snapshot = State.Clone();
+                int level = seat.Level, seed = _seed + (int)State.ShotNumber * 7919;
+                _thinking = Task.Run(() => ShotPlanner.Plan(snapshot, level, seed));
+                return;
+            }
+
+            _thinkClock += dt;
+            if (!_hasPlan && _thinking != null && _thinking.IsCompleted)
+            {
+                if (_thinking.Status != TaskStatus.RanToCompletion)
+                {
+                    _planned = new ShotInput { Place = AimInput.DefaultPlace(State), DirX = 0, DirY = 1000, Power = 600 };
+                }
+                else
+                {
+                    _planned = _thinking.Result;
+                }
+                _hasPlan = true;
+                _thinkClock = 0;
+            }
+            if (!_hasPlan) return;
+
+            // Let people see the computer line up: slide to the spot, then draw the shot back.
+            const float slide = 0.6f, pull = 0.7f;
+            if (_thinkClock < slide + pull)
+            {
+                float t = _thinkClock / slide;
+                var aim = _planned;
+                if (_thinkClock < slide)
+                {
+                    aim.Place = (long)(_planned.Place * Math.Min(1f, t));
+                    aim.Power = 0;
+                }
+                else
+                {
+                    aim.Power = (int)(_planned.Power * Math.Min(1f, (_thinkClock - slide) / pull));
+                }
+                AimChanged?.Invoke(State.Turn, aim);
+                return;
+            }
+            _hasPlan = false;
+            SubmitShot(_planned);
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}
