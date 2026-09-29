@@ -8,8 +8,23 @@
 | Bit-exact C# twin in Unity | `unity/Assets/Carrom/Core` | replays every corpus shot with identical hashes; wire goldens round-trip |
 | Computer opponent, 5 levels | `Core/ShotPlanner.cs` | every planned shot is legal; level 5 sinks sitting coins; computer vs computer finishes every mode |
 | 3D table (procedural wood, ICF markings, real pocket holes, bevelled coins), aiming, shot playback with sound and haptics, HUD, menus | `unity/Assets/Carrom/Game` | compiles against Unity 6.3's engine and editor assemblies (`tool/check.sh`); art reviewed as images (`dotnet/Carrom.ArtPreview`) |
-| Online client: sessions, REST, WebSocket with reconnect, online session, lobby, fake store and fake ads | `unity/Assets/Carrom/Game/Net`, `Services/Online` | compiles; talks the protocol the server tests use |
+| Online client: sessions, REST, WebSocket with reconnect, online session, lobby, fake store and fake ads | `unity/Assets/Carrom/Game/Net`, `Services/Online` | `tool/netcheck.sh` against the live local server, all passing (see below) |
 | Shared multi-app server serving `/chess/v1` + `/carrom/v1` (legacy `/v1` kept), with a database per app, the carrom realtime hub, rooms and room cards, wallet/ledger, shop, daily reward, Play purchase verification, AdMob SSV | ChessMate repo, worktree `../chessmate-platform`, branch `feat/multi-app-platform` (local commits, not pushed) | every existing ChessMate test passes unchanged, plus ~100 new; two bots finish full 2- and 4-player games against a live local server |
+
+### Live check against the local server (`tool/netcheck.sh`, run 04:15)
+
+The client's real `MatchSocket` and `OnlineSession` ran with two simulated players:
+- every REST endpoint answered as expected, and every error code came back
+- store and shop replays were charged once
+- the ad ticket and SSV credited the reward
+- close codes 4001, 4002 and 4005 behaved correctly
+- a full match played through, with a dropped socket that resumed
+- all 135 local replays matched the server's state hash, with 0 desyncs
+- the winner was paid
+
+Two bugs found this way were fixed on the server:
+- An outdated build got a failed handshake instead of close code 4001.
+- A player who was away when the game ended never learned who won.
 
 ## Not verified yet: needs you
 
@@ -33,6 +48,9 @@ cd ../chessmate-platform
 docker compose -f infra/docker-compose.yml up -d postgres
 ADS_SSV_MODE=insecure-dev cargo run -p server        # :8080, /carrom/v1 and /chess/v1
 cargo run -p server --example carrom_sparring -- --queue   # (twice) two bots play a game
+
+# client online layer, live (from carrom-guys)
+tool/netcheck.sh
 
 # game
 cd ../carrom-guys

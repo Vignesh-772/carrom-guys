@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Live check of the Unity client's online layer against a running server,
+    outside Unity: the real MatchSocket, OnlineSession and models, driven by
+    two simulated players through REST, a full match, a dropped socket, and
+    the close codes. Run it with dotnet run on this project against a server on
+    :8080 started with ADS_SSV_MODE=insecure-dev; the argument "offline" runs
+    only the session-logic checks. See tool/netcheck.sh.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0649;CS0414;CS0067</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup><Repo>$(MSBuildThisFileDirectory)../../unity/Assets/Carrom</Repo></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Repo)/Core/**/*.cs" />
+    <Compile Include="$(Repo)/Game/Play/IMatchSession.cs" />
+    <Compile Include="$(Repo)/Game/Net/MatchSocket.cs;$(Repo)/Game/Net/MatchSocket.Loops.cs;$(Repo)/Game/Net/OnlineSession.cs;$(Repo)/Game/Net/OnlineSession.Handle.cs;$(Repo)/Game/Net/Friendly.cs;$(Repo)/Game/Net/ApiException.cs;$(Repo)/Game/Net/Models.cs" />
+    <Compile Include="NetLogStub.cs;Program.cs;Http.cs;Rest.cs;Match.cs;Offline.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

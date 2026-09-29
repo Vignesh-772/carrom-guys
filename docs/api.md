@@ -109,4 +109,4 @@ Verified against the server on `feat/multi-app-platform` by the client's live ch
 - A silent socket is closed with 1001, and a flooding one with 1008.
 - Socket errors can also be `not_host`, `room_not_full`, `bad_players`, `not_playing` or `internal`.
 - A rejected shot gives `turn_over`, `not_yet`, `forfeited` or `not_your_turn`, or one of the rule codes.
-- A `game_over` sent while a player is disconnected is not replayed on reconnect. The client ends that match as `lost_connection`. Server to do: keep the last `game_over` for the grace period.
+- A player who is disconnected when their match ends receives the `game_over` when they reconnect, if they come back within the disconnect grace period. Without that, the client gives up after 8 s and ends the match as `lost_connection`.
