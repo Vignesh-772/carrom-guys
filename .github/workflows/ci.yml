@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core-rs:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core-rs
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      # The corpus must be what the code generates: regenerate and fail on any diff.
+      - run: cargo run --example gen_corpus && cargo run --example gen_wire_golden
+      - run: git diff --exit-code -- ../conformance
+
+  csharp-twin:
+    # The Unity project's Carrom.Core compiled at Unity's C# version, replaying
+    # the Rust corpus bit-for-bit. Needs no Unity install or licence.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet test dotnet/Carrom.Core.Tests --nologo
