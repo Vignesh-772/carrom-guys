@@ -36,3 +36,7 @@ build/
 key.properties
 *.p8
 *service-account*.json
+
+# Temporary scenes the Unity test runner leaves behind when a run is killed
+unity/Assets/InitTestScene*.unity
+unity/Assets/InitTestScene*.unity.meta
