@@ -68,6 +68,17 @@ changing architecture; each ADR says what would make us reverse it.
   legacy `UnityEngine.Input` throws. Code that touches `UnityEngine.InputSystem`
   goes inside `#if ENABLE_INPUT_SYSTEM` so the compile harness (which has no
   Input System) still builds.
+- **Without a UI theme, nothing sizes the document root.** The default theme
+  is what stretches a UIDocument's root over the panel; `UiRoot` does it in
+  code (`_root.Fill()`). Remove that and every screen collapses into a strip.
+- **App belongs to its scene.** The board, camera and lights it builds are
+  scene objects, so App must not be DontDestroyOnLoad; `Boot` creates one on
+  every scene load that lacks it.
+- **Textures paint on one dedicated thread, once per process** (`ArtCache`).
+  Painting as parallel pool tasks starved the computer's planning, which is a
+  pool task too, and nobody moved.
+- **In a batchmode editor, `WaitForEndOfFrame` never resumes** (there is no
+  game view to repaint). Tests that read render textures wait a normal frame.
 - **Sound and haptics are decoration and fail silently.** A phone speaker
   plays almost nothing below 500 Hz, so knocks are built around 1–2.5 kHz.
 - **Unknown feature flags count as ON** (inherited from the shared server).

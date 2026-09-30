@@ -106,6 +106,7 @@ namespace Carrom.Game.Play
         {
             var state = _session.State;
             bool local = _session.Seats[player].Kind == SeatKind.Local;
+            Debug.Log($"[carrom] turn at shot {state.ShotNumber}: player {player} ({_session.Seats[player].Kind})");
             if (_session.Viewer < 0) FaceFor(player);
             _hud.ShowTurn(player, remainingMs, local);
             if (local)
@@ -142,6 +143,8 @@ namespace Carrom.Game.Play
 
         void Animate(ResolvedShot r)
         {
+            Debug.Log($"[carrom] shot {r.Before.ShotNumber} by player {r.Player}: pocketed [{string.Join(",", r.Outcome.Pocketed)}]" +
+                      $" foul={r.Outcome.Foul} continues={r.Outcome.Continues} steps={r.Outcome.Steps}");
             _aim.End();
             _hud.ShowPlacement(false, 0);
             _board.HideAim();

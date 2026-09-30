@@ -26,19 +26,24 @@ Two bugs found this way were fixed on the server:
 - An outdated build got a failed handshake instead of close code 4001.
 - A player who was away when the game ended never learned who won.
 
-## Not verified yet: needs you
+## Verified in Unity and on Android (30 Sep / 1 Oct, after the Unity sign-in)
 
-1. **Sign in to Unity Hub** once (a free Personal licence). Nothing in Unity can run until then — not play mode, not builds.
-2. Then run:
-   ```sh
-   tool/unity.sh test     # EditMode + PlayMode smoke tests
-   tool/unity.sh open     # press Play: home screen → Play vs Computer
-   tool/unity.sh apk      # dev APK for a phone or emulator
-   ```
-   The game code has only been compiled, never run, so expect a first round of fixes in Play mode. Likely spots:
-   - UI Toolkit with no theme asset
-   - first-time URP material import
-   - camera framing
+- **Unity EditMode:** 11/11 pass inside Unity. The corpus replays bit-exact in Unity's runtime too.
+- **Unity PlayMode:** 3/3 pass.
+  - The game boots from an empty scene.
+  - Two computers play animated shots.
+  - `CaptureScreens` renders home, lining up, after the break, mid-game and top-down to `build/screens/`.
+- **Android dev APK:** built with IL2CPP (77 MB) and installed on the Pixel 9 emulator (Android 17, 16 KB pages, Vulkan).
+  - Home, setup and game all render.
+  - A real touch pull-back shot breaks the pack.
+  - Turns alternate with the computer (level 2 plans in about 10 ms, level 5 in about 160 ms).
+  - Textures paint in about 0.2 s.
+  - No exceptions, crashes or ANRs in logcat.
+
+Still to do on a device:
+- Tune the camera framing and aim feel by hand.
+- Play online against the local server (Settings → Server: `http://10.0.2.2:8080`).
+- Test on a low-end phone.
 
 ## Run the whole thing locally
 

@@ -130,6 +130,7 @@ namespace Carrom.Game
         /// <summary>Start any match: local, against the computer, or online.</summary>
         public void StartSession(IMatchSession session, Action rematch = null)
         {
+            Debug.Log($"[carrom] session started: {session.GetType().Name}, {session.Seats.Length} seats, viewer {session.Viewer}");
             _onHome = false;
             Ui.Hud.OnRematch = rematch ?? _rematch;
             Match.Begin(session);
