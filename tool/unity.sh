@@ -3,6 +3,7 @@
 #   tool/unity.sh test        EditMode + PlayMode tests (build/editmode.xml, build/playmode.xml)
 #   tool/unity.sh apk         development APK  -> build/carrom-dev.apk
 #   tool/unity.sh aab CODE    signed release AAB -> build/carrom.aab (needs CARROM_KEYSTORE…)
+#   tool/unity.sh capture     render the game to build/screens/*.png (PlayMode Capture tests)
 #   tool/unity.sh open        open the project in the editor
 # Needs a Unity licence: sign in to Unity Hub once (Personal is free).
 set -euo pipefail
@@ -30,9 +31,16 @@ case "${1:-}" in
       -output "$PWD/build/carrom.aab" -logFile build/unity-aab.log
     ls -lh build/carrom.aab
     ;;
+  capture)
+    rm -rf build/screens
+    "$UNITY" -batchmode -projectPath unity -runTests -testPlatform PlayMode -testCategory Capture \
+      -testResults "$PWD/build/capture.xml" -logFile build/unity-capture.log || true
+    grep -o 'result="[A-Za-z]*"' build/capture.xml | head -1
+    ls -1 build/screens 2>/dev/null
+    ;;
   open)
     "$UNITY" -projectPath unity &
     ;;
   *)
-    sed -n '2,7p' "$0"; exit 2 ;;
+    sed -n '2,8p' "$0"; exit 2 ;;
 esac

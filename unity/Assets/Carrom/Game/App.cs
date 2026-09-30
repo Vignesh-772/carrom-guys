@@ -7,7 +7,6 @@ using Carrom.Game.Play;
 using Carrom.Game.Services;
 using Carrom.Game.UI;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Carrom.Game
 {
@@ -21,10 +20,23 @@ namespace Carrom.Game
         public UiRoot Ui { get; private set; }
         public MatchController Match { get; private set; }
 
-        /// <summary>Hook for the online layer to add its screens without App knowing about networking.</summary>
+        // Screens owned by other layers register here, so App (and the home
+        // screen) can open them without depending on networking or progression.
         public static Action<App> OpenOnline;
         public static Action<App> OpenShop;
         public static Action<App> OpenAccount;
+        public static Action<App> OpenJourney;
+        public static Action<App> OpenRewards;
+        public static Action<App> OpenProfile;
+
+        /// <summary>Open a registered screen, or say it is coming soon.</summary>
+        public void Open(Action<App> hook, string name)
+        {
+            if (hook != null) hook(this);
+            else Ui.Toast($"{name} is coming soon");
+        }
+
+        public bool OnHome => _onHome;
 
         bool _onHome;
         Action _rematch;
@@ -45,7 +57,7 @@ namespace Carrom.Game
                 cam = new GameObject("Main Camera").AddComponent<Camera>();
                 cam.tag = "MainCamera";
             }
-            SetUpLighting();
+            Art.Lighting.SetUp(Settings.Quality);
 
             Board = new GameObject("Board").AddComponent<BoardView>();
             Board.Build(TextureSize());
@@ -73,34 +85,6 @@ namespace Carrom.Game
             return q == Quality.Low ? 512 : 1024;
         }
 
-        static void SetUpLighting()
-        {
-            Light sun = null;
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
-                if (l.type == LightType.Directional) sun = l;
-            if (sun == null) sun = new GameObject("Sun").AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.Euler(58f, -32f, 0f);
-            sun.intensity = 1.15f;
-            sun.color = new Color(1f, 0.95f, 0.86f);
-            sun.shadows = Settings.Quality == Quality.Low ? LightShadows.None : LightShadows.Soft;
-            sun.shadowStrength = 0.7f;
-
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.56f, 0.5f);
-            RenderSettings.ambientEquatorColor = new Color(0.4f, 0.32f, 0.25f);
-            RenderSettings.ambientGroundColor = new Color(0.14f, 0.1f, 0.07f);
-
-            // A warm lamp over the table for the highlights on lacquer and acrylic.
-            var lamp = new GameObject("Lamp").AddComponent<Light>();
-            lamp.type = LightType.Point;
-            lamp.transform.position = new Vector3(0.1f, 0.85f, -0.25f);
-            lamp.range = 2.2f;
-            lamp.intensity = 0.45f;
-            lamp.color = new Color(1f, 0.86f, 0.66f);
-            lamp.shadows = LightShadows.None;
-        }
-
         public void GoHome()
         {
             Match.End();
@@ -111,12 +95,15 @@ namespace Carrom.Game
             Ui.Show(Screens.Home(
                 () => ShowSetup(vsComputer: true),
                 () => ShowSetup(vsComputer: false),
-                () => { if (OpenOnline != null) OpenOnline(this); else Ui.Toast("Online play is coming soon"); },
-                () => { if (OpenShop != null) OpenShop(this); else Ui.Toast("The shop is coming soon"); },
-                () => Ui.Show(Screens.SettingsScreen(GoHome, null, OpenAccount == null ? null : (Action)(() => OpenAccount(this))))));
+                () => Open(OpenOnline, "Online play"),
+                () => Open(OpenShop, "The shop"),
+                OpenSettings));
         }
 
-        void ShowSetup(bool vsComputer)
+        public void OpenSettings() =>
+            Ui.Show(Screens.SettingsScreen(GoHome, null, OpenAccount == null ? null : (Action)(() => OpenAccount(this))));
+
+        public void ShowSetup(bool vsComputer)
         {
             Ui.Show(Screens.Setup(vsComputer, choice =>
             {
