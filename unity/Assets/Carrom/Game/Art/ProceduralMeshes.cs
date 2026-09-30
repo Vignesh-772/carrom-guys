@@ -124,14 +124,17 @@ namespace Carrom.Game.Art
                     var bb = Corner(c1, p0);
                     var c = Corner(c1, p1);
                     var d = Corner(c0, p1);
-                    float v0 = k / (float)(profile.Length - 1), v1 = (k + 1) / (float)(profile.Length - 1);
-                    float u = length / 0.25f;
+                    // The wood texture's grain runs along v, so v follows the rail's
+                    // length (grain along the rail, as on a real frame) and u crosses
+                    // the profile, using a narrow slice of the texture.
+                    float across0 = 0.3f * k / (profile.Length - 1), across1 = 0.3f * (k + 1) / (profile.Length - 1);
+                    float along = length / 0.5f;
                     // Clockwise seen from the side the profile faces (checked for the
                     // inner cushion face and the top): Unity culls the other side.
-                    int ia = b.Add(a, Vector3.up, new Vector2(0, v0));
-                    int ib = b.Add(bb, Vector3.up, new Vector2(u, v0));
-                    int ic = b.Add(c, Vector3.up, new Vector2(u, v1));
-                    int id = b.Add(d, Vector3.up, new Vector2(0, v1));
+                    int ia = b.Add(a, Vector3.up, new Vector2(across0, 0));
+                    int ib = b.Add(bb, Vector3.up, new Vector2(across0, along));
+                    int ic = b.Add(c, Vector3.up, new Vector2(across1, along));
+                    int id = b.Add(d, Vector3.up, new Vector2(across1, 0));
                     b.Quad(ia, ib, ic, id);
                 }
             }

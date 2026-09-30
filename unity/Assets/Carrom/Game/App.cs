@@ -31,8 +31,11 @@ namespace Carrom.Game
 
         void Awake()
         {
+            // Not DontDestroyOnLoad: the board, camera and lights App builds are
+            // scene objects, and an App that outlived them would hold destroyed
+            // references. A scene load replaces the whole table, App included
+            // (Boot creates a new one).
             Instance = this;
-            DontDestroyOnLoad(gameObject);
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
@@ -65,7 +68,9 @@ namespace Carrom.Game
         {
             var q = Settings.Quality;
             if (q == Quality.Auto) q = SystemInfo.systemMemorySize >= 4000 ? Quality.High : Quality.Medium;
-            return q == Quality.Low ? 1024 : 2048;
+            // A phone shows the board roughly 1000 pixels across, so 1024 is about
+            // one texel per pixel; 2048 cost seconds of painting for no visible gain.
+            return q == Quality.Low ? 512 : 1024;
         }
 
         static void SetUpLighting()
@@ -91,7 +96,7 @@ namespace Carrom.Game
             lamp.type = LightType.Point;
             lamp.transform.position = new Vector3(0.1f, 0.85f, -0.25f);
             lamp.range = 2.2f;
-            lamp.intensity = 0.8f;
+            lamp.intensity = 0.45f;
             lamp.color = new Color(1f, 0.86f, 0.66f);
             lamp.shadows = LightShadows.None;
         }

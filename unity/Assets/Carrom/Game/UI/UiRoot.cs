@@ -13,6 +13,8 @@ namespace Carrom.Game.UI
         UIDocument _doc;
         VisualElement _root, _touch, _overlay;
         public Hud Hud { get; private set; }
+        /// <summary>The panel, so tests can render the UI into a texture.</summary>
+        public PanelSettings Panel => _doc != null ? _doc.panelSettings : null;
         public VisualElement Overlay => _overlay;
         public AimInput Aim { get; set; }
         public event Action BackPressed;
@@ -25,6 +27,9 @@ namespace Carrom.Game.UI
             settings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
             settings.match = 0f;
             settings.clearColor = false;
+            // An empty theme: every style is set in code (Ui.cs), and without a
+            // theme at all UI Toolkit warns on every panel it creates.
+            settings.themeStyleSheet = ScriptableObject.CreateInstance<ThemeStyleSheet>();
             // Add the document while inactive and give it its panel before it is
             // enabled: UIDocument builds its root in OnEnable, from the panel it has then.
             var host = new GameObject("UI");
@@ -34,6 +39,10 @@ namespace Carrom.Game.UI
             _doc.panelSettings = settings;
             host.SetActive(true);
             _root = _doc.rootVisualElement;
+            // UI Toolkit's default theme is what stretches a document's root over
+            // the panel; with no theme the root has no size, and every screen
+            // collapses into a strip at the top. Size it ourselves.
+            _root.Fill();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (font != null) _root.style.unityFontDefinition = FontDefinition.FromFont(font);
 

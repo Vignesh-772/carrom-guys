@@ -2,7 +2,6 @@
 // aiming overlays. It draws positions it is given and decides nothing.
 // World units are metres; board +y is world +z; the surface is at y = 0.
 using System.Collections;
-using System.Threading.Tasks;
 using Carrom.Core;
 using Carrom.Game.Art;
 using UnityEngine;
@@ -41,10 +40,15 @@ namespace Carrom.Game.Play
 
         public Transform Piece(int id) => _pieces[id];
 
+        /// <summary>The painted wood and markings have replaced the flat placeholder colours.</summary>
+        public bool TexturesReady { get; private set; }
+
         public void Build(int textureSize)
         {
             var root = transform;
-            _surface = Materials.Lit(null, new Color(0.92f, 0.8f, 0.62f), 0.72f);
+            // Lacquered but not a mirror: at 0.72 the lamp burnt a white hotspot
+            // into the board in the top-down view.
+            _surface = Materials.Lit(null, new Color(0.92f, 0.8f, 0.62f), 0.45f);
             _frame = Materials.Lit(null, new Color(0.35f, 0.16f, 0.09f), 0.6f);
             _white = Materials.Lit(null, new Color(0.93f, 0.89f, 0.8f), 0.55f);
             _black = Materials.Lit(null, new Color(0.13f, 0.11f, 0.1f), 0.6f);
@@ -131,24 +135,19 @@ namespace Carrom.Game.Play
             return go.transform;
         }
 
-        /// <summary>Paint wood and markings on a worker thread, then swap them in.</summary>
+        /// <summary>Wait for the shared painter (ArtCache), then swap the painted textures in.</summary>
         IEnumerator PaintTextures(int size)
         {
-            var surface = Task.Run(() => ProceduralTextures.BoardSurface(size, ProceduralTextures.Birch));
-            var frame = Task.Run(() => ProceduralTextures.Wood(size / 2, ProceduralTextures.Rosewood));
-            var white = Task.Run(() => ProceduralTextures.CoinTop(256, new Color32(236, 228, 206, 255), new Color32(196, 176, 140, 255), 3));
-            var black = Task.Run(() => ProceduralTextures.CoinTop(256, new Color32(34, 30, 28, 255), new Color32(92, 78, 64, 255), 5));
-            var queen = Task.Run(() => ProceduralTextures.CoinTop(256, new Color32(196, 26, 36, 255), new Color32(120, 12, 20, 255), 9));
-            var striker = Task.Run(() => ProceduralTextures.StrikerTop(256, new Color32(244, 242, 236, 255), new Color32(30, 90, 170, 255), new Color32(214, 160, 40, 255)));
-            while (!(surface.IsCompleted && frame.IsCompleted && white.IsCompleted && black.IsCompleted && queen.IsCompleted && striker.IsCompleted))
-                yield return null;
-            if (surface.Status != TaskStatus.RanToCompletion) yield break;
-            Apply(_surface, surface.Result.ToTexture("BoardSurface"));
-            Apply(_frame, frame.Result.ToTexture("Rosewood"), repeat: true);
-            Apply(_white, white.Result.ToTexture("WhiteCoin"));
-            Apply(_black, black.Result.ToTexture("BlackCoin"));
-            Apply(_queen, queen.Result.ToTexture("Queen"));
-            Apply(_striker, striker.Result.ToTexture("Striker"));
+            ArtCache.Request(size);
+            ArtCache.Set set;
+            while (!ArtCache.TryGet(size, out set)) yield return null;
+            Apply(_surface, set.Surface);
+            Apply(_frame, set.Frame);
+            Apply(_white, set.White);
+            Apply(_black, set.Black);
+            Apply(_queen, set.Queen);
+            Apply(_striker, set.Striker);
+            TexturesReady = true;
         }
 
         static void Apply(Material m, Texture2D tex, bool repeat = false)
