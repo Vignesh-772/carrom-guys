@@ -9,6 +9,8 @@ description = "Deterministic fixed-point carrom physics, rules and wire protocol
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+# Parses the shared Journey and progression tables embedded with include_str!.
+serde_json = "1"
 thiserror = "2"
 
 [dev-dependencies]

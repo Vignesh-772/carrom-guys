@@ -7,11 +7,13 @@
 //! to any formula here is a change to the C# twin too, and the corpus is how
 //! you find out you forgot.
 
+pub mod challenge;
 pub mod fixed;
 pub mod hash;
 pub mod layout;
 pub mod params;
 pub mod physics;
+pub mod progression;
 pub mod rules;
 pub mod wire;
 
