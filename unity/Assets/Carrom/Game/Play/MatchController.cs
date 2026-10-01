@@ -47,7 +47,7 @@ namespace Carrom.Game.Play
             _rig = rig;
             _sound = sound;
             _hud = hud;
-            _player = new ShotPlayer(board, sound);
+            _player = new ShotPlayer(board, sound, rig);
             _aim = new AimInput(board, () => _rig.Camera);
             _aim.Shoot += OnLocalShoot;
             _aim.AimChanged += a => _session?.ReportAim(a);
@@ -167,7 +167,7 @@ namespace Carrom.Game.Play
             _animating = true;
             bool agrees = StateHash.Of(rec.After) == StateHash.Of(r.After);
             if (!agrees) Debug.LogWarning($"Replay of shot {r.Before.ShotNumber} disagreed with the authority; showing the authority's result.");
-            StartCoroutine(_player.Play(rec, 1f, this, () =>
+            StartCoroutine(_player.Play(rec, 1f, this, isBreak: r.Before.ShotNumber == 0, onDone: () =>
             {
                 _board.ShowState(r.After);
                 _hud.ShowScores(r.After);

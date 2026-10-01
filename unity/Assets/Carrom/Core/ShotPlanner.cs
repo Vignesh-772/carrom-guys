@@ -160,7 +160,9 @@ namespace Carrom.Core
         {
             double decel = Params.Friction; // units per step per step
             double coinSpeed = Math.Sqrt(2 * decel * toPocket) * 1.25 + 2 * decel;
-            double transfer = 1.9 * Params.StrikerMass / (double)(Params.StrikerMass + Params.CoinMass);
+            // Speed handed to a coin by a full-on hit: (1 + e) * m_striker / (m_striker + m_coin).
+            double restitution = Params.EPiece / (double)Fixed.Q16;
+            double transfer = (1 + restitution) * Params.StrikerMass / (double)(Params.StrikerMass + Params.CoinMass);
             double impact = coinSpeed / Math.Max(0.3, cut * transfer);
             double launch = Math.Sqrt(impact * impact + 2 * decel * toGhost);
             int power = (int)Math.Round(launch / Params.MaxSpeed * GameState.MaxPower);

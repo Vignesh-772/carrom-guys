@@ -26,13 +26,18 @@ pub struct Params {
     pub pocket_inset: i64,
     /// A piece falls when its centre comes within this distance of a pocket centre.
     pub pocket_capture: i64,
-    /// Coefficient of restitution between pieces, Q16.
+    /// Coefficient of restitution between pieces, Q16. 0.85: wooden coins
+    /// (crokinole data fits ~0.8), lively without rattling.
     pub e_piece: i64,
-    /// Coefficient of restitution against the cushion, Q16.
+    /// Coefficient of restitution against the cushion, Q16. 0.65 keeps a
+    /// medium shot to about two cushion hits.
     pub e_cushion: i64,
-    /// Sliding deceleration in units/step². 1 m/s² is 256. 0.6 m/s² is a
-    /// powdered board: a full break settles in ~2.2 s with the coins spread
-    /// across it (`cargo run --release --example feel` prints the numbers).
+    /// Sliding deceleration in units/step². 1 m/s² is 256. Real powdered
+    /// boards are floatier (~0.45-0.6 m/s²); 1.5 m/s² deliberately compresses
+    /// time the way mobile carrom does: a full break settles in about 1.1 s
+    /// and follow-ups in about 1 s, while full power still clears the ICF
+    /// board-speed rule (3.5 runs). See docs/research/physics.md and
+    /// `cargo run --release --example feel`.
     pub friction: i64,
     /// Striker speed at full power, units/step. 1 m/s is 256_000.
     pub max_speed: i64,
@@ -56,9 +61,9 @@ pub const PARAMS: Params = Params {
     striker_mass: 15_000,
     pocket_inset: mm100(2225),
     pocket_capture: mm100(2225),
-    e_piece: Q16 * 90 / 100,
-    e_cushion: Q16 * 72 / 100,
-    friction: 154,
+    e_piece: Q16 * 85 / 100,
+    e_cushion: Q16 * 65 / 100,
+    friction: 384,
     max_speed: 1_536_000,
     max_steps: 20_000,
     baseline_offset: mm(252),

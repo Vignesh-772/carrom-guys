@@ -10,6 +10,15 @@ namespace Carrom.Game.Play
         public Camera Camera { get; private set; }
 
         float _yaw, _yawTarget, _yawVelocity;
+        float _shakeAmplitude, _shakeTime, _shakeDuration;
+
+        /// <summary>A small decaying jolt (metres, seconds) — the break, nothing else.</summary>
+        public void Shake(float amplitude, float seconds)
+        {
+            _shakeAmplitude = amplitude;
+            _shakeDuration = Mathf.Max(0.01f, seconds);
+            _shakeTime = _shakeDuration;
+        }
         float _pitch = 58f, _pitchTarget = 58f, _pitchVelocity;
         bool _topDown;
 
@@ -59,6 +68,14 @@ namespace Carrom.Game.Play
             Apply();
         }
 
+        Vector3 ShakeOffset()
+        {
+            if (_shakeTime <= 0) return Vector3.zero;
+            _shakeTime -= Time.deltaTime;
+            float k = Mathf.Clamp01(_shakeTime / _shakeDuration);
+            return new Vector3(Random.Range(-1f, 1f), 0, Random.Range(-1f, 1f)) * (_shakeAmplitude * k);
+        }
+
         void Apply()
         {
             // Fit the board (with its frame) across the narrower screen dimension.
@@ -72,7 +89,7 @@ namespace Carrom.Game.Play
             var rot = Quaternion.Euler(_pitch, _yaw, 0);
             // Aim slightly toward the player so their baseline sits lower on screen.
             var focus = Quaternion.Euler(0, _yaw, 0) * new Vector3(0, 0, -0.03f);
-            Camera.transform.position = focus - rot * Vector3.forward * distance;
+            Camera.transform.position = focus - rot * Vector3.forward * distance + ShakeOffset();
             Camera.transform.rotation = rot;
         }
     }

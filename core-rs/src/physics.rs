@@ -276,6 +276,36 @@ mod tests {
     }
 
     #[test]
+    fn full_power_clears_the_icf_board_speed_rule() {
+        // ICF Laws A.1: a 15 g striker struck with maximum force from a
+        // baseline must make at least three and a half runs to the opposite
+        // frame. On our geometry that is about 2.35 m and three frame hits.
+        let mut b = empty();
+        b[STRIKER] = at(0, -PARAMS.baseline_offset);
+        b[STRIKER].vel = V2::new(0, PARAMS.max_speed);
+        let mut distance = 0i64;
+        let mut last = b[STRIKER].pos;
+        let r = simulate(&mut b, |_, bodies| {
+            distance += isqrt(bodies[STRIKER].pos.sub(last).len2());
+            last = bodies[STRIKER].pos;
+        });
+        let hits = r
+            .events
+            .iter()
+            .filter(|e| matches!(e, Event::Cushion { id: 0, .. }))
+            .count();
+        assert!(
+            distance >= mm(2350),
+            "full power must carry the striker >= 2.35 m (3.5 ICF runs); got {} mm — the board is tuned too dead",
+            distance / mm(1)
+        );
+        assert!(
+            hits >= 3,
+            "full power must reach at least three frame hits; got {hits}"
+        );
+    }
+
+    #[test]
     fn a_head_on_hit_moves_the_target_forward() {
         let mut b = empty();
         b[STRIKER] = at(0, -mm(200));

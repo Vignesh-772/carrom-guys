@@ -17,11 +17,22 @@ namespace Carrom.Game.Play
 
         readonly BoardView _board;
         readonly SoundBank _sound;
+        readonly CameraRig _rig;
 
-        public ShotPlayer(BoardView board, SoundBank sound)
+        // Presentation-only snap: a brief freeze on a hard first contact
+        // (hit-stop) and a small shake on the break. Neither touches the
+        // simulation; the recording plays on exactly as simulated.
+        const float HitStopSeconds = 0.05f;
+        const float HitStopStrength = 0.6f;
+        float _hold;
+        bool _strikerHit;
+        bool _isBreak;
+
+        public ShotPlayer(BoardView board, SoundBank sound, CameraRig rig = null)
         {
             _board = board;
             _sound = sound;
+            _rig = rig;
         }
 
         public sealed class Recording
@@ -62,8 +73,12 @@ namespace Carrom.Game.Play
         }
 
         /// <param name="speed">Playback rate; 1 is real time.</param>
-        public IEnumerator Play(Recording rec, float speed, MonoBehaviour host, Action onDone)
+        /// <param name="isBreak">The first shot of a game: a hard contact also shakes the camera.</param>
+        public IEnumerator Play(Recording rec, float speed, MonoBehaviour host, Action onDone, bool isBreak = false)
         {
+            _hold = 0;
+            _strikerHit = false;
+            _isBreak = isBreak;
             var events = rec.Sim.Events;
             int nextEvent = 0;
             var dropping = new HashSet<int>();
@@ -76,6 +91,12 @@ namespace Carrom.Game.Play
 
             while (true)
             {
+                if (_hold > 0)
+                {
+                    _hold -= Time.deltaTime;
+                    yield return null;
+                    continue;
+                }
                 t += Time.deltaTime * 1000f * speed;
                 float exact = t / frameMs;
                 int i = Mathf.Min(total - 1, (int)exact);
@@ -101,7 +122,7 @@ namespace Carrom.Game.Play
                 yield return null;
             }
             while (nextEvent < events.Count) Fire(events[nextEvent++], host, dropping);
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(0.1f);
             onDone?.Invoke();
         }
 
@@ -113,6 +134,15 @@ namespace Carrom.Game.Play
                 case EventKind.Hit:
                     _sound?.Play(e.A == Layout.Striker ? Sfx.StrikerHit : Sfx.CoinHit, strength);
                     Haptics.Pulse(strength * (e.A == Layout.Striker ? 1f : 0.5f));
+                    if (e.A == Layout.Striker && !_strikerHit)
+                    {
+                        _strikerHit = true;
+                        if (strength > HitStopStrength)
+                        {
+                            _hold = HitStopSeconds;
+                            if (_isBreak) _rig?.Shake(0.004f, 0.25f);
+                        }
+                    }
                     break;
                 case EventKind.Cushion:
                     _sound?.Play(Sfx.Cushion, strength * 0.8f);

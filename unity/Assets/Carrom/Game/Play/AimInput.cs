@@ -167,7 +167,9 @@ namespace Carrom.Game.Play
                 Place = _place,
                 DirX = (long)Math.Round(local.X / len * 100_000),
                 DirY = Math.Max(0, (long)Math.Round(local.Y / len * 100_000)),
-                Power = Math.Max(1, (int)Math.Round(Math.Pow(power01, 1.25) * GameState.MaxPower)),
+                // Exponent 1.5: a typical pot (~21% power) sits at about a third of
+                // the full pull, leaving room for fine control at the soft end.
+                Power = Math.Max(1, (int)Math.Round(Math.Pow(power01, 1.5) * GameState.MaxPower)),
             };
             ShowGuide(_state, _aim, power01, Services.Settings.AimGuide);
             AimChanged?.Invoke(_aim);

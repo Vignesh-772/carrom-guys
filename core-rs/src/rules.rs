@@ -806,6 +806,68 @@ mod tests {
     }
 
     #[test]
+    fn follow_up_shots_settle_quickly() {
+        // The snappy-feel guard: players called the old tuning floaty when
+        // follow-ups averaged ~2 s. At least 95% of random legal follow-up
+        // shots from post-break boards must come to rest within 1.5 s.
+        struct Lcg(u64);
+        impl Lcg {
+            fn next(&mut self) -> u64 {
+                self.0 = self
+                    .0
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                self.0 >> 33
+            }
+            fn range(&mut self, lo: i64, hi: i64) -> i64 {
+                lo + (self.next() % ((hi - lo + 1) as u64)) as i64
+            }
+        }
+        let mut rng = Lcg(2026);
+        let (mut total, mut slow) = (0, 0);
+        for (place, dx) in [
+            (0, 0),
+            (-60, 40),
+            (60, -40),
+            (-120, 90),
+            (120, -90),
+            (30, 0),
+        ] {
+            let mut board = GameState::new(GameConfig::new(Mode::Freestyle, 2));
+            let brk = ShotInput {
+                place: mm(place),
+                dir_x: dx,
+                dir_y: 1000,
+                power: 1000,
+            };
+            apply_shot(&mut board, &brk, |_, _| {}).expect("legal break");
+            for _ in 0..40 {
+                let mut g = board.clone();
+                let shot = ShotInput {
+                    place: rng.range(-mm(200), mm(200)),
+                    dir_x: rng.range(-1700, 1700),
+                    dir_y: 1000,
+                    power: rng.range(100, 1000) as i32,
+                };
+                if let Ok(o) = apply_shot(&mut g, &shot, |_, _| {}) {
+                    total += 1;
+                    if o.steps > 1500 {
+                        slow += 1;
+                    }
+                }
+            }
+        }
+        assert!(
+            total >= 200,
+            "need a meaningful sample of legal shots, got {total}"
+        );
+        assert!(
+            slow * 20 <= total,
+            "{slow} of {total} follow-ups took over 1.5 s to settle (allowed: 5%) — shots feel floaty"
+        );
+    }
+
+    #[test]
     fn a_real_break_is_legal_and_changes_the_board() {
         let mut g = GameState::new(GameConfig::new(Mode::Freestyle, 2));
         let before = g.pieces;
