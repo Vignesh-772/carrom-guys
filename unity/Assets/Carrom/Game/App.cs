@@ -28,6 +28,8 @@ namespace Carrom.Game
         public static Action<App> OpenJourney;
         public static Action<App> OpenRewards;
         public static Action<App> OpenProfile;
+        /// <summary>Start a Journey stage by id (registered by the progression layer).</summary>
+        public static Action<App, string> StartStage;
 
         /// <summary>Open a registered screen, or say it is coming soon.</summary>
         public void Open(Action<App> hook, string name)
@@ -72,6 +74,41 @@ namespace Carrom.Game
             Ui.Aim = Match.Aim;
             Ui.Hud.OnQuit = GoHome;
             Ui.BackPressed += () => { if (!_onHome) GoHome(); };
+            Match.MatchEnded += ReportToProgression;
+        }
+
+        /// <summary>Every finished non-Journey game feeds XP, missions and stats.</summary>
+        static void ReportToProgression(GameOverInfo info, IMatchSession session)
+        {
+            var progress = Progression.Progress.Service;
+            if (progress == null || session == null || session is IChallengeSession) return;
+            int me = session.Viewer >= 0 ? session.Viewer : -1;
+            bool online = session.Seats.Length > 0 && Array.Exists(session.Seats, s => s.Kind == SeatKind.Remote);
+            bool computer = Array.Exists(session.Seats, s => s.Kind == SeatKind.Computer);
+            int level = 0;
+            foreach (var s in session.Seats) if (s.Kind == SeatKind.Computer) level = Math.Max(level, s.Level);
+            var state = session.State;
+            int pocketed = 0;
+            if (me >= 0 && state.Config.Mode == Carrom.Core.Mode.Freestyle)
+            {
+                for (int id = 1; id < Carrom.Core.Layout.BodyCount; id++)
+                    if (state.CreditedTo[id] == me) pocketed++;
+            }
+            else if (me >= 0)
+            {
+                // Colour games credit nobody: count the player's own colour off the board.
+                pocketed = state.OwnPocketed(state.TeamOf(me));
+            }
+            progress.ReportGame(new Progression.GameReport
+            {
+                Kind = online ? "online" : computer ? "computer" : "pass_and_play",
+                Won = me >= 0 && info.Winners != null && Array.IndexOf(info.Winners, me) >= 0,
+                PiecesPocketed = pocketed,
+                QueensCovered = me >= 0 && state.Queen.State == Carrom.Core.QueenState.Covered && state.OwnerOf(me) == state.Queen.By ? 1 : 0,
+                ShotsTaken = (int)state.ShotNumber,
+                Fouled = false,
+                ComputerLevel = level,
+            });
         }
 
         void Start() => GoHome();

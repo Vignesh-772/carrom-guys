@@ -165,7 +165,7 @@ namespace Carrom.Game.Play
                 return;
             }
             _animating = true;
-            bool agrees = StateHash.Of(rec.After) == StateHash.Of(r.After);
+            bool agrees = r.RulesFree || StateHash.Of(rec.After) == StateHash.Of(r.After);
             if (!agrees) Debug.LogWarning($"Replay of shot {r.Before.ShotNumber} disagreed with the authority; showing the authority's result.");
             StartCoroutine(_player.Play(rec, 1f, this, isBreak: r.Before.ShotNumber == 0, onDone: () =>
             {
@@ -186,11 +186,15 @@ namespace Carrom.Game.Play
             else if (o.Continues) _hud.Flash("Nice! Shoot again");
         }
 
+        /// <summary>Raised when a match ends, before the result is shown (progression reports from here).</summary>
+        public event Action<GameOverInfo, IMatchSession> MatchEnded;
+
         void OnEnded(GameOverInfo info)
         {
             _aim.End();
             _hud.ShowPlacement(false, 0);
             _sound.Play(Sfx.Win, 1f);
+            MatchEnded?.Invoke(info, _session);
             _hud.ShowResult(info, _session);
         }
     }

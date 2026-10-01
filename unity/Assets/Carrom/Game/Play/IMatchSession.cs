@@ -32,6 +32,12 @@ namespace Carrom.Game.Play
     /// <summary>A shot that has been decided, to be animated. Carries the state it was played from.</summary>
     public sealed class ResolvedShot
     {
+        /// <summary>
+        /// The After state was not produced by match rules (a Journey stage), so the
+        /// renderer's rules replay will not match it — skip the hash comparison and
+        /// trust After. Frames are pure physics and are identical either way.
+        /// </summary>
+        public bool RulesFree;
         public int Player;
         public ShotInput Shot;
         /// <summary>State immediately before the shot (the renderer re-simulates from it for frames).</summary>
@@ -90,5 +96,24 @@ namespace Carrom.Game.Play
         public int[] Winners;
         public string Reason;
         public long? RewardCoins;
+        /// <summary>Journey stages only: the stage played and the stars earned (0 when failed).</summary>
+        public string StageId;
+        public int Stars;
+    }
+
+    /// <summary>
+    /// A Journey stage: a solo puzzle with a goal and a strike limit. The HUD reads
+    /// these to show the brief, strikes left and the star thresholds.
+    /// </summary>
+    public interface IChallengeSession : IMatchSession
+    {
+        string StageId { get; }
+        string Brief { get; }
+        int ShotsUsed { get; }
+        int ShotsAllowed { get; }
+        /// <summary>Maximum strikes for 3, 2 and 1 stars.</summary>
+        int[] StarThresholds { get; }
+        /// <summary>Goal progress for the HUD, e.g. "2 / 3 whites".</summary>
+        string ProgressText { get; }
     }
 }
