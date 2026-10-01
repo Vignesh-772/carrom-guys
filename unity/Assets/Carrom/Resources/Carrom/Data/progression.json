@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "note": "Shared by the Unity client (Resources) and carrom-core (include_str!). The server grants from this table, never from client-sent amounts. Numbers follow docs/research/progression.md, scoped for v1.",
+  "xp": {
+    "curve": "xp_to_next(L) = 3*L*(L+40)/2 for L < cap_level, cap_xp from cap_level on",
+    "cap_level": 100,
+    "cap_xp": 21000,
+    "online_win": 100,
+    "online_loss": 40,
+    "online_min_shots": 3,
+    "own_piece": 5,
+    "queen_cover": 20,
+    "match_bonus_cap": 60,
+    "first_win_of_day": 100,
+    "computer_win": 30,
+    "computer_loss": 10,
+    "computer_daily_cap": 150,
+    "stage_first_clear": 60,
+    "stage_star": 20,
+    "mission": 40
+  },
+  "ranks": [
+    { "from": 1, "name": "Rookie" },
+    { "from": 3, "name": "Novice" },
+    { "from": 6, "name": "Club Player" },
+    { "from": 10, "name": "Striker" },
+    { "from": 15, "name": "Sharpshooter" },
+    { "from": 21, "name": "Expert" },
+    { "from": 28, "name": "Master" },
+    { "from": 36, "name": "Grandmaster" },
+    { "from": 45, "name": "Champion" },
+    { "from": 55, "name": "Maestro" },
+    { "from": 66, "name": "Legend" }
+  ],
+  "level_rewards": {
+    "coins_base": 50,
+    "coins_per_level": 10,
+    "coins_cap": 300,
+    "room_card_every": 5,
+    "items": {
+      "4": "striker.copper",
+      "8": "coins.sandalwood",
+      "10": "striker.ruby",
+      "15": "board.teak",
+      "20": "striker.sapphire",
+      "25": "coins.marble",
+      "30": "board.rosewood",
+      "40": "striker.gold",
+      "50": "board.ebony",
+      "75": "striker.diamond",
+      "100": "board.royal"
+    }
+  },
+  "daily": {
+    "reset": "00:00 UTC; the loop advances only when claimed and never resets",
+    "days": [
+      { "coins": 100, "room_cards": 1 },
+      { "coins": 120, "room_cards": 1 },
+      { "coins": 150, "room_cards": 1 },
+      { "coins": 180, "room_cards": 1 },
+      { "coins": 200, "room_cards": 1, "xp": 50 },
+      { "coins": 220, "room_cards": 1 },
+      { "coins": 300, "room_cards": 2, "xp": 100 }
+    ]
+  },
+  "free_chest": {
+    "cooldown_hours": 8,
+    "max_banked": 2,
+    "contents": { "coins": 50, "xp": 20 }
+  },
+  "missions": {
+    "per_day": 3,
+    "selection": "for UTC day number d (days since 1970-01-01), mission k in 0..per_day is pool[(d*7 + k*3) % len], skipping repeats by stepping +1",
+    "pool": [
+      { "id": "play_3", "text": "Play 3 games", "metric": "games", "target": 3, "coins": 40 },
+      { "id": "win_1", "text": "Win a game", "metric": "wins", "target": 1, "coins": 50 },
+      { "id": "pocket_12", "text": "Pocket 12 coins", "metric": "pieces", "target": 12, "coins": 40 },
+      { "id": "queen_1", "text": "Cover the queen", "metric": "queens", "target": 1, "coins": 60 },
+      { "id": "stars_3", "text": "Earn 3 Journey stars", "metric": "stars", "target": 3, "coins": 50 },
+      { "id": "win_online", "text": "Win an online game", "metric": "online_wins", "target": 1, "coins": 60 },
+      { "id": "clean_win", "text": "Win without a foul", "metric": "clean_wins", "target": 1, "coins": 60 },
+      { "id": "pocket_30", "text": "Pocket 30 coins", "metric": "pieces", "target": 30, "coins": 70 }
+    ]
+  },
+  "journey": {
+    "first_clear_coins": 30,
+    "checkpoints": {
+      "4": { "coins": 100, "xp": 50 },
+      "8": { "coins": 150, "room_cards": 1, "xp": 80 },
+      "12": { "coins": 300, "room_cards": 1, "xp": 150, "chapter_board": true }
+    },
+    "star_road": { "every": 15, "coins": 100 }
+  },
+  "items": {
+    "striker.copper": { "name": "Copper Striker", "kind": "striker" },
+    "striker.ruby": { "name": "Ruby Striker", "kind": "striker" },
+    "striker.sapphire": { "name": "Sapphire Striker", "kind": "striker" },
+    "striker.gold": { "name": "Gold Striker", "kind": "striker" },
+    "striker.diamond": { "name": "Diamond Striker", "kind": "striker" },
+    "coins.sandalwood": { "name": "Sandalwood Coins", "kind": "coin_set" },
+    "coins.marble": { "name": "Marble Coins", "kind": "coin_set" },
+    "board.teak": { "name": "Teak Board", "kind": "board" },
+    "board.rosewood": { "name": "Rosewood Board", "kind": "board" },
+    "board.ebony": { "name": "Ebony Board", "kind": "board" },
+    "board.royal": { "name": "Royal Board", "kind": "board" }
+  }
+}
