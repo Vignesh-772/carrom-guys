@@ -224,7 +224,7 @@ namespace Carrom.Game.UI
 
             var row1 = Ui.Row();
             row1.style.alignItems = Align.Stretch;
-            row1.Add(Tile("teal", "smart_toy", "VS COMPUTER", "Offline · 5 levels", act.VsComputer));
+            row1.Add(Tile("teal", "art_break", "VS COMPUTER", "Offline · 5 levels", act.VsComputer));
             var online = Tile("blue", null, "ONLINE", ranked != null ? $"{ranked.DivisionName} · {ranked.Rating:N0}" : "Quick match & rooms", act.Online);
             if (ranked != null)
             {
@@ -234,23 +234,23 @@ namespace Carrom.Game.UI
                 shield.style.top = 22;
                 online.Add(shield);
             }
-            else online.Add(TileIcon("public"));
+            else online.Add(TileArt(Icons.Icon("public", 150, Color.white)));
             row1.Add(online);
             grid.Add(row1);
 
             var row2 = Ui.Row();
             row2.style.alignItems = Align.Stretch;
             row2.style.marginTop = 26;
-            row2.Add(Tile("green", "groups", "PASS & PLAY", "2–4 players, one phone", act.PassAndPlay));
+            row2.Add(Tile("green", "art_duo", "PASS & PLAY", "2–4 players, one phone", act.PassAndPlay));
             int stars = progress?.Stats.JourneyStars ?? 0;
             int total = progress?.Chapters.Sum(c => c.StarsTotal) ?? 0;
-            row2.Add(Tile("purple", "school", "TRAINING", total > 0 ? $"Journey · {stars} / {total} ★" : "Trick-shot drills",
+            row2.Add(Tile("purple", "art_target", "TRAINING", total > 0 ? $"Journey · {stars} / {total} ★" : "Trick-shot drills",
                 () => App.Instance?.Open(App.OpenJourney, "Training")));
             grid.Add(row2);
             return grid;
         }
 
-        static VisualElement Tile(string colour, string icon, string title, string sub, Action onClick)
+        static VisualElement Tile(string colour, string art, string title, string sub, Action onClick)
         {
             var tile = new Button(() =>
             {
@@ -272,7 +272,7 @@ namespace Carrom.Game.UI
             tile.style.overflow = Overflow.Visible;
             tile.Skin("tile_" + colour);
 
-            if (icon != null) tile.Add(TileIcon(icon));
+            if (art != null) tile.Add(TileArt(Kit.ImageWidth(art, 236)));
             var t = Ui.Title(title, 50, Color.white, TextAnchor.MiddleLeft, Ui.Hex("#000000", 0.35f));
             t.style.whiteSpace = WhiteSpace.NoWrap;
             tile.Add(t);
@@ -283,15 +283,14 @@ namespace Carrom.Game.UI
             return tile;
         }
 
-        static VisualElement TileIcon(string icon)
+        /// <summary>A tile's illustration, top-right and lifted a little past the edge, where Online wears its shield.</summary>
+        static VisualElement TileArt(VisualElement art)
         {
-            // The emblem sits top-right, where the Online tile wears its ranked shield.
-            var g = Icons.Icon(icon, 150, Color.white);
-            g.style.position = Position.Absolute;
-            g.style.right = 26;
-            g.style.top = 22;
-            g.style.textShadow = new TextShadow { offset = new Vector2(0, 6), color = new Color(0, 0, 0, 0.28f) };
-            return g;
+            art.pickingMode = PickingMode.Ignore;
+            art.style.position = Position.Absolute;
+            art.style.right = 14;
+            art.style.top = -14;
+            return art;
         }
 
         // ---- the daily banner --------------------------------------------------------------------

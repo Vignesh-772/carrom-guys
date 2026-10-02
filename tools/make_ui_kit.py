@@ -1180,26 +1180,134 @@ def icon_xp():
 # Table pieces for the HUD
 # =====================================================================================
 
+STRIKER_SKINS = {
+    # ring, inner ring, star
+    "classic": ([(0, C("#e8463c")), (1, C("#a3141b"))], C("#1d4fa8"), [(0, C("#ffd65a")), (1, C("#e08a12"))]),
+    "emerald": ([(0, C("#4fd27a")), (1, C("#127a3c"))], C("#f2b52a"), [(0, C("#fff3b0")), (1, C("#f0b020"))]),
+}
+
+
+def draw_striker(c, cx, cy, R, skin="classic", shadow=True):
+    """The striker seen from above: an acrylic disc with a printed ring and star."""
+    ring_cols, inner_col, star_cols = STRIKER_SKINS[skin]
+    disc = c.circle(cx, cy, R)
+    if shadow:
+        c.shadow(disc, dy=R * 0.09, blur=R * 0.09, opacity=0.55)
+    c.paint(disc, C("#2b2016"))
+    face = c.circle(cx, cy, R - max(2, R * 0.04))
+    c.paint(face, c.radial(cx - R * 0.2, cy - R * 0.25, R * 1.3, [(0, C("#fffdf6")), (0.6, C("#f1e8d6")), (1, C("#cbbca2"))]))
+    c.paint(c.ring(cx, cy, R * 0.80, R * 0.62), c.vgrad(cy - R, cy + R, ring_cols))
+    c.paint(c.ring(cx, cy, R * 0.60, R * 0.56), inner_col)
+    st = c.soften(c.poly(star_points(cx, cy, R * 0.46, R * 0.2, n=8, rot=-90)), max(0.8, R * 0.02))
+    c.paint(st, c.vgrad(cy - R * 0.5, cy + R * 0.5, star_cols))
+    c.paint(c.circle(cx, cy, R * 0.13), ring_cols[-1][1])
+    c.paint(c.circle(cx, cy, R * 0.07), C("#fff3c4"))
+    c.bevel(face, R * 0.12, strength=0.5, dark=0.3)
+    gl = c.ellipse(cx - R * 0.62, cy - R * 0.85, cx + R * 0.35, cy - R * 0.1)
+    c.paint(gl * c.alpha_v(cy - R * 0.85, cy - R * 0.1, 0.55, 0.0) * face, WHITE)
+    return disc
+
+
+COIN_LOOKS = {
+    #          highlight          body               shade              rim
+    "white": (C("#fffbf2"), C("#f2e8d5"), C("#c4b08c"), C("#7d6a4a")),
+    "black": (C("#6e605a"), C("#2b2522"), C("#120e0c"), C("#050403")),
+    "queen": (C("#ff7880"), C("#c8102e"), C("#76061a"), C("#330209")),
+}
+
+
+def draw_coin(c, cx, cy, R, kind, shadow=True):
+    """A lacquered carrom coin from above: turned grooves, a rim bevel and a soft highlight."""
+    hi, body, shade, rim = COIN_LOOKS[kind]
+    disc = c.circle(cx, cy, R)
+    if shadow:
+        c.shadow(disc, dy=R * 0.16, blur=R * 0.18, opacity=0.55)
+    c.paint(disc, rim)
+    face = c.circle(cx, cy, R * 0.93)
+    c.paint(face, c.radial(cx - R * 0.32, cy - R * 0.38, R * 1.6, [(0, hi), (0.45, body), (1, shade)]))
+    for ro, ri in ((0.80, 0.74), (0.55, 0.50), (0.28, 0.24)):
+        groove = c.ring(cx, cy, R * ro, R * ri)
+        c.paint(groove, shade, 0.5)
+        c.paint(c.shift(groove, 0, R * 0.035) * (1 - groove), hi, 0.22)
+    if kind == "queen":
+        c.paint(c.ring(cx, cy, R * 0.69, R * 0.62), c.vgrad(cy - R, cy + R, GOLD), 0.95)
+    c.bevel(face, R * 0.16, strength=0.45, dark=0.35)
+    gl = c.ellipse(cx - R * 0.66, cy - R * 0.82, cx + R * 0.24, cy - R * 0.18)
+    c.paint(gl * c.alpha_v(cy - R * 0.82, cy - R * 0.18, 0.45, 0.0) * face, WHITE)
+    return disc
+
+
+def streaks(c, x0, y0, x1, y1, width, opacity=0.5):
+    """A motion trail: a tapered white stroke from (x0, y0) fading out by (x1, y1)."""
+    n = 48
+    for i in range(n):
+        t = i / (n - 1)
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        r = width * (1 - t * 0.85) / 2
+        c.paint(c.circle(x, y, r), WHITE, opacity * (1 - t) ** 1.5 / 6)
+
+
 @sprite("striker")
 def striker():
     S, P = 150, 16
     c = Canvas(S + 2 * P, S + 2 * P + 8)
-    cx, cy, R = P + S / 2, P + S / 2, S / 2
-    disc = c.circle(cx, cy, R)
-    c.shadow(disc, dy=7, blur=7, opacity=0.55)
-    c.paint(disc, C("#2b2016"))
-    face = c.circle(cx, cy, R - 3)
-    c.paint(face, c.radial(cx - R * 0.2, cy - R * 0.25, R * 1.3, [(0, C("#fffdf6")), (0.6, C("#f1e8d6")), (1, C("#cbbca2"))]))
-    c.paint(c.ring(cx, cy, R * 0.80, R * 0.62), c.vgrad(cy - R, cy + R, [(0, C("#e8463c")), (1, C("#a3141b"))]))
-    c.paint(c.ring(cx, cy, R * 0.60, R * 0.56), C("#1d4fa8"))
-    st = c.soften(c.poly(star_points(cx, cy, R * 0.46, R * 0.2, n=8, rot=-90)), 1.5)
-    c.paint(st, c.vgrad(cy - R * 0.5, cy + R * 0.5, [(0, C("#ffd65a")), (1, C("#e08a12"))]))
-    c.paint(c.circle(cx, cy, R * 0.13), C("#a3141b"))
-    c.paint(c.circle(cx, cy, R * 0.07), C("#fff3c4"))
-    c.bevel(face, 9, strength=0.5, dark=0.3)
-    gl = c.ellipse(cx - R * 0.62, cy - R * 0.85, cx + R * 0.35, cy - R * 0.1)
-    c.paint(gl * c.alpha_v(cy - R * 0.85, cy - R * 0.1, 0.55, 0.0) * face, WHITE)
+    draw_striker(c, P + S / 2, P + S / 2, S / 2)
     return spec(c, (0, 0, 0, 0), (P, P, P, P + 8))
+
+
+# =====================================================================================
+# Tile art: small illustrations for the lobby's mode tiles
+# =====================================================================================
+
+@sprite("art_break")
+def art_break():
+    """Versus the computer: the striker flying into a racked cluster around the queen."""
+    W, H, P = 270, 226, 16
+    c = Canvas(W + 2 * P, H + 2 * P)
+    qx, qy, R = P + 176, P + 78, 25
+    spots = [(0, "white"), (60, "black"), (120, "white"), (180, "black"), (240, "white"), (300, "black")]
+    for ang, kind in sorted(spots, key=lambda s: math.sin(math.radians(s[0]))):
+        a = math.radians(ang)
+        draw_coin(c, qx + 2 * R * 1.02 * math.cos(a), qy + 2 * R * 1.02 * math.sin(a), R, kind)
+    draw_coin(c, qx, qy, R, "queen")
+    sx, sy, SR = P + 84, P + 160, 40
+    streaks(c, sx - 14, sy + 14, sx - 74, sy + 74, 62, 0.9)
+    draw_striker(c, sx, sy, SR)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("art_duo")
+def art_duo():
+    """Pass and play: two players' strikers, side by side."""
+    W, H, P = 250, 200, 16
+    c = Canvas(W + 2 * P, H + 2 * P)
+    draw_coin(c, P + 196, P + 46, 24, "white")
+    draw_coin(c, P + 40, P + 40, 22, "black")
+    draw_striker(c, P + 86, P + 118, 70, "emerald")
+    draw_striker(c, P + 166, P + 104, 70, "classic")
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("art_target")
+def art_target():
+    """Training: a coin settled on the bullseye, with its aim line."""
+    W, H, P = 250, 210, 16
+    c = Canvas(W + 2 * P, H + 2 * P)
+    cx, cy, R = P + 140, P + 100, 92
+    board = c.circle(cx, cy, R)
+    c.shadow(board, dy=9, blur=10, opacity=0.55)
+    c.paint(board, C("#3a0a06"))
+    rings = [(1.0, "#fff3dc"), (0.82, "#e23a2e"), (0.64, "#fff3dc"), (0.46, "#e23a2e"), (0.28, "#ffd257")]
+    for k, (f, col) in enumerate(rings):
+        m = c.circle(cx, cy, R * f - 5)
+        c.paint(m, c.radial(cx - R * 0.3, cy - R * 0.35, R * 1.6, [(0, C(col) * 1.0), (1, C(col) * 0.72)]))
+    c.bevel(c.circle(cx, cy, R - 5), 12, strength=0.45, dark=0.35)
+    for i in range(6):
+        t = i / 5
+        x, y = P + 22 + (cx - 30 - P - 22) * t, P + 196 + (cy + 22 - P - 196) * t
+        c.paint(c.circle(x, y, 5.5 - t * 1.5), WHITE, 0.85)
+    draw_coin(c, cx + 6, cy - 4, 30, "black")
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
 
 
 @sprite("slider_track")
