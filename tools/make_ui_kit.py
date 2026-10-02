@@ -1596,6 +1596,1171 @@ def backdrop():
 
 
 # =====================================================================================
+# Shop art: a thumbnail per board theme, striker skin and coin set
+# =====================================================================================
+#
+# The palettes mirror the Visuals workstream's themes (Game/Art/BoardThemes.cs and
+# Skins.cs), so a thumbnail shows what the item really looks like on the table:
+# the surface tint, the frame's stain, the colour of the printed lines, the pocket
+# rims, the coins. A theme added there gets a thumbnail by adding it here.
+
+def H(x):
+    return C("#%06x" % x)
+
+
+def mix(a, b, t):
+    return a * (1 - t) + b * t
+
+
+def lighten(col, t):
+    return mix(col, WHITE, t)
+
+
+def darken(col, t):
+    return mix(col, BLACK, t)
+
+
+#          surface    frame   stain     gain  ink       accent    accent2   motif      rim       brass  band      bband  inlay  coins
+BOARD_THEMES = {
+    "classic": (0xFADEAA, "dark", 0xE8C8B8, 1.5, 0x1E140C, 0xB8141E, 0xD9A441, "rosette", 0x2A1A12, False, 0x1C0F09, False, False, "classic"),
+    "chennai": (0xF5C978, "dark", 0xF0C8B0, 1.5, 0x5A0E12, 0xA8101A, 0xD9A441, "kolam", 0x3A1210, False, 0x220C08, False, False, "temple"),
+    "tamilnadu": (0xE2AE6E, "maple", 0x9A6232, 1.0, 0x2B160A, 0xB0341A, 0x2E6B3A, "kolam", 0x24140A, False, 0x2A1408, False, False, "sandalwood"),
+    "india": (0xFFF1D4, "dark", 0xC8B0A8, 1.5, 0x1C2A6E, 0xE07020, 0x1C2F86, "chakra", 0x141C3C, False, 0x120E10, False, False, "national"),
+    "mumbai": (0xF2DCB0, "dark", 0xC7A69C, 1.5, 0x14203A, 0x1F5FA8, 0xE0A030, "sun", 0x101828, False, 0x140C0A, False, False, "classic"),
+    "kolkata": (0xF2D2A2, "dark", 0xE6B8A0, 1.5, 0x2A0E0A, 0x9E1B1B, 0xE8C27A, "mandala", 0x220C08, False, 0x1E0A06, False, False, "classic"),
+    "goa": (0xFFF6E6, "maple", 0xC9A47E, 1.0, 0x0E4A50, 0x14898A, 0xF07A42, "sun", 0x0F2E30, False, 0x3A2614, False, False, "coastal"),
+    "jaipur": (0xF8D6BC, "dark", 0xF2B8B0, 1.5, 0x3A1020, 0xC2185B, 0xF4A6C0, "lotus", 0x2A0C18, False, 0x200A0C, False, False, "classic"),
+    "kerala": (0xF0D492, "dark", 0xB89C78, 1.5, 0x1A2A10, 0x1E7A3A, 0xE2B54A, "lotus", 0x12200C, False, 0x160E08, False, False, "sandalwood"),
+    "teak": (0xE6B47A, "maple", 0x8E5426, 1.0, 0x2A160A, 0xA8281A, 0xD9A441, "rosette", 0x20120A, False, 0x1E0E06, False, False, "classic"),
+    "rosewood": (0xF2C99A, "dark", 0xF0A898, 1.5, 0x24100A, 0x8E1020, 0xD9A441, "rosette", 0x1E0A08, False, 0x1A0806, False, False, "classic"),
+    "ebony": (0x9A6640, "dark", 0x5A5050, 1.0, 0xE2BC62, 0xC9962E, 0xF4DFA2, "rosette", 0xD8B05C, True, 0xD8B05C, True, True, "gilded"),
+    "royal": (0xF4D8A8, "dark", 0x9A6A7E, 1.5, 0x3A2408, 0x6B1A7A, 0xC9A040, "mandala", 0xD8B05C, True, 0xD8B05C, True, True, "marble"),
+    "midnight": (0xDCD2BE, "dark", 0x707890, 1.5, 0x0C1430, 0x2850A8, 0xD9A441, "rosette", 0x080C18, False, 0x0A0C14, False, False, "classic"),
+}
+
+#           white     groove    black     groove    queen     ring      inlay
+COIN_SETS = {
+    "classic": (0xF2E8D5, 0xC9B796, 0x2B2522, 0x8E7E6E, 0xC8102E, 0xE2B54A, None),
+    "sandalwood": (0xE6C596, 0xB08250, 0x4A2414, 0x8C5732, 0xA3122A, 0xE2B54A, None),
+    "marble": (0xEFEEEA, 0xA9A7A2, 0x1F1F24, 0x8C8C96, 0xB3122E, 0xE8C25A, None),
+    "temple": (0xF4E2C2, 0xBE9A6A, 0x2A1E1A, 0x8E6E50, 0xC8102E, 0xE2B54A, 0xC4281E),
+    "national": (0xF6F0E2, 0x3A4C9A, 0x23211F, 0xD07A34, 0xC8102E, 0xE2B54A, None),
+    "coastal": (0xF8F4EA, 0x6FB6AE, 0x123A40, 0x5AAEA6, 0xE0483A, 0xF2C14E, None),
+    "gilded": (0xF2E8D5, 0xC9B796, 0x1C1816, 0x6A5A4A, 0xB80C26, 0xE2B54A, 0xE2B54A),
+    "neon": (0xEAFBF6, 0x14D6C4, 0x1C1733, 0xFF3FA4, 0xFF2E4C, 0xFFD23F, None),
+}
+
+#            body      print     accent    rim       pattern      foil   foil_rim
+STRIKERS = {
+    "classic": (0xF4F1EA, 0x1E3C78, 0xD4A23A, 0x1E3C78, "petals", False, False),
+    "copper": (0x6E3416, 0xE08A50, 0xF6D2B0, 0xC8703A, "rings", True, True),
+    "ruby": (0x8E0C22, 0xE23A58, 0xFFD6DE, 0xF1E4E6, "gem", False, False),
+    "sapphire": (0x0E2F7A, 0x3C7BE0, 0xD6E6FF, 0xE6EDF7, "gem", False, False),
+    "gold": (0x3A250C, 0xE0AE36, 0xFFF0C0, 0xE0AE36, "sunburst", True, True),
+    "diamond": (0xF4F8FC, 0xBFD0E2, 0x3E8FD6, 0xBFD0E2, "brilliant", True, True),
+    "district": (0xF4F0E8, 0xA9692E, 0x23364F, 0x23364F, "laurel", True, False),
+    "state": (0x15264E, 0xC9D2DC, 0xF2F5FA, 0xC9D2DC, "laurel", True, True),
+    "national": (0xFBF8F1, 0x1C2F86, 0xCFA23A, 0xE8741C, "chakra", False, False),
+    "champion": (0x17140F, 0xD9AE48, 0x8C6A1E, 0xD9AE48, "crown", True, True),
+    "ember": (0x2A0E06, 0xF06A1C, 0xFFD040, 0xE2541A, "flame", False, False),
+    "frost": (0xF2F9FF, 0x3F95D0, 0xBFE4FF, 0x1F5F94, "frost", False, False),
+    "royal": (0x3A1458, 0xE0B048, 0xE85A9A, 0xE0B048, "mandala", True, True),
+    "wave": (0xEAF8F6, 0x0F8A8A, 0x7FD8D0, 0x0B5A5A, "wave", False, False),
+}
+
+FRAME_WOODS = {
+    "dark": (C("#3a1a0c"), C("#7a4022")),
+    "maple": (C("#d8b078"), C("#f6e0b4")),
+}
+
+
+def draw_motif(c, cx, cy, R, kind, accent, accent2, ink):
+    """The centre design of a board, small: rosette, kolam, chakra, sun, lotus or mandala."""
+    if kind == "kolam":
+        for rot in (0, 45):
+            sq = [(cx + R * math.cos(math.radians(rot + 45 + 90 * k)), cy + R * math.sin(math.radians(rot + 45 + 90 * k))) for k in range(4)]
+            m = c.poly(sq)
+            inner = c.poly([(cx + (x - cx) * 0.8, cy + (y - cy) * 0.8) for x, y in sq])
+            c.paint(np.clip(m - inner, 0, 1), accent, 0.9)
+        for k in range(8):
+            a = math.radians(k * 45)
+            c.paint(c.circle(cx + R * 1.08 * math.cos(a), cy + R * 1.08 * math.sin(a), R * 0.1), accent2)
+    elif kind == "chakra":
+        c.paint(c.ring(cx, cy, R, R * 0.86), accent2)
+        for k in range(24):
+            a = math.radians(k * 15)
+            pts = [(cx + R * 0.2 * math.cos(a - 0.08), cy + R * 0.2 * math.sin(a - 0.08)),
+                   (cx + R * 0.88 * math.cos(a), cy + R * 0.88 * math.sin(a)),
+                   (cx + R * 0.2 * math.cos(a + 0.08), cy + R * 0.2 * math.sin(a + 0.08))]
+            c.paint(c.poly(pts), accent2, 0.9)
+        c.paint(c.circle(cx, cy, R * 0.2), accent)
+    elif kind == "sun":
+        for k in range(16):
+            a = math.radians(k * 22.5)
+            L = R * (1.05 if k % 2 == 0 else 0.75)
+            pts = [(cx + R * 0.3 * math.cos(a - 0.12), cy + R * 0.3 * math.sin(a - 0.12)),
+                   (cx + L * math.cos(a), cy + L * math.sin(a)),
+                   (cx + R * 0.3 * math.cos(a + 0.12), cy + R * 0.3 * math.sin(a + 0.12))]
+            c.paint(c.poly(pts), accent2 if k % 2 == 0 else accent, 0.95)
+        c.paint(c.circle(cx, cy, R * 0.32), accent)
+    elif kind in ("lotus", "mandala"):
+        n = 8 if kind == "lotus" else 12
+        for ring_r, cnt, col in ((R * 0.62, n, accent), (R * 0.95, n * 2 if kind == "mandala" else n, accent2)):
+            for k in range(cnt):
+                a = math.radians(k * 360 / cnt + (180 / cnt if ring_r > R * 0.7 else 0))
+                c.paint(c.oval(cx + ring_r * 0.6 * math.cos(a), cy + ring_r * 0.6 * math.sin(a), ring_r * 0.42, ring_r * 0.16, math.degrees(a)), col, 0.95)
+        c.paint(c.circle(cx, cy, R * 0.22), accent)
+    else:  # rosette
+        c.paint(c.poly(star_points(cx, cy, R, R * 0.42, n=8, rot=-90)), accent, 0.95)
+        c.paint(c.poly(star_points(cx, cy, R * 0.55, R * 0.25, n=8, rot=-67.5)), accent2, 0.95)
+    c.paint(c.ring(cx, cy, R * 1.25, R * 1.18), ink, 0.75)
+
+
+def draw_set_coin(c, cx, cy, R, body, groove, inlay=None, queen_ring=None, shadow=True):
+    """A carrom coin from above in a coin set's colours."""
+    hi = lighten(body, 0.45)
+    shade = mix(body, groove, 0.65)
+    rim = darken(groove, 0.35)
+    disc = c.circle(cx, cy, R)
+    if shadow:
+        c.shadow(disc, dy=R * 0.16, blur=R * 0.18, opacity=0.55)
+    c.paint(disc, rim)
+    face = c.circle(cx, cy, R * 0.93)
+    c.paint(face, c.radial(cx - R * 0.32, cy - R * 0.38, R * 1.6, [(0, hi), (0.45, body), (1, shade)]))
+    for ro, ri in ((0.80, 0.74), (0.55, 0.50), (0.28, 0.24)):
+        g = c.ring(cx, cy, R * ro, R * ri)
+        c.paint(g, groove, 0.75)
+        c.paint(c.shift(g, 0, R * 0.035) * (1 - g), hi, 0.22)
+    if inlay is not None:
+        c.paint(c.ring(cx, cy, R * 0.68, R * 0.61), inlay, 0.95)
+    if queen_ring is not None:
+        c.paint(c.ring(cx, cy, R * 0.69, R * 0.62), c.vgrad(cy - R, cy + R, GOLD), 0.95)
+    c.bevel(face, R * 0.16, strength=0.45, dark=0.35)
+    gl = c.ellipse(cx - R * 0.66, cy - R * 0.82, cx + R * 0.24, cy - R * 0.18)
+    c.paint(gl * c.alpha_v(cy - R * 0.82, cy - R * 0.18, 0.45, 0.0) * face, WHITE)
+
+
+def make_board_thumb(theme):
+    surface, wood, stain, gain, ink, accent, accent2, motif, rim, brass, band, bband, inlay, coins = BOARD_THEMES[theme]
+    surface, stain, ink, accent, accent2, rim, band = map(H, (surface, stain, ink, accent, accent2, rim, band))
+    S, P, PB = 200, 14, 24
+    c = Canvas(S + 2 * P, S + P + PB)
+    x0, y0, x1, y1 = P, P, P + S, P + S
+    frame = c.rrect(x0, y0, x1, y1, 18)
+    c.shadow(frame, dy=8, blur=8, opacity=0.5)
+    c.paint(frame, C("#140803"))
+    lo, hi = FRAME_WOODS[wood]
+    fd = np.clip(lo * stain * gain, 0, 1)
+    fl = np.clip(hi * stain * gain, 0, 1)
+    rail = c.rrect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, 15)
+    c.paint(rail, wood_grain(c, fd, fl, seed=41 + len(theme), stretch=20))
+    c.bevel(rail, 6, strength=0.45, dark=0.3)
+    if inlay:
+        for qx, qy in ((x0 + 12, y0 + 12), (x1 - 12, y0 + 12), (x0 + 12, y1 - 12), (x1 - 12, y1 - 12)):
+            c.paint(c.circle(qx, qy, 5), c.vgrad(qy - 5, qy + 5, GOLD))
+    b = 24
+    if bband:
+        c.paint(c.rrect(x0 + b - 3, y0 + b - 3, x1 - b + 3, y1 - b + 3, 6), c.vgrad(y0, y1, GOLD))
+    else:
+        c.paint(c.rrect(x0 + b - 2, y0 + b - 2, x1 - b + 2, y1 - b + 2, 5), band)
+    surf = c.rrect(x0 + b, y0 + b, x1 - b, y1 - b, 4)
+    veneer = C("#fdf3e2") * surface
+    c.paint(surf, c.radial((x0 + x1) / 2, (y0 + y1) / 2, S * 0.75, [(0, lighten(veneer, 0.12)), (1, darken(veneer, 0.14))]))
+    grain = wood_grain(c, darken(veneer, 0.1), lighten(veneer, 0.06), seed=7, stretch=40, rings=0.5)
+    c.paint(surf, grain, 0.35 if theme != "ebony" else 0.6)
+    c.inner_shadow(surf, dy=3, blur=3, opacity=0.5)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    inner = 42
+    for (ax, ay, bx, by) in ((x0 + inner, y0 + inner, x1 - inner, y0 + inner + 7), (x0 + inner, y1 - inner - 7, x1 - inner, y1 - inner),
+                             (x0 + inner, y0 + inner, x0 + inner + 7, y1 - inner), (x1 - inner - 7, y0 + inner, x1 - inner, y1 - inner)):
+        c.paint(np.clip(c.rrect(ax, ay, bx, by, 3) - c.rrect(ax + 1.5, ay + 1.5, bx - 1.5, by - 1.5, 2), 0, 1), ink, 0.85)
+    for px, py in ((x0 + inner + 3.5, y0 + inner + 3.5), (x1 - inner - 3.5, y0 + inner + 3.5), (x0 + inner + 3.5, y1 - inner - 3.5), (x1 - inner - 3.5, y1 - inner - 3.5)):
+        c.paint(c.circle(px, py, 4.5), accent, 0.95)
+    # diagonal arrows toward the pockets
+    for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        ax, ay = cx + sx * 34, cy + sy * 34
+        bx_, by_ = cx + sx * 58, cy + sy * 58
+        c.paint(c.poly([(ax - sy * 1, ay + sx * 1), (bx_, by_), (ax + sy * 1, ay - sx * 1)]), ink, 0.6)
+    draw_motif(c, cx, cy, 20, motif, accent, accent2, ink)
+    for px, py in ((x0 + b + 9, y0 + b + 9), (x1 - b - 9, y0 + b + 9), (x0 + b + 9, y1 - b - 9), (x1 - b - 9, y1 - b - 9)):
+        c.paint(c.circle(px, py, 10.5), C("#0b0503"))
+        if brass:
+            c.paint(c.ring(px, py, 10.5, 8.5), c.vgrad(py - 10, py + 10, GOLD))
+        else:
+            c.paint(c.ring(px, py, 10.5, 8.5), lighten(rim, 0.25), 0.9)
+    w, wg, bk, bg, q, qr, ci = COIN_SETS[coins]
+    for k, (dx, dy) in enumerate(((0, -11), (-9, 5), (9, 5))):
+        col, grv = (H(w), H(wg)) if k != 1 else (H(bk), H(bg))
+        draw_set_coin(c, cx + dx, cy + dy, 5.2, col, grv, shadow=False)
+    draw_set_coin(c, cx, cy, 5.2, H(q), darken(H(q), 0.3), queen_ring=True, shadow=False)
+    c.gloss(x0 + 6, y0 + 4, x1 - 6, y0 + 60, 14, 0.16, 0.0)
+    return spec(c, (0, 0, 0, 0), (P, P, P, PB))
+
+
+for _k in BOARD_THEMES:
+    sprite(f"board_{_k}")(lambda k=_k: make_board_thumb(k))
+
+
+def draw_skin(c, cx, cy, R, skin, shadow=True):
+    """A striker skin from above: a rim (metallic when foiled), the body and its printed pattern."""
+    body, prnt, accent, rim, pattern, foil, foil_rim = STRIKERS[skin]
+    body, prnt, accent, rim = map(H, (body, prnt, accent, rim))
+    disc = c.circle(cx, cy, R)
+    if shadow:
+        c.shadow(disc, dy=R * 0.09, blur=R * 0.1, opacity=0.55)
+    c.paint(disc, darken(rim, 0.6))
+    band = c.circle(cx, cy, R - R * 0.03)
+    if foil_rim:
+        c.paint(band, c.radial(cx - R * 0.45, cy - R * 0.5, R * 1.9, [(0, lighten(rim, 0.75)), (0.35, rim), (0.7, darken(rim, 0.35)), (1, lighten(rim, 0.2))]))
+    else:
+        c.paint(band, c.vgrad(cy - R, cy + R, [(0, lighten(rim, 0.25)), (1, darken(rim, 0.2))]))
+    c.bevel(band, R * 0.08, strength=0.5, dark=0.3)
+    face = c.circle(cx, cy, R * 0.86)
+    c.paint(face, darken(body, 0.5))
+    face2 = c.circle(cx, cy, R * 0.84)
+    c.paint(face2, c.radial(cx - R * 0.25, cy - R * 0.3, R * 1.4, [(0, lighten(body, 0.25)), (0.6, body), (1, darken(body, 0.2))]))
+    pr = lambda m, col, op=1.0: c.paint(np.clip(m, 0, 1) * face2, col, op)
+    if foil:
+        metal = c.radial(cx - R * 0.35, cy - R * 0.45, R * 1.6, [(0, lighten(prnt, 0.7)), (0.4, prnt), (1, darken(prnt, 0.3))])
+    else:
+        metal = prnt
+    if pattern == "rings":
+        for ro, ri in ((0.74, 0.64), (0.5, 0.42), (0.26, 0.18)):
+            pr(c.ring(cx, cy, R * ro, R * ri), metal)
+        pr(c.circle(cx, cy, R * 0.1), accent)
+    elif pattern in ("gem", "brilliant"):
+        n = 8 if pattern == "gem" else 12
+        outer = [(cx + R * 0.7 * math.cos(math.radians(360 * k / n - 90)), cy + R * 0.7 * math.sin(math.radians(360 * k / n - 90))) for k in range(n)]
+        table = [(cx + R * 0.36 * math.cos(math.radians(360 * k / n - 90 + 180 / n)), cy + R * 0.36 * math.sin(math.radians(360 * k / n - 90 + 180 / n))) for k in range(n)]
+        for k in range(n):
+            tri = [outer[k], outer[(k + 1) % n], table[k]]
+            shade = 0.35 * math.cos(math.radians(360 * k / n - 140))
+            col = lighten(prnt, shade) if shade > 0 else darken(prnt, -shade)
+            pr(c.poly(tri), col)
+            tri2 = [table[k], table[(k + 1) % n], outer[(k + 1) % n]]
+            pr(c.poly(tri2), darken(col, 0.18))
+        pr(c.poly(table), c.radial(cx - R * 0.1, cy - R * 0.15, R * 0.5, [(0, lighten(accent, 0.3)), (1, lighten(prnt, 0.2))]))
+        if pattern == "brilliant":
+            pr(c.ring(cx, cy, R * 0.72, R * 0.68), accent, 0.8)
+    elif pattern == "sunburst":
+        for k in range(16):
+            a = math.radians(k * 22.5)
+            L = R * (0.74 if k % 2 == 0 else 0.56)
+            pr(c.poly([(cx + R * 0.16 * math.cos(a - 0.2), cy + R * 0.16 * math.sin(a - 0.2)), (cx + L * math.cos(a), cy + L * math.sin(a)),
+                       (cx + R * 0.16 * math.cos(a + 0.2), cy + R * 0.16 * math.sin(a + 0.2))]), metal)
+        pr(c.circle(cx, cy, R * 0.18), accent)
+    elif pattern == "laurel":
+        for side in (-1, 1):
+            for k in range(7):
+                a = math.radians(90 + side * (28 + k * 20))
+                lx, ly = cx + R * 0.55 * math.cos(a), cy + R * 0.55 * math.sin(a)
+                pr(c.oval(lx, ly, R * 0.14, R * 0.06, math.degrees(a) + side * 60), metal)
+        pr(c.poly(star_points(cx, cy - R * 0.02, R * 0.28, R * 0.12)), accent)
+    elif pattern == "chakra":
+        pr(c.ring(cx, cy, R * 0.66, R * 0.58), prnt)
+        for k in range(24):
+            a = math.radians(k * 15)
+            pr(c.poly([(cx + R * 0.12 * math.cos(a - 0.1), cy + R * 0.12 * math.sin(a - 0.1)), (cx + R * 0.6 * math.cos(a), cy + R * 0.6 * math.sin(a)),
+                       (cx + R * 0.12 * math.cos(a + 0.1), cy + R * 0.12 * math.sin(a + 0.1))]), prnt, 0.9)
+        pr(c.circle(cx, cy, R * 0.12), accent)
+        pr(c.ring(cx, cy, R * 0.8, R * 0.74), accent, 0.9)
+    elif pattern == "crown":
+        pts = [(cx - R * 0.42, cy + R * 0.22), (cx - R * 0.48, cy - R * 0.26), (cx - R * 0.22, cy - R * 0.04), (cx, cy - R * 0.4),
+               (cx + R * 0.22, cy - R * 0.04), (cx + R * 0.48, cy - R * 0.26), (cx + R * 0.42, cy + R * 0.22)]
+        pr(c.poly(pts), metal)
+        pr(c.rrect(cx - R * 0.42, cy + R * 0.24, cx + R * 0.42, cy + R * 0.36, R * 0.04), metal)
+        pr(c.ring(cx, cy, R * 0.74, R * 0.68), metal, 0.9)
+    elif pattern == "flame":
+        for k in range(6):
+            a = math.radians(k * 60 - 90)
+            fx, fy = cx + R * 0.42 * math.cos(a), cy + R * 0.42 * math.sin(a)
+            pr(c.oval(fx, fy, R * 0.3, R * 0.12, math.degrees(a)), prnt)
+            pr(c.oval(fx, fy, R * 0.18, R * 0.06, math.degrees(a)), accent)
+        pr(c.circle(cx, cy, R * 0.16), accent)
+    elif pattern == "frost":
+        for k in range(6):
+            a = math.radians(k * 60)
+            pr(c.oval(cx + R * 0.34 * math.cos(a), cy + R * 0.34 * math.sin(a), R * 0.36, R * 0.04, math.degrees(a)), prnt)
+            for t in (0.45, 0.6):
+                bx, by = cx + R * t * math.cos(a), cy + R * t * math.sin(a)
+                for s in (-1, 1):
+                    pr(c.oval(bx + R * 0.07 * math.cos(a + s * 0.9), by + R * 0.07 * math.sin(a + s * 0.9), R * 0.09, R * 0.025, math.degrees(a + s * 0.9)), prnt)
+        pr(c.circle(cx, cy, R * 0.1), accent)
+    elif pattern == "wave":
+        ang = np.arctan2(c.y - cy, c.x - cx)
+        d = np.sqrt((c.x - cx) ** 2 + (c.y - cy) ** 2) / R
+        for base in (0.32, 0.5, 0.68):
+            r_w = base + 0.04 * np.sin(ang * 8)
+            pr((np.abs(d - r_w) < 0.035).astype(np.float32), prnt)
+        pr(c.circle(cx, cy, R * 0.12), accent)
+    elif pattern == "mandala":
+        for k in range(12):
+            a = math.radians(k * 30)
+            pr(c.oval(cx + R * 0.42 * math.cos(a), cy + R * 0.42 * math.sin(a), R * 0.22, R * 0.08, math.degrees(a)), metal)
+        for k in range(24):
+            a = math.radians(k * 15)
+            pr(c.circle(cx + R * 0.72 * math.cos(a), cy + R * 0.72 * math.sin(a), R * 0.03), accent)
+        pr(c.circle(cx, cy, R * 0.14), accent)
+    else:  # petals
+        for k in range(8):
+            a = math.radians(k * 45 - 90)
+            pr(c.oval(cx + R * 0.38 * math.cos(a), cy + R * 0.38 * math.sin(a), R * 0.26, R * 0.1, math.degrees(a)), prnt)
+        pr(c.ring(cx, cy, R * 0.74, R * 0.69), accent)
+        pr(c.circle(cx, cy, R * 0.12), accent)
+    c.bevel(face2, R * 0.1, strength=0.35, dark=0.25)
+    gl = c.ellipse(cx - R * 0.62, cy - R * 0.85, cx + R * 0.35, cy - R * 0.1)
+    c.paint(gl * c.alpha_v(cy - R * 0.85, cy - R * 0.1, 0.5, 0.0) * face2, WHITE)
+
+
+def make_striker_thumb(skin):
+    S, P = 150, 16
+    c = Canvas(S + 2 * P, S + 2 * P + 8)
+    draw_skin(c, P + S / 2, P + S / 2, S / 2, skin)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P + 8))
+
+
+for _k in STRIKERS:
+    sprite(f"striker_{_k}")(lambda k=_k: make_striker_thumb(k))
+
+
+def make_coins_thumb(name):
+    w, wg, bk, bg, q, qr, inlay = COIN_SETS[name]
+    W, Hh, P, PB = 200, 170, 14, 22
+    c = Canvas(W + 2 * P, Hh + P + PB)
+    ix = H(inlay) if inlay else None
+    draw_set_coin(c, P + 64, P + 62, 54, H(w), H(wg), inlay=ix)
+    draw_set_coin(c, P + 138, P + 108, 54, H(bk), H(bg), inlay=ix)
+    draw_set_coin(c, P + 150, P + 34, 30, H(q), darken(H(q), 0.35), queen_ring=True)
+    return spec(c, (0, 0, 0, 0), (P, P, P, PB))
+
+
+for _k in COIN_SETS:
+    sprite(f"coins_{_k}")(lambda k=_k: make_coins_thumb(k))
+
+
+# =====================================================================================
+# Coin pack art: a stack, a pile, a sack and a chest of gold
+# =====================================================================================
+
+def gold_coin_flat(c, cx, cy, rx, ry, depth):
+    """A gold coin lying flat, seen from a little above: its milled edge, then the face."""
+    edge = np.clip(c.ellipse(cx - rx, cy - ry + depth, cx + rx, cy + ry + depth) + c.rrect(cx - rx, cy, cx + rx, cy + depth, 0), 0, 1)
+    c.paint(edge, C("#4a2202"))
+    edge_in = np.clip(c.ellipse(cx - rx + 2, cy - ry + depth - 1.5, cx + rx - 2, cy + ry + depth - 2) + c.rrect(cx - rx + 2, cy, cx + rx - 2, cy + depth - 1, 0), 0, 1)
+    c.paint(edge_in, c.hgrad(cx - rx, cx + rx, [(0, C("#7a3e04")), (0.3, C("#d08414")), (0.5, C("#ffd257")), (0.75, C("#c07010")), (1, C("#6a3404"))]))
+    top = c.ellipse(cx - rx, cy - ry, cx + rx, cy + ry)
+    c.paint(top, C("#5e2c02"))
+    face = c.ellipse(cx - rx + 2.5, cy - ry + 2, cx + rx - 2.5, cy + ry - 2)
+    c.paint(face, c.vgrad(cy - ry, cy + ry, [(0, C("#fff6b8")), (0.45, C("#ffcd3e")), (1, C("#e08a12"))]))
+    ring = np.clip(c.ellipse(cx - rx * 0.66, cy - ry * 0.66, cx + rx * 0.66, cy + ry * 0.66) - c.ellipse(cx - rx * 0.58, cy - ry * 0.58, cx + rx * 0.58, cy + ry * 0.58), 0, 1)
+    c.paint(ring, C("#b8680f"), 0.75)
+    st = [(cx + (x - cx), cy + (y - cy) * ry / rx) for x, y in star_points(cx, cy, rx * 0.38, rx * 0.16)]
+    c.paint(c.poly(st), C("#fff6c8"), 0.9)
+
+
+def gold_coin_face(c, cx, cy, R, tilt=0):
+    """A gold coin standing up, facing the viewer (leaning against the heap)."""
+    edge = c.circle(cx + 3, cy + 3, R)
+    c.paint(edge, C("#7a3e04"))
+    top = c.circle(cx, cy, R)
+    c.paint(top, C("#5e2c02"))
+    face = c.circle(cx, cy, R - 3)
+    c.paint(face, c.vgrad(cy - R, cy + R, [(0, C("#fff3a0")), (0.45, C("#ffc93a")), (1, C("#d6820f"))]))
+    c.bevel(face, R * 0.14, strength=0.55, dark=0.35)
+    c.paint(c.ring(cx, cy, R * 0.68, R * 0.6), C("#b8680f"), 0.8)
+    c.paint(c.poly(star_points(cx, cy + 1, R * 0.4, R * 0.17, rot=-90 + tilt)), C("#fff6c8"))
+
+
+def sparkle(c, x, y, r, op=1.0):
+    c.paint(c.soften(c.poly(star_points(x, y, r, r * 0.22, n=4, rot=-90)), 0.6), C("#fffbe0"), op)
+
+
+@sprite("pack_stack")
+def pack_stack():
+    W, Hh, P = 260, 200, 24
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    base = np.zeros((c.H, c.W), np.float32)
+    base = c.ellipse(P + 40, P + 160, P + 230, P + 196)
+    c.paint(c.blur(base, 6), BLACK, 0.45)
+    for i in range(6):
+        gold_coin_flat(c, P + 112, P + 166 - i * 14, 62, 22, 12)
+    for i in range(3):
+        gold_coin_flat(c, P + 196, P + 172 - i * 14, 48, 17, 10)
+    gold_coin_face(c, P + 60, P + 140, 42, tilt=12)
+    sparkle(c, P + 160, P + 58, 12)
+    sparkle(c, P + 50, P + 70, 8, 0.8)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("pack_pile")
+def pack_pile():
+    W, Hh, P = 260, 200, 24
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    c.paint(c.blur(c.ellipse(P + 10, P + 156, P + 250, P + 198), 7), BLACK, 0.45)
+    rng = np.random.default_rng(12)
+    # a mound: rows from the back (high, narrow) to the front (low, wide)
+    rows = [(96, 3, 70), (118, 5, 92), (140, 7, 112), (162, 8, 124)]
+    for y, n, half in rows:
+        for k in range(n):
+            x = P + 130 + (k - (n - 1) / 2) * (2 * half / max(1, n - 1)) * 0.9 + rng.uniform(-6, 6)
+            gold_coin_flat(c, x, P + y + rng.uniform(-4, 4), 34, 12, 7)
+    for i in range(5):
+        gold_coin_flat(c, P + 130, P + 92 - i * 10, 40, 14, 8)
+    gold_coin_face(c, P + 64, P + 132, 36, tilt=-10)
+    gold_coin_face(c, P + 200, P + 128, 32, tilt=15)
+    sparkle(c, P + 172, P + 44, 13)
+    sparkle(c, P + 84, P + 60, 9, 0.85)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("pack_sack")
+def pack_sack():
+    W, Hh, P = 260, 220, 24
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    c.paint(c.blur(c.ellipse(P + 10, P + 180, P + 250, P + 218), 7), BLACK, 0.5)
+    cx = P + 120
+    # the sack: a fat body pinched into a tied neck with a flared mouth
+    body_pts = []
+    for i in range(61):
+        t = i / 60
+        a = math.pi * (0.5 + t * 2)  # full loop
+        rx = 92 + 6 * math.sin(a * 3)
+        ry = 70
+        body_pts.append((cx + rx * math.cos(a), P + 138 + ry * math.sin(a) * (1.1 if math.sin(a) > 0 else 1)))
+    body = c.soften(c.poly(body_pts), 6)
+    neck = c.poly([(cx - 30, P + 78), (cx + 30, P + 78), (cx + 22, P + 52), (cx - 22, P + 52)])
+    mouth = c.soften(c.poly([(cx - 22, P + 54), (cx - 52, P + 22), (cx - 18, P + 34), (cx, P + 16), (cx + 18, P + 34), (cx + 52, P + 22), (cx + 22, P + 54)]), 3)
+    allm = np.clip(body + neck + mouth, 0, 1)
+    c.shadow(allm, dy=6, blur=6, opacity=0.4)
+    c.paint(allm, C("#3a1d08"))
+    cloth = [(0, C("#e8c48a")), (0.5, C("#c8955a")), (1, C("#7a4e24"))]
+    inner = c.soften(c.poly([(cx + (x - cx) * 0.96, P + 138 + (y - P - 138) * 0.95) for x, y in body_pts]), 5)
+    c.paint(np.clip(inner + c.poly([(cx - 26, P + 78), (cx + 26, P + 78), (cx + 19, P + 54), (cx - 19, P + 54)]), 0, 1), c.radial(cx - 30, P + 100, 150, cloth))
+    c.noise(inner, 0.06, sigma=0.5, seed=21)
+    m_in = c.soften(c.poly([(cx - 19, P + 54), (cx - 46, P + 26), (cx - 16, P + 37), (cx, P + 21), (cx + 16, P + 37), (cx + 46, P + 26), (cx + 19, P + 54)]), 2)
+    c.paint(m_in, c.vgrad(P + 16, P + 56, [(0, C("#f0d09a")), (1, C("#a87440"))]))
+    # coins peeking from the mouth
+    for dx in (-22, 0, 22):
+        gold_coin_flat(c, cx + dx, P + 30 + abs(dx) * 0.3, 16, 6, 4)
+    # rope tie
+    rope = c.rrect(cx - 34, P + 62, cx + 34, P + 76, 7)
+    c.paint(rope, C("#5a2d08"))
+    c.paint(c.rrect(cx - 31, P + 64, cx + 31, P + 73, 5), c.vgrad(P + 62, P + 76, [(0, C("#e8b060")), (1, C("#9a5a20"))]))
+    # a gold coin stamped on the cloth
+    gold_coin_face(c, cx + 4, P + 142, 38)
+    c.bevel(inner, 14, strength=0.35, dark=0.35)
+    # spilled coins at the base
+    for x, y, rx in ((P + 200, P + 196, 30), (P + 228, P + 186, 22), (P + 38, P + 198, 26)):
+        gold_coin_flat(c, x, y, rx, rx * 0.36, rx * 0.2)
+    gold_coin_face(c, P + 214, P + 160, 26, tilt=20)
+    sparkle(c, P + 196, P + 48, 12)
+    sparkle(c, P + 40, P + 90, 8, 0.8)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("pack_chest")
+def pack_chest():
+    """The open chest heaped high with gold, for the biggest pack."""
+    c, sl, pad = chest_open()
+    P = pad[0]
+    W = c.w - 2 * P
+    by0 = P + 136
+    rng = np.random.default_rng(9)
+    for row, (y, n) in enumerate(((by0 - 20, 7), (by0 - 36, 5), (by0 - 50, 3))):
+        for k in range(n):
+            x = P + W / 2 + (k - (n - 1) / 2) * 26 + rng.uniform(-3, 3)
+            gold_coin_flat(c, x, y + rng.uniform(-3, 3), 20, 7, 5)
+    gold_coin_face(c, P + W / 2 - 54, by0 - 46, 22, tilt=-14)
+    gold_coin_face(c, P + W / 2 + 60, by0 - 40, 20, tilt=18)
+    for x, y, rx in ((P + 18, P + 238, 26), (P + W - 6, P + 232, 22)):
+        gold_coin_flat(c, x, y, rx, rx * 0.36, rx * 0.2)
+    sparkle(c, P + W / 2 + 10, by0 - 92, 14)
+    return c, sl, pad
+
+
+# =====================================================================================
+# Stars, chests, trophies
+# =====================================================================================
+
+@sprite("star_empty")
+def star_empty():
+    """A star still to win: a light outline round a dark, see-through middle."""
+    S, P = 120, 14
+    c = Canvas(S + 2 * P, S + 2 * P + 6)
+    cx, cy = P + S / 2, P + S / 2 + 4
+    outer = c.soften(c.poly(star_points(cx, cy, S / 2, S * 0.26)), 6)
+    inner = c.soften(c.poly(star_points(cx, cy + 1, S / 2 - 13, S * 0.26 - 8)), 4)
+    c.shadow(outer, dy=4, blur=4, opacity=0.45)
+    c.paint(outer, C("#fff0cf"))
+    c.paint(outer, c.vgrad(cy - S / 2, cy + S / 2, [(0, C("#fff6e0")), (1, C("#e0c08a"))]))
+    c.erase(inner)
+    c.paint(inner, C("#1a0c05"), 0.55)
+    c.inner_shadow(inner, dy=3, blur=3, opacity=0.6)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P + 6))
+
+
+@sprite("chest_ready")
+def chest_ready():
+    """A free chest that can be opened: no padlock, light leaking from under the lid."""
+    W, Hh, P, PB = 240, 200, 44, 56
+    c = Canvas(W + 2 * P, Hh + P + PB)
+    x0, y0 = P, P
+    x1, y1 = x0 + W, y0 + Hh
+    # a halo behind, so the chest reads as glowing
+    c.paint(c.blur(c.ellipse(x0 - 10, y0 + 20, x1 + 10, y1), 26), C("#ffcf5a"), 0.55)
+    body = c.rrect(x0 + 6, y0 + 92, x1 - 6, y1, 18)
+    lid = np.clip(c.rrect(x0, y0, x1, y0 + 104, 60) * (c.y < y0 + 94) + c.rrect(x0, y0 + 44, x1, y0 + 94, 8), 0, 1)
+    lid = c.shift(lid, 0, -6)
+    allm = np.clip(body + lid, 0, 1)
+    c.shadow(allm, dy=10, blur=10, opacity=0.55)
+    c.paint(allm, C("#1e0d04"))
+    c.paint(c.rrect(x0 + 12, y0 + 98, x1 - 12, y1 - 6, 14), wood_grain(c, C("#6a3415"), C("#b06a35"), seed=31, stretch=30))
+    lid_in = np.clip(c.rrect(x0 + 6, y0 + 6, x1 - 6, y0 + 104, 54) * (c.y < y0 + 88) + c.rrect(x0 + 6, y0 + 44, x1 - 6, y0 + 88, 6), 0, 1)
+    lid_in = c.shift(lid_in, 0, -6)
+    c.paint(lid_in, wood_grain(c, C("#74391a"), C("#c27a40"), seed=32, stretch=30))
+    c.paint(lid_in * c.alpha_v(y0 - 6, y0 + 88, 0.3, 0.0), WHITE)
+    c.paint(c.rrect(x0 + 12, y0 + 98, x1 - 12, y1 - 6, 14) * c.alpha_v(y0 + 98, y1, 0.0, 0.4), BLACK)
+    for bx in (x0 + 40, x1 - 64):
+        for (a, b) in ((y0 - 2, y0 + 86), (y0 + 98, y1 - 2)):
+            band = c.rrect(bx, a, bx + 24, b, 6)
+            c.paint(band, C("#5a2d02"))
+            c.paint(c.rrect(bx + 3, a + 3, bx + 21, b - 3, 4), c.hgrad(bx, bx + 24, [(0, C("#b8701a")), (0.4, C("#fff2a8")), (1, C("#c98b25"))]))
+    # the glowing seam between lid and body
+    seam = c.rrect(x0 + 8, y0 + 86, x1 - 8, y0 + 98, 4)
+    c.glow(seam, 10, C("#ffd257"), 0.9)
+    c.paint(seam, c.vgrad(y0 + 86, y0 + 98, [(0, C("#fffbe0")), (1, C("#ffcf5a"))]))
+    rim = c.rrect(x0 + 2, y0 + 96, x1 - 2, y0 + 110, 5)
+    c.paint(rim, C("#5a2d02"))
+    c.paint(c.rrect(x0 + 4, y0 + 98, x1 - 4, y0 + 108, 4), c.vgrad(y0 + 96, y0 + 110, GOLD))
+    # a gold boss with a star instead of a lock
+    gem = c.circle(x0 + W / 2, y0 + 118, 22)
+    c.paint(gem, C("#5a2d02"))
+    c.paint(c.circle(x0 + W / 2, y0 + 118, 19), c.vgrad(y0 + 98, y0 + 138, GOLD))
+    c.bevel(c.circle(x0 + W / 2, y0 + 118, 19), 4, strength=0.5, dark=0.3)
+    c.paint(c.poly(star_points(x0 + W / 2, y0 + 119, 11, 5)), C("#fff6c8"))
+    for (sx, sy, r) in ((x0 + 22, y0 + 66, 10), (x1 - 18, y0 + 50, 13), (x0 + W / 2 + 30, y0 + 20, 8)):
+        sparkle(c, sx, sy, r)
+    return spec(c, (0, 0, 0, 0), (P, P, P, PB))
+
+
+def trophy_base(c, cx, top, metal_x):
+    block = c.rrect(cx - 74, top, cx + 74, top + 44, 10)
+    c.paint(block, C("#1a0c05"))
+    c.paint(c.rrect(cx - 70, top + 3, cx + 70, top + 40, 8), c.vgrad(top, top + 44, [(0, C("#6e3d20")), (1, C("#3a1d0d"))]))
+    c.paint(c.rrect(cx - 34, top + 13, cx + 34, top + 30, 4), metal_x(cx - 34, cx + 34))
+
+
+GOLD_METAL = (C("#fff4b0"), C("#b8680f"), C("#ffc23a"), C("#5a2d02"))
+
+
+@sprite("trophy_shield")
+def trophy_shield():
+    """A state title: a gold shield with a star, on a wooden block."""
+    W, Hh, P = 200, 240, 16
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    hi, lo, mid, rim = GOLD_METAL
+    cx = P + W / 2
+    metal_x = lambda a, b: c.hgrad(a, b, [(0, lo), (0.22, mid), (0.38, hi), (0.6, mid), (1, lo)])
+    outer = c.soften(c.poly(shield_points(cx - 74, P + 6, cx + 74, P + 186)), 5)
+    c.shadow(outer, dy=6, blur=6, opacity=0.45)
+    c.paint(outer, rim)
+    face = c.soften(c.poly(shield_points(cx - 68, P + 11, cx + 68, P + 179)), 4)
+    c.paint(face, metal_x(cx - 70, cx + 70))
+    c.bevel(face, 9, strength=0.5, dark=0.3)
+    inner = c.soften(c.poly(shield_points(cx - 46, P + 32, cx + 46, P + 150)), 4)
+    c.paint(inner, C("#b0341a"))
+    c.paint(inner, c.vgrad(P + 32, P + 150, [(0, C("#e8553a")), (1, C("#8a1c0e"))]))
+    c.inner_shadow(inner, dy=4, blur=4, opacity=0.45)
+    c.paint(c.soften(c.poly(star_points(cx, P + 82, 30, 13)), 2), c.vgrad(P + 52, P + 112, GOLD))
+    c.paint(c.rrect(cx - 12, P + 176, cx + 12, P + 196, 4), rim)
+    c.paint(c.rrect(cx - 8, P + 176, cx + 8, P + 196, 3), metal_x(cx - 8, cx + 8))
+    trophy_base(c, cx, P + 192, metal_x)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("trophy_plate")
+def trophy_plate():
+    """A national title: a round gold salver on a stand."""
+    W, Hh, P = 200, 240, 16
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    hi, lo, mid, rim = GOLD_METAL
+    cx, cy, R = P + W / 2, P + 96, 88
+    metal_x = lambda a, b: c.hgrad(a, b, [(0, lo), (0.22, mid), (0.38, hi), (0.6, mid), (1, lo)])
+    plate = c.circle(cx, cy, R)
+    c.shadow(plate, dy=6, blur=6, opacity=0.45)
+    c.paint(plate, rim)
+    c.paint(c.circle(cx, cy, R - 4), c.radial(cx - 30, cy - 34, R * 1.6, [(0, hi), (0.4, mid), (1, lo)]))
+    c.bevel(c.circle(cx, cy, R - 4), 10, strength=0.5, dark=0.3)
+    for k in range(32):
+        a = 2 * math.pi * k / 32
+        c.paint(c.circle(cx + (R - 12) * math.cos(a), cy + (R - 12) * math.sin(a), 2.4), WHITE, 0.5)
+    c.paint(c.circle(cx, cy, R - 22), rim, 0.5)
+    c.paint(c.circle(cx, cy, R - 25), c.radial(cx + 20, cy + 24, R, [(0, mid), (0.6, lo), (1, mid)]))
+    c.paint(c.ring(cx, cy, R * 0.46, R * 0.42), hi, 0.7)
+    c.paint(c.soften(c.poly(star_points(cx, cy + 2, 30, 13)), 2), hi, 0.95)
+    c.paint(c.rrect(cx - 12, cy + R - 4, cx + 12, P + 196, 4), rim)
+    c.paint(c.rrect(cx - 8, cy + R - 4, cx + 8, P + 196, 3), metal_x(cx - 8, cx + 8))
+    trophy_base(c, cx, P + 192, metal_x)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+# =====================================================================================
+# Frames: the championship hero, the boss card, brass plaques, the cabinet's back
+# =====================================================================================
+
+def make_framed(rim_stops, body_stops, studs, outer_col, accent_line=None):
+    S, P, PB = 320, 44, 60
+    c = Canvas(S + 2 * P, S + P + PB)
+    x0, y0, x1, y1 = P, P, P + S, P + S
+    full = c.rrect(x0, y0, x1, y1, 60)
+    c.shadow(full, dy=18, blur=24, opacity=0.65)
+    c.glow(full, 16, C("#ffcf5a"), 0.35) if studs else None
+    c.paint(full, outer_col)
+    rim = c.rrect(x0 + 4, y0 + 4, x1 - 4, y1 - 4, 56)
+    c.paint(rim, c.vgrad(y0, y1, rim_stops))
+    c.bevel(rim, 8, strength=0.6, dark=0.35)
+    if accent_line is not None:
+        c.paint(np.clip(c.rrect(x0 + 11, y0 + 11, x1 - 11, y1 - 11, 49) - c.rrect(x0 + 14, y0 + 14, x1 - 14, y1 - 14, 46), 0, 1), accent_line, 0.9)
+    body = c.rrect(x0 + 20, y0 + 20, x1 - 20, y1 - 20, 40)
+    c.paint(body, C("#1e0a04"))
+    inner = c.rrect(x0 + 23, y0 + 23, x1 - 23, y1 - 23, 37)
+    c.paint(inner, c.vgrad(y0, y1, body_stops))
+    c.noise(inner, 0.025, seed=13)
+    c.inner_shadow(inner, dy=6, blur=8, opacity=0.5)
+    c.paint(c.rrect(x0 + 23, y0 + 23, x1 - 23, y0 + 70, 37) * c.alpha_v(y0 + 23, y0 + 70, 0.12, 0), WHITE)
+    if studs:
+        for sx, sy in ((x0 + 30, y0 + 30), (x1 - 30, y0 + 30), (x0 + 30, y1 - 30), (x1 - 30, y1 - 30)):
+            stud = c.soften(c.poly(star_points(sx, sy, 15, 6, n=4, rot=-90)), 1)
+            c.shadow(stud, dy=2, blur=2, opacity=0.5)
+            c.paint(stud, c.vgrad(sy - 15, sy + 15, [(0, C("#fffbe0")), (1, C("#e9a12b"))]))
+    return spec(c, (P + 100, P + 100, P + 100, PB + 100), (P, P, P, PB))
+
+
+@sprite("panel_gold")
+def panel_gold():
+    """The goal of a tier: a bright double gold frame with star studs round a deep plum body."""
+    return make_framed([(0, C("#fff6c0")), (0.2, C("#ffd257")), (0.55, C("#e09a2a")), (0.8, C("#b8701a")), (1, C("#fff0a8"))],
+                       [(0, C("#6a2a5a")), (0.5, C("#4a1a44")), (1, C("#2c0c2a"))], True, C("#3a1a02"), C("#fff3c0"))
+
+
+@sprite("panel_boss")
+def panel_boss():
+    """The boss card: gold round red lacquer."""
+    return make_framed([(0, C("#ffe9a0")), (0.3, C("#ffc93a")), (0.75, C("#c07010")), (1, C("#7a420f"))],
+                       [(0, C("#a8221a")), (0.5, C("#7a120c")), (1, C("#4a0806"))], False, C("#2a0603"))
+
+
+@sprite("plaque")
+def plaque():
+    """A brass name plate, bevelled, for engraved text."""
+    W, Hh, P, PB = 240, 64, 8, 14
+    c = Canvas(W + 2 * P, Hh + P + PB)
+    x0, y0, x1, y1 = P, P, P + W, P + Hh
+    full = c.rrect(x0, y0, x1, y1, 12)
+    c.shadow(full, dy=4, blur=4, opacity=0.55)
+    c.paint(full, C("#4a2a06"))
+    face = c.rrect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, 10)
+    c.paint(face, c.vgrad(y0, y1, [(0, C("#fff0b0")), (0.25, C("#f0c060")), (0.7, C("#c88a2a")), (1, C("#9a6214"))]))
+    c.bevel(face, 5, strength=0.55, dark=0.35)
+    c.paint(np.clip(c.rrect(x0 + 8, y0 + 8, x1 - 8, y1 - 8, 6) - c.rrect(x0 + 9.5, y0 + 9.5, x1 - 9.5, y1 - 9.5, 5), 0, 1), C("#6a3a08"), 0.45)
+    for sx in (x0 + 15, x1 - 15):
+        c.paint(c.circle(sx, (y0 + y1) / 2, 4), C("#6a3a08"))
+        c.paint(c.circle(sx - 1, (y0 + y1) / 2 - 1, 2.5), C("#fff0b0"))
+    return spec(c, (P + 30, P + 24, P + 30, PB + 24), (P, P, P, PB))
+
+
+@sprite("cabinet_back")
+def cabinet_back():
+    """The inside of a trophy cabinet: dark felt in a wooden surround."""
+    S, P, PB = 320, 30, 44
+    c = Canvas(S + 2 * P, S + P + PB)
+    x0, y0, x1, y1 = P, P, P + S, P + S
+    full = c.rrect(x0, y0, x1, y1, 44)
+    c.shadow(full, dy=14, blur=18, opacity=0.6)
+    c.paint(full, C("#140802"))
+    surround = c.rrect(x0 + 4, y0 + 4, x1 - 4, y1 - 4, 40)
+    c.paint(surround, wood_grain(c, C("#4a2410"), C("#8a5230"), seed=61, stretch=40, rings=0.3))
+    c.bevel(surround, 7, strength=0.45, dark=0.35)
+    felt = c.rrect(x0 + 22, y0 + 22, x1 - 22, y1 - 22, 26)
+    c.paint(felt, C("#0e0503"))
+    f2 = c.rrect(x0 + 25, y0 + 25, x1 - 25, y1 - 25, 23)
+    c.paint(f2, c.radial((x0 + x1) / 2, y0 + S * 0.25, S * 0.9, [(0, C("#4a1e22")), (0.6, C("#2c0e12")), (1, C("#170608"))]))
+    c.noise(f2, 0.05, sigma=0.5, seed=62)
+    c.inner_shadow(f2, dy=10, blur=12, opacity=0.75)
+    return spec(c, (P + 80, P + 80, P + 80, PB + 80), (P, P, P, PB))
+
+
+def make_band(top, bottom):
+    """A card's coloured header: rounded top corners, square bottom, a gloss and a dark lower rule."""
+    W, Hh = 300, 120
+    c = Canvas(W, Hh)
+    m = c.rrect(0, 0, W, Hh + 60, 40)
+    m = m * (c.y < Hh)
+    c.paint(m, c.vgrad(0, Hh, [(0, top), (1, bottom)]))
+    c.paint(m * c.alpha_v(0, Hh * 0.5, 0.28, 0.0), WHITE)
+    c.paint(c.rrect(0, Hh - 5, W, Hh, 0), BLACK, 0.35)
+    return spec(c, (60, 50, 60, 20), (0, 0, 0, 0))
+
+
+@sprite("band_light")
+def band_light():
+    # light so a tint (multiply) gives the venue's colour
+    return make_band(C("#ffffff"), C("#bdbdbd"))
+
+
+def make_sash(top, bottom, edge):
+    """A ribbon across a card's top-right corner, its ends folding behind the card."""
+    S = 240
+    c = Canvas(S, S)
+    # the band runs at 45 degrees from the top edge to the right edge
+    w = 64
+    pts = [(S - 180, 0), (S - 180 + w * 1.414, 0), (S, 180 - w * 1.414), (S, 180)]
+    band = c.poly(pts)
+    c.shadow(band, dy=6, blur=6, opacity=0.5)
+    c.paint(band, edge)
+    inner = c.poly([(S - 180 + 6, 0), (S - 180 + w * 1.414 - 6, 0), (S, 180 - w * 1.414 + 6), (S, 180 - 6)])
+    # shade across the band (light on its upper edge)
+    d = ((c.x - c.y) - (S - 180)) / (w * 1.414)  # 0 on the edge toward the card, 1 on the corner's side
+    c.paint(inner, ramp(np.clip(d, 0, 1), [(0, bottom), (0.5, top), (1, bottom)]))
+    for dd in (0.12, 0.88):
+        line = (np.abs(d - dd) < 0.02).astype(np.float32) * inner
+        c.paint(line, WHITE, 0.55)
+    # the folded ends behind the card: dark triangles at the top and right
+    c.paint(c.poly([(S - 180 - 10, 0), (S - 180, 0), (S - 180, 10)]), darken(edge, 0.3))
+    c.paint(c.poly([(S, 180 + 10), (S, 180), (S - 10, 180)]), darken(edge, 0.3))
+    return spec(c, (0, 0, 0, 0), (0, 0, 0, 0))
+
+
+@sprite("sash_green")
+def sash_green():
+    return make_sash(C("#8fe25a"), C("#2c9a2a"), C("#0c3807"))
+
+
+@sprite("sash_red")
+def sash_red():
+    return make_sash(C("#ff8a78"), C("#c7261b"), C("#430703"))
+
+
+@sprite("sash_gold")
+def sash_gold():
+    return make_sash(C("#fff2a8"), C("#e9a12b"), C("#5a2d02"))
+
+
+@sprite("burst")
+def burst():
+    """A starburst badge for a bonus ("+20%")."""
+    S, P = 150, 12
+    c = Canvas(S + 2 * P, S + 2 * P + 6)
+    cx, cy = P + S / 2, P + S / 2
+    outer = c.soften(c.poly(star_points(cx, cy, S / 2, S / 2 * 0.8, n=14)), 3)
+    c.shadow(outer, dy=5, blur=5, opacity=0.5)
+    c.paint(outer, C("#6a0c06"))
+    face = c.soften(c.poly(star_points(cx, cy, S / 2 - 5, S / 2 * 0.8 - 5, n=14)), 2)
+    c.paint(face, c.vgrad(cy - S / 2, cy + S / 2, [(0, C("#ff7a5a")), (0.5, C("#e8261b")), (1, C("#a80c0c"))]))
+    c.bevel(face, 7, strength=0.5, dark=0.3)
+    c.paint(c.ring(cx, cy, S * 0.33, S * 0.31), C("#ffd257"), 0.8)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P + 6))
+
+
+# =====================================================================================
+# Tier medals: muted faces for tiers still locked, and emblems to strike on them
+# =====================================================================================
+
+def muted(stops, t=0.62, dim=0.18):
+    out = []
+    for p, col in stops:
+        g = float(col[0] * 0.3 + col[1] * 0.59 + col[2] * 0.11)
+        grey = np.array([g, g, g], np.float32)
+        out.append((p, darken(mix(col, grey, t), dim)))
+    return out
+
+
+for _k in ("teal", "orange", "red", "purple"):
+    _face, _rib, _rib_dark, _rim = MEDALS[_k]
+    MEDALS[_k + "_muted"] = (muted(_face), darken(mix(_rib, C("#7a6e66"), 0.6), 0.2), darken(mix(_rib_dark, C("#3a322c"), 0.6), 0.2),
+                             muted(_rim, 0.5, 0.15))
+    sprite(f"medal_{_k}_muted")(lambda k=_k + "_muted": make_medal(k))
+
+
+# India and Tamil Nadu as (longitude, latitude), simplified for an emblem the size of a coin.
+INDIA = [(74.5, 37.0), (77.5, 35.5), (79.0, 34.0), (78.5, 32.5), (79.5, 30.9), (81.0, 30.2), (80.1, 28.8), (82.5, 27.5),
+         (84.5, 27.0), (88.0, 26.4), (88.1, 27.2), (88.9, 27.3), (89.8, 26.7), (92.0, 26.9), (92.5, 27.8), (94.5, 29.2),
+         (96.1, 29.4), (97.4, 28.2), (96.0, 27.3), (95.2, 26.6), (94.6, 25.2), (94.2, 23.9), (93.4, 23.0), (92.6, 21.9),
+         (92.2, 23.6), (91.4, 24.1), (90.0, 25.2), (89.8, 25.9), (88.6, 26.2), (88.0, 25.0), (88.7, 24.2), (88.9, 22.0),
+         (87.0, 21.5), (86.4, 20.0), (85.0, 19.3), (84.1, 18.3), (82.3, 16.6), (81.2, 15.8), (80.3, 15.0), (80.1, 13.4),
+         (79.9, 11.8), (79.8, 10.3), (79.3, 9.2), (78.2, 8.9), (77.5, 8.1), (76.6, 8.9), (76.2, 10.0), (75.7, 11.5),
+         (74.8, 12.9), (74.4, 14.5), (73.7, 15.8), (73.3, 17.0), (72.9, 18.9), (72.8, 20.4), (72.6, 21.1), (72.2, 21.6),
+         (70.9, 20.7), (69.3, 21.9), (70.0, 22.7), (68.9, 23.0), (68.4, 23.6), (70.0, 24.4), (70.9, 25.8), (70.1, 27.0),
+         (72.0, 28.4), (73.4, 29.9), (74.5, 31.0), (75.0, 32.4), (74.0, 33.5), (73.8, 34.6)]
+def map_shape(c, pts, box, lat_scale=True):
+    """Fit a lon/lat outline into box (x0, y0, x1, y1), keeping its proportions."""
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    mid_lat = math.radians((min(ys) + max(ys)) / 2)
+    kx = math.cos(mid_lat) if lat_scale else 1
+    w = (max(xs) - min(xs)) * kx
+    h = max(ys) - min(ys)
+    x0, y0, x1, y1 = box
+    s = min((x1 - x0) / w, (y1 - y0) / h)
+    ox = x0 + ((x1 - x0) - w * s) / 2
+    oy = y0 + ((y1 - y0) - h * s) / 2
+    return c.poly([(ox + (x - min(xs)) * kx * s, oy + (max(ys) - y) * s) for x, y in pts])
+
+
+def emblem(draw):
+    S, P = 120, 6
+    c = Canvas(S + 2 * P, S + 2 * P)
+    m = np.clip(draw(c, P, P, P + S, P + S), 0, 1)
+    c.paint(c.shift(m, 0, 3), BLACK, 0.4)
+    c.paint(m, WHITE)
+    c.paint(m * c.alpha_v(P, P + S, 0.0, 0.18), C("#3a2a20"))
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("emblem_india")
+def emblem_india():
+    return emblem(lambda c, x0, y0, x1, y1: c.soften(map_shape(c, INDIA, (x0 + 4, y0, x1 - 4, y1)), 1.2))
+
+
+@sprite("emblem_gopuram")
+def emblem_gopuram():
+    """A temple gateway tower, as on Tamil Nadu's emblem: tiers narrowing to a vaulted crown."""
+    def draw(c, x0, y0, x1, y1):
+        cx = (x0 + x1) / 2
+        base = y1 - 4
+        m = c.rrect(cx - 46, base - 12, cx + 46, base, 2)
+        tiers = 7
+        for k in range(tiers):
+            w = 78 - k * 8.5
+            top = base - 12 - (k + 1) * 11.5
+            m = m + c.rrect(cx - w / 2, top, cx + w / 2, top + 12, 1)
+        crown_y = base - 12 - tiers * 11.5
+        m = m + c.ellipse(cx - 20, crown_y - 14, cx + 20, crown_y + 4)
+        for dx in (-12, 0, 12):
+            m = m + c.rrect(cx + dx - 2, crown_y - 24, cx + dx + 2, crown_y - 8, 1)
+            m = m + c.circle(cx + dx, crown_y - 25, 3)
+        # the doorway and the ledges between tiers
+        holes = c.rrect(cx - 9, base - 34, cx + 9, base, 8)
+        for k in range(1, tiers):
+            top = base - 12 - k * 11.5
+            w = 78 - k * 8.5
+            holes = holes + c.rrect(cx - w / 2 + 6, top + 4, cx + w / 2 - 6, top + 6, 0) * 0.6
+        return np.clip(np.clip(m, 0, 1) - holes, 0, 1)
+    return emblem(draw)
+
+
+@sprite("emblem_city")
+def emblem_city():
+    """A Chennai skyline: a temple tower, a domed hall, a tall tower and blocks."""
+    def draw(c, x0, y0, x1, y1):
+        base = y1 - 10
+        m = c.rrect(x0, base, x1, y1, 2)
+        # gopuram: stacked tiers narrowing upward
+        gx = x0 + 28
+        for k in range(6):
+            w = 38 - k * 5
+            m = m + c.rrect(gx - w / 2, base - 18 - k * 13, gx + w / 2, base - k * 13, 1)
+        m = m + c.circle(gx, base - 96, 4)
+        # domed hall
+        hx = x0 + 66
+        m = m + c.rrect(hx - 20, base - 40, hx + 20, base, 1)
+        m = m + c.circle(hx, base - 42, 13) * (c.y < base - 40)
+        m = m + c.rrect(hx - 1.5, base - 66, hx + 1.5, base - 52, 1)
+        # a tall tower, its spire, and low blocks either side
+        m = m + c.rrect(x1 - 30, base - 84, x1 - 12, base, 1)
+        m = m + c.rrect(x1 - 26, base - 94, x1 - 16, base - 84, 1)
+        m = m + c.rrect(x1 - 12, base - 46, x1, base, 1)
+        m = m + c.rrect(x0, base - 30, x0 + 10, base, 1)
+        # windows cut out of the tower
+        holes = np.zeros_like(m)
+        for wx in range(int(x1 - 27), int(x1 - 14), 6):
+            for wy in range(int(base - 78), int(base - 6), 10):
+                holes = holes + c.rrect(wx, wy, wx + 3, wy + 5, 0.5)
+        return np.clip(np.clip(m, 0, 1) - holes, 0, 1)
+    return emblem(draw)
+
+
+# =====================================================================================
+# Scenery for the Journey map
+# =====================================================================================
+
+def outlined(c, mask, fill, outline=C("#1a0c05"), width=3):
+    grown = c.blur(mask, width * 0.5)
+    grown = np.clip(grown * 3, 0, 1)
+    c.paint(grown, outline)
+    c.paint(mask, fill)
+
+
+@sprite("prop_palm")
+def prop_palm():
+    W, Hh, P = 170, 240, 12
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    bx, by = P + 70, P + 236
+    c.paint(c.blur(c.ellipse(bx - 40, by - 10, bx + 50, by + 6), 4), BLACK, 0.4)
+    trunk = np.zeros((c.H, c.W), np.float32)
+    pts = []
+    for i in range(21):
+        t = i / 20
+        x = bx + 30 * math.sin(t * 1.4) + 6 * t
+        y = by - t * 170
+        pts.append((x, y))
+    left = [(x - (12 - 5 * i / 20), y) for i, (x, y) in enumerate(pts)]
+    right = [(x + (12 - 5 * i / 20), y) for i, (x, y) in enumerate(pts)]
+    trunk = c.poly(left + right[::-1])
+    outlined(c, trunk, c.hgrad(bx - 20, bx + 50, [(0, C("#6a4020")), (0.5, C("#a8763f")), (1, C("#5a3418"))]))
+    for i in range(1, 20, 2):
+        x, y = pts[i]
+        c.paint(c.oval(x, y, 10, 2, -8), C("#3a1d08"), 0.6)
+    tx, ty = pts[-1]
+    for k, (ang, L) in enumerate(((-160, 80), (-125, 86), (-90, 70), (-55, 86), (-20, 80), (15, 70), (-195, 66))):
+        a = math.radians(ang)
+        fx, fy = tx + L * 0.5 * math.cos(a), ty + L * 0.5 * math.sin(a) + 10
+        frond = c.oval(fx, fy, L * 0.55, 13, ang + (12 if math.cos(a) > 0 else -12))
+        outlined(c, frond, c.vgrad(ty - 50, ty + 40, [(0, C("#8fe25a")), (1, C("#2c7a26"))]))
+        c.paint(c.oval(fx, fy, L * 0.5, 2.5, ang + (12 if math.cos(a) > 0 else -12)), C("#1b5a17"), 0.6)
+    for dx, dy in ((-8, 8), (6, 10), (0, 2)):
+        c.paint(c.circle(tx + dx, ty + dy, 8), C("#5a3418"))
+        c.paint(c.circle(tx + dx - 2, ty + dy - 2, 4), C("#8a5a2c"))
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("prop_boat")
+def prop_boat():
+    W, Hh, P = 220, 170, 12
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    cx, wl = P + 110, P + 140
+    c.paint(c.blur(c.ellipse(cx - 100, wl - 4, cx + 100, wl + 20), 5), C("#2a6aa8"), 0.5)
+    hull = c.poly([(cx - 100, wl - 36), (cx + 104, wl - 44), (cx + 70, wl + 10), (cx - 74, wl + 10)])
+    outlined(c, hull, c.vgrad(wl - 44, wl + 10, [(0, C("#3fae62")), (0.45, C("#1f7038")), (0.5, C("#f2e6c8")), (1, C("#c8b48a"))]))
+    c.paint(c.poly([(cx - 96, wl - 32), (cx + 98, wl - 40), (cx + 94, wl - 34), (cx - 92, wl - 26)]), C("#e8453a"))
+    mast = c.rrect(cx - 4, P + 10, cx + 4, wl - 36, 2)
+    outlined(c, mast, C("#7a4a22"))
+    sail = c.poly([(cx + 6, P + 18), (cx + 76, wl - 52), (cx + 6, wl - 50)])
+    outlined(c, sail, c.hgrad(cx, cx + 80, [(0, C("#fff6e6")), (1, C("#e6d0a8"))]))
+    c.paint(c.poly([(cx + 6, P + 18), (cx + 30, wl - 80), (cx + 6, wl - 78)]), C("#ffb627"), 0.9)
+    flag = c.poly([(cx - 4, P + 10), (cx - 36, P + 18), (cx - 4, P + 26)])
+    outlined(c, flag, C("#e8453a"))
+    for k in range(3):
+        c.paint(c.oval(cx - 70 + k * 60, wl + 16, 22, 2.5, 0), WHITE, 0.5)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("prop_lamp")
+def prop_lamp():
+    W, Hh, P = 120, 260, 24
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    cx = P + 60
+    c.paint(c.blur(c.circle(cx, P + 52, 46), 12), C("#ffcf5a"), 0.7)
+    c.paint(c.blur(c.ellipse(cx - 34, P + 246, cx + 34, P + 260), 3), BLACK, 0.4)
+    pole = c.rrect(cx - 6, P + 70, cx + 6, P + 250, 3)
+    outlined(c, pole, c.hgrad(cx - 6, cx + 6, [(0, C("#2a2a30")), (0.5, C("#6a6a78")), (1, C("#202026"))]))
+    base = c.rrect(cx - 18, P + 228, cx + 18, P + 252, 5)
+    outlined(c, base, C("#3a3a44"))
+    cap = c.poly([(cx - 26, P + 30), (cx + 26, P + 30), (cx + 14, P + 14), (cx - 14, P + 14)])
+    outlined(c, cap, C("#2a2a30"))
+    glass = c.rrect(cx - 20, P + 30, cx + 20, P + 70, 4)
+    outlined(c, glass, c.radial(cx, P + 50, 30, [(0, C("#fffbe0")), (0.6, C("#ffd257")), (1, C("#e9a12b"))]))
+    c.paint(c.rrect(cx - 1.5, P + 30, cx + 1.5, P + 70, 0), C("#2a2a30"), 0.8)
+    c.paint(c.circle(cx, P + 10, 5), C("#2a2a30"))
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("prop_bunting")
+def prop_bunting():
+    W, Hh, P = 260, 110, 10
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    cols = [C("#e8453a"), C("#ffb627"), C("#3fae62"), C("#3a9cf2"), C("#9466e0"), C("#ff7ab0")]
+    pts = [(P + W * t / 20, P + 12 + 40 * math.sin(math.pi * t / 20)) for t in range(21)]
+    for i in range(20):
+        a, b = pts[i], pts[i + 1]
+        c.paint(c.poly([(a[0], a[1] - 1.5), (b[0], b[1] - 1.5), (b[0], b[1] + 1.5), (a[0], a[1] + 1.5)]), C("#3a1d08"))
+    for k in range(6):
+        i = 1 + k * 3
+        a, b = pts[i], pts[i + 2]
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 42)
+        flag = c.poly([a, b, mid])
+        outlined(c, flag, c.vgrad(a[1], mid[1], [(0, lighten(cols[k % 6], 0.25)), (1, cols[k % 6])]), width=2)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+# =====================================================================================
+# Story backdrops: one blurred place per tier, behind the dialogue
+# =====================================================================================
+
+def scene_canvas():
+    W, Hh = 540, 960
+    return Canvas(W, Hh, ss=1), W, Hh
+
+
+def scene_finish(c, W, Hh, blur=3.0):
+    """Soften the drawing like a shallow depth of field, then vignette it."""
+    rgb = c.rgb.copy()
+    for ch in range(3):
+        rgb[..., ch] = ndimage.gaussian_filter(rgb[..., ch], blur)
+    c.rgb = rgb
+    c.a = np.ones_like(c.a)
+    v = np.sqrt(((c.x - W / 2) / (W * 0.62)) ** 2 + ((c.y - Hh * 0.42) / (Hh * 0.62)) ** 2)
+    c.paint(np.clip(v - 0.45, 0, 1) * 1.6, BLACK, 0.75)
+    c.paint(np.clip((c.y - Hh * 0.55) / (Hh * 0.45), 0, 1) ** 1.2, C("#0c0502"), 0.9)
+    return spec(c)
+
+
+def sky(c, W, Hh, stops, horizon):
+    c.paint(np.ones((c.H, c.W), np.float32), c.vgrad(0, horizon, stops))
+
+
+def sun(c, x, y, r, col, glow_col):
+    c.paint(c.blur(c.circle(x, y, r * 3), r * 1.2), glow_col, 0.6)
+    c.paint(c.circle(x, y, r), col)
+
+
+@sprite("scene_street")
+def scene_street():
+    """Kasimedu before sunrise: a pale sun over the sea, fishing boats, the harbour cranes."""
+    c, W, Hh = scene_canvas()
+    horizon = 560
+    sky(c, W, Hh, [(0, C("#1a2448")), (0.45, C("#5a3a6a")), (0.75, C("#e0785a")), (1, C("#ffcf8a"))], horizon)
+    sun(c, W * 0.66, horizon - 34, 34, C("#fff2c8"), C("#ffb070"))
+    # the sea, with the sun's path
+    sea = (c.y > horizon).astype(np.float32)
+    c.paint(sea, c.vgrad(horizon, Hh, [(0, C("#3a4a78")), (0.5, C("#1a2448")), (1, C("#0a1020"))]))
+    for k in range(60):
+        y = horizon + 6 + k * 7 + (k * k) * 0.08
+        if y > Hh:
+            break
+        w = 20 + k * 3
+        c.paint(c.ellipse(W * 0.66 - w, y, W * 0.66 + w, y + 2.5), C("#ffcf8a"), 0.45 * (1 - k / 60))
+    # cranes and a lighthouse on the far shore
+    for x, h in ((60, 120), (140, 150)):
+        c.paint(c.rrect(x, horizon - h, x + 8, horizon, 0), C("#1a1830"))
+        c.paint(c.poly([(x - 30, horizon - h), (x + 70, horizon - h - 6), (x + 70, horizon - h + 4), (x - 30, horizon - h + 8)]), C("#1a1830"))
+    c.paint(c.poly([(W - 70, horizon), (W - 60, horizon - 110), (W - 48, horizon - 110), (W - 38, horizon)]), C("#1a1830"))
+    c.paint(c.blur(c.circle(W - 54, horizon - 116, 10), 6), C("#ffe9a0"), 0.9)
+    # boats on the water, nearer ones larger
+    for x, y, s in ((110, horizon + 60, 0.6), (330, horizon + 100, 0.8), (190, horizon + 190, 1.2), (420, horizon + 230, 1.0)):
+        hull = c.poly([(x - 60 * s, y - 14 * s), (x + 64 * s, y - 18 * s), (x + 44 * s, y + 6 * s), (x - 46 * s, y + 6 * s)])
+        c.paint(hull, C("#120c18"))
+        c.paint(c.rrect(x - 2 * s, y - 90 * s, x + 2 * s, y - 14 * s, 0), C("#120c18"))
+        c.paint(c.poly([(x + 3 * s, y - 84 * s), (x + 44 * s, y - 24 * s), (x + 3 * s, y - 22 * s)]), C("#2a2030"))
+    # the quay in front
+    c.paint((c.y > Hh - 170).astype(np.float32), C("#140a06"))
+    return scene_finish(c, W, Hh)
+
+
+@sprite("scene_district")
+def scene_district():
+    """Chennai at dusk: a temple tower, a domed hall, office blocks with lit windows, palms."""
+    c, W, Hh = scene_canvas()
+    horizon = 640
+    sky(c, W, Hh, [(0, C("#1c1440")), (0.5, C("#6a2c5a")), (0.85, C("#ff8a4a")), (1, C("#ffc070"))], horizon)
+    sun(c, W * 0.3, horizon - 60, 28, C("#ffe0a0"), C("#ff8a4a"))
+    rng = np.random.default_rng(4)
+    ink = C("#1a0e1e")
+    # far blocks
+    x = 0
+    while x < W:
+        w = rng.uniform(30, 70)
+        h = rng.uniform(80, 200)
+        c.paint(c.rrect(x, horizon - h, x + w, horizon + 10, 0), C("#3a2040"))
+        x += w + rng.uniform(2, 10)
+    # near skyline
+    blocks = [(20, 90, 230), (120, 60, 160), (330, 70, 300), (410, 50, 210), (470, 70, 260)]
+    for bx, w, h in blocks:
+        c.paint(c.rrect(bx, horizon - h, bx + w, horizon + 10, 0), ink)
+        for wy in range(int(horizon - h + 14), int(horizon), 22):
+            for wx in range(int(bx + 8), int(bx + w - 8), 16):
+                if rng.random() < 0.55:
+                    c.paint(c.rrect(wx, wy, wx + 7, wy + 10, 1), C("#ffcf6a"), 0.85)
+    # a gopuram
+    gx = 250
+    for k in range(7):
+        w = 110 - k * 13
+        c.paint(c.rrect(gx - w / 2, horizon - 40 - k * 34, gx + w / 2, horizon - k * 34 + 2, 2), ink)
+    c.paint(c.ellipse(gx - 18, horizon - 290, gx + 18, horizon - 262), ink)
+    # a domed hall
+    hx = 170
+    c.paint(c.rrect(hx - 50, horizon - 90, hx + 50, horizon + 10, 0), ink)
+    c.paint(c.circle(hx, horizon - 92, 30) * (c.y < horizon - 90), ink)
+    # palms in silhouette
+    for px, ph in ((60, 220), (480, 250)):
+        c.paint(c.rrect(px - 4, horizon - ph, px + 4, horizon + 20, 3), ink)
+        for ang in (-160, -120, -60, -20, -90):
+            a = math.radians(ang)
+            c.paint(c.oval(px + 40 * math.cos(a), horizon - ph + 40 * math.sin(a) + 8, 46, 9, ang), ink)
+    c.paint((c.y > horizon).astype(np.float32), C("#120a0c"))
+    for k in range(18):
+        x = rng.uniform(0, W)
+        c.paint(c.blur(c.circle(x, horizon + rng.uniform(30, 260), rng.uniform(4, 10)), 4), C("#ffb050"), 0.6)
+    return scene_finish(c, W, Hh)
+
+
+@sprite("scene_state")
+def scene_state():
+    """A Tamil Nadu temple town at golden hour: towering gopurams, hills and palms."""
+    c, W, Hh = scene_canvas()
+    horizon = 620
+    sky(c, W, Hh, [(0, C("#2a2a5a")), (0.5, C("#c06a4a")), (0.85, C("#ffb060")), (1, C("#ffe0a0"))], horizon)
+    sun(c, W * 0.72, horizon - 90, 40, C("#fff2c8"), C("#ffb060"))
+    # hills
+    hill = np.zeros((c.H, c.W), np.float32)
+    ys = horizon - 60 - 50 * np.sin(c.x[0] / W * math.pi * 1.6) - 20 * np.sin(c.x[0] / W * 9)
+    hill = (c.y > ys[None, :]).astype(np.float32)
+    c.paint(hill, C("#6a3a4a"))
+    ink = C("#2a1418")
+    for gx, base_w, tiers in ((150, 150, 9), (390, 120, 8)):
+        for k in range(tiers):
+            w = base_w - k * (base_w / tiers) * 0.75
+            c.paint(c.rrect(gx - w / 2, horizon - 46 - k * 40, gx + w / 2, horizon - k * 40 + 2, 2), ink)
+            c.paint(c.rrect(gx - w / 2 + 4, horizon - 36 - k * 40, gx + w / 2 - 4, horizon - 30 - k * 40, 1), C("#5a2a2a"), 0.7)
+        top = horizon - tiers * 40
+        c.paint(c.ellipse(gx - base_w * 0.18, top - 30, gx + base_w * 0.18, top + 4), ink)
+        for dx in (-0.12, 0, 0.12):
+            c.paint(c.rrect(gx + dx * base_w - 2, top - 42, gx + dx * base_w + 2, top - 26, 1), ink)
+    c.paint(c.rrect(0, horizon - 70, W, horizon + 10, 0), ink)
+    for px, ph in ((30, 190), (270, 160), (510, 210)):
+        c.paint(c.rrect(px - 4, horizon - ph, px + 4, horizon + 20, 3), ink)
+        for ang in (-165, -125, -55, -15, -90):
+            a = math.radians(ang)
+            c.paint(c.oval(px + 40 * math.cos(a), horizon - ph + 40 * math.sin(a) + 8, 46, 9, ang), ink)
+    c.paint((c.y > horizon).astype(np.float32), C("#1a0c0c"))
+    return scene_finish(c, W, Hh)
+
+
+@sprite("scene_national")
+def scene_national():
+    """A national final at night: floodlights over packed stands."""
+    c, W, Hh = scene_canvas()
+    horizon = 600
+    sky(c, W, Hh, [(0, C("#060a1e")), (0.6, C("#141c48")), (1, C("#2a3a7a"))], horizon)
+    rng = np.random.default_rng(8)
+    # light beams from two towers
+    for tx in (70, W - 70):
+        top = 170
+        beam = c.poly([(tx - 20, top), (tx + 20, top), (W / 2 + (W / 2 - tx) * -0.2 + 160, horizon + 200), (W / 2 + (W / 2 - tx) * -0.2 - 160, horizon + 200)])
+        c.paint(c.blur(beam, 18), C("#bcd4ff"), 0.22)
+        c.paint(c.rrect(tx - 5, top, tx + 5, horizon, 1), C("#0a0c1a"))
+        panel = c.rrect(tx - 44, top - 40, tx + 44, top, 4)
+        c.paint(panel, C("#0a0c1a"))
+        for k in range(4):
+            for j in range(2):
+                lx, ly = tx - 30 + k * 20, top - 30 + j * 18
+                c.paint(c.blur(c.circle(lx, ly, 8), 6), C("#ffffff"), 0.9)
+                c.paint(c.circle(lx, ly, 5), C("#ffffff"))
+    # stands: tiers of crowd bokeh
+    stands = (c.y > horizon - 140).astype(np.float32) * (c.y < horizon + 120).astype(np.float32)
+    c.paint(stands, C("#141838"))
+    for k in range(260):
+        x = rng.uniform(0, W)
+        y = rng.uniform(horizon - 130, horizon + 110)
+        col = [C("#ff8a4a"), C("#ffd257"), C("#7cc6ff"), C("#ffffff"), C("#ff5a8a")][k % 5]
+        c.paint(c.circle(x, y, rng.uniform(1.5, 3.5)), col, rng.uniform(0.3, 0.8))
+    c.paint(c.rrect(0, horizon - 150, W, horizon - 138, 0), C("#0a0c1a"))
+    c.paint((c.y > horizon + 120).astype(np.float32), C("#0e3a2a"))
+    c.paint((c.y > horizon + 120).astype(np.float32) * c.alpha_v(horizon + 120, Hh, 0.0, 1.0), C("#060a08"))
+    return scene_finish(c, W, Hh)
+
+
+# =====================================================================================
 
 def main():
     ap = argparse.ArgumentParser()

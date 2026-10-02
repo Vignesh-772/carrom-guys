@@ -64,6 +64,9 @@ ICONS = sorted(set("""
     radio_button_unchecked podium
     grid_view location_city skip_next touch_app percent content_copy format_quote search
     north east keyboard_arrow_up history_edu
+    error train factory temple_hindu mosque castle fort landscape agriculture park waves
+    beach_access tram apartment account_balance water language privacy_tip description gavel
+    open_in_new support_agent ios_share person_search travel_explore explore signpost
 """.split()))
 
 # Latin, Latin-1, Latin Extended-A, general punctuation, currency (₹), arrows and a few symbols.
