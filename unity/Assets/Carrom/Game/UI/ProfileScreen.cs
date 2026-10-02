@@ -216,32 +216,39 @@ namespace Carrom.Game.UI
         static VisualElement Cabinet(ICareer career)
         {
             var cabinet = new Kit.Surface("panel") { name = "profile-cabinet" };
-            cabinet.style.paddingTop = 36;
-            cabinet.style.paddingBottom = 40;
+            cabinet.style.paddingTop = 30;
+            cabinet.style.paddingBottom = 34;
             cabinet.style.paddingLeft = cabinet.style.paddingRight = 30;
             var trophies = career.Trophies.OrderByDescending(t => t.Championship).ThenBy(t => t.WonAtUtc).ToList();
             const int perShelf = 4;
             int shelves = Math.Max(1, (trophies.Count + perShelf - 1) / perShelf);
             for (int s = 0; s < shelves; s++)
             {
+                // Trophies stand on the plank; each name is on a plaque along its front edge.
                 var row = Ui.Row().NoPick();
                 row.style.alignItems = Align.FlexEnd;
                 row.style.justifyContent = Justify.SpaceAround;
-                row.style.height = 290;
-                row.style.paddingLeft = row.style.paddingRight = 10;
+                row.style.height = 230;
+                var names = Ui.Row().NoPick();
+                names.style.alignItems = Align.FlexStart;
+                names.style.justifyContent = Justify.SpaceAround;
                 for (int k = 0; k < perShelf; k++)
                 {
                     int i = s * perShelf + k;
-                    row.Add(i < trophies.Count ? TrophySlot(trophies[i], career) : EmptySlot());
+                    var t = i < trophies.Count ? trophies[i] : null;
+                    row.Add(t != null ? TrophySlot(t) : EmptySlot());
+                    names.Add(Plaque(t?.Name));
                 }
                 cabinet.Add(row);
                 var plank = new VisualElement { pickingMode = PickingMode.Ignore };
                 plank.style.height = 54;
                 plank.style.marginLeft = plank.style.marginRight = -14;
-                plank.style.marginTop = -18;
-                plank.style.marginBottom = s < shelves - 1 ? 20 : 0;
+                plank.style.marginTop = -12;
                 plank.Skin("shelf", 0.85f);
                 cabinet.Add(plank);
+                names.style.marginTop = -26;
+                names.style.marginBottom = s < shelves - 1 ? 26 : 0;
+                cabinet.Add(names);
             }
             if (trophies.Count == 0)
             {
@@ -252,7 +259,7 @@ namespace Carrom.Game.UI
             return cabinet;
         }
 
-        static VisualElement TrophySlot(Trophy t, ICareer career)
+        static VisualElement TrophySlot(Trophy t)
         {
             var slot = Ui.Column().NoPick();
             slot.style.width = 210;
@@ -262,19 +269,14 @@ namespace Carrom.Game.UI
             {
                 var g = Widgets.Glow(300, Ui.Hex("#ffd257", 0.55f));
                 g.style.position = Position.Absolute;
-                g.style.top = -70;
+                g.style.bottom = -60;
                 g.style.left = -45;
                 slot.Add(g);
                 var crown = Ui.Icon("crown", 46, Ui.Gold);
                 crown.style.marginBottom = -6;
                 slot.Add(crown);
             }
-            slot.Add(Kit.ImageWidth("trophy_gold", t.Championship ? 150 : 118));
-            var name = Ui.Body(t.Name ?? "", 21, Ui.Ink, semibold: true);
-            name.style.marginTop = 6;
-            name.style.height = 70;
-            name.style.unityTextAlign = TextAnchor.UpperCenter;
-            slot.Add(name);
+            slot.Add(Kit.ImageWidth("trophy_gold", t.Championship ? 150 : 124));
             return slot;
         }
 
@@ -284,11 +286,30 @@ namespace Carrom.Game.UI
             slot.style.width = 210;
             slot.style.alignItems = Align.Center;
             slot.style.justifyContent = Justify.FlexEnd;
-            var t = Kit.ImageWidth("trophy_empty", 118);
-            t.style.opacity = 0.45f;
+            var t = Kit.ImageWidth("trophy_empty", 124);
+            t.style.opacity = 0.4f;
             slot.Add(t);
-            slot.Add(Ui.Space(76));
             return slot;
+        }
+
+        /// <summary>A small brass plate with a trophy's name, fixed to the shelf's front.</summary>
+        static VisualElement Plaque(string name)
+        {
+            var cell = Ui.Column().NoPick();
+            cell.style.width = 210;
+            cell.style.alignItems = Align.Center;
+            if (string.IsNullOrEmpty(name)) return cell;
+            var plate = Ui.Body(name, 19, Ui.Hex("#3a1d0a"), semibold: true).Bg(Ui.Hex("#e9b85a")).Round(8);
+            plate.style.paddingLeft = plate.style.paddingRight = 10;
+            plate.style.paddingTop = 2;
+            plate.style.paddingBottom = 3;
+            plate.style.maxWidth = 200;
+            plate.style.borderBottomWidth = 3;
+            plate.style.borderBottomColor = Ui.Hex("#8a5a1c");
+            plate.style.borderTopWidth = 2;
+            plate.style.borderTopColor = Ui.Hex("#fff2c0");
+            cell.Add(plate);
+            return cell;
         }
 
         // ---- badges ---------------------------------------------------------------------------------

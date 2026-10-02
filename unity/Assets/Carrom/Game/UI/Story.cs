@@ -135,14 +135,14 @@ namespace Carrom.Game.UI
             root.Add(stage);
 
             var portraitHolder = new VisualElement { pickingMode = PickingMode.Ignore };
-            portraitHolder.style.height = 560;
+            portraitHolder.style.height = 640;
             portraitHolder.style.flexShrink = 0;
             stage.Add(portraitHolder);
-            var glow = Widgets.Glow(900, Color.white);
+            var glow = Widgets.Glow(1000, Color.white);
             glow.style.position = Position.Absolute;
-            glow.style.bottom = -260;
+            glow.style.bottom = -300;
             portraitHolder.Add(glow);
-            var face = Widgets.Portrait(Portraits.Player, 500, "gold");
+            var face = Widgets.Portrait(Portraits.Player, 580, "gold");
             face.style.position = Position.Absolute;
             face.style.bottom = -40;
             portraitHolder.Add(face);
