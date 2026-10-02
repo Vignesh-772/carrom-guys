@@ -176,6 +176,9 @@ namespace Carrom.Game.UI
             var item = e.schedule.Execute(() =>
             {
                 if (start < 0) start = Now;
+                // A press (or any other scale tween) owns the scale while it runs, so a
+                // breathing Claim button still dips to 0.96 under a finger.
+                if (table.ContainsKey("scale")) return;
                 float phase = (Now - start) % periodMs / (float)periodMs;
                 float s = 1 + amount * 0.5f * (1 - Mathf.Cos(phase * 2 * Mathf.PI));
                 e.style.scale = new Scale(new Vector3(s, s, 1));
