@@ -219,7 +219,7 @@ namespace Carrom.Game.UI
         public static VisualElement Plate(string text, float height = 120, float fontSize = 0)
         {
             float s = height / 140f;
-            var p = Ui.Row();
+            var p = Ui.Row().NoPick();
             p.style.height = height;
             p.style.flexShrink = 0;
             p.style.justifyContent = Justify.Center;

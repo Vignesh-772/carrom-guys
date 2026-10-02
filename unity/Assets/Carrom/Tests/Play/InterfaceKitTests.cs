@@ -47,6 +47,7 @@ namespace Carrom.Play.Tests
                 "home", "emoji_events", "school", "storefront", "person", "redeem", "settings", "add", "close", "pause",
                 "play_arrow", "replay", "check", "crown", "smart_toy", "groups", "public", "chevron_left", "chevron_right",
                 "volume_up", "vibration", "my_location", "swap_horiz", "visibility", "logout", "style",
+                "target", "redeem", "check_circle", "lock", "emoji_events",
             };
             foreach (var name in used) Assert.That(Icons.Get(name), Is.Not.Empty, $"icon '{name}' must be baked into CarromIcons (tools/make_icon_font.py)");
             Assert.That(Resources.Load<Font>("Carrom/UI/Fonts/CarromIcons"), Is.Not.Null, "the icon font ships in Resources");
