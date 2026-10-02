@@ -1165,7 +1165,7 @@ mod tests {
     fn the_embedded_journey_is_legal() {
         let j = journey();
         assert_eq!(j.check(), Ok(()), "journey.json breaks the layout rules");
-        assert!(j.stages().count() >= 4, "chapter 1 has its first stages");
+        assert_eq!(j.stages().count(), 72, "six chapters of twelve stages");
         for s in j.stages() {
             assert_eq!(
                 s.par as usize,
@@ -1193,6 +1193,90 @@ mod tests {
                 end.shots_used, s.par,
                 "{}: the solution takes par strikes",
                 s.id
+            );
+        }
+    }
+
+    #[test]
+    fn every_shipped_stage_is_valid_and_its_solution_wins_within_s3_with_three_stars() {
+        let j = journey();
+        assert_eq!(j.chapters.len(), 6, "the Journey has six chapters");
+        for c in &j.chapters {
+            assert_eq!(c.stages.len(), 12, "chapter {} has 12 stages", c.number);
+            assert!(
+                c.board.starts_with("board."),
+                "chapter {} names its board theme",
+                c.number
+            );
+        }
+        for s in j.stages() {
+            assert_eq!(s.check(), Ok(()), "{}: the layout rules", s.id);
+            assert!(
+                (1..=24).contains(&s.name.chars().count()),
+                "{}: a short name",
+                s.id
+            );
+            assert!(
+                (1..=60).contains(&s.brief.chars().count()),
+                "{}: a one-line brief",
+                s.id
+            );
+            let par = s.solution.len() as u32;
+            assert!(par >= 1, "{}: the stage tool found a solution", s.id);
+            assert_eq!(
+                (s.par, s.stars),
+                (par, [par, (par + 1).min(s.shots), s.shots]),
+                "{}: par and stars [best, best + 1, shots] come from the solution; rerun journey_tool",
+                s.id
+            );
+            let end = replay(s, &s.solution)
+                .unwrap_or_else(|(i, e)| panic!("{}: solution strike {i} rejected: {e}", s.id));
+            assert_eq!(
+                end.status,
+                won(3),
+                "{}: the solution must win with three stars",
+                s.id
+            );
+            assert!(
+                end.shots_used <= s.stars[0] && end.fouls == 0,
+                "{}: three stars within s3 = {}, without a foul",
+                s.id,
+                s.stars[0]
+            );
+            assert!(
+                s.robustness >= 30,
+                "{}: robustness {}% is under 30%; the stage needs a kinder layout or more strikes",
+                s.id,
+                s.robustness
+            );
+        }
+    }
+
+    #[test]
+    fn journey_difficulty_never_falls_and_each_chapter_ends_on_its_hardest_stage() {
+        let j = journey();
+        let mut last = 0;
+        for s in j.stages() {
+            assert!(
+                (1..=100).contains(&s.difficulty),
+                "{}: difficulty is measured, 1 to 100",
+                s.id
+            );
+            assert!(
+                s.difficulty >= last,
+                "{}: difficulty {} falls below the stage before ({last})",
+                s.id,
+                s.difficulty
+            );
+            last = s.difficulty;
+        }
+        for c in &j.chapters {
+            let (finale, rest) = c.stages.split_last().expect("stages");
+            assert!(
+                rest.iter().all(|s| s.difficulty < finale.difficulty),
+                "chapter {}: stage {} must be the hardest",
+                c.number,
+                finale.id
             );
         }
     }

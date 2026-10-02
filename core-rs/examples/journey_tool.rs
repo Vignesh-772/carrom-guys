@@ -1033,12 +1033,11 @@ enum Make {
         avoid: PieceKind,
         guards: usize,
     },
-    /// `need` coins, each on a strike that banks the striker first.
-    Cushion { n: usize, need: u32 },
+    /// `need` coins, each on a strike that banks the striker first, from
+    /// `n` on the cushions, among `decoys` coins away from every lane.
+    Cushion { n: usize, need: u32, decoys: usize },
     /// Pot and cover the queen with one of `covers`; `guards` forbidden blacks.
     Queen { covers: usize, guards: usize },
-    /// Pot the queen and every white, the queen covered.
-    QueenClear { whites: usize, guards: usize },
     /// Two coins with one strike, among `n`.
     Double { n: usize, guards: usize },
     /// Reach `points`; `guards` forbidden blacks stand by the lanes.
@@ -1271,9 +1270,12 @@ fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
             };
             (goal, vec![avoid], slack_for(h))
         }
-        Make::Cushion { n, need } => {
+        Make::Cushion { n, need, decoys } => {
             if !rails_on(&mut b, &mixed(None, n), h, rng) {
                 return None;
+            }
+            for kind in mixed(None, n + decoys).into_iter().skip(n) {
+                b.scatter(kind, rng).then_some(())?;
             }
             (Goal::CushionPot { count: need }, vec![], slack_for(h * 0.8))
         }
@@ -1292,24 +1294,6 @@ fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
             }
             let forbid = if guards > 0 { vec![Black] } else { vec![] };
             (Goal::QueenCover, forbid, slack_for(h))
-        }
-        Make::QueenClear { whites, guards } => {
-            let mut kinds = vec![Queen];
-            kinds.extend(std::iter::repeat_n(White, whites));
-            if !targets_on(&mut b, &kinds, &vec![Lie::Any; kinds.len()], h, rng) {
-                return None;
-            }
-            for _ in 0..guards {
-                b.guard(Black, guard_gap(h), rng).then_some(())?;
-            }
-            let forbid = if guards > 0 { vec![Black] } else { vec![] };
-            (
-                Goal::PocketAll {
-                    kinds: vec![Queen, White],
-                },
-                forbid,
-                slack_for(h),
-            )
         }
         Make::Double { n, guards } => {
             // Two coins near one top pocket: one along the top cushion and
@@ -1402,15 +1386,27 @@ fn brief(goal: &Goal, forbid: &[PieceKind], pieces: &[StagePiece]) -> String {
             2 => vec!["Pot both coins".into()],
             n => vec![format!("Pot all {n} coins")],
         },
-        Goal::PocketCount { kinds, count } if kinds.len() == 1 => vec![if *count == 1 {
-            format!("Pot a {}", noun(kinds[0], 1))
-        } else {
-            format!("Pot {count} {}", noun(kinds[0], *count as usize))
-        }],
-        Goal::PocketCount { count, .. } => vec![format!("Pot {count} coins")],
+        Goal::PocketCount { kinds, count: need } => {
+            let n = *need as usize;
+            let have: usize = kinds.iter().map(|&k| count(k)).sum();
+            let (one, many) = match kinds.as_slice() {
+                [k] => (noun(*k, 1), noun(*k, have)),
+                _ => ("coin".to_string(), "coins".to_string()),
+            };
+            let short = if n == 1 {
+                format!("Pot a {one}")
+            } else {
+                format!("Pot {n} {many}")
+            };
+            if n < have {
+                vec![format!("Pot {n} of the {have} {many}"), short]
+            } else {
+                vec![short]
+            }
+        }
         Goal::QueenCover => vec![
             "Pot the queen, then cover it with a coin".into(),
-            "Pot the queen and cover it".into(),
+            "Pot the queen, then cover it".into(),
         ],
         Goal::CushionPot { count: 1 } => vec![
             "Bank the striker off a cushion and pot a coin".into(),
@@ -1451,7 +1447,7 @@ fn brief(goal: &Goal, forbid: &[PieceKind], pieces: &[StagePiece]) -> String {
 /// order they are played. Chapter 1 opens with the four hand-made stages
 /// already in journey.json.
 fn plans() -> Vec<ChapterPlan> {
-    use Make::{Clear, Count, Cushion, Double, Guarded, Queen, QueenClear, Score};
+    use Make::{Clear, Count, Cushion, Double, Guarded, Queen, Score};
     use PieceKind::{Black, White};
     let slot = |name, make| Slot { name, make };
     let clear = |kind, n, cuts, decoys| Clear {
@@ -1473,6 +1469,9 @@ fn plans() -> Vec<ChapterPlan> {
         avoid,
         guards,
     };
+    let cushion = |n, need, decoys| Cushion { n, need, decoys };
+    let queen = |covers, guards| Queen { covers, guards };
+    let double = |n, guards| Double { n, guards };
     let score = |whites, blacks, queen, points, guards| Score {
         whites,
         blacks,
@@ -1492,7 +1491,7 @@ fn plans() -> Vec<ChapterPlan> {
                 slot("Tamarind Shade", clear(Some(Black), 1, 1, 2)),
                 slot("Water Tank", clear(Some(Black), 2, 1, 0)),
                 slot("Marina Breeze", clear(Some(White), 2, 1, 2)),
-                slot("Terrace Champion", clear(Some(White), 3, 1, 0)),
+                slot("Terrace Champion", clear(Some(White), 2, 2, 1)),
             ],
         },
         ChapterPlan {
@@ -1505,156 +1504,84 @@ fn plans() -> Vec<ChapterPlan> {
                 slot("Local Train", count(None, 3, 2, 0)),
                 slot("Monsoon Drip", clear(Some(White), 2, 2, 0)),
                 slot("Dhobi Lines", clear(None, 2, 1, 1)),
-                slot("Vada Pav Corner", count(Some(Black), 4, 2, 1)),
+                slot("Vada Pav Corner", clear(Some(Black), 2, 1, 2)),
                 slot("Ganpati Lane", clear(Some(Black), 2, 2, 2)),
                 slot("Balcony Gossip", clear(None, 2, 2, 1)),
-                slot("Gully Cricket", count(None, 4, 3, 0)),
-                slot("Marine Drive", clear(Some(White), 3, 2, 1)),
-                slot("Mill Siren", clear(None, 3, 3, 0)),
+                slot("Gully Cricket", count(None, 3, 2, 1)),
+                slot("Marine Drive", clear(Some(White), 2, 2, 2)),
+                slot("Mill Siren", clear(Some(Black), 2, 2, 3)),
             ],
         },
         ChapterPlan {
             name: "Kolkata Para Club",
             board: "board.kolkata",
             slots: vec![
-                slot("Para Adda", Cushion { n: 2, need: 1 }),
-                slot("Hooghly Bank", Cushion { n: 3, need: 1 }),
-                slot("Tram Lines", Cushion { n: 1, need: 1 }),
-                slot("Rosogolla Rebound", Cushion { n: 2, need: 1 }),
-                slot("College Street", Cushion { n: 3, need: 2 }),
-                slot("Rainy Afternoon", Cushion { n: 2, need: 2 }),
-                slot("Howrah Bridge", Cushion { n: 4, need: 2 }),
-                slot("Club Room", Cushion { n: 3, need: 2 }),
-                slot("Phuchka Stall", Cushion { n: 4, need: 2 }),
-                slot("Football Derby", Cushion { n: 3, need: 3 }),
-                slot("Durga Puja", Cushion { n: 4, need: 3 }),
-                slot("Victoria Memorial", Cushion { n: 5, need: 3 }),
+                slot("Para Adda", cushion(2, 1, 0)),
+                slot("Hooghly Bank", cushion(3, 1, 0)),
+                slot("Tram Lines", cushion(1, 1, 0)),
+                slot("Rosogolla Rebound", cushion(2, 1, 1)),
+                slot("College Street", cushion(1, 1, 1)),
+                slot("Rainy Afternoon", cushion(2, 1, 2)),
+                slot("Howrah Bridge", cushion(3, 1, 1)),
+                slot("Club Room", cushion(1, 1, 2)),
+                slot("Phuchka Stall", cushion(2, 1, 2)),
+                slot("Football Derby", cushion(1, 1, 3)),
+                slot("Durga Puja", cushion(2, 1, 3)),
+                slot("Victoria Memorial", cushion(3, 1, 2)),
             ],
         },
         ChapterPlan {
             name: "Goa Shack",
             board: "board.goa",
             slots: vec![
-                slot(
-                    "Sunset Queen",
-                    Queen {
-                        covers: 2,
-                        guards: 0,
-                    },
-                ),
-                slot(
-                    "Beach Shack",
-                    Queen {
-                        covers: 3,
-                        guards: 0,
-                    },
-                ),
-                slot(
-                    "Susegad",
-                    Queen {
-                        covers: 1,
-                        guards: 0,
-                    },
-                ),
-                slot(
-                    "Fishing Boats",
-                    QueenClear {
-                        whites: 1,
-                        guards: 0,
-                    },
-                ),
-                slot(
-                    "Feni and Fish Curry",
-                    Queen {
-                        covers: 2,
-                        guards: 0,
-                    },
-                ),
-                slot(
-                    "Old Goa Chapel",
-                    Queen {
-                        covers: 2,
-                        guards: 1,
-                    },
-                ),
-                slot("Coconut Grove", score(2, 1, true, 80, 0)),
-                slot(
-                    "Calangute Night",
-                    QueenClear {
-                        whites: 2,
-                        guards: 0,
-                    },
-                ),
-                slot(
-                    "Monsoon Tide",
-                    Queen {
-                        covers: 2,
-                        guards: 2,
-                    },
-                ),
-                slot(
-                    "Ferry Crossing",
-                    Queen {
-                        covers: 1,
-                        guards: 1,
-                    },
-                ),
-                slot(
-                    "Carnival Queen",
-                    QueenClear {
-                        whites: 2,
-                        guards: 1,
-                    },
-                ),
-                slot("Feast of the Queen", score(3, 0, true, 110, 2)),
+                slot("Sunset Queen", queen(2, 0)),
+                slot("Beach Shack", queen(3, 0)),
+                slot("Susegad", queen(1, 0)),
+                slot("Fishing Boats", queen(1, 1)),
+                slot("Feni and Fish Curry", queen(2, 0)),
+                slot("Old Goa Chapel", queen(2, 1)),
+                slot("Coconut Grove", queen(3, 1)),
+                slot("Calangute Night", queen(2, 2)),
+                slot("Monsoon Tide", queen(2, 2)),
+                slot("Ferry Crossing", queen(1, 1)),
+                slot("Carnival Queen", queen(3, 2)),
+                slot("Feast of the Queen", queen(2, 3)),
             ],
         },
         ChapterPlan {
             name: "Jaipur Haveli",
             board: "board.jaipur",
             slots: vec![
-                slot("Pink City Gate", guarded(Black, 2, 1, White, 2)),
+                slot("Pink City Gate", guarded(Black, 2, 2, White, 2)),
                 slot("Jharokha", guarded(Black, 2, 2, White, 1)),
                 slot("Block Print", guarded(White, 2, 2, Black, 2)),
                 slot("Courtyard Guards", guarded(Black, 3, 2, White, 2)),
                 slot("Stepwell", guarded(Black, 2, 2, White, 3)),
                 slot("Hawa Mahal", guarded(White, 2, 2, PieceKind::Queen, 1)),
-                slot("Mirror Palace", guarded(White, 3, 2, Black, 3)),
-                slot("Elephant Gate", guarded(Black, 3, 3, White, 2)),
+                slot("Mirror Palace", guarded(White, 2, 2, Black, 3)),
+                slot("Elephant Gate", guarded(Black, 2, 2, White, 4)),
                 slot("Puppet Show", guarded(Black, 3, 2, White, 4)),
-                slot("Desert Wind", guarded(White, 3, 3, Black, 3)),
-                slot("Royal Treasury", guarded(Black, 4, 3, White, 3)),
-                slot("Amber Fort", guarded(Black, 4, 4, White, 4)),
+                slot("Desert Wind", guarded(White, 2, 2, Black, 3)),
+                slot("Royal Treasury", guarded(Black, 3, 2, White, 4)),
+                slot("Amber Fort", guarded(Black, 3, 2, White, 4)),
             ],
         },
         ChapterPlan {
             name: "Kerala Houseboat",
             board: "board.kerala",
             slots: vec![
-                slot("Twin Oars", Double { n: 2, guards: 0 }),
+                slot("Twin Oars", double(3, 0)),
                 slot("Backwater Score", score(3, 2, false, 60, 0)),
-                slot("Coir Rope", Double { n: 3, guards: 0 }),
-                slot("Spice Market", score(2, 3, false, 70, 0)),
-                slot("Snake Boat", Double { n: 2, guards: 0 }),
+                slot("Coir Rope", double(3, 0)),
+                slot("Spice Market", cushion(2, 2, 0)),
+                slot("Snake Boat", double(2, 0)),
                 slot("Lantern Night", score(3, 0, false, 60, 2)),
-                slot("Toddy Shop", Double { n: 3, guards: 1 }),
+                slot("Toddy Shop", double(3, 1)),
                 slot("Kathakali", score(2, 2, true, 100, 0)),
-                slot(
-                    "Chinese Nets",
-                    QueenClear {
-                        whites: 2,
-                        guards: 2,
-                    },
-                ),
-                slot("Coconut Harvest", score(3, 0, true, 110, 2)),
-                slot("Vallam Kali", Double { n: 4, guards: 1 }),
-                slot(
-                    "Velu Anna's Board",
-                    Queen {
-                        covers: 3,
-                        guards: 3,
-                    },
-                ),
+                slot("Chinese Nets", guarded(White, 3, 2, Black, 4)),
+                slot("Coconut Harvest", queen(1, 1)),
+                slot("Vallam Kali", double(4, 1)),
+                slot("Velu Anna's Board", score(3, 0, true, 110, 2)),
             ],
         },
     ]
@@ -1671,7 +1598,7 @@ const SURVEY_DRAWS: u32 = 2;
 /// What one unit of falling difficulty costs the selection, against the
 /// squared distance from the ramp: enough that it falls only when nothing
 /// else was drawn.
-const FALL_COST: f64 = 10_000.0;
+const FALL_COST: f64 = 1.0e6;
 
 /// The difficulty the `k`th stage of the Journey aims for: the hand-made
 /// stages' own, then a straight ramp from the last of them to
@@ -1697,7 +1624,6 @@ fn intended_par(make: Make) -> u32 {
         Make::Clear { n, .. } => n as u32,
         Make::Count { need, .. } | Make::Guarded { need, .. } | Make::Cushion { need, .. } => need,
         Make::Queen { .. } => 2,
-        Make::QueenClear { whites, .. } => whites as u32 + 1,
         Make::Double { .. } | Make::Score { .. } => 1,
     }
 }
@@ -1748,25 +1674,87 @@ fn candidate(id: &str, slot: &Slot, h: f64, seed: &str) -> Result<Stage, String>
     Ok(stage)
 }
 
+/// A usable stage and the hardness it was drawn at.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+struct Drawn {
+    h: f64,
+    stage: Stage,
+}
+
+/// Draw at `h` and keep the stage if it is usable.
+fn draw_into(pool: &mut Vec<Drawn>, id: &str, slot: &Slot, h: f64, seed: &str) {
+    match candidate(id, slot, h, seed) {
+        Ok(stage) => {
+            eprintln!(
+                "  {id} h {h:.3}: par {}/{} robustness {}% difficulty {}",
+                stage.par, stage.shots, stage.robustness, stage.difficulty
+            );
+            pool.push(Drawn { h, stage });
+        }
+        Err(e) => eprintln!("  {id} h {h:.3}: {e}"),
+    }
+}
+
 /// Every usable stage for `slot`, drawn across the range of hardness.
-fn survey(id: &str, slot: &Slot) -> Vec<Stage> {
-    let mut out = Vec::new();
+fn survey(id: &str, slot: &Slot) -> Vec<Drawn> {
+    let mut pool = Vec::new();
     for step in 0..SURVEY_STEPS {
         let h = f64::from(step) / f64::from(SURVEY_STEPS - 1);
         for n in 0..SURVEY_DRAWS {
-            match candidate(id, slot, h, &format!("{id}/{step}/{n}")) {
-                Ok(stage) => {
-                    eprintln!(
-                        "  {id} h {h:.2}: par {}/{} robustness {}% difficulty {}",
-                        stage.par, stage.shots, stage.robustness, stage.difficulty
-                    );
-                    out.push(stage);
-                }
-                Err(e) => eprintln!("  {id} h {h:.2}: {e}"),
-            }
+            draw_into(&mut pool, id, slot, h, &format!("{id}/{step}/{n}"));
         }
     }
-    out
+    pool
+}
+
+/// Draws within [`NEAR`] of the ramp a pool should hold.
+const NEAR: f64 = 3.0;
+const NEAR_WANTED: usize = 4;
+/// Rounds of extra draws at most, and the steps in hardness of each round's
+/// draws around each of the two draws that came closest.
+const REFINE_ROUNDS: u32 = 10;
+const REFINE_STEPS: [f64; 4] = [0.0, 1.0 / 16.0, 1.0 / 8.0, -1.0 / 16.0];
+
+/// The draws for one planned stage, and how many rounds of [`refine`] made
+/// some of them. A cached pool resumes refining where it stopped, so it ends
+/// as a run without the cache would.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+struct Pool {
+    rounds: u32,
+    draws: Vec<Drawn>,
+}
+
+/// Draw more where the ramp needs it: while the pool holds fewer than
+/// [`NEAR_WANTED`] stages within [`NEAR`] of `aim`, draw again around the
+/// hardness of the two draws that came closest, stepping toward the aim.
+/// Difficulty varies a lot between draws at one hardness, so a survey alone
+/// leaves gaps that a ramp that never falls cannot cross.
+fn refine(id: &str, slot: &Slot, pool: &mut Pool, aim: f64) {
+    let miss = |d: &Drawn| f64::from(d.stage.difficulty) - aim;
+    while pool.rounds < REFINE_ROUNDS {
+        if pool.draws.iter().filter(|d| miss(d).abs() <= NEAR).count() >= NEAR_WANTED {
+            break;
+        }
+        let round = pool.rounds;
+        let mut closest: Vec<(f64, f64)> = pool.draws.iter().map(|d| (miss(d), d.h)).collect();
+        // Stable: equally close draws keep their order.
+        closest.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
+        for (j, &(off, h)) in closest.iter().take(2).enumerate() {
+            // Too hard steps the hardness down, too easy steps it up.
+            let toward = if off > 0.0 { -1.0 } else { 1.0 };
+            for (n, step) in REFINE_STEPS.iter().enumerate() {
+                let h = (h + toward * step).clamp(0.0, 1.0);
+                draw_into(
+                    &mut pool.draws,
+                    id,
+                    slot,
+                    h,
+                    &format!("{id}/refine{round}/{j}/{n}"),
+                );
+            }
+        }
+        pool.rounds += 1;
+    }
 }
 
 /// One stage from each pool, so that difficulty never falls, each chapter's
@@ -1828,24 +1816,24 @@ fn select(seeds: &[u32], pools: &[Vec<Stage>], strict: &[bool]) -> Vec<Stage> {
 /// Surveyed pools, kept between runs while the plans are tuned: a JSON map
 /// from "id name make" to the pool. Set `JT_CACHE` to a file to use it, and
 /// delete the file after changing how layouts are drawn or measured.
-fn cached_survey(id: &str, slot: &Slot) -> Vec<Stage> {
-    let Ok(path) = std::env::var("JT_CACHE") else {
-        return survey(id, slot);
-    };
-    let key = format!("{id} {} {:?}", slot.name, slot.make);
-    let mut cache: std::collections::BTreeMap<String, Vec<Stage>> = std::fs::read_to_string(&path)
+type Cache = std::collections::BTreeMap<String, Pool>;
+
+fn cache_key(id: &str, slot: &Slot) -> String {
+    format!("{id} {} {:?}", slot.name, slot.make)
+}
+
+fn read_cache() -> Cache {
+    std::env::var("JT_CACHE")
         .ok()
+        .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
-    if let Some(pool) = cache.get(&key) {
-        return pool.clone();
+        .unwrap_or_default()
+}
+
+fn write_cache(cache: &Cache) {
+    if let (Ok(path), Ok(text)) = (std::env::var("JT_CACHE"), serde_json::to_string(cache)) {
+        let _ = std::fs::write(path, text);
     }
-    let pool = survey(id, slot);
-    cache.insert(key, pool.clone());
-    if let Ok(text) = serde_json::to_string(&cache) {
-        let _ = std::fs::write(&path, text);
-    }
-    pool
 }
 
 /// Build the Journey: chapter 1's hand-made stages, re-solved and measured,
@@ -1869,24 +1857,54 @@ fn generate(j: &Journey) -> Result<Journey, String> {
     let plans = plans();
     let mut pools = Vec::new();
     let mut strict = Vec::new();
+    let mut empty = Vec::new();
+    let mut cache = read_cache();
+    let mut kept = Cache::new();
     for (ci, plan) in plans.iter().enumerate() {
         let first = if ci == 0 { seeds.len() + 1 } else { 1 };
         for (si, slot) in plan.slots.iter().enumerate() {
             let n = first + si;
             let id = format!("{}-{n}", ci + 1);
-            let pool = cached_survey(&id, slot);
-            eprintln!("{id} {}: {} usable layouts", slot.name, pool.len());
-            if pool.is_empty() {
-                return Err(format!(
-                    "stage {id} ({}): no layout drawn was solved with robustness of {MIN_ROBUSTNESS}% or more",
-                    slot.name
-                ));
+            let key = cache_key(&id, slot);
+            let mut pool = cache.remove(&key).unwrap_or_else(|| Pool {
+                rounds: 0,
+                draws: survey(&id, slot),
+            });
+            let aim = target(seed_difficulty.len() + pools.len(), &seed_difficulty);
+            refine(&id, slot, &mut pool, aim);
+            eprintln!(
+                "{id} {}: {} usable layouts after {} rounds, aim {aim:.1}",
+                slot.name,
+                pool.draws.len(),
+                pool.rounds
+            );
+            if pool.draws.is_empty() {
+                empty.push(format!("{id} ({})", slot.name));
             }
-            pools.push(pool);
+            pools.push(pool.draws.iter().map(|d| d.stage.clone()).collect());
             strict.push(n == 12);
+            // Written as it goes, so an interrupted run loses one stage at
+            // most; pools of stages the plans no longer have are dropped.
+            kept.insert(key, pool);
+            let mut all = kept.clone();
+            all.extend(cache.iter().map(|(k, v)| (k.clone(), v.clone())));
+            write_cache(&all);
         }
     }
-    let mut picks = select(&seed_difficulty, &pools, &strict).into_iter();
+    write_cache(&kept);
+    if !empty.is_empty() {
+        return Err(format!(
+            "no layout drawn for {} was solved with robustness of {MIN_ROBUSTNESS}% or more",
+            empty.join(", ")
+        ));
+    }
+    // Briefs are worded afresh, so a cached pool never keeps an old wording.
+    let mut picks = select(&seed_difficulty, &pools, &strict)
+        .into_iter()
+        .map(|mut s| {
+            s.brief = brief(&s.goal, &s.forbid, &s.pieces);
+            s
+        });
     let mut chapters = Vec::new();
     for (ci, plan) in plans.iter().enumerate() {
         let mut stages = if ci == 0 { seeds.clone() } else { Vec::new() };

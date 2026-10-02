@@ -190,6 +190,3521 @@
       "why": "The stage tool's solution must win, with three stars."
     },
     {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-5",
+      "stage": "1-5",
+      "start_hash": "ba26467c1dc39209",
+      "steps": [
+        {
+          "hash": "518ce3c4073a33b4",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 766
+          },
+          "shot": {
+            "dir_x": -9334,
+            "dir_y": 222547,
+            "place": -56064000,
+            "power": 276
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-6",
+      "stage": "1-6",
+      "start_hash": "ae6dcb2e70f1d6b5",
+      "steps": [
+        {
+          "hash": "f1a81c08203ee764",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 819
+          },
+          "shot": {
+            "dir_x": 211483,
+            "dir_y": 224554,
+            "place": -46720000,
+            "power": 299
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-7",
+      "stage": "1-7",
+      "start_hash": "fc7bf576b7acea7f",
+      "steps": [
+        {
+          "hash": "31d7f3e6e2c7cc4e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 753
+          },
+          "shot": {
+            "dir_x": -34314,
+            "dir_y": 246404,
+            "place": -56064000,
+            "power": 238
+          }
+        },
+        {
+          "hash": "8d6280f9f410479b",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 826
+          },
+          "shot": {
+            "dir_x": 251810,
+            "dir_y": 247470,
+            "place": -56064000,
+            "power": 307
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-8",
+      "stage": "1-8",
+      "start_hash": "47e9bdd95f14b217",
+      "steps": [
+        {
+          "hash": "e0fbadaa53d8cef3",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 668
+          },
+          "shot": {
+            "dir_x": -103531,
+            "dir_y": 183974,
+            "place": -28032000,
+            "power": 227
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-9",
+      "stage": "1-9",
+      "start_hash": "da6ea85047f255f8",
+      "steps": [
+        {
+          "hash": "7f37743ee9d45218",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1337
+          },
+          "shot": {
+            "dir_x": 73152,
+            "dir_y": 250521,
+            "place": 9344000,
+            "power": 533
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-10",
+      "stage": "1-10",
+      "start_hash": "06555eda8e9f4581",
+      "steps": [
+        {
+          "hash": "c9df0ef185651a00",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 705
+          },
+          "shot": {
+            "dir_x": -34390,
+            "dir_y": 228159,
+            "place": -56064000,
+            "power": 235
+          }
+        },
+        {
+          "hash": "7127fc3264e73f16",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 815
+          },
+          "shot": {
+            "dir_x": 216193,
+            "dir_y": 255282,
+            "place": -56064000,
+            "power": 307
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-11",
+      "stage": "1-11",
+      "start_hash": "4dc348c5c27cdc90",
+      "steps": [
+        {
+          "hash": "2525d11f41a0d268",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 699
+          },
+          "shot": {
+            "dir_x": -30089,
+            "dir_y": 219769,
+            "place": -56064000,
+            "power": 235
+          }
+        },
+        {
+          "hash": "800cfb276867be77",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 787
+          },
+          "shot": {
+            "dir_x": 153146,
+            "dir_y": 256315,
+            "place": -27648000,
+            "power": 300
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-12",
+      "stage": "1-12",
+      "start_hash": "54e3e781e781b23b",
+      "steps": [
+        {
+          "hash": "af071d35b6ad7282",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 689
+          },
+          "shot": {
+            "dir_x": -51534,
+            "dir_y": 227692,
+            "place": -56064000,
+            "power": 216
+          }
+        },
+        {
+          "hash": "2847900c7917b83f",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 851
+          },
+          "shot": {
+            "dir_x": 223681,
+            "dir_y": 258794,
+            "place": -56064000,
+            "power": 282
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-1",
+      "stage": "2-1",
+      "start_hash": "a0ac0a95a80bfe69",
+      "steps": [
+        {
+          "hash": "2e7e6bc4f7e7c950",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 842
+          },
+          "shot": {
+            "dir_x": 246173,
+            "dir_y": 224145,
+            "place": -56064000,
+            "power": 279
+          }
+        },
+        {
+          "hash": "2c121c55cc0474a0",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 759
+          },
+          "shot": {
+            "dir_x": -21448,
+            "dir_y": 228424,
+            "place": -56064000,
+            "power": 268
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-2",
+      "stage": "2-2",
+      "start_hash": "f80e4868902f7b65",
+      "steps": [
+        {
+          "hash": "0dbf7c5a35fc57e2",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 815
+          },
+          "shot": {
+            "dir_x": 198839,
+            "dir_y": 252232,
+            "place": -56064000,
+            "power": 310
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-3",
+      "stage": "2-3",
+      "start_hash": "7c89119f4f8e8f3e",
+      "steps": [
+        {
+          "hash": "d2f40f7393547375",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 843
+          },
+          "shot": {
+            "dir_x": 242589,
+            "dir_y": 228930,
+            "place": -56064000,
+            "power": 276
+          }
+        },
+        {
+          "hash": "31be1efa0fe5e6ec",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 772
+          },
+          "shot": {
+            "dir_x": -68547,
+            "dir_y": 249986,
+            "place": -18688000,
+            "power": 293
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-4",
+      "stage": "2-4",
+      "start_hash": "16d4c5d05bf9d7df",
+      "steps": [
+        {
+          "hash": "ec9fc9bc871781f5",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 843
+          },
+          "shot": {
+            "dir_x": 244329,
+            "dir_y": 254635,
+            "place": -56064000,
+            "power": 275
+          }
+        },
+        {
+          "hash": "b3a8d06069d26456",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 835
+          },
+          "shot": {
+            "dir_x": 176230,
+            "dir_y": 266459,
+            "place": -56064000,
+            "power": 298
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-5",
+      "stage": "2-5",
+      "start_hash": "e7f4e4a2ff1ef077",
+      "steps": [
+        {
+          "hash": "e5e260b0da1ba760",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 857
+          },
+          "shot": {
+            "dir_x": 218581,
+            "dir_y": 257910,
+            "place": -56064000,
+            "power": 276
+          }
+        },
+        {
+          "hash": "14c012e2dc453aca",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1125
+          },
+          "shot": {
+            "dir_x": -41900,
+            "dir_y": 258119,
+            "place": -37376000,
+            "power": 564
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-6",
+      "stage": "2-6",
+      "start_hash": "e04c9315bf9d8c17",
+      "steps": [
+        {
+          "hash": "ca940f47d3a9b637",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 836
+          },
+          "shot": {
+            "dir_x": 237609,
+            "dir_y": 215570,
+            "place": -55680000,
+            "power": 257
+          }
+        },
+        {
+          "hash": "6ae46fa1d157076a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 640
+          },
+          "shot": {
+            "dir_x": -47694,
+            "dir_y": 198248,
+            "place": -56064000,
+            "power": 215
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-7",
+      "stage": "2-7",
+      "start_hash": "8edb8dfd0d518077",
+      "steps": [
+        {
+          "hash": "242d74ff38f3c490",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 825
+          },
+          "shot": {
+            "dir_x": 247365,
+            "dir_y": 217932,
+            "place": -56064000,
+            "power": 281
+          }
+        },
+        {
+          "hash": "7e625fc0d5be023c",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 660
+          },
+          "shot": {
+            "dir_x": -49341,
+            "dir_y": 210266,
+            "place": -56064000,
+            "power": 215
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-8",
+      "stage": "2-8",
+      "start_hash": "9aef00ca082b7cb5",
+      "steps": [
+        {
+          "hash": "93d134e69ef632ac",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 835
+          },
+          "shot": {
+            "dir_x": 219666,
+            "dir_y": 253572,
+            "place": -56064000,
+            "power": 275
+          }
+        },
+        {
+          "hash": "1cbee6a41d0b99a0",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 781
+          },
+          "shot": {
+            "dir_x": -68647,
+            "dir_y": 257160,
+            "place": -19072000,
+            "power": 299
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-9",
+      "stage": "2-9",
+      "start_hash": "0a6bfd3dac935cc5",
+      "steps": [
+        {
+          "hash": "9115a7c62dbf03e1",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 867
+          },
+          "shot": {
+            "dir_x": 270576,
+            "dir_y": 218784,
+            "place": -56064000,
+            "power": 296
+          }
+        },
+        {
+          "hash": "6b42ce07f0282727",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 670
+          },
+          "shot": {
+            "dir_x": -50401,
+            "dir_y": 216300,
+            "place": -56064000,
+            "power": 216
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-10",
+      "stage": "2-10",
+      "start_hash": "54dae04fa5ea9dfb",
+      "steps": [
+        {
+          "hash": "edab9edef14728af",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 846
+          },
+          "shot": {
+            "dir_x": 245638,
+            "dir_y": 237155,
+            "place": -56064000,
+            "power": 276
+          }
+        },
+        {
+          "hash": "071650582b63bb06",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 818
+          },
+          "shot": {
+            "dir_x": 171213,
+            "dir_y": 232677,
+            "place": -56064000,
+            "power": 259
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-11",
+      "stage": "2-11",
+      "start_hash": "fd2dd0a04c5fd484",
+      "steps": [
+        {
+          "hash": "6ca59c9c1ad5a1f9",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 839
+          },
+          "shot": {
+            "dir_x": -3537,
+            "dir_y": 260631,
+            "place": -56064000,
+            "power": 287
+          }
+        },
+        {
+          "hash": "e9e942043319c764",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 843
+          },
+          "shot": {
+            "dir_x": 221435,
+            "dir_y": 260336,
+            "place": -56064000,
+            "power": 371
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 2-12",
+      "stage": "2-12",
+      "start_hash": "fcf2ed19d95f79c2",
+      "steps": [
+        {
+          "hash": "8ad8fa08cd7afa7c",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 802
+          },
+          "shot": {
+            "dir_x": -8579,
+            "dir_y": 256095,
+            "place": -56064000,
+            "power": 269
+          }
+        },
+        {
+          "hash": "7861a349dd46be6d",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 898
+          },
+          "shot": {
+            "dir_x": 147151,
+            "dir_y": 257733,
+            "place": -18688000,
+            "power": 441
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-1",
+      "stage": "3-1",
+      "start_hash": "6ff3a8f128b45495",
+      "steps": [
+        {
+          "hash": "f41e0982db5507ca",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1066
+          },
+          "shot": {
+            "dir_x": 284175,
+            "dir_y": 126694,
+            "place": -56064000,
+            "power": 430
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-2",
+      "stage": "3-2",
+      "start_hash": "100897d4eb8ca535",
+      "steps": [
+        {
+          "hash": "da7e44bb5e6b27ea",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1194
+          },
+          "shot": {
+            "dir_x": 284859,
+            "dir_y": 129916,
+            "place": -56064000,
+            "power": 834
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-3",
+      "stage": "3-3",
+      "start_hash": "7adee2b3d7b564ee",
+      "steps": [
+        {
+          "hash": "bb4624fcd23b3b21",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1121
+          },
+          "shot": {
+            "dir_x": -83425,
+            "dir_y": 57689,
+            "place": -45952000,
+            "power": 502
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-4",
+      "stage": "3-4",
+      "start_hash": "cf35176e71467dc7",
+      "steps": [
+        {
+          "hash": "3a231f587304197b",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1233
+          },
+          "shot": {
+            "dir_x": 167560,
+            "dir_y": 300237,
+            "place": -46720000,
+            "power": 918
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-5",
+      "stage": "3-5",
+      "start_hash": "4fb42e94951c7946",
+      "steps": [
+        {
+          "hash": "e44320c8a51fc06b",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1176
+          },
+          "shot": {
+            "dir_x": 185507,
+            "dir_y": 300675,
+            "place": -46720000,
+            "power": 435
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-6",
+      "stage": "3-6",
+      "start_hash": "69be591656bd1bd7",
+      "steps": [
+        {
+          "hash": "dbea87337f67cd75",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1184
+          },
+          "shot": {
+            "dir_x": -123536,
+            "dir_y": 300675,
+            "place": 9344000,
+            "power": 876
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-7",
+      "stage": "3-7",
+      "start_hash": "7b27331ae7d117cc",
+      "steps": [
+        {
+          "hash": "01420be6f38d6977",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1158
+          },
+          "shot": {
+            "dir_x": 265925,
+            "dir_y": 125435,
+            "place": -46720000,
+            "power": 647
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-8",
+      "stage": "3-8",
+      "start_hash": "0b4a44a97483e681",
+      "steps": [
+        {
+          "hash": "f4134c7982d205a3",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              1,
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1077
+          },
+          "shot": {
+            "dir_x": 283817,
+            "dir_y": 137200,
+            "place": -56064000,
+            "power": 849
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-9",
+      "stage": "3-9",
+      "start_hash": "d33793789960df7e",
+      "steps": [
+        {
+          "hash": "f863a1b34534a98c",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1251
+          },
+          "shot": {
+            "dir_x": 196806,
+            "dir_y": 301710,
+            "place": -46720000,
+            "power": 415
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-10",
+      "stage": "3-10",
+      "start_hash": "147c28b5ce3f1695",
+      "steps": [
+        {
+          "hash": "56497b9c28fd193f",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1452
+          },
+          "shot": {
+            "dir_x": -247675,
+            "dir_y": 257986,
+            "place": 37760000,
+            "power": 1000
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-11",
+      "stage": "3-11",
+      "start_hash": "921cfe05ac76a8e3",
+      "steps": [
+        {
+          "hash": "8f5e9761a6e30f2d",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1567
+          },
+          "shot": {
+            "dir_x": 284175,
+            "dir_y": 131015,
+            "place": -56064000,
+            "power": 975
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 3-12",
+      "stage": "3-12",
+      "start_hash": "c28b67cafa00d460",
+      "steps": [
+        {
+          "hash": "c9441eaed14bba50",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1,
+              3
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 972
+          },
+          "shot": {
+            "dir_x": 139047,
+            "dir_y": 300312,
+            "place": -46720000,
+            "power": 660
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-1",
+      "stage": "4-1",
+      "start_hash": "66ba312255a01871",
+      "steps": [
+        {
+          "hash": "75fecfefdb087cfe",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 660
+          },
+          "shot": {
+            "dir_x": -929,
+            "dir_y": 156743,
+            "place": -56064000,
+            "power": 223
+          }
+        },
+        {
+          "hash": "c15a006770c129ec",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 794
+          },
+          "shot": {
+            "dir_x": 122257,
+            "dir_y": 163883,
+            "place": -18688000,
+            "power": 339
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-2",
+      "stage": "4-2",
+      "start_hash": "03effaf0f66f7d67",
+      "steps": [
+        {
+          "hash": "04e631882393eb0d",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 801
+          },
+          "shot": {
+            "dir_x": 5935,
+            "dir_y": 212968,
+            "place": -56064000,
+            "power": 244
+          }
+        },
+        {
+          "hash": "2b318522f2b3fa9b",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 811
+          },
+          "shot": {
+            "dir_x": 193688,
+            "dir_y": 239963,
+            "place": -56064000,
+            "power": 307
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-3",
+      "stage": "4-3",
+      "start_hash": "7151b53de8256dbb",
+      "steps": [
+        {
+          "hash": "93c345af404a9944",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 776
+          },
+          "shot": {
+            "dir_x": 164807,
+            "dir_y": 215635,
+            "place": -56064000,
+            "power": 255
+          }
+        },
+        {
+          "hash": "42a82d95b1a2f750",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 846
+          },
+          "shot": {
+            "dir_x": 9482,
+            "dir_y": 177664,
+            "place": -56064000,
+            "power": 342
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-4",
+      "stage": "4-4",
+      "start_hash": "ceb19e2149c23295",
+      "steps": [
+        {
+          "hash": "f17291d31c766995",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 819
+          },
+          "shot": {
+            "dir_x": 247372,
+            "dir_y": 176045,
+            "place": -56064000,
+            "power": 277
+          }
+        },
+        {
+          "hash": "0e08d482839dac2a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 655
+          },
+          "shot": {
+            "dir_x": -40491,
+            "dir_y": 181797,
+            "place": -56064000,
+            "power": 256
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-5",
+      "stage": "4-5",
+      "start_hash": "1589a363869b896e",
+      "steps": [
+        {
+          "hash": "0ef53b06788d8e11",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 856
+          },
+          "shot": {
+            "dir_x": 193844,
+            "dir_y": 247318,
+            "place": -56064000,
+            "power": 279
+          }
+        },
+        {
+          "hash": "413fba1c70ac79e4",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1179
+          },
+          "shot": {
+            "dir_x": -22117,
+            "dir_y": 235303,
+            "place": -37760000,
+            "power": 626
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-6",
+      "stage": "4-6",
+      "start_hash": "7c9eb5b2b256b15a",
+      "steps": [
+        {
+          "hash": "b1b1f212af088f06",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 834
+          },
+          "shot": {
+            "dir_x": 180727,
+            "dir_y": 174510,
+            "place": -56064000,
+            "power": 292
+          }
+        },
+        {
+          "hash": "0245cee6c807ef1e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 730
+          },
+          "shot": {
+            "dir_x": -68536,
+            "dir_y": 154155,
+            "place": -28032000,
+            "power": 317
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-7",
+      "stage": "4-7",
+      "start_hash": "7a5b74e89fd0325a",
+      "steps": [
+        {
+          "hash": "3486876b796cfe76",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 830
+          },
+          "shot": {
+            "dir_x": 253474,
+            "dir_y": 192353,
+            "place": -56064000,
+            "power": 273
+          }
+        },
+        {
+          "hash": "f36346a203b625b9",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 760
+          },
+          "shot": {
+            "dir_x": -112438,
+            "dir_y": 235976,
+            "place": 17920000,
+            "power": 302
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-8",
+      "stage": "4-8",
+      "start_hash": "28374940e203a480",
+      "steps": [
+        {
+          "hash": "05c1b7e426f14e7d",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 711
+          },
+          "shot": {
+            "dir_x": 176069,
+            "dir_y": 173191,
+            "place": -56064000,
+            "power": 250
+          }
+        },
+        {
+          "hash": "2710c0223676a4f2",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 564
+          },
+          "shot": {
+            "dir_x": -26867,
+            "dir_y": 141765,
+            "place": -56064000,
+            "power": 211
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-9",
+      "stage": "4-9",
+      "start_hash": "7a8873a5a83ad40e",
+      "steps": [
+        {
+          "hash": "8469f8daa72b3add",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 870
+          },
+          "shot": {
+            "dir_x": 178606,
+            "dir_y": 252821,
+            "place": -56064000,
+            "power": 266
+          }
+        },
+        {
+          "hash": "9b551c56a4fdbe0f",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1133
+          },
+          "shot": {
+            "dir_x": -37913,
+            "dir_y": 239491,
+            "place": -19456000,
+            "power": 490
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-10",
+      "stage": "4-10",
+      "start_hash": "d8eb9495eb4abf34",
+      "steps": [
+        {
+          "hash": "92b47f36f6d90e26",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 811
+          },
+          "shot": {
+            "dir_x": 202977,
+            "dir_y": 158106,
+            "place": -56064000,
+            "power": 280
+          }
+        },
+        {
+          "hash": "f9050343ee98914d",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 791
+          },
+          "shot": {
+            "dir_x": -6501,
+            "dir_y": 152469,
+            "place": -56064000,
+            "power": 394
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-11",
+      "stage": "4-11",
+      "start_hash": "c159fd7b8aa6b08c",
+      "steps": [
+        {
+          "hash": "8e361cea3c36ceb6",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 636
+          },
+          "shot": {
+            "dir_x": -14215,
+            "dir_y": 176889,
+            "place": -56064000,
+            "power": 218
+          }
+        },
+        {
+          "hash": "ae1148ede6d06b5e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 829
+          },
+          "shot": {
+            "dir_x": 145597,
+            "dir_y": 256530,
+            "place": -55680000,
+            "power": 288
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-12",
+      "stage": "4-12",
+      "start_hash": "6a4aa941fdd97156",
+      "steps": [
+        {
+          "hash": "1b343d69dbace8e6",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 943
+          },
+          "shot": {
+            "dir_x": 273913,
+            "dir_y": 181990,
+            "place": -56064000,
+            "power": 329
+          }
+        },
+        {
+          "hash": "1da42337d42666a3",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 770
+          },
+          "shot": {
+            "dir_x": -46296,
+            "dir_y": 211396,
+            "place": -18688000,
+            "power": 290
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-1",
+      "stage": "5-1",
+      "start_hash": "21c73a79e5ce5ef5",
+      "steps": [
+        {
+          "hash": "0c5051804f3371d3",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1267
+          },
+          "shot": {
+            "dir_x": 33053,
+            "dir_y": 253076,
+            "place": -56064000,
+            "power": 462
+          }
+        },
+        {
+          "hash": "b0c0ba40bc13d20b",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 947
+          },
+          "shot": {
+            "dir_x": 193672,
+            "dir_y": 192091,
+            "place": -28032000,
+            "power": 451
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-2",
+      "stage": "5-2",
+      "start_hash": "2f9255af883d3acd",
+      "steps": [
+        {
+          "hash": "4a36903719b556ab",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 931
+          },
+          "shot": {
+            "dir_x": 27393,
+            "dir_y": 244503,
+            "place": -56064000,
+            "power": 316
+          }
+        },
+        {
+          "hash": "b8863793f78f87fe",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 764
+          },
+          "shot": {
+            "dir_x": 181623,
+            "dir_y": 194195,
+            "place": -18688000,
+            "power": 247
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-3",
+      "stage": "5-3",
+      "start_hash": "62a4fcf3e6169587",
+      "steps": [
+        {
+          "hash": "81d6485218ce9f19",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 825
+          },
+          "shot": {
+            "dir_x": 170728,
+            "dir_y": 234267,
+            "place": -56064000,
+            "power": 260
+          }
+        },
+        {
+          "hash": "bdc225ba449d6bec",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 908
+          },
+          "shot": {
+            "dir_x": -70521,
+            "dir_y": 260305,
+            "place": 8960000,
+            "power": 337
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-4",
+      "stage": "5-4",
+      "start_hash": "e6a0c32be7436516",
+      "steps": [
+        {
+          "hash": "565f9d0a12aae604",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 628
+          },
+          "shot": {
+            "dir_x": 176211,
+            "dir_y": 191214,
+            "place": -37376000,
+            "power": 264
+          }
+        },
+        {
+          "hash": "495b02bb4476dea5",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 606
+          },
+          "shot": {
+            "dir_x": -52227,
+            "dir_y": 162300,
+            "place": -56064000,
+            "power": 215
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-5",
+      "stage": "5-5",
+      "start_hash": "1ce8ddba8fcb4058",
+      "steps": [
+        {
+          "hash": "c7083b05bc3aaf5b",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 574
+          },
+          "shot": {
+            "dir_x": -13703,
+            "dir_y": 136414,
+            "place": -56064000,
+            "power": 214
+          }
+        },
+        {
+          "hash": "7a5028bc6be15201",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 909
+          },
+          "shot": {
+            "dir_x": 159029,
+            "dir_y": 198169,
+            "place": -56064000,
+            "power": 454
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-6",
+      "stage": "5-6",
+      "start_hash": "dfd56e8da7419113",
+      "steps": [
+        {
+          "hash": "05da68a49e6a8855",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 795
+          },
+          "shot": {
+            "dir_x": 224922,
+            "dir_y": 147655,
+            "place": -56064000,
+            "power": 277
+          }
+        },
+        {
+          "hash": "50494648c650e31b",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 726
+          },
+          "shot": {
+            "dir_x": -37270,
+            "dir_y": 180959,
+            "place": -18688000,
+            "power": 237
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-7",
+      "stage": "5-7",
+      "start_hash": "8f5361300db17aab",
+      "steps": [
+        {
+          "hash": "21b964ac884537c9",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 832
+          },
+          "shot": {
+            "dir_x": 132902,
+            "dir_y": 253603,
+            "place": -55680000,
+            "power": 296
+          }
+        },
+        {
+          "hash": "c5e3b9115c1dfcb1",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 713
+          },
+          "shot": {
+            "dir_x": -53708,
+            "dir_y": 176134,
+            "place": -384000,
+            "power": 242
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-8",
+      "stage": "5-8",
+      "start_hash": "7bca364f6fe07910",
+      "steps": [
+        {
+          "hash": "ed212bc88701038e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 807
+          },
+          "shot": {
+            "dir_x": 159108,
+            "dir_y": 237278,
+            "place": -55680000,
+            "power": 286
+          }
+        },
+        {
+          "hash": "82717703f2df2f7c",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1306
+          },
+          "shot": {
+            "dir_x": -51544,
+            "dir_y": 261661,
+            "place": 9344000,
+            "power": 851
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-9",
+      "stage": "5-9",
+      "start_hash": "2711895b24917c8a",
+      "steps": [
+        {
+          "hash": "6ebad13a24ea653d",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 966
+          },
+          "shot": {
+            "dir_x": -12557,
+            "dir_y": 268203,
+            "place": -28800000,
+            "power": 348
+          }
+        },
+        {
+          "hash": "38cfafd2f40128c8",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 819
+          },
+          "shot": {
+            "dir_x": 187369,
+            "dir_y": 246480,
+            "place": -56064000,
+            "power": 311
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-10",
+      "stage": "5-10",
+      "start_hash": "25b9c0a8686ff3d0",
+      "steps": [
+        {
+          "hash": "ff3ec098744ce21b",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 741
+          },
+          "shot": {
+            "dir_x": 168029,
+            "dir_y": 192833,
+            "place": -56064000,
+            "power": 270
+          }
+        },
+        {
+          "hash": "e728468807c4e7fd",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 819
+          },
+          "shot": {
+            "dir_x": -24631,
+            "dir_y": 211483,
+            "place": -9344000,
+            "power": 288
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-11",
+      "stage": "5-11",
+      "start_hash": "5c5e551b3a207fb9",
+      "steps": [
+        {
+          "hash": "40ad42ba1b49d4f7",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 723
+          },
+          "shot": {
+            "dir_x": 172888,
+            "dir_y": 185260,
+            "place": -56064000,
+            "power": 250
+          }
+        },
+        {
+          "hash": "3eaef542e200a8dd",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1083
+          },
+          "shot": {
+            "dir_x": -125099,
+            "dir_y": 226257,
+            "place": 56064000,
+            "power": 500
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-12",
+      "stage": "5-12",
+      "start_hash": "cef91a520185d63b",
+      "steps": [
+        {
+          "hash": "72847d6ba5f1334a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 724
+          },
+          "shot": {
+            "dir_x": 175828,
+            "dir_y": 184267,
+            "place": -56064000,
+            "power": 250
+          }
+        },
+        {
+          "hash": "98e0d3865eaedcd7",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1189
+          },
+          "shot": {
+            "dir_x": -8311,
+            "dir_y": 172754,
+            "place": -28032000,
+            "power": 578
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-1",
+      "stage": "6-1",
+      "start_hash": "35c156d9053a1267",
+      "steps": [
+        {
+          "hash": "619ea55a1510841a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              10,
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1298
+          },
+          "shot": {
+            "dir_x": 40655,
+            "dir_y": 53589,
+            "place": -47104000,
+            "power": 1000
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-2",
+      "stage": "6-2",
+      "start_hash": "20cc64576b9f4d50",
+      "steps": [
+        {
+          "hash": "fccbeca70cb214c3",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 3,
+            "foul": false,
+            "pocketed": [
+              3,
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 765
+          },
+          "shot": {
+            "dir_x": -65982,
+            "dir_y": 185890,
+            "place": -9344000,
+            "power": 415
+          }
+        },
+        {
+          "hash": "5db2b16e75218dc4",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1132
+          },
+          "shot": {
+            "dir_x": 204403,
+            "dir_y": 206773,
+            "place": -28032000,
+            "power": 579
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-3",
+      "stage": "6-3",
+      "start_hash": "4425cb694d7f6519",
+      "steps": [
+        {
+          "hash": "eb5054bb99a23e31",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              1,
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1359
+          },
+          "shot": {
+            "dir_x": -65600,
+            "dir_y": 123839,
+            "place": 46720000,
+            "power": 1000
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-4",
+      "stage": "6-4",
+      "start_hash": "c23a0b9f89af6c88",
+      "steps": [
+        {
+          "hash": "654cf3d869e29d73",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1016
+          },
+          "shot": {
+            "dir_x": 224192,
+            "dir_y": 303695,
+            "place": -56064000,
+            "power": 307
+          }
+        },
+        {
+          "hash": "e1b21b2d7d973677",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1373
+          },
+          "shot": {
+            "dir_x": 247675,
+            "dir_y": 109554,
+            "place": -37376000,
+            "power": 792
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-5",
+      "stage": "6-5",
+      "start_hash": "d5964e533a90a7a9",
+      "steps": [
+        {
+          "hash": "cc00052fe4980568",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10,
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1086
+          },
+          "shot": {
+            "dir_x": 64754,
+            "dir_y": 160706,
+            "place": 55680000,
+            "power": 1000
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-6",
+      "stage": "6-6",
+      "start_hash": "e13dd70dc28bd51c",
+      "steps": [
+        {
+          "hash": "a9954da84213fea2",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 3,
+            "foul": false,
+            "pocketed": [
+              3,
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 711
+          },
+          "shot": {
+            "dir_x": 174091,
+            "dir_y": 159244,
+            "place": -55296000,
+            "power": 392
+          }
+        },
+        {
+          "hash": "8209c39f2216b0a9",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 769
+          },
+          "shot": {
+            "dir_x": -7474,
+            "dir_y": 188268,
+            "place": -56064000,
+            "power": 268
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-7",
+      "stage": "6-7",
+      "start_hash": "72a1c616ad8fe11f",
+      "steps": [
+        {
+          "hash": "68e50e26ba68a51b",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              1,
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1089
+          },
+          "shot": {
+            "dir_x": 49473,
+            "dir_y": 103870,
+            "place": -37376000,
+            "power": 508
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-8",
+      "stage": "6-8",
+      "start_hash": "2ee7ed1c1b2188bd",
+      "steps": [
+        {
+          "hash": "3d4cf897fd4f1852",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2,
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 723
+          },
+          "shot": {
+            "dir_x": 169463,
+            "dir_y": 212412,
+            "place": -56064000,
+            "power": 457
+          }
+        },
+        {
+          "hash": "0d003549e16d8cfe",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 672
+          },
+          "shot": {
+            "dir_x": -48165,
+            "dir_y": 216233,
+            "place": -55296000,
+            "power": 216
+          }
+        },
+        {
+          "hash": "559940e873bb8e0a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 856
+          },
+          "shot": {
+            "dir_x": 15326,
+            "dir_y": 199004,
+            "place": -46720000,
+            "power": 293
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-9",
+      "stage": "6-9",
+      "start_hash": "a54f27640192cd49",
+      "steps": [
+        {
+          "hash": "8194b00ecc9c87c6",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1237
+          },
+          "shot": {
+            "dir_x": 39049,
+            "dir_y": 252119,
+            "place": -56064000,
+            "power": 618
+          }
+        },
+        {
+          "hash": "5f0649bde6edac47",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 613
+          },
+          "shot": {
+            "dir_x": 77566,
+            "dir_y": 159407,
+            "place": 9344000,
+            "power": 223
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-10",
+      "stage": "6-10",
+      "start_hash": "0f8d8ab2f4af04af",
+      "steps": [
+        {
+          "hash": "818e32ab487ef8dc",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 853
+          },
+          "shot": {
+            "dir_x": 230521,
+            "dir_y": 131998,
+            "place": -55680000,
+            "power": 316
+          }
+        },
+        {
+          "hash": "04ba601fb93dddb8",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1203
+          },
+          "shot": {
+            "dir_x": -16185,
+            "dir_y": 224142,
+            "place": -9344000,
+            "power": 470
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-11",
+      "stage": "6-11",
+      "start_hash": "360f504d28899561",
+      "steps": [
+        {
+          "hash": "e5e98260bb5fe802",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11,
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1631
+          },
+          "shot": {
+            "dir_x": -216645,
+            "dir_y": 80570,
+            "place": 46336000,
+            "power": 856
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-12",
+      "stage": "6-12",
+      "start_hash": "f7133769271f6dcd",
+      "steps": [
+        {
+          "hash": "5a214ceb43f5d7a2",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2,
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1038
+          },
+          "shot": {
+            "dir_x": -130468,
+            "dir_y": 188065,
+            "place": -9344000,
+            "power": 578
+          }
+        },
+        {
+          "hash": "2d3858b7dc612632",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 848
+          },
+          "shot": {
+            "dir_x": 230148,
+            "dir_y": 275563,
+            "place": -56064000,
+            "power": 280
+          }
+        },
+        {
+          "hash": "f2df3d6cb3ddd8d4",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 3,
+            "foul": false,
+            "pocketed": [
+              3
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 806
+          },
+          "shot": {
+            "dir_x": 222562,
+            "dir_y": 197190,
+            "place": -56064000,
+            "power": 256
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
       "final_stars": 0,
       "final_status": {
         "state": "playing"

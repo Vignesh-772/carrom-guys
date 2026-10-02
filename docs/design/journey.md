@@ -136,9 +136,25 @@ After changing `journey.json`, run the tool and then `gen_journey_corpus`.
 `cargo run --release --example journey_tool -- generate` rebuilds all 72 stages and writes `journey.json`; the committed file is its output. It keeps chapter 1's four hand-made stages, and builds every other stage from the chapter plans in the tool:
 1. **Plans.** Each chapter lists its stages as templates (a name and what the stage asks: coins to clear, cuts, decoys, guards beside the lanes, cushion pots, a queen and cover, a double, a score). Layouts are drawn around the top pockets: goal coins at a distance and angle from a pocket, clear of each other's lanes, with decoys away from every lane and guards close beside them. A hardness from 0 to 1 sets distances, cut angles and how close guards stand.
 2. **Survey.** Each planned stage is drawn twice at each of 9 hardness steps, and every draw goes through the pipeline. A draw is dropped if the search cannot win it, if it is won in fewer strikes than the stage asks for (one per coin, two for a queen and its cover; a lucky double teaches something else), if it needs every strike, or if its robustness is under 30%. The strike limit is the solution plus two strikes of slack (one for harder draws).
-3. **Select.** One draw per stage, by dynamic programming over the whole Journey: difficulty never falls, each chapter's stage 12 is harder than its stage 11, and the sum of squared distances from a straight ramp is as small as it can be. The ramp runs from the last hand-made stage's difficulty to 75 at stage 6-12.
+3. **Refine.** Difficulty varies a lot between draws at one hardness, so a survey leaves gaps that a ramp which never falls cannot cross. While a stage holds fewer than 4 draws within 3 of its point on the ramp, the tool draws 8 more around the hardness of the two closest draws, stepping toward the ramp, for at most 10 rounds.
+4. **Select.** One draw per stage, by dynamic programming over the whole Journey: difficulty never falls, each chapter's stage 12 is harder than its stage 11, and the sum of squared distances from the ramp is as small as it can be. The ramp runs straight from the last hand-made stage's difficulty to 75 at stage 6-12. (A fall is allowed only at a prohibitive price, for when the pools leave no other way; the tool then warns, and the Rust tests fail.)
 
-`JT_CACHE=<file>` keeps the survey between runs while plans are tuned; delete the file after changing how layouts are drawn or measured.
+Every draw is seeded from its stage id, step and round, so a run reproduces the committed file. `JT_CACHE=<file>` keeps the pools (and how many refine rounds made them) between runs while plans are tuned; a cached pool resumes refining where it stopped, so it ends as a run without the cache would. Delete the file after changing how layouts are drawn or measured.
+
+### The six chapters
+
+The Journey is the mentor's training (docs/design/career.md): each chapter drills one technique, on its own board, and its stage 12 is its hardest.
+
+| Chapter | Board | Technique |
+|---|---|---|
+| 1. Chennai Terrace | `board.chennai` | Straight pots and easy cuts: one and two coins near the top pockets, then cut angles and decoys. Opens with the four hand-made stages (a pot, blacks only, a cushion pot, the queen). |
+| 2. Mumbai Chawl | `board.mumbai` | Two-coin stages and cuts: both colours, deeper cuts, decoys, and "any 2 of 3". |
+| 3. Kolkata Para Club | `board.kolkata` | Cushion pots: coins on the rails, the striker banks first; decoys in the open tempt a straight pot that does not count. |
+| 4. Goa Shack | `board.goa` | Queen and cover: pot the queen, then cover it on the next strike, later with forbidden blacks guarding the lanes. |
+| 5. Jaipur Haveli | `board.jaipur` | Forbid stages ("blacks only", "whites only", "leave the queen") with blockers of the forbidden kind beside the lanes. |
+| 6. Kerala Houseboat | `board.kerala` | Mixed finals: two coins with one strike, score targets, two cushion pots, guarded clears and the queen, ending on Velu Anna's own board. |
+
+The four hand-made stages keep their names, goals, forbidden kinds and strike limits, but their pieces were moved closer to the pockets. Their first layouts measured 22, 52, 5 and 86, and 1-4 was under 30% robustness, so no ramp that never falls could start from them. They now measure 5, 8, 8 and 11.
 
 ### State hash and JSON (contract with the C# twin)
 

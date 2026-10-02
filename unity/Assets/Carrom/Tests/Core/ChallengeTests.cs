@@ -66,7 +66,7 @@ namespace Carrom.Core.Tests
         public void EveryStageSolutionWinsWithThreeStars()
         {
             var stages = Journey().AllStages().ToList();
-            Assert.That(stages.Count, Is.GreaterThanOrEqualTo(4), "chapter 1 has its first stages");
+            Assert.That(stages.Count, Is.EqualTo(72), "six chapters of twelve stages");
             foreach (var stage in stages)
             {
                 var end = Challenge.Replay(stage, stage.Solution);
@@ -105,6 +105,11 @@ namespace Carrom.Core.Tests
             Assert.That(s.Stars[2], Is.EqualTo(s.Shots), "s1 is the strike limit");
             Assert.That((s.Chapter, s.Number, s.IsCheckpoint), Is.EqualTo((1, 2, false)));
             Assert.That(journey.Stage("1-4").IsCheckpoint, Is.True, "stage 4 of a chapter is a checkpoint");
+            Assert.That(s.Difficulty, Is.InRange(1, 100), "difficulty is read from the file");
+            Assert.That(s.Robustness, Is.InRange(30, 100), "robustness is read from the file");
+            Assert.That(journey.Chapters.Select(c => c.Board),
+                Is.EqualTo(new[] { "board.chennai", "board.mumbai", "board.kolkata", "board.goa", "board.jaipur", "board.kerala" }),
+                "each chapter is played on its own board");
         }
 
         [Test]
