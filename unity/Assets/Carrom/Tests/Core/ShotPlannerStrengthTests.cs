@@ -61,7 +61,7 @@ namespace Carrom.Core.Tests
         [Test]
         public void StrengthClimbs_FourBeatsOne_SevenBeatsFour_TenBeatsSeven()
         {
-            // A single step wins only 56-76% of games, too close to tell from noise
+            // A single step wins only 60-75% of games, too close to tell from noise
             // in 40 games. Three steps apart is a clear margin, so a stretch of the
             // ladder that stops climbing fails here, although one inverted pair of
             // neighbours inside a stretch that still climbs overall would not.

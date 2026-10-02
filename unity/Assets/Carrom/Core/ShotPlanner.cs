@@ -39,8 +39,11 @@ namespace Carrom.Core
         /// <summary>Follow-up shots simulated for each of those.</summary>
         public int FollowUps;
 
-        // The five original levels, unchanged, as strengths 1, 3, 5, 7 and 9.
-        // Even strengths sit halfway between their neighbours.
+        // The five original levels' settings, as strengths 1, 3, 5, 7 and 9.
+        // Even strengths sit halfway between their neighbours. The planner
+        // around these settings is better than it was (sureness, banks, rescue
+        // shots), so the same settings play stronger than the old levels did;
+        // docs/design/career.md has the measured old-to-new mapping.
         static readonly AiLevel[] OddStrengths =
         {
             new AiLevel { Candidates = 4, AimNoise = 0.060, PowerNoise = 0.16, SettleRate = 0.50 },
