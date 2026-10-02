@@ -18,5 +18,6 @@
     <Reference Include="$(UnityManaged)/UnityEditor.dll" Private="false" />
     <Reference Include="$(UnityManaged)/UnityEditor.BuildProfileModule.dll" Private="false" />
     <Reference Include="$(UnityManaged)/UnityEngine.SharedInternalsModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.AudioModule.dll" Private="false" />
   </ItemGroup>
 </Project>
