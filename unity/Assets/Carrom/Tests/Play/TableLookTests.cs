@@ -136,6 +136,22 @@ namespace Carrom.Play.Tests
         }
 
         [Test]
+        public void PaintedNormalMapsCarryXInAlphaSoTheyReadUnderEveryPhoneEncoding()
+        {
+            // Android here decodes normal maps as AG (DXT5nm-style); with A = 1 every
+            // coin's normal would lie on its side and the coins would mirror the room.
+            var coin = ProceduralTextures.Coin(512, Skins.Coins(Skins.DefaultCoins), Kind.White, 3);
+            int s = coin.Normal.Size;
+            foreach (var (x, y) in new[] { (s / 2, s / 2), (s * 3 / 4, s / 2), (s / 2, s / 5), (s / 10, s / 2) })
+            {
+                var n = coin.Normal.Data[y * s + x];
+                Assert.That(n.a, Is.EqualTo(n.r), $"normal map at ({x},{y}): X is in alpha as well as red (got {n})");
+            }
+            var centre = coin.Normal.Data[(s / 2) * s + s / 2];
+            Assert.That(Mathf.Abs(centre.a - 128) <= 2 && Mathf.Abs(centre.g - 128) <= 2, Is.True, $"the middle of a coin faces straight up (got {centre})");
+        }
+
+        [Test]
         public void PaintedMipChainsGoDownToOnePixel()
         {
             var px = ProceduralTextures.Glow(64);

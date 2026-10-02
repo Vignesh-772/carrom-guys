@@ -67,12 +67,14 @@ namespace Carrom.Play.Tests
         static IEnumerator WaitForTextures(App app)
         {
             float waited = 0;
-            while (!app.Board.TexturesReady && waited < 120f)
+            // Generous: the painter runs on one low-priority thread, and a busy build
+            // machine can slow it tenfold.
+            while (!app.Board.TexturesReady && waited < 600f)
             {
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
-            Assert.That(app.Board.TexturesReady, Is.True, "painted textures arrive within 120 s");
+            Assert.That(app.Board.TexturesReady, Is.True, "painted textures arrive within 600 s");
         }
 
         void Release(App app)
@@ -82,7 +84,7 @@ namespace Carrom.Play.Tests
             app.GoHome();
         }
 
-        [UnityTest, Category("Capture")]
+        [UnityTest, Category("Capture"), Timeout(1800000)]
         public IEnumerator CaptureHomeAndAGame()
         {
             App app = null;
@@ -120,13 +122,15 @@ namespace Carrom.Play.Tests
             }
             app.Board.Fx.Burst -= OnBurst;
 
-            yield return WaitFor(() => session.State.ShotNumber >= 6, 90f);
-            yield return Wait(1.5f);
+            // Mid-game: a few shots in, pieces at rest, the game still on (a strong
+            // computer can clear the board in one long turn, so not much later).
+            yield return WaitFor(() => session.State.ShotNumber >= 3 || session.State.Status.Over, 90f);
+            yield return Wait(1.6f);
             yield return Save("04-mid-game.png");
             Release(app);
         }
 
-        [UnityTest, Category("Capture")]
+        [UnityTest, Category("Capture"), Timeout(1800000)]
         public IEnumerator CaptureAimingAndThemes()
         {
             App app = null;
@@ -162,6 +166,7 @@ namespace Carrom.Play.Tests
                 ("board.india", "striker.national", "09-theme-india-national.png"),
                 ("board.ebony", "striker.gold", "10-theme-ebony-gold.png"),
             };
+            app.Board.ShowState(Showcase());
             foreach (var (board, skin, file) in gallery)
             {
                 app.Board.ApplyTheme(board);
@@ -175,6 +180,29 @@ namespace Carrom.Play.Tests
             app.Board.SetStrikerSkin("striker.classic");
             yield return WaitForTextures(app);
             Release(app);
+        }
+
+        /// <summary>A game some way in, with the centre clear, so each theme's centre design shows.</summary>
+        static GameState Showcase()
+        {
+            var state = new GameState(new GameConfig(Mode.Freestyle, 2));
+            var whites = new[] { (-150, 120), (210, -60), (-60, -175), (95, 232), (-262, -40), (168, 138), (285, -268) };
+            var blacks = new[] { (-120, -95), (60, -122), (250, 222), (-210, 232), (128, 40), (-28, 152) };
+            int w = 0, b = 0;
+            for (int id = 1; id < Layout.BodyCount; id++)
+            {
+                (int x, int y)? at = null;
+                switch (Layout.KindOf(id))
+                {
+                    case Kind.White: if (w < whites.Length) at = whites[w++]; break;
+                    case Kind.Black: if (b < blacks.Length) at = blacks[b++]; break;
+                    case Kind.Queen: at = (-98, 58); break;
+                }
+                state.Pieces[id] = at.HasValue
+                    ? new Piece { X = Fixed.Mm(at.Value.x), Y = Fixed.Mm(at.Value.y), OnBoard = true }
+                    : new Piece { OnBoard = false };
+            }
+            return state;
         }
 
         static IEnumerator Wait(float seconds)

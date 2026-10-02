@@ -43,7 +43,7 @@ namespace Carrom.Game.Effects
 
         readonly List<Sprite> _sprites = new List<Sprite>();
         Mesh _quad;
-        Texture2D _glow, _ring, _puff;
+        Texture2D _glow, _ring, _puff, _sparkle;
         Transform _striker;
         LineRenderer _trail;
         readonly List<(Vector3 pos, float time)> _history = new List<(Vector3, float)>();
@@ -58,8 +58,9 @@ namespace Carrom.Game.Effects
             _striker = striker;
             _quad = ProceduralMeshes.FlatQuad(1f);
             _glow = Texture("FxGlow", ProceduralTextures.Glow(128));
-            _ring = Texture("FxRing", ProceduralTextures.RingGlow(256, 0.78f, 0.08f));
+            _ring = Texture("FxRing", ProceduralTextures.RingGlow(256, 0.76f, 0.12f));
             _puff = Texture("FxPuff", ProceduralTextures.Puff(128, 5));
+            _sparkle = Texture("FxSparkle", ProceduralTextures.Sparkle(128));
 
             var go = new GameObject("StrikerTrail");
             go.transform.SetParent(transform, false);
@@ -92,42 +93,58 @@ namespace Carrom.Game.Effects
         /// <summary>A coin, the queen or the striker dropping into the pocket at <paramref name="at"/>.</summary>
         public void PocketBurst(Vector3 at, BurstKind kind)
         {
+            // Colours above 1 are HDR: the bloom picks them up, so the flash glows
+            // even over the pale maple, where plain additive white would vanish.
             Color flash, spark;
             int sparks;
             float scale;
             switch (kind)
             {
                 case BurstKind.Queen:
-                    flash = new Color(1f, 0.78f, 0.28f);
-                    spark = new Color(1f, 0.82f, 0.36f);
-                    sparks = 16;
-                    scale = 1.35f;
+                    flash = new Color(1.6f, 1.05f, 0.3f);
+                    spark = new Color(1.8f, 1.3f, 0.45f);
+                    sparks = 14;
+                    scale = 1.3f;
                     break;
                 case BurstKind.Foul:
-                    flash = new Color(1f, 0.3f, 0.24f);
-                    spark = new Color(1f, 0.45f, 0.35f);
-                    sparks = 6;
-                    scale = 0.9f;
+                    flash = new Color(1.4f, 0.32f, 0.22f);
+                    spark = new Color(1.5f, 0.45f, 0.3f);
+                    sparks = 5;
+                    scale = 0.85f;
                     break;
                 default:
-                    flash = new Color(1f, 0.93f, 0.78f);
-                    spark = new Color(1f, 0.88f, 0.62f);
-                    sparks = 9;
+                    flash = new Color(1.5f, 1.3f, 0.95f);
+                    spark = new Color(1.6f, 1.35f, 0.85f);
+                    sparks = 8;
                     scale = 1f;
                     break;
             }
             var p = new Vector3(at.x, Layer, at.z);
-            Spawn(true, _ring, p, Vector3.zero, 0f, 0.035f * scale, 0.13f * scale, 0.42f, flash * 1.3f, 1.6f);
-            Spawn(true, _glow, p, Vector3.zero, 0f, 0.06f * scale, 0.09f * scale, 0.28f, flash, 1.2f);
-            // Sparks fly out of the pocket toward the board (and a little everywhere).
+            // A ring of light swelling out of the pocket, a glow in it, and for the
+            // queen a second, later ring.
+            Spawn(true, _ring, p, Vector3.zero, 0f, 0.035f * scale, 0.17f * scale, 0.55f, flash * 1.25f, 1.4f);
+            Spawn(true, _glow, p, Vector3.zero, 0f, 0.1f * scale, 0.14f * scale, 0.3f, flash * 1.3f, 1.3f);
+            if (kind == BurstKind.Queen)
+            {
+                var late = Spawn(true, _ring, p, Vector3.zero, 0f, 0.02f, 0.24f, 0.75f, flash * 0.8f, 1.8f);
+                late.Age = -0.12f;
+            }
+            // Glints thrown from the pocket toward the board (and a little everywhere).
             var toCentre = new Vector3(-at.x, 0, -at.z).normalized;
             for (int i = 0; i < sparks; i++)
             {
-                float a = UnityEngine.Random.Range(-1.6f, 1.6f);
+                float a = UnityEngine.Random.Range(-1.5f, 1.5f);
                 var dir = Quaternion.Euler(0, a * Mathf.Rad2Deg, 0) * toCentre;
-                float speed = UnityEngine.Random.Range(0.22f, 0.55f) * scale;
-                var s = Spawn(true, _glow, p, dir * speed, 4.5f, 0.012f * scale, 0.004f, UnityEngine.Random.Range(0.3f, 0.55f), spark * 1.4f, 1f);
-                s.Stretch = 3.2f;
+                float speed = UnityEngine.Random.Range(0.18f, 0.5f) * scale;
+                bool star = i % 2 == 0;
+                var s = Spawn(true, star ? _sparkle : _glow, p + dir * 0.012f, dir * speed, 4f,
+                    star ? 0.03f * scale : 0.012f * scale, star ? 0.008f : 0.003f, UnityEngine.Random.Range(0.4f, 0.65f), spark, 1.1f);
+                if (star)
+                {
+                    s.Spin = UnityEngine.Random.Range(-240f, 240f);
+                    s.Angle = UnityEngine.Random.Range(0f, 90f);
+                }
+                else s.Stretch = 3.4f;
             }
             Burst?.Invoke(at, kind);
         }
@@ -207,6 +224,12 @@ namespace Carrom.Game.Effects
 
         static void Animate(Sprite s, float dt)
         {
+            if (s.Age < 0)
+            {
+                // Not started yet (a delayed ring): drawn at nothing.
+                s.T.localScale = Vector3.zero;
+                return;
+            }
             s.Pos += s.Vel * dt;
             s.Vel *= Mathf.Exp(-s.Drag * dt);
             s.Angle += s.Spin * dt;

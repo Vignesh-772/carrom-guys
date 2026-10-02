@@ -262,16 +262,217 @@ namespace Carrom.Game.Art
                 px.Ring(Uv(pc.x, pc.y), Mm(30f), Mm(8f), new Color32(70, 40, 20, 46));
             }
 
-            // Centre: the 170 mm circle, a rosette, and the spot under the queen.
+            // Centre: the 170 mm circle, the theme's design, and the spot under the queen.
             var centre = Uv(0, 0);
             px.Ring(centre, Mm(85f), line, ink);
             px.Ring(centre, Mm(80.5f), fine, ink);
-            Star(px, centre, Mm(64f), Mm(27f), 8, 0f, new Color32(accent.r, accent.g, accent.b, 215), ink, fine);
-            Star(px, centre, Mm(44f), Mm(22f), 8, (float)(Math.PI / 8), new Color32(255, 246, 226, 70), ink, fine);
-            px.Ring(centre, Mm(22f), fine, ink);
+            PaintMotif(px, theme, centre, ink, accent, fine);
             px.Disc(centre, Mm(16f), accent);
             px.Ring(centre, Mm(16f), line, ink);
             px.Ring(centre, Mm(10.5f), fine, new Color32(255, 240, 220, 80));
+        }
+
+        /// <summary>The design inside the centre circle (inside 80 mm, round the queen's 16 mm spot).</summary>
+        static void PaintMotif(Pixels px, BoardTheme theme, Vector2 centre, Color32 ink, Color32 accent, float fine)
+        {
+            var a1 = new Color32(accent.r, accent.g, accent.b, 222);
+            var a2 = new Color32(theme.Accent2.r, theme.Accent2.g, theme.Accent2.b, 222);
+            var inkA = new Color32(ink.r, ink.g, ink.b, 236);
+            const float lw = 1.0f; // outline width, mm
+            var clear = new Color32(0, 0, 0, 0);
+            switch (theme.Motif)
+            {
+                case Motif.Kolam:
+                {
+                    // Two squares make an eight-point star; a smaller one inside in the
+                    // second colour, and a dot beyond each point.
+                    Field(px, 76f, (x, y) =>
+                    {
+                        float outer = Math.Min(SquareDistance(x, y, 43f, 0f), SquareDistance(x, y, 43f, (float)(Math.PI / 4)));
+                        float inner = Math.Min(SquareDistance(x, y, 27f, 0f), SquareDistance(x, y, 27f, (float)(Math.PI / 4)));
+                        if (Math.Abs(inner) < lw / 2 || Math.Abs(outer) < lw / 2) return inkA;
+                        if (inner < 0) return a2;
+                        if (outer < 0) return a1;
+                        float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
+                        float tip = 43f * 1.4142f + 7.5f;
+                        var near = Polar(Nearest(a, 8, 0f), tip);
+                        float dot = Vector2.Distance(new Vector2(x, y), near);
+                        if (dot < 3.2f) return dot > 3.2f - lw ? inkA : a2;
+                        var mid = Polar(Nearest(a, 8, (float)(Math.PI / 8)), 50f);
+                        if (Vector2.Distance(new Vector2(x, y), mid) < 2f) return inkA;
+                        return clear;
+                    });
+                    break;
+                }
+                case Motif.Chakra:
+                {
+                    // Sixteen saffron petals behind a navy wheel of 24 spokes.
+                    Field(px, 72f, (x, y) =>
+                    {
+                        float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
+                        if (r >= 38f && r <= 44f) return Math.Abs(r - 41f) > 3f - lw ? inkA : a2;
+                        if (r < 38f)
+                        {
+                            float spoke = Math.Abs(Wrap(a, 24, 0f)) * r;
+                            float half = Mathf.Lerp(1.5f, 0.55f, (r - 16f) / 22f);
+                            if (r > 16f && spoke < half) return a2;
+                            float dot = Vector2.Distance(new Vector2(x, y), Polar(Nearest(a, 24, (float)(Math.PI / 24)), 35.5f));
+                            if (dot < 1.3f) return a2;
+                            return clear;
+                        }
+                        float edge = PetalEdge(r, a, 16, 42f, 68f, 6.2f, (float)(Math.PI / 16));
+                        if (Math.Abs(edge) < lw / 2) return inkA;
+                        if (edge < 0) return a1;
+                        return clear;
+                    });
+                    break;
+                }
+                case Motif.Sun:
+                {
+                    // Sixteen rays, long and short, round a disc with a wavy rim.
+                    Field(px, 72f, (x, y) =>
+                    {
+                        float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
+                        float wave = 27f + 1.6f * (float)Math.Sin(a * 16);
+                        if (r < wave + lw / 2)
+                        {
+                            if (r > wave - lw / 2) return inkA;
+                            return r > 20f ? a2 : clear;
+                        }
+                        int k = (int)Math.Round(a / (Math.PI / 8));
+                        bool longRay = (k & 1) == 0;
+                        float tip = longRay ? 69f : 52f;
+                        float d = Math.Abs(Wrap(a, 16, 0f));
+                        float halfAngle = (float)(Math.PI / 16) * 0.92f * Mathf.Clamp01((tip - r) / (tip - 26f));
+                        float edge = (d - halfAngle) * r;
+                        if (r > tip + lw) return clear;
+                        if (Math.Abs(edge) < lw / 2) return inkA;
+                        if (edge < 0) return longRay ? a1 : a2;
+                        return clear;
+                    });
+                    break;
+                }
+                case Motif.Lotus:
+                {
+                    // Eight broad petals, and eight more between them in the second colour.
+                    Field(px, 72f, (x, y) =>
+                    {
+                        float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
+                        float inner = PetalEdge(r, a, 8, 18f, 50f, 9.5f, (float)(Math.PI / 8));
+                        if (Math.Abs(inner) < lw / 2) return inkA;
+                        if (inner < 0) return a2;
+                        float outer = PetalEdge(r, a, 8, 20f, 70f, 15f, 0f);
+                        if (Math.Abs(outer) < lw / 2) return inkA;
+                        if (outer < 0)
+                        {
+                            // A vein down each outer petal.
+                            float vein = Math.Abs(Wrap(a, 8, 0f)) * r;
+                            return vein < 0.45f && r > 28f && r < 62f ? inkA : a1;
+                        }
+                        if (Math.Abs(r - 21f) < lw / 2) return inkA;
+                        return clear;
+                    });
+                    break;
+                }
+                case Motif.Mandala:
+                {
+                    // A band of sixteen scallops, a ring of dots, twelve petals inside.
+                    Field(px, 72f, (x, y) =>
+                    {
+                        float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
+                        var p = new Vector2(x, y);
+                        float scallop = Vector2.Distance(p, Polar(Nearest(a, 16, 0f), 56f)) - 7f;
+                        float band = Math.Max(48f - r, r - 56f);
+                        float shape = r > 48f ? Math.Min(scallop, band) : band;
+                        if (Math.Abs(shape) < lw / 2) return inkA;
+                        if (shape < 0) return a2;
+                        float dot = Vector2.Distance(p, Polar(Nearest(a, 16, (float)(Math.PI / 16)), 66.5f));
+                        if (dot < 2.2f) return dot > 2.2f - lw ? inkA : a1;
+                        float petal = PetalEdge(r, a, 12, 19f, 46f, 6.5f, 0f);
+                        if (Math.Abs(petal) < lw / 2) return inkA;
+                        if (petal < 0) return a1;
+                        if (Math.Abs(r - 19f) < lw / 2) return inkA;
+                        return clear;
+                    });
+                    break;
+                }
+                default:
+                    Star(px, centre, Mm(64f), Mm(27f), 8, 0f, new Color32(accent.r, accent.g, accent.b, 215), ink, fine);
+                    Star(px, centre, Mm(44f), Mm(22f), 8, (float)(Math.PI / 8), new Color32(255, 246, 226, 70), ink, fine);
+                    px.Ring(centre, Mm(22f), fine, ink);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Paint a design over the disc of <paramref name="maxMm"/> round the
+        /// board's centre: <paramref name="sample"/> gives the colour at a point
+        /// in millimetres (alpha 0: nothing there). 3×3 samples per pixel, so
+        /// hard-edged shapes come out antialiased at any texture size.
+        /// </summary>
+        static void Field(Pixels px, float maxMm, Func<float, float, Color32> sample)
+        {
+            const int ss = 3;
+            int n = px.Size;
+            float mmPerPx = SurfaceMm / n;
+            int lo = Math.Max(0, (int)((0.5f - maxMm / SurfaceMm) * n) - 1), hi = Math.Min(n - 1, (int)((0.5f + maxMm / SurfaceMm) * n) + 1);
+            float limit = (maxMm + 2 * mmPerPx) * (maxMm + 2 * mmPerPx);
+            for (int y = lo; y <= hi; y++)
+            {
+                for (int x = lo; x <= hi; x++)
+                {
+                    float cx = ((x + 0.5f) / n - 0.5f) * SurfaceMm, cy = ((y + 0.5f) / n - 0.5f) * SurfaceMm;
+                    if (cx * cx + cy * cy > limit) continue;
+                    float r = 0, g = 0, b = 0, cover = 0;
+                    for (int sy = 0; sy < ss; sy++)
+                    for (int sx = 0; sx < ss; sx++)
+                    {
+                        var c = sample(cx + ((sx + 0.5f) / ss - 0.5f) * mmPerPx, cy + ((sy + 0.5f) / ss - 0.5f) * mmPerPx);
+                        if (c.a == 0) continue;
+                        float k = c.a / 255f;
+                        r += c.r * k;
+                        g += c.g * k;
+                        b += c.b * k;
+                        cover += k;
+                    }
+                    if (cover <= 0) continue;
+                    px.Blend(x, y, new Color32(B(r / cover), B(g / cover), B(b / cover), 255), cover / (ss * ss));
+                }
+            }
+        }
+
+        /// <summary>Angle from the nearest of <paramref name="n"/> directions (the first at <paramref name="phase"/>).</summary>
+        static float Wrap(float a, int n, float phase)
+        {
+            float sector = (float)(2 * Math.PI / n);
+            float d = a - phase;
+            return d - sector * (float)Math.Round(d / sector);
+        }
+
+        /// <summary>The nearest of <paramref name="n"/> directions to angle <paramref name="a"/>.</summary>
+        static float Nearest(float a, int n, float phase) => a - Wrap(a, n, phase);
+
+        static Vector2 Polar(float a, float r) => new Vector2((float)Math.Cos(a) * r, (float)Math.Sin(a) * r);
+
+        /// <summary>Distance (mm, negative inside) to a square of half-size <paramref name="h"/> turned by <paramref name="turn"/>.</summary>
+        static float SquareDistance(float x, float y, float h, float turn)
+        {
+            float c = (float)Math.Cos(turn), s = (float)Math.Sin(turn);
+            float u = x * c + y * s, v = -x * s + y * c;
+            return Math.Max(Math.Abs(u), Math.Abs(v)) - h;
+        }
+
+        /// <summary>
+        /// Distance (mm, negative inside) to the nearest of <paramref name="n"/>
+        /// pointed petals between radii <paramref name="r0"/> and <paramref name="r1"/>,
+        /// at most <paramref name="w"/> mm either side of its axis.
+        /// </summary>
+        static float PetalEdge(float r, float a, int n, float r0, float r1, float w, float phase)
+        {
+            float t = (r - r0) / (r1 - r0);
+            if (t <= 0 || t >= 1) return 1000f; // the petals come to points: no edge out here
+            float half = w * (float)Math.Pow(Math.Sin(Math.PI * Math.Pow(t, 0.8)), 0.8);
+            return Math.Abs(Wrap(a, n, phase)) * r - half;
         }
 
         /// <summary>A circle with a gap facing <paramref name="gapDir"/> (<paramref name="gap"/>: fraction of the half-turn left open each side).</summary>
@@ -361,7 +562,14 @@ namespace Carrom.Game.Art
             }
         }
 
-        /// <summary>A radial height field to a tangent-space normal map (RGB = xyz, A = 1, so it unpacks on every platform).</summary>
+        /// <summary>
+        /// A radial height field to a tangent-space normal map. X goes in
+        /// both R and A: phones read normal maps either as RGB (XYZ encoding)
+        /// or as AG (DXT5nm-style, this project's Android setting, which the
+        /// editor uses too), and a map with A = 1 reads as a normal lying on
+        /// its side under AG — every coin then mirrors the room instead of
+        /// showing its colour.
+        /// </summary>
         static Pixels RadialNormals(int size, Func<float, float> height, float strength)
         {
             var px = new Pixels(size) { Linear = true };
@@ -380,7 +588,8 @@ namespace Carrom.Game.Art
                         ny = -slope * fy / r;
                     }
                     float len = (float)Math.Sqrt(nx * nx + ny * ny + 1);
-                    px.Data[y * size + x] = new Color32(B((nx / len * 0.5f + 0.5f) * 255), B((ny / len * 0.5f + 0.5f) * 255), B((1 / len * 0.5f + 0.5f) * 255), 255);
+                    byte bx = B((nx / len * 0.5f + 0.5f) * 255);
+                    px.Data[y * size + x] = new Color32(bx, B((ny / len * 0.5f + 0.5f) * 255), B((1 / len * 0.5f + 0.5f) * 255), bx);
                 }
             }
             return px;
@@ -855,6 +1064,40 @@ namespace Carrom.Game.Art
             {
                 float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
                 float k = (float)Math.Exp(-Math.Pow((r - at) / width, 2)) * Smooth(1f, 0.9f, r);
+                return new Color32(255, 255, 255, B(255 * k));
+            });
+            return px;
+        }
+
+        /// <summary>
+        /// A line's cross-section for LineRenderers (v runs across the line):
+        /// a solid core with a soft, antialiased shoulder, so a 4 px guide
+        /// reads as drawn rather than as a strip of pixels.
+        /// </summary>
+        public static Pixels SoftLine(int size, float core = 0.45f)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float d = Math.Abs(v * 2 - 1);
+                float k = Smooth(1f, core, d);
+                return new Color32(255, 255, 255, B(255 * k));
+            });
+            return px;
+        }
+
+        /// <summary>A four-point sparkle with a soft core: the glints a pocket burst throws.</summary>
+        public static Pixels Sparkle(int size)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float x = Math.Abs(u * 2 - 1), y = Math.Abs(v * 2 - 1);
+                float r = (float)Math.Sqrt(x * x + y * y);
+                // Two thin crossed rays, tapering to the tips, over a round glow.
+                float rays = Math.Max(Smooth(0.09f, 0f, y) * Smooth(1f, 0.1f, x), Smooth(0.09f, 0f, x) * Smooth(1f, 0.1f, y));
+                float core = (float)Math.Exp(-r * r * 22f);
+                float k = Math.Min(1f, rays * 0.9f + core);
                 return new Color32(255, 255, 255, B(255 * k));
             });
             return px;
