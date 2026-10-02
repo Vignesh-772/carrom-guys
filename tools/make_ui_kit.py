@@ -1211,7 +1211,7 @@ def draw_striker(c, cx, cy, R, skin="classic", shadow=True):
 COIN_LOOKS = {
     #          highlight          body               shade              rim
     "white": (C("#fffbf2"), C("#f2e8d5"), C("#c4b08c"), C("#7d6a4a")),
-    "black": (C("#6e605a"), C("#2b2522"), C("#120e0c"), C("#050403")),
+    "black": (C("#7a6b64"), C("#2b2522"), C("#120e0c"), C("#3a302a")),
     "queen": (C("#ff7880"), C("#c8102e"), C("#76061a"), C("#330209")),
 }
 
@@ -1253,6 +1253,17 @@ def striker():
     c = Canvas(S + 2 * P, S + 2 * P + 8)
     draw_striker(c, P + S / 2, P + S / 2, S / 2)
     return spec(c, (0, 0, 0, 0), (P, P, P, P + 8))
+
+
+def make_coin(kind):
+    S, P = 80, 8
+    c = Canvas(S + 2 * P, S + 2 * P + 6)
+    draw_coin(c, P + S / 2, P + S / 2, S / 2, kind)
+    return spec(c, (0, 0, 0, 0), (P, P, P, P + 6))
+
+
+for _k in COIN_LOOKS:
+    sprite(f"coin_{_k}")(lambda k=_k: make_coin(k))
 
 
 # =====================================================================================

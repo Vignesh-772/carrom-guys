@@ -36,6 +36,7 @@ namespace Carrom.Game.UI
         VisualElement _screen, _top, _bottom, _placement, _challengeBox;
         SeatPanel[] _panels = Array.Empty<SeatPanel>();
         Label _hint, _strikes, _goal;
+        Label _leftWhite, _leftBlack, _leftQueen;
         VisualElement _strikePips, _thresholds;
         Action<float> _setSlider;
         IMatchSession _session;
@@ -195,10 +196,21 @@ namespace Carrom.Game.UI
             var context = Ui.Column().NoPick().Grow();
             context.style.justifyContent = Justify.Center;
             context.style.alignItems = Align.Center;
-            var track = career != null ? RoundTracker(career.EventId)
-                : _challenge != null ? ChapterTrack(_challenge.StageId)
-                : null;
-            if (track != null) context.Add(track);
+            if (_challenge != null)
+            {
+                var chapterTrack = ChapterTrack(_challenge.StageId);
+                if (chapterTrack != null) context.Add(chapterTrack);
+            }
+            else
+            {
+                context.Add(BoardTray());
+                var road = career != null ? RoundTracker(career.EventId) : null;
+                if (road != null)
+                {
+                    road.style.marginTop = 44;
+                    context.Add(road);
+                }
+            }
             _bottom.Add(context);
             _screen.Add(_bottom);
 
@@ -272,8 +284,8 @@ namespace Carrom.Game.UI
             sp.Score.style.marginBottom = -14;
             score.Add(sp.Score);
             var subRow = Ui.Row().NoPick();
-            sp.Chip = new VisualElement { pickingMode = PickingMode.Ignore }.Round(11);
-            sp.Chip.Size(22, 22);
+            sp.Chip = new VisualElement { pickingMode = PickingMode.Ignore };
+            sp.Chip.Size(30, 30);
             sp.Chip.style.marginRight = 6;
             sp.Chip.style.display = DisplayStyle.None;
             subRow.Add(sp.Chip);
@@ -308,8 +320,8 @@ namespace Carrom.Game.UI
             name.style.marginTop = 4;
             panel.Add(name);
             var row = Ui.Row().NoPick();
-            sp.Chip = new VisualElement { pickingMode = PickingMode.Ignore }.Round(10);
-            sp.Chip.Size(20, 20);
+            sp.Chip = new VisualElement { pickingMode = PickingMode.Ignore };
+            sp.Chip.Size(28, 28);
             sp.Chip.style.marginRight = 8;
             sp.Chip.style.display = DisplayStyle.None;
             row.Add(sp.Chip);
@@ -388,6 +400,64 @@ namespace Carrom.Game.UI
                 if (level != null) return $"Level {level.Level} · {level.Rank}";
             }
             return seat.Kind == SeatKind.Remote ? "Online" : "Player";
+        }
+
+        /// <summary>What is still on the board: whites, blacks and the queen, counted down as they fall.</summary>
+        VisualElement BoardTray()
+        {
+            var box = Ui.Column().NoPick();
+            box.style.alignItems = Align.Center;
+            var caption = Ui.Body("ON THE BOARD", 24, Ui.Gold, semibold: true);
+            caption.style.letterSpacing = 4;
+            caption.style.marginBottom = 14;
+            box.Add(caption);
+            var tray = Ui.Row().NoPick();
+            tray.style.height = 92;
+            tray.Pad(0, 30);
+            tray.Skin("well", 92f / 112f);
+            Label Count(string sprite, bool first)
+            {
+                var coin = Kit.ImageWidth(sprite, 58);
+                if (!first) coin.style.marginLeft = 34;
+                tray.Add(coin);
+                var n = Ui.Title("9", 44, Ui.Ink);
+                n.style.marginLeft = 10;
+                n.style.marginBottom = 2;
+                n.style.minWidth = 30;
+                tray.Add(n);
+                return n;
+            }
+            _leftWhite = Count("coin_white", true);
+            _leftBlack = Count("coin_black", false);
+            _leftQueen = Count("coin_queen", false);
+            box.Add(tray);
+            return box;
+        }
+
+        void RefreshTray(GameState s)
+        {
+            if (_leftWhite == null) return;
+            int white = 0, black = 0;
+            for (int id = 1; id < Carrom.Core.Layout.Queen; id++)
+            {
+                if (!s.Pieces[id].OnBoard) continue;
+                if (Carrom.Core.Layout.KindOf(id) == Kind.White) white++;
+                else black++;
+            }
+            SetCount(_leftWhite, white);
+            SetCount(_leftBlack, black);
+            SetCount(_leftQueen, s.Pieces[Carrom.Core.Layout.Queen].OnBoard ? 1 : 0);
+        }
+
+        static void SetCount(Label label, int value)
+        {
+            string text = value.ToString();
+            if (label.text == text) return;
+            bool first = label.userData == null;
+            label.text = text;
+            label.userData = text;
+            label.style.color = value == 0 ? Ui.Dim : Ui.Ink;
+            if (!first) Tween.Scale(label, 1.5f, 1f, 380, Ease.OutBack);
         }
 
         /// <summary>The road through a knockout: rounds won, the one being played, the ones ahead.</summary>
@@ -673,10 +743,7 @@ namespace Carrom.Game.UI
                     value = s.OwnPocketed(team);
                     sp.ScoreSub.text = "/ 9";
                     sp.Chip.style.display = DisplayStyle.Flex;
-                    sp.Chip.style.backgroundColor = team == 0 ? Ui.Hex("#f2e8d5") : Ui.Hex("#2b2522");
-                    sp.Chip.style.borderTopWidth = sp.Chip.style.borderBottomWidth = sp.Chip.style.borderLeftWidth = sp.Chip.style.borderRightWidth = 2;
-                    var edge = team == 0 ? Ui.Hex("#9a8a70") : Ui.Hex("#c8b598"); // a light rim keeps a black coin visible on dark wood
-                    sp.Chip.style.borderTopColor = sp.Chip.style.borderBottomColor = sp.Chip.style.borderLeftColor = sp.Chip.style.borderRightColor = edge;
+                    sp.Chip.Skin(team == 0 ? "coin_white" : "coin_black", 30f / 80f);
                 }
                 if (sp.ShownScore == int.MinValue) sp.Score.text = value.ToString();
                 else if (value != sp.ShownScore)
@@ -686,6 +753,7 @@ namespace Carrom.Game.UI
                 }
                 sp.ShownScore = value;
             }
+            RefreshTray(s);
             RefreshChallenge();
         }
 
