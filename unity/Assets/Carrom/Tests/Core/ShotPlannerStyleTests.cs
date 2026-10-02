@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -79,6 +80,57 @@ namespace Carrom.Core.Tests
                 }
             });
             Assert.That(failures, Is.Empty, "a style's taste must never make the planner play a simulated foul while a clean shot exists");
+        }
+
+        [Test]
+        public void AggressiveTurnsDownAHardPotWhoseNearMissesSinkTheStriker()
+        {
+            // Freestyle, three coins left. The hard pot below is clean when played
+            // exactly, but turned by the aim error of a strength 7-10 player, or
+            // hit with its power error, the striker follows the coin in.
+            var state = new GameState(new GameConfig(Mode.Freestyle, 2)) { Turn = 0, ShotNumber = 12, Queen = Queen.Covered(1) };
+            state.Scores[0] = 3;
+            state.Scores[1] = 27;
+            for (int id = 1; id < Layout.BodyCount; id++) state.Pieces[id].OnBoard = false;
+            state.Pieces[1] = new Piece { X = 64076766, Y = -71268271, OnBoard = true };
+            state.Pieces[9] = new Piece { X = -72256482, Y = 68217077, OnBoard = true };
+            state.Pieces[15] = new Piece { X = 65488068, Y = 46763857, OnBoard = true };
+            var fragile = new ShotInput { Place = 16018285, DirX = -80472, DirY = 122503, Power = 314 };
+            Assert.That(Rules.ApplyShot(state.Clone(), fragile).Foul, Is.False, "the fragile pot should be clean when played exactly");
+
+            foreach (int strength in new[] { 7, 9, 10 })
+            {
+                var lv = AiLevel.For(strength);
+                Assert.That(NearMissFouls(state, fragile, lv), Is.GreaterThanOrEqualTo(2),
+                    $"strength {strength}: the fragile pot's near misses should sink the striker, or this test proves nothing");
+                foreach (int seed in new[] { 0, 1, 2 })
+                {
+                    var plan = ShotPlanner.Decide(state, strength, seed, "aggressive");
+                    Assert.That(plan.Intended, Is.Not.EqualTo(fragile),
+                        $"strength {strength} seed {seed}: aggressive chose the pot that scratches on a near miss");
+                    Assert.That(NearMissFouls(state, plan.Intended, lv), Is.Zero,
+                        $"strength {strength} seed {seed}: aggressive's pick should survive its own aim and power error");
+                }
+            }
+        }
+
+        /// <summary>How many of a shot's near misses (aim turned by the level's aim error either way, or power up by its power error) foul.</summary>
+        static int NearMissFouls(GameState state, ShotInput shot, AiLevel lv)
+        {
+            int fouls = 0;
+            foreach (var (angle, scale) in new[] { (lv.AimNoise, 1.0), (-lv.AimNoise, 1.0), (0.0, 1 + lv.PowerNoise) })
+            {
+                double cos = Math.Cos(angle), sin = Math.Sin(angle);
+                var miss = new ShotInput
+                {
+                    Place = shot.Place,
+                    DirX = (long)Math.Round(shot.DirX * cos - shot.DirY * sin),
+                    DirY = Math.Max(0, (long)Math.Round(shot.DirX * sin + shot.DirY * cos)),
+                    Power = Math.Min(GameState.MaxPower, (int)Math.Round(shot.Power * scale)),
+                };
+                if (state.Validate(miss) == null && Rules.ApplyShot(state.Clone(), miss).Foul) fouls++;
+            }
+            return fouls;
         }
 
         [Test]

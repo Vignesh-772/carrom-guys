@@ -137,6 +137,10 @@ namespace Carrom.Core
         const int BaselineScan = 1753;
         /// <summary>Straight shots tried from free spots when nothing aimed is clean: firm, gentle and a tap.</summary>
         static readonly int[] StraightPowers = { 650, 120, 40 };
+        /// <summary>How many of its favourite hard shots the aggressive player checks for a scratch on a near miss.</summary>
+        const int FollowThroughChecks = 3;
+        /// <summary>Value taken off for each near miss that sinks the striker: a third of a foul.</summary>
+        const double FollowThroughRisk = 20;
 
         struct Candidate
         {
@@ -152,6 +156,7 @@ namespace Carrom.Core
 
             public bool Simulated;
             public bool Foul;
+            public bool NearMissesChecked;
             public bool Continues;
             public double Value;
             public GameState After;
@@ -213,6 +218,7 @@ namespace Carrom.Core
             }
 
             var clean = simulated.Where(c => !c.Foul).OrderByDescending(c => c.Value).ToList();
+            if (taste == AiStyle.Aggressive && clean.Count > 1) CheckFollowThrough(state, clean, lv);
             var pool = clean.Count > 0 ? clean : simulated.OrderByDescending(c => c.Value).ToList();
             var pick = pool[0];
             if (pool.Count > 1 && rng.NextDouble() < lv.SettleRate)
@@ -222,6 +228,40 @@ namespace Carrom.Core
             result.IntendedFoul = pick.Foul;
             result.Played = Jitter(state, pick.Shot, lv, rng);
             return result;
+        }
+
+        /// <summary>
+        /// Hitting harder than a pot needs lets the striker follow the coin in
+        /// on a near miss, which the exact shot's clean simulation never shows.
+        /// So the aggressive player replays its favourite shots turned by its
+        /// own aim error either way, and hit with its power error, and marks a
+        /// shot down for each of those that sinks the striker. It stops once
+        /// its favourite has passed, or after a few checks. Leaves
+        /// <paramref name="clean"/> sorted best first.
+        /// </summary>
+        static void CheckFollowThrough(GameState state, List<Candidate> clean, AiLevel lv)
+        {
+            for (int k = 0; k < FollowThroughChecks && !clean[0].NearMissesChecked; k++)
+            {
+                var c = clean[0];
+                c.NearMissesChecked = true;
+                var nearMisses = new[]
+                {
+                    Turned(c.Shot, lv.AimNoise, 1),
+                    Turned(c.Shot, -lv.AimNoise, 1),
+                    Turned(c.Shot, 0, 1 + lv.PowerNoise),
+                };
+                foreach (var miss in nearMisses)
+                {
+                    if (state.Validate(miss).HasValue) continue;
+                    if (Rules.ApplyShot(state.Clone(), miss).Foul) c.Value -= FollowThroughRisk;
+                }
+                clean[0] = c;
+                // A stable sort: ties keep the order they had.
+                var sorted = clean.OrderByDescending(x => x.Value).ToList();
+                clean.Clear();
+                clean.AddRange(sorted);
+            }
         }
 
         static void SimulateAll(GameState state, List<Candidate> list, AiStyle taste, bool keepAfter)
@@ -663,19 +703,26 @@ namespace Carrom.Core
         static ShotInput Jitter(GameState state, ShotInput shot, AiLevel lv, Random rng)
         {
             double angle = Gaussian(rng) * lv.AimNoise;
+            var jittered = Turned(shot, angle, 1 + Gaussian(rng) * lv.PowerNoise);
+            return state.Validate(jittered).HasValue ? shot : jittered;
+        }
+
+        /// <summary><paramref name="shot"/> with its aim turned by <paramref name="angle"/> radians and its power scaled.</summary>
+        static ShotInput Turned(ShotInput shot, double angle, double powerScale)
+        {
             double cos = Math.Cos(angle), sin = Math.Sin(angle);
             double x = shot.DirX * cos - shot.DirY * sin;
             double y = shot.DirX * sin + shot.DirY * cos;
-            var jittered = new ShotInput
+            var turned = new ShotInput
             {
                 Place = shot.Place,
                 DirX = (long)Math.Round(x),
                 DirY = Math.Max(0, (long)Math.Round(y)),
-                Power = (int)Math.Round(shot.Power * (1 + Gaussian(rng) * lv.PowerNoise)),
+                Power = (int)Math.Round(shot.Power * powerScale),
             };
-            jittered.Power = Math.Max(1, Math.Min(GameState.MaxPower, jittered.Power));
-            if (jittered.DirX == 0 && jittered.DirY == 0) jittered.DirY = 1;
-            return state.Validate(jittered).HasValue ? shot : jittered;
+            turned.Power = Math.Max(1, Math.Min(GameState.MaxPower, turned.Power));
+            if (turned.DirX == 0 && turned.DirY == 0) turned.DirY = 1;
+            return turned;
         }
 
         static double Gaussian(Random rng)
