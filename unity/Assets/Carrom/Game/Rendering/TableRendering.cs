@@ -1,7 +1,8 @@
 // URP setup for the table camera, built in code: ACES tonemapping (Neutral
 // left the lit maple pale: it compresses and desaturates right where the
-// board sits), a gentle bloom on highlights, a vignette and a touch of grading, plus the camera's
-// shadow and post-processing switches by quality tier (Low turns both off).
+// board sits) with its saturation pulled back, a gentle bloom on highlights,
+// a light vignette, plus the camera's shadow and post-processing switches by
+// quality tier (Low turns both off).
 //
 // Its own assembly because it needs URP's runtime types, which Carrom.Game
 // does not reference (and the dotnet compile harness cannot build). It hooks
@@ -47,6 +48,19 @@ namespace Carrom.Rendering
             if (!cam.TryGetComponent<QualityWatcher>(out var watcher)) watcher = cam.gameObject.AddComponent<QualityWatcher>();
             watcher.Volume = volume;
             watcher.Apply(Effective(Settings.Quality));
+            LimitLamp();
+        }
+
+        /// <summary>
+        /// The lamp lights only the table and the glint only the pieces. URP
+        /// reads a light's layers from its additional data, which Carrom.Game
+        /// cannot reach. Lighting is set up before the camera is attached.
+        /// </summary>
+        static void LimitLamp()
+        {
+            foreach (var (light, layers) in Lighting.Layered)
+                if (light != null)
+                    light.GetUniversalAdditionalLightData().renderingLayers = layers;
         }
 
         static VolumeProfile Profile()
@@ -58,25 +72,25 @@ namespace Carrom.Rendering
             tone.mode.Override(TonemappingMode.ACES);
 
             var bloom = p.Add<Bloom>(true);
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.32f);
-            bloom.scatter.Override(0.62f);
-            bloom.tint.Override(new Color(1f, 0.93f, 0.82f));
+            bloom.threshold.Override(1.15f);
+            bloom.intensity.Override(0.22f);
+            bloom.scatter.Override(0.6f);
+            bloom.tint.Override(new Color(1f, 0.94f, 0.84f));
             bloom.highQualityFiltering.Override(false);
 
+            // Soft and light: it frames the board, it does not black out the table.
             var vignette = p.Add<Vignette>(true);
-            vignette.color.Override(new Color(0.06f, 0.03f, 0.01f));
-            vignette.intensity.Override(0.3f);
-            vignette.smoothness.Override(0.5f);
-            vignette.center.Override(new Vector2(0.5f, 0.52f));
+            vignette.color.Override(new Color(0.08f, 0.04f, 0.015f));
+            vignette.intensity.Override(0.17f);
+            vignette.smoothness.Override(0.6f);
+            vignette.center.Override(new Vector2(0.5f, 0.53f));
 
+            // ACES pushes warm midtones toward orange; pull the saturation back so the
+            // maple reads as honey-cream lacquer and the frame as wood, not oxblood.
             var grade = p.Add<ColorAdjustments>(true);
-            grade.postExposure.Override(0.2f);
-            grade.contrast.Override(6f);
-            grade.saturation.Override(14f);
-
-            var white = p.Add<WhiteBalance>(true);
-            white.temperature.Override(4f);
+            grade.postExposure.Override(0.15f);
+            grade.contrast.Override(4f);
+            grade.saturation.Override(-14f);
             return p;
         }
     }

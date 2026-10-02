@@ -1,6 +1,7 @@
 // Renders the real game to PNGs in build/screens: the home screen, aiming,
 // a game after the break and in the middle, a coin going in with its burst,
-// and a gallery of board themes and strikers. It is how the look of the game
+// a gallery of board themes and strikers, and the effects (pocket bursts at
+// 80 and 200 ms, the striker's trail, a clean board after a shot, confetti). It is how the look of the game
 // is reviewed without a person at the editor, and the source of store
 // screenshots. The 3D view and the UI are rendered to separate textures and
 // composited here, so the result does not depend on the order Unity draws
@@ -55,7 +56,7 @@ namespace Carrom.Play.Tests
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
 
-            _world = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            _world = WorldTexture(Width, Height);
             _ui = new RenderTexture(Width, Height, 0, RenderTextureFormat.ARGB32);
             app.Rig.Camera.targetTexture = _world;
             app.Ui.Panel.targetTexture = _ui;
@@ -113,12 +114,14 @@ namespace Carrom.Play.Tests
             yield return WaitFor(() => session.State.ShotNumber >= 1, 30f);
             yield return Wait(0.4f);
             yield return Save("03-after-break.png");
+            // A coin that went in on the break has long finished its burst: wait for the next.
+            burst = false;
 
             // The first coin to go in, caught while its burst is at its brightest.
             yield return WaitFor(() => burst, 120f);
             if (burst)
             {
-                yield return WaitFor(() => Time.unscaledTime - burstAt > 0.06f, 1f);
+                yield return WaitFor(() => Time.unscaledTime - burstAt > 0.08f, 1f);
                 yield return Save("05-pocketing.png");
             }
             app.Board.Fx.Burst -= OnBurst;
@@ -211,7 +214,7 @@ namespace Carrom.Play.Tests
             app.Board.ShowStriker(Layout.StrikerPosition(0, 0), true);
             foreach (var (w, h, file) in new[] { (1080, 1920, "12-framing-16x9.png"), (1536, 2048, "13-framing-tablet.png") })
             {
-                var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+                var rt = WorldTexture(w, h);
                 app.Rig.Camera.targetTexture = rt;
                 yield return Wait(0.3f);
                 var tex = Read(rt);
@@ -232,6 +235,71 @@ namespace Carrom.Play.Tests
             yield return Save("14-quality-low.png", withUi: false);
             Settings.Quality = quality;
             yield return Wait(1.2f);
+            Release(app);
+        }
+
+        [UnityTest, Category("Capture"), Timeout(1800000)]
+        public IEnumerator CaptureEffects()
+        {
+            App app = null;
+            yield return Boot(a => app = a);
+            var board = app.Board;
+
+            // A coin and the queen going into the two far pockets at once, caught at
+            // the flash's brightest (80 ms) and as it fades (200 ms).
+            var state = Showcase();
+            int coin = -1;
+            for (int id = 1; id < Layout.BodyCount && coin < 0; id++)
+                if (Layout.KindOf(id) == Kind.White) coin = id;
+            var pockets = Layout.Pockets();
+            int farRight = 0, farLeft = 0;
+            for (int i = 0; i < pockets.Length; i++)
+            {
+                if (pockets[i].X > 0 && pockets[i].Y > 0) farRight = i;
+                if (pockets[i].X < 0 && pockets[i].Y > 0) farLeft = i;
+            }
+            V2 Mouth(V2 p) => new V2(p.X - System.Math.Sign(p.X) * Fixed.Mm(14), p.Y - System.Math.Sign(p.Y) * Fixed.Mm(14));
+            var c = Mouth(pockets[farRight]);
+            var q = Mouth(pockets[farLeft]);
+            state.Pieces[coin] = new Piece { X = c.X, Y = c.Y, OnBoard = true };
+            state.Pieces[Layout.Queen] = new Piece { X = q.X, Y = q.Y, OnBoard = true };
+            board.ShowState(state);
+            yield return Wait(0.3f);
+            float start = Time.unscaledTime;
+            app.StartCoroutine(board.Drop(coin, farRight));
+            app.StartCoroutine(board.Drop(Layout.Queen, farLeft));
+            board.Fx.PocketBurst(BoardView.PocketWorld(farRight), BurstKind.Coin);
+            board.Fx.PocketBurst(BoardView.PocketWorld(farLeft), BurstKind.Queen);
+            yield return WaitFor(() => Time.unscaledTime - start >= 0.08f, 1f);
+            yield return Save("15-burst-80ms.png", withUi: false);
+            yield return WaitFor(() => Time.unscaledTime - start >= 0.2f, 1f);
+            yield return Save("16-burst-200ms.png", withUi: false);
+
+            // A full-power break, caught with the striker flying (its trail) and then
+            // two seconds after everything stops: nothing of the effects is left over.
+            board.Fx.Clear();
+            var opening = new GameState(new GameConfig(Mode.Freestyle, 2));
+            board.ShowState(opening);
+            yield return Wait(0.3f);
+            var rec = ShotPlayer.Record(opening, new ShotInput { Place = 0, DirX = 0, DirY = 1000, Power = 1000 });
+            var player = new ShotPlayer(board, null, app.Rig);
+            bool done = false;
+            app.StartCoroutine(player.Play(rec, 0.35f, app, () => done = true, isBreak: true));
+            // Slowed, and caught halfway to the pack (by where the striker is: a busy
+            // editor's frames are too long to time it by the clock).
+            var strikerAt = board.Piece(Layout.Striker);
+            float from = BoardView.ToWorld(Layout.StrikerPosition(0, 0)).z;
+            yield return WaitFor(() => strikerAt.localPosition.z > from * 0.45f, 5f);
+            yield return Save("17-striker-trail.png", withUi: false);
+            yield return WaitFor(() => done, 60f);
+            yield return Wait(2f);
+            yield return Save("18-after-shot.png", withUi: false);
+
+            // The win: confetti over the board.
+            board.Fx.Confetti(Vector3.zero);
+            yield return Wait(0.45f);
+            yield return Save("19-win-confetti.png", withUi: false);
+            board.Fx.Clear();
             Release(app);
         }
 
@@ -310,14 +378,32 @@ namespace Carrom.Play.Tests
             Object.Destroy(world);
         }
 
+        /// <summary>
+        /// An HDR target, as the screen is on a phone: URP renders through an
+        /// intermediate in the camera target's own format, so an 8-bit target
+        /// clamped everything to 1 before tonemapping (no white above 216, no
+        /// bloom), and the captures did not show what a device does.
+        /// </summary>
+        static RenderTexture WorldTexture(int w, int h) =>
+            new RenderTexture(w, h, 24, RenderTextureFormat.DefaultHDR) { antiAliasing = 4 };
+
         static Texture2D Read(RenderTexture rt)
         {
             var previous = RenderTexture.active;
+            // An HDR target holds linear values: blit to an sRGB one, as the screen would show them.
+            RenderTexture ldr = null;
+            if (rt.format != RenderTextureFormat.ARGB32)
+            {
+                ldr = RenderTexture.GetTemporary(rt.width, rt.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Graphics.Blit(rt, ldr);
+                rt = ldr;
+            }
             RenderTexture.active = rt;
             var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
             tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
             tex.Apply();
             RenderTexture.active = previous;
+            if (ldr != null) RenderTexture.ReleaseTemporary(ldr);
             return tex;
         }
     }

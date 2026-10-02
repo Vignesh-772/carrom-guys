@@ -1,13 +1,19 @@
 // The rules the table's look depends on: the framing contract, cosmetics
-// that always resolve to a look, and markings painted where the physics
-// says they are.
+// that always resolve to a look, markings painted where the physics says
+// they are, themes that look like themselves, light kept off the lacquer,
+// and effects that clean up after themselves.
+using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Carrom.Core;
+using Carrom.Game;
 using Carrom.Game.Art;
+using Carrom.Game.Effects;
 using Carrom.Game.Play;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 
 namespace Carrom.Play.Tests
 {
@@ -210,6 +216,115 @@ namespace Carrom.Play.Tests
             px.BuildMips();
             Assert.That(px.Mips.Length, Is.EqualTo(6), "64 → 32, 16, 8, 4, 2, 1");
             Assert.That(px.Mips[px.Mips.Length - 1].Length, Is.EqualTo(1), "the last level is one pixel");
+        }
+
+        [Test]
+        public void TheGalleryThemesEachHaveTheirOwnSurfaceMarkingsAndCoins()
+        {
+            var classic = BoardThemes.Get("board.classic");
+            foreach (var id in new[] { "board.chennai", "board.goa", "board.india", "board.ebony" })
+            {
+                var t = BoardThemes.Get(id);
+                Assert.That(Distance(t.SurfaceTint, classic.SurfaceTint), Is.GreaterThan(20), $"{id}: its surface is not the classic maple's colour");
+                Assert.That(Distance(t.Ink, classic.Ink) + Distance(t.Accent, classic.Accent), Is.GreaterThan(60), $"{id}: its markings are not the classic ones");
+                Assert.That(t.CoinSet, Is.Not.EqualTo(classic.CoinSet), $"{id}: it comes with its own coins");
+                Assert.That(Skins.Coins(t.CoinSet).Id, Is.EqualTo(t.CoinSet), $"{id}: its coin set {t.CoinSet} exists");
+            }
+            var ebony = BoardThemes.Get("board.ebony");
+            Assert.That(ebony.BrassRim && ebony.BrassBand && ebony.CornerInlay, Is.True, "Ebony Gold has its gold: brass rims, bead and corner bosses");
+        }
+
+        static int Distance(Color32 a, Color32 b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
+
+        [Test]
+        public void TheFrameStainBringsTheScanToTheThemesColour()
+        {
+            var mean = new Vector3(0.1151f, 0.0256f, 0.0094f);
+            var target = new Color32(0x7A, 0x3E, 0x26, 255);
+            var tint = BoardView.Stain(target, mean).linear;
+            var got = new Color(mean.x * tint.r, mean.y * tint.g, mean.z * tint.b).gamma;
+            var want = (Color)target;
+            Assert.That(Mathf.Abs(got.r - want.r) + Mathf.Abs(got.g - want.g) + Mathf.Abs(got.b - want.b), Is.LessThan(0.01f),
+                $"the stained scan averages the theme's frame colour (got {got}, want {want})");
+        }
+
+        static IEnumerator BootApp(System.Action<App> got)
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            Assert.That(app, Is.Not.Null, "the game boots");
+            got(app);
+        }
+
+        static uint LayersOf(Transform root, string name)
+        {
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.gameObject.name == name) return r.renderingLayerMask;
+            Assert.Fail($"the table has a {name}");
+            return 0;
+        }
+
+        [UnityTest]
+        public IEnumerator TheLampLightsTheTableAndThePiecesButNeverTheLacquer()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            var board = app.Board.transform;
+            uint lamp = Lighting.TableLayer | Lighting.PieceLayer;
+            Assert.That(LayersOf(board, "Surface") & lamp, Is.EqualTo(0u), "the board's lacquer is out of the lamp's layers: its reflection blotted out the centre design");
+            Assert.That(LayersOf(board, "Frame") & lamp, Is.EqualTo(0u), "so are the rails: the lamp glared along their inner slopes");
+            Assert.That(LayersOf(board, "Table") & Lighting.TableLayer, Is.Not.EqualTo(0u), "the table is in the lamp's pool");
+            Assert.That(app.Board.Piece(Layout.Queen).GetComponent<MeshRenderer>().renderingLayerMask & Lighting.PieceLayer, Is.Not.EqualTo(0u), "the pieces catch the glint");
+            foreach (var (light, layers) in Lighting.Layered)
+            {
+                Assert.That(light, Is.Not.Null, "the lamp and the glint exist");
+                Assert.That((uint)light.renderingLayerMask, Is.EqualTo(layers), $"{light.name} lights only its own layers");
+            }
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator APieceDroppingIntoAPocketStaysOnTheBoardIfItIsPutBack()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            var opening = new GameState(new GameConfig(Mode.Freestyle, 2));
+            app.Board.ShowState(opening);
+            app.StartCoroutine(app.Board.Drop(1, 0));
+            yield return null;
+            // A new game (or the server's state) arrives while the drop is still falling.
+            app.Board.ShowState(opening);
+            float t = 0;
+            while (t < 0.6f)
+            {
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            var piece = app.Board.Piece(1);
+            Assert.That(piece.gameObject.activeSelf, Is.True, "the drop gave up instead of hiding a coin that was put back");
+            Assert.That(piece.localScale, Is.EqualTo(Vector3.one), "and the coin is its full size, upright");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator NoEffectIsLeftOnTheTableHalfASecondAfterTheShot()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            var fx = app.Board.Fx;
+            foreach (BurstKind kind in System.Enum.GetValues(typeof(BurstKind)))
+                fx.PocketBurst(BoardView.PocketWorld(0), kind);
+            fx.Puff(Vector3.zero, 1f);
+            Assert.That(fx.ActiveEffects, Is.GreaterThan(0), "the bursts and the powder are drawn");
+            float t = 0;
+            while (t < 0.6f)
+            {
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.That(fx.ActiveEffects, Is.EqualTo(0), "every flash, spark and grain of powder is gone: left over, they read as dirt on the board");
+            app.GoHome();
         }
     }
 }

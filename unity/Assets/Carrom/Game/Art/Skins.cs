@@ -22,6 +22,8 @@ namespace Carrom.Game.Art
         Flame,
         Frost,
         Wave,
+        /// <summary>Rings of petals and dots round a jewel.</summary>
+        Mandala,
     }
 
     public sealed class StrikerSkin
@@ -63,7 +65,11 @@ namespace Carrom.Game.Art
         public Color32 Black, BlackGroove;
         public Color32 Queen, QueenRing;
         public CoinFinish Finish;
-        public float Smoothness = 0.75f;
+        public float Smoothness = 0.86f;
+        /// <summary>A ring inlaid in the bead of the white and black coins (alpha 0: none).</summary>
+        public Color32 Inlay;
+        /// <summary>The inlay is gold leaf: metallic in the gloss map.</summary>
+        public bool InlayFoil;
     }
 
     public static class Skins
@@ -82,13 +88,14 @@ namespace Carrom.Game.Art
             new StrikerSkin { Id = "striker.gold", Name = "Gold", Body = Hex(0x3A250C), Print = Hex(0xE0AE36), Accent = Hex(0xFFF0C0), Rim = Hex(0xE0AE36), Pattern = StrikerPattern.Sunburst, Foil = true, FoilRim = true, Glow = Hex(0xFFD86A), Premium = true },
             new StrikerSkin { Id = "striker.diamond", Name = "Diamond", Body = Hex(0xF4F8FC), Print = Hex(0xBFD0E2), Accent = Hex(0x3E8FD6), Rim = Hex(0xBFD0E2), Pattern = StrikerPattern.Brilliant, Foil = true, FoilRim = true, Glow = Hex(0xBFE6FF), Premium = true },
             new StrikerSkin { Id = "striker.district", Name = "District Champion", Body = Hex(0xF4F0E8), Print = Hex(0xA9692E), Accent = Hex(0x23364F), Rim = Hex(0x23364F), Pattern = StrikerPattern.Laurel, Foil = true, Glow = Hex(0xFFC38A), Premium = true },
-            new StrikerSkin { Id = "striker.state", Name = "State Champion", Body = Hex(0xF1F3F6), Print = Hex(0xA7B1BC), Accent = Hex(0x1E3C78), Rim = Hex(0x1E3C78), Pattern = StrikerPattern.Laurel, Foil = true, FoilRim = false, Glow = Hex(0xD8E6FF), Premium = true },
+            // Navy acrylic and silver leaf, so it never reads as the District's white and bronze.
+            new StrikerSkin { Id = "striker.state", Name = "State Champion", Body = Hex(0x15264E), Print = Hex(0xC9D2DC), Accent = Hex(0xF2F5FA), Rim = Hex(0xC9D2DC), Pattern = StrikerPattern.Laurel, Foil = true, FoilRim = true, Glow = Hex(0xBFD6FF), Premium = true },
             new StrikerSkin { Id = "striker.national", Name = "National Champion", Body = Hex(0xFBF8F1), Print = Hex(0x1C2F86), Accent = Hex(0xCFA23A), Rim = Hex(0xE8741C), Pattern = StrikerPattern.Chakra, FoilRim = false, Glow = Hex(0xFFD27A), Premium = true },
             new StrikerSkin { Id = "striker.champion", Name = "Champion", Body = Hex(0x17140F), Print = Hex(0xD9AE48), Accent = Hex(0x8C6A1E), Rim = Hex(0xD9AE48), Pattern = StrikerPattern.Crown, Foil = true, FoilRim = true, Glow = Hex(0xFFD45C), Premium = true },
             // The server catalog's shop strikers.
             new StrikerSkin { Id = "striker.ember", Name = "Ember", Body = Hex(0x2A0E06), Print = Hex(0xF06A1C), Accent = Hex(0xFFD040), Rim = Hex(0xE2541A), Pattern = StrikerPattern.Flame, Glow = Hex(0xFF9A4A) },
             new StrikerSkin { Id = "striker.frost", Name = "Frost", Body = Hex(0xF2F9FF), Print = Hex(0x3F95D0), Accent = Hex(0xBFE4FF), Rim = Hex(0x1F5F94), Pattern = StrikerPattern.Frost, Glow = Hex(0xA6DCFF) },
-            new StrikerSkin { Id = "striker.royal", Name = "Royal", Body = Hex(0x3A1458), Print = Hex(0xE0B048), Accent = Hex(0xF3E3FF), Rim = Hex(0xE0B048), Pattern = StrikerPattern.Crown, Foil = true, FoilRim = true, Glow = Hex(0xD9B8FF), Premium = true },
+            new StrikerSkin { Id = "striker.royal", Name = "Royal", Body = Hex(0x3A1458), Print = Hex(0xE0B048), Accent = Hex(0xE85A9A), Rim = Hex(0xE0B048), Pattern = StrikerPattern.Mandala, Foil = true, FoilRim = true, Glow = Hex(0xD9B8FF), Premium = true },
             new StrikerSkin { Id = "striker.wave", Name = "Wave", Body = Hex(0xEAF8F6), Print = Hex(0x0F8A8A), Accent = Hex(0x7FD8D0), Rim = Hex(0x0B5A5A), Pattern = StrikerPattern.Wave, Glow = Hex(0x8FF0E6) },
         };
 
@@ -98,7 +105,7 @@ namespace Carrom.Game.Art
             {
                 Id = "coins.classic", Name = "Classic", Finish = CoinFinish.Lacquer,
                 White = Hex(0xF2E8D5), WhiteGroove = Hex(0xC9B796),
-                Black = Hex(0x2B2522), BlackGroove = Hex(0x7A6C60),
+                Black = Hex(0x2B2522), BlackGroove = Hex(0x8E7E6E),
                 Queen = Hex(0xC8102E), QueenRing = Hex(0xE2B54A),
             },
             new CoinSet
@@ -114,6 +121,40 @@ namespace Carrom.Game.Art
                 White = Hex(0xEFEEEA), WhiteGroove = Hex(0xA9A7A2),
                 Black = Hex(0x1F1F24), BlackGroove = Hex(0x8C8C96),
                 Queen = Hex(0xB3122E), QueenRing = Hex(0xE8C25A),
+            },
+            // Chennai: warm ivory with a vermilion ring, ebony with a vermilion ring.
+            new CoinSet
+            {
+                Id = "coins.temple", Name = "Temple", Finish = CoinFinish.Lacquer,
+                White = Hex(0xF4E2C2), WhiteGroove = Hex(0xBE9A6A),
+                Black = Hex(0x2A1E1A), BlackGroove = Hex(0x8E6E50),
+                Queen = Hex(0xC8102E), QueenRing = Hex(0xE2B54A),
+                Inlay = Hex(0xC4281E),
+            },
+            // National: ivory turned with navy grooves, ebony with saffron ones.
+            new CoinSet
+            {
+                Id = "coins.national", Name = "National", Finish = CoinFinish.Lacquer,
+                White = Hex(0xF6F0E2), WhiteGroove = Hex(0x3A4C9A),
+                Black = Hex(0x23211F), BlackGroove = Hex(0xD07A34),
+                Queen = Hex(0xC8102E), QueenRing = Hex(0xE2B54A),
+            },
+            // Goa: shell white with teal grooves, sea-dark coins, a coral queen.
+            new CoinSet
+            {
+                Id = "coins.coastal", Name = "Coastal", Finish = CoinFinish.Lacquer,
+                White = Hex(0xF8F4EA), WhiteGroove = Hex(0x6FB6AE),
+                Black = Hex(0x123A40), BlackGroove = Hex(0x5AAEA6),
+                Queen = Hex(0xE0483A), QueenRing = Hex(0xF2C14E),
+            },
+            // Ebony Gold: ivory and ebony with a gold-leaf ring in the bead.
+            new CoinSet
+            {
+                Id = "coins.gilded", Name = "Gilded", Finish = CoinFinish.Lacquer, Smoothness = 0.88f,
+                White = Hex(0xF2E8D5), WhiteGroove = Hex(0xC9B796),
+                Black = Hex(0x1C1816), BlackGroove = Hex(0x6A5A4A),
+                Queen = Hex(0xB80C26), QueenRing = Hex(0xE2B54A),
+                Inlay = Hex(0xE2B54A), InlayFoil = true,
             },
             new CoinSet
             {

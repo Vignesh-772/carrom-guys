@@ -30,6 +30,7 @@ namespace Carrom.Game.Art
 
         static Material _lit, _pbr, _unlit;
         static Texture2D _flatGloss;
+        static readonly System.Collections.Generic.Dictionary<int, Texture2D> _metal = new System.Collections.Generic.Dictionary<int, Texture2D>();
 
         static Material Template(ref Material cache, string resource, string shader)
         {
@@ -112,6 +113,32 @@ namespace Carrom.Game.Art
             t.SetPixels32(px);
             t.Apply(false, true);
             return _flatGloss = t;
+        }
+
+        /// <summary>
+        /// Make <paramref name="m"/> (a Pbr material with no painted maps) an
+        /// even metal or not. With the gloss-map keyword on, URP reads metallic
+        /// from the map, so the map, not _Metallic, decides. Partly metallic
+        /// keeps brass golden under a dim room's reflection.
+        /// </summary>
+        public static void SetMetal(Material m, float metallic)
+        {
+            if (metallic <= 0f)
+            {
+                m.SetTexture(MetallicGlossMap, FlatGloss());
+                return;
+            }
+            int level = Mathf.Clamp(Mathf.RoundToInt(metallic * 255f), 1, 255);
+            if (!_metal.TryGetValue(level, out var t) || t == null)
+            {
+                t = new Texture2D(4, 4, TextureFormat.RGBA32, false, true) { name = "FlatMetal" + level, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                var px = new Color32[16];
+                for (int i = 0; i < px.Length; i++) px[i] = new Color32((byte)level, 0, 0, 255);
+                t.SetPixels32(px);
+                t.Apply(false, true);
+                _metal[level] = t;
+            }
+            m.SetTexture(MetallicGlossMap, t);
         }
 
         /// <summary>Unlit, alpha-blended: guides, halos, shadows under pieces.</summary>

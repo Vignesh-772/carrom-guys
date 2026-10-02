@@ -154,17 +154,16 @@ namespace Carrom.Game.Art
         }
 
         /// <summary>
-        /// The frame: <paramref name="profile"/> swept round the square, mitred
-        /// at the corners. Smooth normals across the profile; UVs in metres
-        /// over <paramref name="metresPerUv"/>. Submesh 0 is the inner band,
-        /// 1 the four rails, with u along each rail so the grain runs along
-        /// every rail; 2 the corner blocks (the frame beyond the ends of the
-        /// playing surface), with the grain running diagonally, so each corner
-        /// reads as its own piece of wood set between the rails.
+        /// The frame: <paramref name="profile"/> swept round the square and
+        /// mitred at the corners, as a joiner makes it. Smooth normals across
+        /// the profile; UVs in metres over <paramref name="metresPerUv"/>, with
+        /// u along each rail all the way to its mitre, so the grain runs along
+        /// every rail and the corners are joints between two rails, not
+        /// separate blocks. Submesh 0 is the inner band, 1 the rails.
         /// </summary>
         public static Mesh Frame(float innerHalf, Vector2[] profile, int bandEnd, float metresPerUv)
         {
-            var b = new Builder(3);
+            var b = new Builder(2);
             int count = profile.Length;
             // Profile normals: (outward, up), averaged from the neighbouring segments.
             var normals = new Vector2[count];
@@ -178,8 +177,6 @@ namespace Carrom.Game.Art
                 arc[k] = k == 0 ? 0 : arc[k - 1] + Vector2.Distance(profile[k - 1], profile[k]);
             }
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) };
-            const float diag = 0.70710678f;
-            Vector2 CornerUv(Vector3 p) => new Vector2((p.x + p.z) * diag / metresPerUv + 0.11f, (p.z - p.x) * diag / metresPerUv + 0.29f);
             for (int side = 0; side < 4; side++)
             {
                 Vector2 c0 = corners[side], c1 = corners[(side + 1) % 4];
@@ -190,38 +187,34 @@ namespace Carrom.Game.Art
                 // Each rail takes a different stretch of the texture, as separate boards would.
                 float uOffset = side * 0.37f;
                 float vOffset = side * 0.23f;
-                var prev = new int[6];
+                int prevA = -1, prevB = -1;
                 for (int k = 0; k < count; k++)
                 {
                     var p = profile[k];
                     float reach = innerHalf + p.x;
                     var n = outward * normals[k].x + Vector3.up * normals[k].y;
                     var mid = outward * reach + Vector3.up * p.y;
-                    // The row across the rail: mitre end, start of the rail proper,
-                    // end of the rail proper, mitre end.
+                    // Mitre to mitre: the rail's ends lie on the board's diagonals.
                     var a = mid - along * reach;
-                    var a1 = mid - along * innerHalf;
-                    var b1 = mid + along * innerHalf;
                     var bb = mid + along * reach;
                     float v = arc[k] / metresPerUv + vOffset;
-                    Vector2 RailUv(Vector3 q) => new Vector2(Vector3.Dot(q, along) / metresPerUv + uOffset, v);
-                    var row = new[]
-                    {
-                        b.Add(a, n, CornerUv(a)), b.Add(a1, n, CornerUv(a1)),
-                        b.Add(a1, n, RailUv(a1)), b.Add(b1, n, RailUv(b1)),
-                        b.Add(b1, n, CornerUv(b1)), b.Add(bb, n, CornerUv(bb)),
-                    };
-                    if (k > 0)
-                    {
-                        bool band = k <= bandEnd;
-                        b.FacingQuad(prev[2], prev[3], row[3], row[2], band ? 0 : 1);
-                        b.FacingQuad(prev[0], prev[1], row[1], row[0], band ? 0 : 2);
-                        b.FacingQuad(prev[4], prev[5], row[5], row[4], band ? 0 : 2);
-                    }
-                    prev = row;
+                    int ia = b.Add(a, n, new Vector2(Vector3.Dot(a, along) / metresPerUv + uOffset, v));
+                    int ib = b.Add(bb, n, new Vector2(Vector3.Dot(bb, along) / metresPerUv + uOffset, v));
+                    if (k > 0) b.FacingQuad(prevA, prevB, ib, ia, k <= bandEnd ? 0 : 1);
+                    prevA = ia;
+                    prevB = ib;
                 }
             }
             return b.Build("BoardFrame");
+        }
+
+        /// <summary>Where a corner inlay sits on the frame: the crown of the profile, on the mitre. (outward reach, height)</summary>
+        public static Vector2 Crown(Vector2[] profile)
+        {
+            var best = profile[0];
+            foreach (var p in profile)
+                if (p.y > best.y) best = p;
+            return best;
         }
 
         /// <summary>The profile runs from the cushion foot up, over and down the outside, so this faces out of the wood.</summary>
@@ -232,33 +225,58 @@ namespace Carrom.Game.Art
         }
 
         /// <summary>
-        /// The polished lip of a pocket: a quarter-round from the surface at
-        /// <paramref name="holeRadius"/> + <paramref name="width"/> down into
-        /// the hole at <paramref name="holeRadius"/>.
+        /// The turned ring round a pocket: from the surface at
+        /// <paramref name="holeRadius"/> + <paramref name="width"/>, up over a
+        /// low bead (its outer slope catches the key light, its inner one falls
+        /// into shadow) and down a round-over into the hole at
+        /// <paramref name="holeRadius"/>, <paramref name="width"/> below the surface.
         /// </summary>
-        public static Mesh PocketRim(float holeRadius, float width, int segments = 64, int steps = 7)
+        public static Mesh PocketRim(float holeRadius, float width, int segments = 72)
         {
+            // (inward from the outer edge, height), in fractions of the width.
+            var shape = new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0.09f, 0.045f), new Vector2(0.2f, 0.113f), new Vector2(0.345f, 0.145f),
+                new Vector2(0.49f, 0.113f), new Vector2(0.6f, 0.036f), new Vector2(0.71f, -0.09f), new Vector2(0.82f, -0.29f),
+                new Vector2(0.91f, -0.545f), new Vector2(0.965f, -0.78f), new Vector2(1f, -1f),
+            };
+            int count = shape.Length;
+            var normals = new Vector2[count];
+            for (int k = 0; k < count; k++)
+            {
+                Vector2 n = Vector2.zero;
+                // Going inward, (-t.y, t.x) faces up and out of the wood.
+                if (k > 0) n += Perp(shape[k] - shape[k - 1]);
+                if (k < count - 1) n += Perp(shape[k + 1] - shape[k]);
+                normals[k] = n.normalized;
+            }
             var b = new Builder();
-            var prev = new int[steps + 1];
+            float outer = holeRadius + width;
+            var prev = new int[count];
             for (int i = 0; i <= segments; i++)
             {
                 float a = i * Mathf.PI * 2 / segments;
                 var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                var row = new int[steps + 1];
-                for (int s = 0; s <= steps; s++)
+                var row = new int[count];
+                for (int k = 0; k < count; k++)
                 {
-                    float th = Mathf.PI / 2 + (Mathf.PI / 2) * s / steps;
-                    float r = holeRadius + width + width * Mathf.Cos(th);
-                    float y = -width + width * Mathf.Sin(th);
-                    var n = d * Mathf.Cos(th) + Vector3.up * Mathf.Sin(th);
-                    row[s] = b.Add(d * r + Vector3.up * y, n.normalized, new Vector2(i / (float)segments, s / (float)steps));
+                    float r = outer - shape[k].x * width;
+                    // The normal's first component points inward: toward the hole's centre is -d.
+                    var n = -d * normals[k].x + Vector3.up * normals[k].y;
+                    row[k] = b.Add(d * r + Vector3.up * (shape[k].y * width), n.normalized, new Vector2(i / (float)segments, k / (float)(count - 1)));
                 }
                 if (i > 0)
-                    for (int s = 0; s < steps; s++)
-                        b.FacingQuad(prev[s], row[s], row[s + 1], prev[s + 1]);
+                    for (int k = 0; k < count - 1; k++)
+                        b.FacingQuad(prev[k], row[k], row[k + 1], prev[k + 1]);
                 prev = row;
             }
             return b.Build("PocketRim");
+        }
+
+        static Vector2 Perp(Vector2 t)
+        {
+            t.Normalize();
+            return new Vector2(-t.y, t.x);
         }
 
         /// <summary>The inside of a pocket below its lip: an inward-facing wall (submesh 0) and the net floor (submesh 1).</summary>
@@ -283,57 +301,88 @@ namespace Carrom.Game.Art
             return b.Build("PocketWell");
         }
 
-        /// <summary>A disc with chamfered edges: top cap, bevel, wall, bottom cap. y from 0 to height.</summary>
-        public static Mesh Disc(float radius, float height, float bevel, int segments = 48)
+        /// <summary>Where a coin's flat top ends and its round-over begins, as a fraction of the radius.</summary>
+        public const float CoinTop = 0.85f;
+
+        /// <summary>
+        /// A piece: a pillowed top (flat, but its normals lean out up to
+        /// <paramref name="pillowDegrees"/> toward the edge, so the key light lays
+        /// a highlight crescent on the lit side and the far side falls off, the
+        /// way a turned, lacquered puck shades), a round-over of radius
+        /// <paramref name="bevel"/> down to a straight wall, and a bottom cap.
+        /// y from 0 to <paramref name="height"/>. The top's texture runs on over
+        /// the round-over to the wall.
+        /// </summary>
+        public static Mesh Disc(float radius, float height, float bevel, int segments = 48, float pillowDegrees = 24f)
         {
             var b = new Builder();
             float rTop = radius - bevel;
-            for (int i = 0; i < segments; i++)
+            // The profile: (radius, height, lean of the normal from vertical in degrees).
+            var profile = new List<Vector3>();
+            const int capRings = 7, roundSteps = 7;
+            for (int k = 1; k <= capRings; k++)
             {
-                float a0 = i * Mathf.PI * 2 / segments, a1 = (i + 1) * Mathf.PI * 2 / segments;
-                Vector3 D(float a) => new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                var d0 = D(a0);
-                var d1 = D(a1);
-                Vector2 CapUv(Vector3 d, float r) => new Vector2(0.5f + d.x * r / radius * 0.5f, 0.5f + d.z * r / radius * 0.5f);
+                float r = rTop * k / capRings;
+                float t = r / rTop;
+                profile.Add(new Vector3(r, height, pillowDegrees * t * t));
+            }
+            for (int s = 1; s <= roundSteps; s++)
+            {
+                float phi = 90f * s / roundSteps;
+                float rad = phi * Mathf.Deg2Rad;
+                profile.Add(new Vector3(rTop + bevel * Mathf.Sin(rad), height - bevel + bevel * Mathf.Cos(rad), pillowDegrees + (90f - pillowDegrees) * phi / 90f));
+            }
+            profile.Add(new Vector3(radius, 0f, 90f));
+            int count = profile.Count;
+            Vector2 CapUv(Vector3 d, float r) => new Vector2(0.5f + d.x * r / radius * 0.5f, 0.5f + d.z * r / radius * 0.5f);
 
-                // Top cap.
-                int c = b.Add(new Vector3(0, height, 0), Vector3.up, new Vector2(0.5f, 0.5f));
-                int t0 = b.Add(d0 * rTop + Vector3.up * height, Vector3.up, CapUv(d0, rTop));
-                int t1 = b.Add(d1 * rTop + Vector3.up * height, Vector3.up, CapUv(d1, rTop));
-                b.Tri(c, t1, t0);
-
-                // Bevel, rounded: two steps so its highlight is a band, not a line.
-                var mid0 = (d0 * (rTop + bevel * 0.7f) + Vector3.up * (height - bevel * 0.3f));
-                var mid1 = (d1 * (rTop + bevel * 0.7f) + Vector3.up * (height - bevel * 0.3f));
-                var nm0 = (d0 + Vector3.up * 1.6f).normalized;
-                var nm1 = (d1 + Vector3.up * 1.6f).normalized;
-                var nb0 = (d0 + Vector3.up * 0.35f).normalized;
-                var nb1 = (d1 + Vector3.up * 0.35f).normalized;
-                int b0 = b.Add(d0 * rTop + Vector3.up * height, Vector3.up, CapUv(d0, rTop));
-                int b1 = b.Add(d1 * rTop + Vector3.up * height, Vector3.up, CapUv(d1, rTop));
-                int m1 = b.Add(mid1, nm1, CapUv(d1, rTop + bevel * 0.7f));
-                int m0 = b.Add(mid0, nm0, CapUv(d0, rTop + bevel * 0.7f));
-                b.Quad(b0, b1, m1, m0);
-                int e1 = b.Add(d1 * radius + Vector3.up * (height - bevel), nb1, CapUv(d1, radius));
-                int e0 = b.Add(d0 * radius + Vector3.up * (height - bevel), nb0, CapUv(d0, radius));
-                int m1b = b.Add(mid1, nm1, CapUv(d1, rTop + bevel * 0.7f));
-                int m0b = b.Add(mid0, nm0, CapUv(d0, rTop + bevel * 0.7f));
-                b.Quad(m0b, m1b, e1, e0);
-
-                // Wall.
-                int w0 = b.Add(d0 * radius + Vector3.up * (height - bevel), d0, new Vector2(i / (float)segments, 1));
-                int w1 = b.Add(d1 * radius + Vector3.up * (height - bevel), d1, new Vector2((i + 1) / (float)segments, 1));
-                int w2 = b.Add(d1 * radius, d1, new Vector2((i + 1) / (float)segments, 0));
-                int w3 = b.Add(d0 * radius, d0, new Vector2(i / (float)segments, 0));
-                b.Quad(w0, w1, w2, w3);
-
-                // Bottom cap.
-                int bc = b.Add(Vector3.zero, Vector3.down, new Vector2(0.5f, 0.5f));
-                int u0 = b.Add(d0 * radius, Vector3.down, CapUv(d0, radius));
-                int u1 = b.Add(d1 * radius, Vector3.down, CapUv(d1, radius));
-                b.Tri(bc, u0, u1);
+            int centre = b.Add(new Vector3(0, height, 0), Vector3.up, new Vector2(0.5f, 0.5f));
+            var prev = new int[count];
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = i * Mathf.PI * 2 / segments;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var row = new int[count];
+                for (int k = 0; k < count; k++)
+                {
+                    var p = profile[k];
+                    float lean = p.z * Mathf.Deg2Rad;
+                    var n = d * Mathf.Sin(lean) + Vector3.up * Mathf.Cos(lean);
+                    row[k] = b.Add(d * p.x + Vector3.up * p.y, n, CapUv(d, Mathf.Min(p.x, radius)));
+                }
+                if (i > 0)
+                {
+                    b.Tri(centre, row[0], prev[0]);
+                    for (int k = 0; k < count - 1; k++)
+                        b.FacingQuad(prev[k], row[k], row[k + 1], prev[k + 1]);
+                }
+                prev = row;
+            }
+            // Bottom cap: seen only as a piece tips into a pocket.
+            int bottom = b.Add(Vector3.zero, Vector3.down, new Vector2(0.5f, 0.5f));
+            int last = -1;
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = i * Mathf.PI * 2 / segments;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                int v = b.Add(d * radius, Vector3.down, CapUv(d, radius));
+                if (i > 0) b.Tri(bottom, last, v);
+                last = v;
             }
             return b.Build("Disc");
+        }
+
+        /// <summary>A flat triangle on the XZ plane pointing along +z: an arrowhead of <paramref name="length"/> and <paramref name="width"/>, its tip at the origin.</summary>
+        public static Mesh Arrowhead(float length, float width, float notch = 0.28f)
+        {
+            var b = new Builder();
+            int tip = b.Add(Vector3.zero, Vector3.up, new Vector2(0.5f, 1f));
+            int l = b.Add(new Vector3(-width / 2, 0, -length), Vector3.up, new Vector2(0f, 0f));
+            int n = b.Add(new Vector3(0, 0, -length * (1 - notch)), Vector3.up, new Vector2(0.5f, notch));
+            int r = b.Add(new Vector3(width / 2, 0, -length), Vector3.up, new Vector2(1f, 0f));
+            b.Tri(tip, r, n);
+            b.Tri(tip, n, l);
+            return b.Build("Arrowhead");
         }
 
         /// <summary>A flat quad on the XZ plane, centred, for shadows, rings and the table.</summary>

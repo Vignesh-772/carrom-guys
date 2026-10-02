@@ -90,7 +90,11 @@ namespace Carrom.Game.Play
             float frameMs = StepsPerFrame;
 
             for (int id = 0; id < Layout.BodyCount; id++)
-                if (rec.OnBoard[0][id]) _board.PlaceWorld(id, rec.Frames[0][id]);
+                if (rec.OnBoard[0][id])
+                {
+                    _board.PlaceWorld(id, rec.Frames[0][id]);
+                    _board.ShowPiece(id);
+                }
 
             _frameA = rec.Frames[0];
             _frameB = rec.Frames[0];

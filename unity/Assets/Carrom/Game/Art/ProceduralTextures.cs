@@ -121,7 +121,7 @@ namespace Carrom.Game.Art
                 mg = sg / (float)count;
                 mb = sb / (float)count;
             }
-            float contrast = maple != null ? GrainContrast : 1f;
+            float contrast = (maple != null ? GrainContrast : 1f) * theme.SurfaceGrain;
             var lutR = new float[256];
             var lutG = new float[256];
             var lutB = new float[256];
@@ -156,6 +156,11 @@ namespace Carrom.Game.Art
                     float fx = gxf - gx0;
                     float d = (drift[gy0 * grid + gx0] * (1 - fx) + drift[gy0 * grid + gx0 + 1] * fx) * (1 - fy)
                               + (drift[(gy0 + 1) * grid + gx0] * (1 - fx) + drift[(gy0 + 1) * grid + gx0 + 1] * fx) * fy;
+                    // The lamp's pool, painted in: the lamp itself lights only the table, as
+                    // its reflection in the lacquer was a white blot on the centre design.
+                    float cx = (x + 0.5f) / size - 0.5f, cy = v - 0.5f;
+                    float pool = 1.045f - 0.15f * Smooth(0.12f, 0.72f, (float)Math.Sqrt(cx * cx + cy * cy));
+                    d *= pool;
                     float sR = d, sG = d, sB = d;
                     int e = Math.Min(ey, Math.Min(x, size - 1 - x));
                     if (e < edgePixels)
@@ -236,10 +241,12 @@ namespace Carrom.Game.Art
         /// <summary>The ICF markings, in the theme's ink and accent.</summary>
         public static void PaintMarkings(Pixels px, BoardTheme theme)
         {
-            var ink = new Color32(theme.Ink.r, theme.Ink.g, theme.Ink.b, 236);
+            var ink = new Color32(theme.Ink.r, theme.Ink.g, theme.Ink.b, 240);
             var accent = new Color32(theme.Accent.r, theme.Accent.g, theme.Accent.b, 242);
-            float line = Mm(1.7f);
-            float fine = Mm(0.9f);
+            // About 3.5 px on a 1080-wide phone: bold enough to stand beside the filled
+            // circles and the centre design, as a printed board's lines do.
+            float line = Mm(2.8f);
+            float fine = Mm(1.2f);
 
             // Baselines: two lines 31.8 mm apart either side of the striker's centre line,
             // each ending in a filled circle where the striker may be placed at its extremes.
@@ -271,18 +278,26 @@ namespace Carrom.Game.Art
                 var dir = -pc.normalized;
                 var start = pc + dir * 72f;
                 var end = start + dir * 262f;
-                px.Line(Uv(start.x, start.y), Uv(end.x, end.y), line, ink);
                 var side = new Vector2(-dir.y, dir.x);
                 var tip = start;
-                var wingA = tip + (dir + side * 0.42f).normalized * 17f;
-                var wingB = tip + (dir - side * 0.42f).normalized * 17f;
-                px.Line(Uv(tip.x, tip.y), Uv(wingA.x, wingA.y), line, ink);
-                px.Line(Uv(tip.x, tip.y), Uv(wingB.x, wingB.y), line, ink);
+                // A closed, slightly swept arrowhead: two barbs and a notch, filled.
+                var head = new[]
+                {
+                    Uv(tip.x, tip.y),
+                    Uv(tip.x + (dir.x * 21f + side.x * 9.5f), tip.y + (dir.y * 21f + side.y * 9.5f)),
+                    Uv(tip.x + dir.x * 15f, tip.y + dir.y * 15f),
+                    Uv(tip.x + (dir.x * 21f - side.x * 9.5f), tip.y + (dir.y * 21f - side.y * 9.5f)),
+                };
+                var shaft = start + dir * 14f;
+                px.Line(Uv(shaft.x, shaft.y), Uv(end.x, end.y), line, ink);
+                var headBounds = new Rect(Uv(tip.x, tip.y) - new Vector2(Mm(24f), Mm(24f)), new Vector2(Mm(48f), Mm(48f)));
+                px.Shape(headBounds, (u, v) => PolygonDistance(new Vector2(u, v), head), ink);
                 // An open arc curling round the arrow's inner end.
                 var arcCentre = end + dir * 21f;
                 Arc(px, Uv(arcCentre.x, arcCentre.y), Mm(21f), line, ink, dir, 0.18f);
-                // Worn, darker lacquer around each pocket mouth.
-                px.Ring(Uv(pc.x, pc.y), Mm(30f), Mm(8f), new Color32(70, 40, 20, 46));
+                // A crisp printed ring round each pocket mouth, outside the turned rim.
+                float capture = (float)(Params.PocketCapture / (double)Fixed.UnitsPerMm);
+                px.Ring(Uv(pc.x, pc.y), Mm(capture + 3.4f), Mm(1.6f), ink);
             }
 
             // Centre: the 170 mm circle, the theme's design, and the spot under the queen.
@@ -621,8 +636,9 @@ namespace Carrom.Game.Art
         static float Bump(float r, float at, float width) => (float)Math.Exp(-((r - at) / width) * ((r - at) / width));
 
         /// <summary>Where the turned grooves of a coin sit (fractions of the radius).</summary>
-        static readonly float[] CoinGrooves = { 0.14f, 0.40f, 0.64f };
-        const float CoinBead = 0.83f;
+        static readonly float[] CoinGrooves = { 0.14f, 0.37f, 0.57f };
+        /// <summary>The raised bead: inside the round-over, which starts at <see cref="ProceduralMeshes.CoinTop"/> of the radius.</summary>
+        const float CoinBead = 0.74f;
 
         /// <summary>A coin's face: lacquer with turned grooves, a raised bead, and the bevelled edge.</summary>
         public static PaintedMaps Coin(int size, CoinSet set, Kind kind, int seed)
@@ -692,6 +708,16 @@ namespace Carrom.Game.Art
                 float bead = Bump(r, CoinBead, 0.045f);
                 c = Lerp(c, dark ? Lerp(body, groove, 0.45f) : Shade(body, 1.05f), bead * 0.6f);
                 gloss += bead * 0.06f;
+                if (!isQueen && set.Inlay.a > 0)
+                {
+                    float inlay = Smooth(0.03f, 0.018f, Math.Abs(r - CoinBead));
+                    c = Lerp(c, set.InlayFoil ? Foil(set.Inlay, x, y) : (Color)set.Inlay, inlay);
+                    if (set.InlayFoil)
+                    {
+                        metal = inlay * FoilMetal;
+                        gloss = Mathf.Lerp(gloss, FoilGloss, inlay);
+                    }
+                }
                 if (isQueen)
                 {
                     float gold = Smooth(0.034f, 0.022f, Math.Abs(r - CoinBead));
@@ -706,18 +732,19 @@ namespace Carrom.Game.Art
                     c = Lerp(c, foil, s * 0.9f);
                     metal = Math.Max(metal, s * 0.9f * FoilMetal);
                 }
-                // The bevel: a touch darker so the edge reads from straight above.
-                if (r > 0.9f) c = Shade(c, Mathf.Lerp(1f, 0.84f, Smooth(0.9f, 1f, r)));
+                // The round-over: a touch darker toward the wall, so the edge reads even unlit.
+                if (r > 0.9f) c = Shade(c, Mathf.Lerp(1f, 0.88f, Smooth(0.9f, 1f, r)));
             }
 
             // Every feature of a coin is a smooth function of the radius: no supersampling needed.
             PaintDisc(size, Sample, out var albedo, out var glossMap, ss: 1);
+            // The grooves and the bead only: the pillowed top and the round-over are
+            // in the mesh's normals, so the two never fight at the edge.
             var normal = RadialNormals(size, r =>
             {
-                // A faint dome (so each coin catches the room as a highlight), the grooves, and the bead.
-                float h = 0.05f * (1 - r * r);
+                float h = 0;
                 foreach (float at in CoinGrooves) h -= 0.012f * Bump(r, at, 0.03f);
-                h += 0.014f * Bump(r, CoinBead, 0.05f);
+                h += 0.012f * Bump(r, CoinBead, 0.045f);
                 return h;
             }, 1f);
             return new PaintedMaps { Albedo = albedo, Normal = normal, Gloss = glossMap };
@@ -740,7 +767,7 @@ namespace Carrom.Game.Art
                 if (r > 0.905f)
                 {
                     // The clear edge: lighter, slightly translucent-looking.
-                    c = Lerp(c, darkBody ? Shade(body, 2.2f) : Color.white, 0.35f * Smooth(0.905f, 0.99f, r));
+                    c = Lerp(c, darkBody ? Shade(body, 1.8f) : Color.white, 0.25f * Smooth(0.905f, 0.99f, r));
                     return;
                 }
                 // Rim band, with a dark hairline where the print stops (it sits under the acrylic).
@@ -781,12 +808,7 @@ namespace Carrom.Game.Art
 
             // The printed designs have hard edges: 2×2 samples per pixel.
             PaintDisc(size, Sample, out var albedo, out var glossMap, ss: 2);
-            var normal = RadialNormals(size, r =>
-            {
-                float h = 0.04f * (1 - r * r);
-                h += 0.006f * Bump(r, 0.79f, 0.012f) + 0.006f * Bump(r, 0.885f, 0.012f);
-                return h;
-            }, 1f);
+            var normal = RadialNormals(size, r => 0.006f * Bump(r, 0.79f, 0.012f) + 0.006f * Bump(r, 0.885f, 0.012f), 1f);
             return new PaintedMaps { Albedo = albedo, Normal = normal, Gloss = glossMap };
         }
 
@@ -804,8 +826,9 @@ namespace Carrom.Game.Art
         {
             float a = (float)Math.Atan2(y, x);
             float sweep = 0.5f + 0.5f * (float)Math.Cos(2 * (a - 2.36f));
-            var lit = Shade(c, 0.72f + 0.62f * sweep * sweep);
-            lit = Lerp(lit, Color.white, 0.32f * (float)Math.Pow(sweep, 6));
+            // A soft gradient, never a white spot: the lights add the real highlight.
+            var lit = Shade(c, 0.78f + 0.42f * sweep * sweep);
+            lit = Lerp(lit, Color.white, 0.1f * (float)Math.Pow(sweep, 4));
             return new Color(Math.Min(1f, lit.r), Math.Min(1f, lit.g), Math.Min(1f, lit.b), 1f);
         }
 
@@ -996,6 +1019,20 @@ namespace Carrom.Game.Art
                     if (r < 0.2f) Ink(accent, false);
                     break;
                 }
+                case StrikerPattern.Mandala:
+                {
+                    // Twelve dots on a ring, eight petals, a jewel in the middle.
+                    var p = new Vector2(x, y);
+                    if (r > 0.84f && r < 0.98f) Ink(print, foilPrint);
+                    float dot = Vector2.Distance(p, Polar(Nearest(a, 12, 0f), 0.74f));
+                    if (dot < 0.075f) Ink(accent, false);
+                    float petal = PetalEdge(r * 100f, a, 8, 24f, 64f, 15f, (float)(Math.PI / 8));
+                    if (petal < -2.5f) Ink(Lerp(print, Color.white, 0.12f * (1 - r)), foilPrint);
+                    else if (petal < 0) Ink(Shade(print, 0.6f), foilPrint);
+                    if (r < 0.22f) Ink(Lerp(accent, Color.white, 0.35f * (1 - r / 0.22f)), false);
+                    else if (r < 0.27f) Ink(print, foilPrint);
+                    break;
+                }
                 case StrikerPattern.Wave:
                 {
                     float w = r * 3.6f + 0.1f * (float)Math.Sin(a * 6);
@@ -1029,9 +1066,11 @@ namespace Carrom.Game.Art
                 float cord = Math.Max(Smooth(0.09f, 0.035f, d1), Smooth(0.09f, 0.035f, d2));
                 // Light falls in from above: the middle of the bag catches some, the
                 // walls under the rim none.
-                float light = (float)Math.Pow(1 - Smooth(0f, 0.92f, r), 1.6);
-                float baseV = 4 + 9 * light;
-                float cordV = 6 + 62 * light;
+                // Bright enough to survive the tonemapper's toe: on screen the floor is
+                // a dim brown with lighter cords, never a flat black hole.
+                float light = (float)Math.Pow(1 - Smooth(0f, 0.95f, r), 1.3);
+                float baseV = 14 + 46 * light;
+                float cordV = 22 + 190 * light;
                 float val = Mathf.Lerp(baseV, cordV, cord);
                 return new Color32(B(val * 1.0f), B(val * 0.86f), B(val * 0.72f), 255);
             });
@@ -1052,7 +1091,7 @@ namespace Carrom.Game.Art
         }
 
         /// <summary>The board's soft shadow on the table: a rounded square fading out over <paramref name="soft"/> of the half-size.</summary>
-        public static Pixels SoftSquare(int size, float soft, byte alpha)
+        public static Pixels SoftSquare(int size, float soft, byte alpha, byte value = 0)
         {
             var px = new Pixels(size);
             px.Fill((u, v) =>
@@ -1060,7 +1099,7 @@ namespace Carrom.Game.Art
                 float x = Math.Abs(u * 2 - 1), y = Math.Abs(v * 2 - 1);
                 float edge = Math.Max(x, y);
                 float k = Smooth(1f, 1f - soft, edge);
-                return new Color32(0, 0, 0, B(alpha * k * k));
+                return new Color32(value, value, value, B(alpha * k * k));
             });
             return px;
         }
@@ -1148,6 +1187,81 @@ namespace Carrom.Game.Art
                 float core = (float)Math.Exp(-r * r * 22f);
                 float k = Math.Min(1f, rays * 0.9f + core);
                 return new Color32(255, 255, 255, B(255 * k));
+            });
+            return px;
+        }
+
+        /// <summary>
+        /// A thin, crisp ring of light at <paramref name="at"/> of the half-size,
+        /// with a faint inner wash: the pocket flash, swelling out of the hole.
+        /// </summary>
+        public static Pixels FlashRing(int size, float at = 0.84f, float width = 0.06f)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
+                float ring = Smooth(width, width * 0.3f, Math.Abs(r - at));
+                // A short glow either side of the line, so it reads as light, not paint.
+                float halo = 0.35f * (float)Math.Exp(-Math.Pow((r - at) / (width * 2.2f), 2));
+                float wash = 0.12f * Smooth(at, at * 0.55f, r) * Smooth(0.2f, at * 0.7f, r);
+                return new Color32(255, 255, 255, B(255 * Math.Min(1f, ring + halo + wash) * Smooth(1f, 0.97f, r)));
+            });
+            return px;
+        }
+
+        /// <summary>
+        /// Carrom powder knocked off the board: a ring of fine grains round a
+        /// small bright core, sharp-edged, not a cloud.
+        /// </summary>
+        public static Pixels Dust(int size, int seed)
+        {
+            var px = new Pixels(size);
+            var n = new Noise(seed);
+            var rng = new System.Random(seed);
+            var data = px.Data;
+            // A faint core.
+            px.Fill((u, v) =>
+            {
+                float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
+                float core = (float)Math.Exp(-r * r * 30f) * 0.55f;
+                float ring = (float)Math.Exp(-Math.Pow((r - 0.62f) / 0.16f, 2)) * 0.18f * (0.6f + 0.8f * n.Fbm(u * 9, v * 9, 2));
+                return new Color32(255, 253, 246, B(255 * Math.Min(1f, core + ring)));
+            });
+            // Grains: small hard dots, thickest on the ring.
+            for (int i = 0; i < 140; i++)
+            {
+                double a = rng.NextDouble() * Math.PI * 2;
+                double rr = 0.62 + (rng.NextDouble() + rng.NextDouble() - 1) * 0.3;
+                float gx = (float)(0.5 + Math.Cos(a) * rr * 0.5), gy = (float)(0.5 + Math.Sin(a) * rr * 0.5);
+                float gr = (0.006f + (float)rng.NextDouble() * 0.01f) * size;
+                int x0 = (int)(gx * size - gr - 1), x1 = (int)(gx * size + gr + 1);
+                int y0 = (int)(gy * size - gr - 1), y1 = (int)(gy * size + gr + 1);
+                for (int y = Math.Max(0, y0); y <= Math.Min(size - 1, y1); y++)
+                for (int x = Math.Max(0, x0); x <= Math.Min(size - 1, x1); x++)
+                {
+                    float d = (float)Math.Sqrt((x + 0.5f - gx * size) * (x + 0.5f - gx * size) + (y + 0.5f - gy * size) * (y + 0.5f - gy * size));
+                    float k = Smooth(gr, gr - 1f, d) * 0.85f;
+                    var c = data[y * size + x];
+                    data[y * size + x] = new Color32(255, 253, 246, (byte)Math.Max(c.a, B(255 * k)));
+                }
+            }
+            return px;
+        }
+
+        /// <summary>
+        /// The turn glow: a thin bright ring hugging the striker's edge
+        /// (at <paramref name="at"/> of the half-size) with a short soft falloff outside it.
+        /// </summary>
+        public static Pixels RimGlow(int size, float at)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
+                float ring = Smooth(0.035f, 0.012f, Math.Abs(r - at));
+                float outer = r > at ? (float)Math.Exp(-Math.Pow((r - at) / 0.07f, 2)) * 0.45f : 0f;
+                return new Color32(255, 255, 255, B(255 * Math.Min(1f, ring + outer) * Smooth(1f, 0.94f, r)));
             });
             return px;
         }
