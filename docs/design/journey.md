@@ -26,7 +26,8 @@ There is one file, read by Unity through Resources and embedded into `carrom-cor
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": [],
           "shots": 3,
-          "stars": [3, 2, 1],
+          "stars": [1, 2, 3],
+          "par": 1,
           "solution": [ { "place": 0, "dir_x": 120, "dir_y": 1000, "power": 420 } ]
         }
       ]
@@ -85,7 +86,61 @@ There is one file, read by Unity through Resources and embedded into `carrom-cor
    - otherwise **1**.
 8. **Otherwise,** if `shots_used ≥ shots`, the stage has **failed** (`out_of_shots`).
 
-A strike after the stage has ended is rejected.
+A strike after the stage has ended is rejected with `game_over`, and changes nothing.
+
+### Readings settled while implementing
+
+Where the rules above left a choice, both cores take the simplest deterministic reading:
+- **Only placed pieces exist.** Ids a layout does not use stay off the board and never count. `pocket_all` means every *placed* piece of those kinds; `pocket_count` counts placed pieces only.
+- **For the pocket goals, the queen counts once it is covered.** A pending queen is off the board but may still come back, so it does not count yet.
+- **A forbidden pot ends the stage at once, even on the strike that meets the goal.** The rest of step 5 and step 6 still run, so the counters describe the strike, but steps 7 and 8 only decide a stage that is still being played.
+- **The goal is checked before the strike limit,** so the last allowed strike can still win.
+- **`cushion_first` reads the physics events in order.** These are the `Hit` events that involve the striker and the striker's `Cushion` events. Within one step, hits are recorded before cushions. Contacts slower than `min_event_speed` leave no event and so do not count.
+- **The queen on a foul.** A queen that falls on a foul is in `fallen` and is returned like any piece. Any coin covers a pending queen, including one of a forbidden kind (which fails the stage anyway).
+- **Validation order** is the match's: `game_over`, `bad_power`, `bad_direction`, `off_baseline`, `overlap`.
+
+### Layout rules (checked by `Stage::check` and the Rust tests)
+
+- At most 9 whites, 9 blacks and one queen.
+- Every centre lies within `board_half − coin_radius` of the middle on both axes, and outside every pocket's capture circle.
+- Pieces don't overlap each other or the baseline strip.
+- `1 ≤ s3 ≤ s2 ≤ s1 = shots`.
+- The goal must be reachable: `pocket_*` needs enough placed pieces of its kinds, `queen_cover` needs the queen and a coin, and `cushion_pot` and `single_strike` need `count` coins.
+- Chapters are numbered from 1, and stage ids are `{chapter}-{n}` in order from 1.
+
+### The stage tool
+
+`cd core-rs && cargo run --release --example journey_tool [stage-id ...]` searches strikes breadth first, as the computer opponent aims:
+- **Placements:** 15 spots along the baseline.
+- **Aims:** the ghost spot behind each coin for each pocket, played straight or banked off the left, right or top cushion.
+- **Powers:** four multiples of the estimated power.
+- **Boards kept:** the 24 most promising boards at each depth, up to the strike limit.
+
+It writes back:
+- `solution`: the shortest line it found, preferring a win without a foul.
+- `par`: the length of that line, `best`.
+- `stars`: `[best, min(best + 1, shots), shots]`.
+
+After changing `journey.json`, run the tool and then `gen_journey_corpus`.
+
+### State hash and JSON (contract with the C# twin)
+
+`challenge::state_hash` / `Challenge.Hash` is FNV-1a 64, the same as the match hash, over little-endian fields in this order:
+- For each of the 20 bodies: `on_board` (u8), `x` (i64), `y` (i64).
+- `shots_used`, `fouls` (u32 each).
+- The queen: one u8, 0 on the board, 1 pending, 2 covered.
+- `points`, `cushion_pots`, `best_single` (u32 each).
+- The status: `[0]` for playing, `[1, stars]` for won, `[2, reason]` for failed, where reason is 0 for `forbidden` and 1 for `out_of_shots`.
+
+Add fields only at the end, on both sides.
+
+A strike's outcome serializes as:
+
+```json
+{ "pocketed": [12, 0], "returned": [12], "foul": true, "cushion_first": false, "first_contact": 12, "steps": 812, "status": { "state": "playing" } }
+```
+
+Here `pocketed` includes the striker. The status is `{"state":"playing"}`, `{"state":"won","stars":3}` or `{"state":"failed","reason":"forbidden"|"out_of_shots"}`.
 
 ## Verification
 
@@ -94,7 +149,22 @@ A strike after the stage has ended is rejected.
 - Stars come from the replay, not from the client.
 - Rewards are granted once per star tier with the ledger key `stage:{id}:star{n}`.
 - Checkpoint rewards use `checkpoint:{id}`.
+- `challenge::replay(stage, shots)` does the replay. It returns the final state, or the index and error of the first refused strike. Look the stage up with `challenge::journey().stage(id)`.
 
 ## Corpus
 
-`cargo run --example gen_journey_corpus` replays every stage's `solution` and writes `conformance/journey_corpus.json`, which records the state hash and outcome after each strike plus the final stars. The C# twin must match it exactly.
+`cargo run --example gen_journey_corpus` replays every stage's `solution` and writes `conformance/journey_corpus.json`. It records:
+- each case's starting hash;
+- the state hash and outcome after each strike;
+- refused strikes, as `"rejected": "<code>"`;
+- the final status and stars.
+
+It also plays sequences that go wrong on purpose:
+- a foul that sinks a coin;
+- a forbidden pot, followed by a refused strike;
+- misses until the strike limit, followed by a refused strike;
+- a queen that falls alone and is returned, then falls alone again and is returned by a foul.
+
+Two corpus-only stages, `x-1` (`single_strike`) and `x-2` (`score`), cover the goals that chapter 1 doesn't use. Their definition travels in the case as `stage_def`.
+
+The C# twin must match all of it exactly.
