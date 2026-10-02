@@ -167,42 +167,91 @@ namespace Carrom.Core
         public int TeamOf(int player) => player % 2;
         public int NextPlayer() => (Turn + 1) % Config.Players;
 
-        public ShotError? CheckPlacement(long place)
-        {
-            if (Math.Abs(place) > Params.BaselineHalf) return ShotError.OffBaseline;
-            V2 at = Layout.StrikerPosition(SeatOf(Turn), place);
-            long reach = Params.StrikerRadius + Params.CoinRadius;
-            for (int id = 1; id < Layout.BodyCount; id++)
-            {
-                if (Pieces[id].OnBoard && Pieces[id].Pos.Sub(at).Len2 < reach * reach) return ShotError.Overlap;
-            }
-            return null;
-        }
+        public ShotError? CheckPlacement(long place) => CheckPlacementOn(Pieces, SeatOf(Turn), place);
 
         public ShotError? Validate(ShotInput shot)
         {
             if (Status.Over) return ShotError.GameOver;
-            if (shot.Power < 1 || shot.Power > MaxPower) return ShotError.BadPower;
-            if (shot.DirY < 0 || (shot.DirX == 0 && shot.DirY == 0) || Math.Abs(shot.DirX) > DirLimit || shot.DirY > DirLimit)
-                return ShotError.BadDirection;
-            return CheckPlacement(shot.Place);
+            return CheckAim(shot) ?? CheckPlacement(shot.Place);
         }
 
         public Body[] Launch(ShotInput shot)
         {
             var error = Validate(shot);
             if (error.HasValue) throw new ShotRejectedException(error.Value);
-            int seat = SeatOf(Turn);
+            return LaunchBodies(Pieces, SeatOf(Turn), shot);
+        }
+
+        // The parts of a strike that do not depend on match rules. Journey
+        // stages (Challenge.cs) validate, launch and return coins through
+        // these same functions, mirroring core-rs rules.rs.
+
+        /// <summary>Power and aim checks for any strike, in the order a match reports them.</summary>
+        internal static ShotError? CheckAim(ShotInput shot)
+        {
+            if (shot.Power < 1 || shot.Power > MaxPower) return ShotError.BadPower;
+            if (shot.DirY < 0 || (shot.DirX == 0 && shot.DirY == 0) || Math.Abs(shot.DirX) > DirLimit || shot.DirY > DirLimit)
+                return ShotError.BadDirection;
+            return null;
+        }
+
+        /// <summary>Whether a striker at <paramref name="place"/> on a seat's baseline is on the line and clear of every piece.</summary>
+        internal static ShotError? CheckPlacementOn(Piece[] pieces, int seat, long place)
+        {
+            if (Math.Abs(place) > Params.BaselineHalf) return ShotError.OffBaseline;
+            V2 at = Layout.StrikerPosition(seat, place);
+            long reach = Params.StrikerRadius + Params.CoinRadius;
+            for (int id = 1; id < Layout.BodyCount; id++)
+            {
+                if (pieces[id].OnBoard && pieces[id].Pos.Sub(at).Len2 < reach * reach) return ShotError.Overlap;
+            }
+            return null;
+        }
+
+        /// <summary>The striker's starting velocity for a shot from a seat, in board coordinates.</summary>
+        internal static V2 LaunchVelocity(int seat, ShotInput shot)
+        {
             long len = Fixed.Isqrt(shot.DirX * shot.DirX + shot.DirY * shot.DirY);
             var unitLocal = new V2(shot.DirX * Fixed.Q16 / len, shot.DirY * Fixed.Q16 / len);
             long speed = Params.MaxSpeed * shot.Power / MaxPower;
-            V2 vel = Layout.SeatToWorld(seat, unitLocal).ScaleQ16(speed);
+            return Layout.SeatToWorld(seat, unitLocal).ScaleQ16(speed);
+        }
 
+        /// <summary>Bodies at rest where the pieces lie, plus the striker launched from a seat. The shot must be valid.</summary>
+        internal static Body[] LaunchBodies(Piece[] pieces, int seat, ShotInput shot)
+        {
             var bodies = new Body[Layout.BodyCount];
             for (int id = 0; id < Layout.BodyCount; id++)
-                bodies[id] = new Body { Pos = Pieces[id].Pos, Vel = V2.Zero, OnBoard = Pieces[id].OnBoard };
-            bodies[Layout.Striker] = new Body { Pos = Layout.StrikerPosition(seat, shot.Place), Vel = vel, OnBoard = true };
+                bodies[id] = new Body { Pos = pieces[id].Pos, Vel = V2.Zero, OnBoard = pieces[id].OnBoard };
+            bodies[Layout.Striker] = new Body
+            {
+                Pos = Layout.StrikerPosition(seat, shot.Place),
+                Vel = LaunchVelocity(seat, shot),
+                OnBoard = true,
+            };
             return bodies;
+        }
+
+        /// <summary>Where a coin returned to the centre goes: the centre, or the nearest candidate spot that overlaps no piece on the board.</summary>
+        internal static V2 FreeCentreSpot(Piece[] pieces, int id)
+        {
+            long r = Layout.Radius(id);
+            foreach (V2 spot in Layout.CentreCandidates())
+            {
+                bool free = true;
+                for (int other = 1; other < Layout.BodyCount; other++)
+                {
+                    if (other == id || !pieces[other].OnBoard) continue;
+                    long reach = r + Layout.Radius(other);
+                    if (pieces[other].Pos.Sub(spot).Len2 < reach * reach)
+                    {
+                        free = false;
+                        break;
+                    }
+                }
+                if (free) return spot;
+            }
+            throw new InvalidOperationException("no free spot near the centre — impossible with nineteen coins");
         }
 
         public ShotOutcome Settle(Body[] bodies, SimResult sim)
@@ -471,29 +520,10 @@ namespace Carrom.Core
 
         void ReturnToCentre(int id, List<int> returned)
         {
-            long r = Layout.Radius(id);
-            foreach (V2 spot in Layout.CentreCandidates())
-            {
-                bool free = true;
-                for (int other = 1; other < Layout.BodyCount; other++)
-                {
-                    if (other == id || !Pieces[other].OnBoard) continue;
-                    long reach = r + Layout.Radius(other);
-                    if (Pieces[other].Pos.Sub(spot).Len2 < reach * reach)
-                    {
-                        free = false;
-                        break;
-                    }
-                }
-                if (free)
-                {
-                    Pieces[id] = new Piece { X = spot.X, Y = spot.Y, OnBoard = true };
-                    if (Config.Mode == Mode.Freestyle && id != Layout.Queen) CreditedTo[id] = -1;
-                    returned.Add(id);
-                    return;
-                }
-            }
-            throw new InvalidOperationException("no free spot near the centre — impossible with nineteen coins");
+            V2 spot = FreeCentreSpot(Pieces, id);
+            Pieces[id] = new Piece { X = spot.X, Y = spot.Y, OnBoard = true };
+            if (Config.Mode == Mode.Freestyle && id != Layout.Queen) CreditedTo[id] = -1;
+            returned.Add(id);
         }
 
         public static int CoinPoints(int id) => Layout.KindOf(id) switch
