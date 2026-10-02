@@ -1,5 +1,6 @@
-// URP setup for the table camera, built in code: tonemapping, a gentle bloom
-// on highlights, a vignette and a touch of grading, plus the camera's
+// URP setup for the table camera, built in code: ACES tonemapping (Neutral
+// left the lit maple pale: it compresses and desaturates right where the
+// board sits), a gentle bloom on highlights, a vignette and a touch of grading, plus the camera's
 // shadow and post-processing switches by quality tier (Low turns both off).
 //
 // Its own assembly because it needs URP's runtime types, which Carrom.Game
@@ -54,7 +55,7 @@ namespace Carrom.Rendering
             p.name = "Table";
 
             var tone = p.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.Neutral);
+            tone.mode.Override(TonemappingMode.ACES);
 
             var bloom = p.Add<Bloom>(true);
             bloom.threshold.Override(1.05f);
@@ -70,9 +71,9 @@ namespace Carrom.Rendering
             vignette.center.Override(new Vector2(0.5f, 0.52f));
 
             var grade = p.Add<ColorAdjustments>(true);
-            grade.postExposure.Override(0.1f);
-            grade.contrast.Override(10f);
-            grade.saturation.Override(6f);
+            grade.postExposure.Override(0.2f);
+            grade.contrast.Override(6f);
+            grade.saturation.Override(14f);
 
             var white = p.Add<WhiteBalance>(true);
             white.temperature.Override(4f);

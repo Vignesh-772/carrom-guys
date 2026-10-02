@@ -56,6 +56,8 @@ namespace Carrom.Game.Play
         MeshFilter _powerMesh;
         float _lastPower = -1;
         float _shadowReach;
+        bool _realShadows;
+        float _qualityCheck;
         bool _built;
         int _painting;
         int _boardSize;
@@ -122,7 +124,7 @@ namespace Carrom.Game.Play
             // With real-time shadows the blob is the contact darkening just under and
             // behind the piece (a 7 mm coin's own shadow is only a few shadow-map
             // texels wide); on Low (no shadows) it is offset to stand in for the cast shadow.
-            bool realShadows = Settings.Quality != Quality.Low;
+            _realShadows = Settings.Quality != Quality.Low;
             for (int id = 0; id < Layout.BodyCount; id++)
             {
                 var kind = Layout.KindOf(id);
@@ -135,11 +137,9 @@ namespace Carrom.Game.Play
                 };
                 _pieces[id] = Spawn(kind + "_" + id, id == Layout.Striker ? strikerMesh : coinMesh, mat, root, Vector3.zero, shadows: true);
                 float r = id == Layout.Striker ? StrikerRadius : CoinRadius;
-                float size = r * 2f * (realShadows ? 1.42f : 1.6f);
                 _shadows[id] = Spawn("Shadow_" + id, shadowMesh, contact, root, Vector3.zero, shadows: false);
-                _shadows[id].localScale = new Vector3(size, 1, size);
             }
-            _shadowReach = realShadows ? 0.0024f : 0.0035f;
+            ApplyShadowQuality();
 
             // Placement ring: a crisp line round the striker, white when the spot is
             // legal and red when not. Under it, the turn glow in the skin's colour.
@@ -418,6 +418,21 @@ namespace Carrom.Game.Play
         /// <summary>The contact shadow sits a little away from the key light, which turns with the view.</summary>
         Vector2 ShadowOffset => Lighting.ShadowDirection * _shadowReach;
 
+        /// <summary>
+        /// With real-time shadows (Medium and up) the blob is the contact darkening
+        /// just under and behind a piece; on Low it is larger and further out, to
+        /// stand in for the cast shadow. Follows the setting when it changes.
+        /// </summary>
+        void ApplyShadowQuality()
+        {
+            _shadowReach = _realShadows ? 0.0024f : 0.0035f;
+            for (int id = 0; id < Layout.BodyCount; id++)
+            {
+                float size = (id == Layout.Striker ? StrikerRadius : CoinRadius) * 2f * (_realShadows ? 1.42f : 1.6f);
+                _shadows[id].localScale = new Vector3(size, 1, size);
+            }
+        }
+
         /// <summary>Interpolated placement used during playback.</summary>
         public void PlaceWorld(int id, Vector3 w)
         {
@@ -483,6 +498,16 @@ namespace Carrom.Game.Play
 
         void Update()
         {
+            if (_built && Time.unscaledTime >= _qualityCheck)
+            {
+                _qualityCheck = Time.unscaledTime + 1f;
+                bool real = Settings.Quality != Quality.Low;
+                if (real != _realShadows)
+                {
+                    _realShadows = real;
+                    ApplyShadowQuality();
+                }
+            }
             if (_glow == null || !_glow.gameObject.activeSelf) return;
             // The turn glow: fades in, then breathes slowly.
             float age = Time.time - _glowSince;

@@ -12,6 +12,7 @@ using Carrom.Core;
 using Carrom.Game;
 using Carrom.Game.Effects;
 using Carrom.Game.Play;
+using Carrom.Game.Services;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -204,6 +205,33 @@ namespace Carrom.Play.Tests
 
             app.Board.SetStrikerSkin("striker.classic");
             yield return WaitForTextures(app);
+
+            // The framing contract on other screen shapes: a short 16:9 phone and a 4:3 tablet.
+            app.Board.ShowState(Showcase());
+            app.Board.ShowStriker(Layout.StrikerPosition(0, 0), true);
+            foreach (var (w, h, file) in new[] { (1080, 1920, "12-framing-16x9.png"), (1536, 2048, "13-framing-tablet.png") })
+            {
+                var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+                app.Rig.Camera.targetTexture = rt;
+                yield return Wait(0.3f);
+                var tex = Read(rt);
+                var px = tex.GetPixels32();
+                for (int i = 0; i < px.Length; i++) px[i].a = 255;
+                tex.SetPixels32(px);
+                File.WriteAllBytes(Path.Combine(OutDir, file), tex.EncodeToPNG());
+                Object.Destroy(tex);
+                app.Rig.Camera.targetTexture = _world;
+                rt.Release();
+            }
+
+            // The Low tier: no post-processing or real-time shadows, the contact
+            // shadows standing in. It must still look finished.
+            var quality = Settings.Quality;
+            Settings.Quality = Quality.Low;
+            yield return Wait(1.5f);
+            yield return Save("14-quality-low.png", withUi: false);
+            Settings.Quality = quality;
+            yield return Wait(1.2f);
             Release(app);
         }
 

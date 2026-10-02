@@ -39,24 +39,18 @@ namespace Carrom.Game.Art
                 if (l.type == LightType.Directional) _key = l;
             if (_key == null) _key = new GameObject("Key light").AddComponent<Light>();
             _key.type = LightType.Directional;
-            _key.intensity = 1.35f;
             _key.color = new Color(1f, 0.93f, 0.82f);
-            _key.shadows = quality == Quality.Low ? LightShadows.None : LightShadows.Soft;
             _key.shadowStrength = 0.72f;
             Aim();
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.56f, 0.5f, 0.44f);
-            RenderSettings.ambientEquatorColor = new Color(0.42f, 0.34f, 0.27f);
-            RenderSettings.ambientGroundColor = new Color(0.16f, 0.12f, 0.09f);
-
             var env = Resources.Load<Cubemap>(Environment);
             if (env != null)
             {
                 RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
                 RenderSettings.customReflectionTexture = env;
-                RenderSettings.reflectionIntensity = 0.9f;
             }
+            ApplyQuality(quality);
 
             _lamp = new GameObject("Lamp").AddComponent<Light>();
             _lamp.type = LightType.Point;
@@ -67,10 +61,24 @@ namespace Carrom.Game.Art
             Aim();
         }
 
-        /// <summary>Low turns real-time shadows off (the pieces keep their contact shadows).</summary>
+        /// <summary>
+        /// Low turns real-time shadows off (the pieces keep their contact
+        /// shadows). It also has no tonemapping to roll the highlights off, so
+        /// its light is a little lower, or the maple burns out to flat orange.
+        /// </summary>
         public static void ApplyQuality(Quality quality)
         {
-            if (_key != null) _key.shadows = quality == Quality.Low ? LightShadows.None : LightShadows.Soft;
+            bool low = quality == Quality.Low;
+            float k = low ? 0.82f : 1f;
+            if (_key != null)
+            {
+                _key.shadows = low ? LightShadows.None : LightShadows.Soft;
+                _key.intensity = 1.35f * k;
+            }
+            RenderSettings.ambientSkyColor = new Color(0.56f, 0.5f, 0.44f) * k;
+            RenderSettings.ambientEquatorColor = new Color(0.42f, 0.34f, 0.27f) * k;
+            RenderSettings.ambientGroundColor = new Color(0.16f, 0.12f, 0.09f) * k;
+            RenderSettings.reflectionIntensity = 0.9f * k;
         }
 
         /// <summary>Turn the lights with the camera (yaw in degrees, as CameraRig sets it).</summary>
