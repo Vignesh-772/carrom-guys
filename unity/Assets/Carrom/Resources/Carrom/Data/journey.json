@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "chapters": [
+    {
+      "number": 1,
+      "name": "Chennai Terrace",
+      "board": "board.chennai",
+      "stages": [
+        {
+          "id": "1-1",
+          "name": "First Pot",
+          "brief": "Pot the white coin",
+          "pieces": [
+            { "kind": "white", "x": -16900, "y": 10800 }
+          ],
+          "goal": { "type": "pocket_all", "kinds": ["white"] },
+          "forbid": [],
+          "shots": 3,
+          "stars": [1, 2, 3],
+          "par": 1,
+          "solution": [
+            { "place": -56064000, "dir_x": 8422, "dir_y": 172308, "power": 466 }
+          ]
+        },
+        {
+          "id": "1-2",
+          "name": "Blacks Only",
+          "brief": "Pot 2 blacks and leave the whites alone",
+          "pieces": [
+            { "kind": "black", "x": 21000, "y": 22000 },
+            { "kind": "black", "x": -23000, "y": 24000 },
+            { "kind": "black", "x": 4000, "y": 6000 },
+            { "kind": "white", "x": 0, "y": 19000 },
+            { "kind": "white", "x": 13000, "y": -4000 }
+          ],
+          "goal": { "type": "pocket_count", "kinds": ["black"], "count": 2 },
+          "forbid": ["white"],
+          "shots": 4,
+          "stars": [2, 3, 4],
+          "par": 2,
+          "solution": [
+            { "place": -56064000, "dir_x": 201100, "dir_y": 223573, "power": 429 },
+            { "place": -56064000, "dir_x": 284175, "dir_y": 62285, "power": 644 }
+          ]
+        },
+        {
+          "id": "1-3",
+          "name": "Off the Cushion",
+          "brief": "Bank the striker off a cushion and pot a coin",
+          "pieces": [
+            { "kind": "white", "x": -34000, "y": 27000 },
+            { "kind": "white", "x": 34000, "y": 27000 },
+            { "kind": "black", "x": 0, "y": 12000 }
+          ],
+          "goal": { "type": "cushion_pot", "count": 1 },
+          "forbid": [],
+          "shots": 3,
+          "stars": [1, 2, 3],
+          "par": 1,
+          "solution": [
+            { "place": -56064000, "dir_x": -65175, "dir_y": 210568, "power": 228 }
+          ]
+        },
+        {
+          "id": "1-4",
+          "name": "Cover the Queen",
+          "brief": "Pot the queen, then cover it with a coin",
+          "pieces": [
+            { "kind": "queen", "x": 0, "y": 0 },
+            { "kind": "white", "x": -25000, "y": 28000 },
+            { "kind": "white", "x": 26000, "y": 27000 }
+          ],
+          "goal": { "type": "queen_cover" },
+          "forbid": [],
+          "shots": 4,
+          "stars": [2, 3, 4],
+          "par": 2,
+          "solution": [
+            { "place": -56064000, "dir_x": 284175, "dir_y": 74064, "power": 855 },
+            { "place": -56064000, "dir_x": -25324, "dir_y": 300675, "power": 927 }
+          ]
+        }
+      ]
+    }
+  ]
+}

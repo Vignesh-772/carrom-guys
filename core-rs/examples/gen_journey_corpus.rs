@@ -1,0 +1,206 @@
+//! Regenerates `conformance/journey_corpus.json`: every Journey stage's
+//! solution replayed strike by strike, plus sequences that deliberately go
+//! wrong (a foul, a forbidden pot, a queen left uncovered, running out of
+//! strikes, a strike after the end).
+//!
+//! Like `corpus.json`, the expectations come from this crate, the authority.
+//! Two readers pin them: `challenge::tests` in Rust and `ChallengeTests` in
+//! the C# twin. Run after any change to the challenge rules or to
+//! `journey.json` (and after `journey_tool`, which writes the solutions):
+//!
+//!   cargo run --release --example gen_journey_corpus   (from core-rs/)
+
+#[allow(dead_code)]
+#[path = "journey_tool.rs"]
+mod journey_tool;
+
+use std::path::PathBuf;
+
+use carrom_core::ShotInput;
+use carrom_core::challenge::{
+    self, ChallengeState, ChallengeStatus, FailReason, QueenState, SEAT, Stage, StrikeOutcome,
+    state_hash,
+};
+use carrom_core::layout::{pockets, striker_position, world_to_seat};
+use carrom_core::params::PARAMS;
+use serde_json::{Value, json};
+
+/// A strike to record: played if legal, recorded as rejected if not.
+fn step(state: &mut ChallengeState, shot: ShotInput) -> Value {
+    match challenge::apply_shot(state, &shot, |_, _| {}) {
+        Ok(outcome) => json!({ "shot": shot, "outcome": outcome, "hash": state_hash(state) }),
+        Err(e) => json!({ "shot": shot, "rejected": e.code(), "hash": state_hash(state) }),
+    }
+}
+
+fn case(name: &str, why: &str, stage: &Stage, shots: &[ShotInput]) -> Value {
+    let mut state = ChallengeState::new(stage);
+    let start_hash = state_hash(&state);
+    let steps: Vec<Value> = shots.iter().map(|&s| step(&mut state, s)).collect();
+    let stars = match state.status {
+        ChallengeStatus::Won { stars } => stars,
+        _ => 0,
+    };
+    json!({
+        "name": name,
+        "why": why,
+        "stage": stage.id,
+        "start_hash": start_hash,
+        "steps": steps,
+        "final_status": state.status,
+        "final_stars": stars,
+    })
+}
+
+/// Strikes to search for a deliberate outcome, in a fixed order: the stage
+/// tool's aims at the coins, then the striker sent straight at each far
+/// pocket, then gentle taps from along the baseline.
+fn trial_shots(state: &ChallengeState) -> Vec<ShotInput> {
+    let mut shots = journey_tool::candidates(state);
+    for k in 0..=8 {
+        let place = -PARAMS.baseline_half + 2 * PARAMS.baseline_half * k / 8;
+        let from = striker_position(SEAT, place);
+        for hole in pockets().into_iter().filter(|h| h.y > 0) {
+            let local = world_to_seat(SEAT, hole.sub(from));
+            for power in [500, 700, 900] {
+                shots.push(ShotInput {
+                    place,
+                    dir_x: local.x / 512,
+                    dir_y: local.y / 512,
+                    power,
+                });
+            }
+        }
+        shots.push(ShotInput {
+            place,
+            dir_x: 0,
+            dir_y: 1000,
+            power: 40,
+        });
+    }
+    shots
+}
+
+/// The first trial strike from `state` whose outcome passes `want`.
+fn find(
+    state: &ChallengeState,
+    want: impl Fn(&StrikeOutcome, &ChallengeState) -> bool,
+) -> Option<ShotInput> {
+    trial_shots(state).into_iter().find(|shot| {
+        let mut s = state.clone();
+        challenge::apply_shot(&mut s, shot, |_, _| {}).is_ok_and(|o| want(&o, &s))
+    })
+}
+
+fn play(state: &mut ChallengeState, shot: ShotInput) -> ShotInput {
+    challenge::apply_shot(state, &shot, |_, _| {}).expect("a found strike is legal");
+    shot
+}
+
+fn is_miss(o: &StrikeOutcome, _: &ChallengeState) -> bool {
+    o.pocketed.is_empty()
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .canonicalize()?;
+    let text = std::fs::read_to_string(journey_tool::journey_path())?;
+    let journey = challenge::parse_journey(&text)?;
+    journey.check()?;
+    let stage = |id: &str| {
+        journey
+            .stage(id)
+            .ok_or_else(|| format!("journey.json has no stage {id}"))
+    };
+
+    let mut cases = Vec::new();
+    for s in journey.stages() {
+        cases.push(case(
+            &format!("solution {}", s.id),
+            "The stage tool's solution must win, with three stars.",
+            s,
+            &s.solution,
+        ));
+    }
+
+    // A foul that sinks a coin: the coin comes back and the foul counts.
+    let s = stage("1-2")?;
+    let fresh = ChallengeState::new(s);
+    let foul = find(&fresh, |o, _| o.foul && o.pocketed.len() > 1)
+        .or_else(|| find(&fresh, |o, _| o.foul))
+        .ok_or("no foul found on 1-2")?;
+    cases.push(case(
+        "foul 1-2",
+        "A pocketed striker returns whatever fell to the centre and counts a foul.",
+        s,
+        &[foul],
+    ));
+
+    // A clean strike that sinks a forbidden white fails the stage at once,
+    // and the strike after it is refused.
+    let forbidden = find(&fresh, |_, after| {
+        after.status
+            == (ChallengeStatus::Failed {
+                reason: FailReason::Forbidden,
+            })
+    })
+    .ok_or("no forbidden pot found on 1-2")?;
+    cases.push(case(
+        "forbidden 1-2",
+        "A white falling on a clean strike fails a stage that forbids whites; nothing may follow.",
+        s,
+        &[forbidden, s.solution[0]],
+    ));
+
+    // Misses until the strike limit, then one more.
+    let s = stage("1-1")?;
+    let mut state = ChallengeState::new(s);
+    let mut misses = Vec::new();
+    while state.status == ChallengeStatus::Playing {
+        let miss = find(&state, is_miss).ok_or("no miss found on 1-1")?;
+        misses.push(play(&mut state, miss));
+    }
+    misses.push(s.solution[0]);
+    cases.push(case(
+        "out of shots 1-1",
+        "Strikes that sink nothing use up the limit and fail the stage; a strike after that is refused.",
+        s,
+        &misses,
+    ));
+
+    // The queen alone goes pending; a strike that sinks nothing returns it.
+    // Then the queen alone again, and a foul, which returns it too.
+    let s = stage("1-4")?;
+    let mut state = ChallengeState::new(s);
+    let queen_alone =
+        |o: &StrikeOutcome, after: &ChallengeState| !o.foul && after.queen == QueenState::Pending;
+    let mut strikes = Vec::new();
+    let first = find(&state, queen_alone).ok_or("no lone queen found on 1-4")?;
+    strikes.push(play(&mut state, first));
+    let miss = find(&state, is_miss).ok_or("no miss found on 1-4")?;
+    strikes.push(play(&mut state, miss));
+    if let Some(again) = find(&state, queen_alone) {
+        strikes.push(play(&mut state, again));
+        if let Some(foul) = find(&state, |o, _| o.foul) {
+            strikes.push(play(&mut state, foul));
+        }
+    }
+    cases.push(case(
+        "queen returned 1-4",
+        "A queen that falls alone waits for cover; a strike without a coin, or a foul, puts it back.",
+        s,
+        &strikes,
+    ));
+
+    let doc = json!({
+        "generated_by": "cd core-rs && cargo run --release --example gen_journey_corpus",
+        "authority": "carrom-core (Rust). The C# twin must match every hash and every outcome exactly.",
+        "journey_version": journey.version,
+        "cases": cases,
+    });
+    let out = root.join("conformance/journey_corpus.json");
+    std::fs::write(&out, format!("{}\n", serde_json::to_string_pretty(&doc)?))?;
+    println!("wrote {} cases to {}", cases.len(), out.display());
+    Ok(())
+}

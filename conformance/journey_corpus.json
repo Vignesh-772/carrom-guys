@@ -1,0 +1,466 @@
+{
+  "authority": "carrom-core (Rust). The C# twin must match every hash and every outcome exactly.",
+  "cases": [
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-1",
+      "stage": "1-1",
+      "start_hash": "44a5e05229fb78b0",
+      "steps": [
+        {
+          "hash": "43b2da199cfa2e77",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1212
+          },
+          "shot": {
+            "dir_x": 8422,
+            "dir_y": 172308,
+            "place": -56064000,
+            "power": 466
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-2",
+      "stage": "1-2",
+      "start_hash": "b55a6daab8d1cb0c",
+      "steps": [
+        {
+          "hash": "6c0c39259fa24457",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 12,
+            "foul": false,
+            "pocketed": [
+              12
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 969
+          },
+          "shot": {
+            "dir_x": 201100,
+            "dir_y": 223573,
+            "place": -56064000,
+            "power": 429
+          }
+        },
+        {
+          "hash": "eecd498cd0ac1c75",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1013
+          },
+          "shot": {
+            "dir_x": 284175,
+            "dir_y": 62285,
+            "place": -56064000,
+            "power": 644
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-3",
+      "stage": "1-3",
+      "start_hash": "25ed49c41c06dfc3",
+      "steps": [
+        {
+          "hash": "f2c3899d47a369b6",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 733
+          },
+          "shot": {
+            "dir_x": -65175,
+            "dir_y": 210568,
+            "place": -56064000,
+            "power": 228
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 1-4",
+      "stage": "1-4",
+      "start_hash": "974e0af04b6d45fe",
+      "steps": [
+        {
+          "hash": "ea1b5f32ca28e5b5",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1450
+          },
+          "shot": {
+            "dir_x": 284175,
+            "dir_y": 74064,
+            "place": -56064000,
+            "power": 855
+          }
+        },
+        {
+          "hash": "c1e59de40daaf846",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1248
+          },
+          "shot": {
+            "dir_x": -25324,
+            "dir_y": 300675,
+            "place": -56064000,
+            "power": 927
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 0,
+      "final_status": {
+        "state": "playing"
+      },
+      "name": "foul 1-2",
+      "stage": "1-2",
+      "start_hash": "b55a6daab8d1cb0c",
+      "steps": [
+        {
+          "hash": "5120cf7fda8b3a94",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": true,
+            "pocketed": [
+              1,
+              0
+            ],
+            "returned": [
+              1
+            ],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1011
+          },
+          "shot": {
+            "dir_x": 169501,
+            "dir_y": 300675,
+            "place": -56064000,
+            "power": 659
+          }
+        }
+      ],
+      "why": "A pocketed striker returns whatever fell to the centre and counts a foul."
+    },
+    {
+      "final_stars": 0,
+      "final_status": {
+        "reason": "forbidden",
+        "state": "failed"
+      },
+      "name": "forbidden 1-2",
+      "stage": "1-2",
+      "start_hash": "b55a6daab8d1cb0c",
+      "steps": [
+        {
+          "hash": "21b402edace30ac4",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "reason": "forbidden",
+              "state": "failed"
+            },
+            "steps": 1379
+          },
+          "shot": {
+            "dir_x": 89849,
+            "dir_y": 300675,
+            "place": -56064000,
+            "power": 727
+          }
+        },
+        {
+          "hash": "21b402edace30ac4",
+          "rejected": "game_over",
+          "shot": {
+            "dir_x": 201100,
+            "dir_y": 223573,
+            "place": -56064000,
+            "power": 429
+          }
+        }
+      ],
+      "why": "A white falling on a clean strike fails a stage that forbids whites; nothing may follow."
+    },
+    {
+      "final_stars": 0,
+      "final_status": {
+        "reason": "out_of_shots",
+        "state": "failed"
+      },
+      "name": "out of shots 1-1",
+      "stage": "1-1",
+      "start_hash": "44a5e05229fb78b0",
+      "steps": [
+        {
+          "hash": "e30980232dce092a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1062
+          },
+          "shot": {
+            "dir_x": 20695,
+            "dir_y": 300675,
+            "place": -56064000,
+            "power": 296
+          }
+        },
+        {
+          "hash": "f9bbeabc8587f760",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1175
+          },
+          "shot": {
+            "dir_x": 219502,
+            "dir_y": 300675,
+            "place": -56064000,
+            "power": 355
+          }
+        },
+        {
+          "hash": "5b44e8401587a1b6",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": null,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "status": {
+              "reason": "out_of_shots",
+              "state": "failed"
+            },
+            "steps": 961
+          },
+          "shot": {
+            "dir_x": 129816,
+            "dir_y": 300675,
+            "place": -56064000,
+            "power": 289
+          }
+        },
+        {
+          "hash": "5b44e8401587a1b6",
+          "rejected": "game_over",
+          "shot": {
+            "dir_x": 8422,
+            "dir_y": 172308,
+            "place": -56064000,
+            "power": 466
+          }
+        }
+      ],
+      "why": "Strikes that sink nothing use up the limit and fail the stage; a strike after that is refused."
+    },
+    {
+      "final_stars": 0,
+      "final_status": {
+        "reason": "out_of_shots",
+        "state": "failed"
+      },
+      "name": "queen returned 1-4",
+      "stage": "1-4",
+      "start_hash": "974e0af04b6d45fe",
+      "steps": [
+        {
+          "hash": "ea1b5f32ca28e5b5",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1450
+          },
+          "shot": {
+            "dir_x": 284175,
+            "dir_y": 74064,
+            "place": -56064000,
+            "power": 855
+          }
+        },
+        {
+          "hash": "8b0b749e769ac420",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [],
+            "returned": [
+              19
+            ],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1036
+          },
+          "shot": {
+            "dir_x": -11693,
+            "dir_y": 300675,
+            "place": -56064000,
+            "power": 282
+          }
+        },
+        {
+          "hash": "f6de6db19f348223",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1450
+          },
+          "shot": {
+            "dir_x": 284175,
+            "dir_y": 74064,
+            "place": -56064000,
+            "power": 855
+          }
+        },
+        {
+          "hash": "c10df922e01d1ff2",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": true,
+            "pocketed": [
+              0
+            ],
+            "returned": [
+              19
+            ],
+            "status": {
+              "reason": "out_of_shots",
+              "state": "failed"
+            },
+            "steps": 1034
+          },
+          "shot": {
+            "dir_x": -65175,
+            "dir_y": 141037,
+            "place": -56064000,
+            "power": 377
+          }
+        }
+      ],
+      "why": "A queen that falls alone waits for cover; a strike without a coin, or a foul, puts it back."
+    }
+  ],
+  "generated_by": "cd core-rs && cargo run --release --example gen_journey_corpus",
+  "journey_version": 1
+}
