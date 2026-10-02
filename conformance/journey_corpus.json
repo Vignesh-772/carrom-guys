@@ -4137,6 +4137,143 @@
         }
       ],
       "why": "score adds white 20, black 10 and a covered queen 50."
+    },
+    {
+      "final_stars": 0,
+      "final_status": {
+        "state": "playing"
+      },
+      "name": "synthetic x-3",
+      "stage": "x-3",
+      "stage_def": {
+        "brief": "Pot a coin off a cushion",
+        "difficulty": 0,
+        "forbid": [],
+        "goal": {
+          "count": 1,
+          "type": "cushion_pot"
+        },
+        "id": "x-3",
+        "name": "Nudge",
+        "par": 0,
+        "pieces": [
+          {
+            "kind": "white",
+            "x": 33198,
+            "y": 33198
+          }
+        ],
+        "robustness": 0,
+        "shots": 3,
+        "solution": [],
+        "stars": [
+          1,
+          2,
+          3
+        ]
+      },
+      "start_hash": "038eda6df37d7f2a",
+      "steps": [
+        {
+          "hash": "de76824a1ce6e72f",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 863
+          },
+          "shot": {
+            "dir_x": 118730,
+            "dir_y": 583980,
+            "place": 54592000,
+            "power": 216
+          }
+        }
+      ],
+      "why": "No striker Cushion event before its first piece means no cushion pot, even when the contact was too slow to record a Hit."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "extreme values 1-1",
+      "stage": "1-1",
+      "start_hash": "2c5948f6bf4742e2",
+      "steps": [
+        {
+          "hash": "2c5948f6bf4742e2",
+          "rejected": "off_baseline",
+          "shot": {
+            "dir_x": -29975,
+            "dir_y": 235179,
+            "place": -9223372036854775808,
+            "power": 264
+          }
+        },
+        {
+          "hash": "2c5948f6bf4742e2",
+          "rejected": "bad_direction",
+          "shot": {
+            "dir_x": -9223372036854775808,
+            "dir_y": 235179,
+            "place": -56064000,
+            "power": 264
+          }
+        },
+        {
+          "hash": "2c5948f6bf4742e2",
+          "rejected": "bad_direction",
+          "shot": {
+            "dir_x": 9223372036854775807,
+            "dir_y": 235179,
+            "place": -56064000,
+            "power": 264
+          }
+        },
+        {
+          "hash": "2c5948f6bf4742e2",
+          "rejected": "bad_direction",
+          "shot": {
+            "dir_x": -29975,
+            "dir_y": -9223372036854775808,
+            "place": -56064000,
+            "power": 264
+          }
+        },
+        {
+          "hash": "b66174c066e2c4b2",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 771
+          },
+          "shot": {
+            "dir_x": -29975,
+            "dir_y": 235179,
+            "place": -56064000,
+            "power": 264
+          }
+        }
+      ],
+      "why": "place and dir_x of i64::MIN or i64::MAX are refused (abs() would wrap or throw), then the solution still wins."
     }
   ],
   "generated_by": "cd core-rs && cargo run --release --example gen_journey_corpus",

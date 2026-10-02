@@ -113,6 +113,42 @@ namespace Carrom.Core.Tests
         }
 
         [Test]
+        public void ASlowDirectPotWithNoStrikerCushionEventIsNotACushionPot()
+        {
+            // A white 0.05 mm outside a pocket's capture circle, nudged in by a strike
+            // too slow to record a Hit: no Cushion event either, so no cushion pot.
+            var stage = JourneyData.StageFrom(JObject.Parse(
+                @"{""id"":""t-1"",""name"":""t"",""brief"":""t"",""pieces"":[{""kind"":""white"",""x"":33198,""y"":33198}],
+                   ""goal"":{""type"":""cushion_pot"",""count"":1},""shots"":3,""stars"":[1,2,3]}"));
+            var state = new ChallengeState(stage);
+            var shot = new ShotInput { Place = 54592000, DirX = 118730, DirY = 583980, Power = 216 };
+            var o = Challenge.ApplyShot(state, shot, out var sim);
+            Assert.That(sim.Pocketed, Is.EqualTo(new List<int> { 1 }), "the white falls");
+            Assert.That(sim.Events.Any(e => (e.Kind == EventKind.Hit || e.Kind == EventKind.Cushion) && (e.A == Layout.Striker || (e.Kind == EventKind.Hit && e.B == Layout.Striker))),
+                Is.False, "the case needs a strike that records no striker event");
+            Assert.That(o.CushionFirst, Is.False, "a slow direct pot must not count as banking off a cushion first");
+            Assert.That((state.CushionPots, state.Status), Is.EqualTo((0, ChallengeStatus.Playing)), "no cushion pot, so the stage goes on");
+        }
+
+        [Test]
+        public void StrikeValuesBeyondAnyLimitAreRefusedNotThrown()
+        {
+            // Math.Abs(long.MinValue) throws; the Rust twin refuses the value, so C# must too.
+            var stage = Journey().Stage("1-1");
+            var state = new ChallengeState(stage);
+            var ok = stage.Solution[0];
+            foreach (long v in new[] { long.MinValue, long.MaxValue, long.MinValue + 1 })
+            {
+                var place = ok;
+                place.Place = v;
+                Assert.That(state.Validate(place), Is.EqualTo((ShotError?)ShotError.OffBaseline), $"place {v} is off the baseline");
+                var dir = ok;
+                dir.DirX = v;
+                Assert.That(state.Validate(dir), Is.EqualTo((ShotError?)ShotError.BadDirection), $"dir_x {v} is out of range");
+            }
+        }
+
+        [Test]
         public void AStrikeAfterTheEndIsRejected()
         {
             var stage = Journey().Stage("1-1");

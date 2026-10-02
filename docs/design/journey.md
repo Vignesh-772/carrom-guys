@@ -9,6 +9,8 @@ Journey stages are solo puzzles: a fixed layout, a goal, and a strike limit, wit
 
 There is one file, read by Unity through Resources and embedded into `carrom-core` with `include_str!`. Never hand-edit the `solution`, `stars`, `par`, `robustness` or `difficulty` fields: the stage tool (`core-rs/examples/journey_tool.rs`) computes them.
 
+The example shows the shape only. Its layout, solution and measured numbers are illustrative, not the shipped stage 1-1.
+
 ```json
 {
   "version": 1,
@@ -69,7 +71,7 @@ There is one file, read by Unity through Resources and embedded into `carrom-cor
 3. **Classify the strike.**
    - `fallen` = the pocketed ids except the striker, in order.
    - `foul` = the striker was pocketed.
-   - `cushion_first` = the striker's first `Cushion` event happened before its first `Hit`, or it had no `Hit` at all.
+   - `cushion_first` = the striker has a `Cushion` event before any striker `Hit` event. With no striker `Cushion` event it is false, even if no `Hit` was recorded.
 4. **If the strike is a foul:**
    - Every id in `fallen` returns to the centre, using the same nearest-free-spot search as the match rules.
    - A pending queen also returns.
@@ -99,7 +101,8 @@ Where the rules above left a choice, both cores take the simplest deterministic 
 - **For the pocket goals, the queen counts once it is covered.** A pending queen is off the board but may still come back, so it does not count yet.
 - **A forbidden pot ends the stage at once, even on the strike that meets the goal.** The rest of step 5 and step 6 still run, so the counters describe the strike, but steps 7 and 8 only decide a stage that is still being played.
 - **The goal is checked before the strike limit,** so the last allowed strike can still win.
-- **`cushion_first` reads the physics events in order.** These are the `Hit` events that involve the striker and the striker's `Cushion` events. Within one step, hits are recorded before cushions. Contacts slower than `min_event_speed` leave no event and so do not count.
+- **`cushion_first` reads the physics events in order.** These are the `Hit` events that involve the striker and the striker's `Cushion` events. Within one step, hits are recorded before cushions. A contact slower than `min_event_speed` (5120 units a step, about 2 cm/s) leaves no event. So "no `Hit` recorded" does not mean the striker touched nothing, and only a recorded striker `Cushion` before any striker `Hit` counts. Without that rule, a slow direct nudge of a coin at a pocket's lip would count as a cushion pot.
+  - The one gap left is a graze before the cushion whose closing speed is under `min_event_speed` while the striker itself is fast. This needs the striker's path to pass within about 7 µm of tangent to the coin. The simulation does not record the step of `first_contact`, so the rules cannot see it. A graze that thin barely moves the coin.
 - **The queen on a foul.** A queen that falls on a foul is in `fallen` and is returned like any piece. Any coin covers a pending queen, including one of a forbidden kind (which fails the stage anyway).
 - **Validation order** is the match's: `game_over`, `bad_power`, `bad_direction`, `off_baseline`, `overlap`.
 
@@ -109,7 +112,11 @@ Where the rules above left a choice, both cores take the simplest deterministic 
 - Every centre lies within `board_half − coin_radius` of the middle on both axes, and outside every pocket's capture circle.
 - Pieces don't overlap each other or the baseline strip.
 - `1 ≤ s3 ≤ s2 ≤ s1 = shots`.
-- The goal must be reachable: `pocket_*` needs enough placed pieces of its kinds, `queen_cover` needs the queen and a coin, and `cushion_pot` and `single_strike` need `count` coins.
+- The goal must be reachable by clean strikes. A forbidden kind never falls on one, and the queen counts only once a coin of an allowed kind covers it.
+  - A pocket goal may not name a forbidden kind, and needs `count` placed pieces of its kinds (`pocket_all`: at least one). If that count needs the queen, the layout must also hold a coin of an allowed kind to cover it.
+  - `queen_cover` needs a queen that is not forbidden and a coin of an allowed kind.
+  - `cushion_pot` and `single_strike` need `count` coins of allowed kinds.
+  - `score` may not ask for more than the layout holds: 20 a white and 10 a black of the allowed kinds, plus 50 if the queen can be covered.
 - Chapters are numbered from 1, and stage ids are `{chapter}-{n}` in order from 1.
 
 ### The stage tool
@@ -198,6 +205,10 @@ It also plays sequences that go wrong on purpose:
 - misses until the strike limit, followed by a refused strike;
 - a queen that falls alone and is returned, then falls alone again and is returned by a foul.
 
-Two corpus-only stages, `x-1` (`single_strike`) and `x-2` (`score`), were written before the shipped chapters used those goals. They stay as fixed layouts that do not move when the Journey is regenerated. Their definition travels in the case as `stage_def`.
+Corpus-only stages keep fixed layouts that do not move when the Journey is regenerated. Their definition travels in the case as `stage_def`.
+- `x-1` (`single_strike`) and `x-2` (`score`) were written before the shipped chapters used those goals.
+- `x-3` is a white at a pocket's lip, nudged in by a strike too slow to record any striker event. It is not a cushion pot.
+
+One more case refuses strikes whose `place` or `dir_x` is `i64::MIN` or `i64::MAX`, then plays stage 1-1's solution. The checks compare against a range rather than taking an absolute value: in Rust `abs()` of `i64::MIN` wraps to itself in a release build, and C#'s `Math.Abs` throws.
 
 The C# twin must match all of it exactly.

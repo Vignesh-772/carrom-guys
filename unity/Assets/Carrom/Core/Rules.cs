@@ -190,7 +190,9 @@ namespace Carrom.Core
         internal static ShotError? CheckAim(ShotInput shot)
         {
             if (shot.Power < 1 || shot.Power > MaxPower) return ShotError.BadPower;
-            if (shot.DirY < 0 || (shot.DirX == 0 && shot.DirY == 0) || Math.Abs(shot.DirX) > DirLimit || shot.DirY > DirLimit)
+            // Compared without Math.Abs: Math.Abs(long.MinValue) throws, while the
+            // Rust twin must refuse that value like any other out of range.
+            if (shot.DirY < 0 || (shot.DirX == 0 && shot.DirY == 0) || shot.DirX < -DirLimit || shot.DirX > DirLimit || shot.DirY > DirLimit)
                 return ShotError.BadDirection;
             return null;
         }
@@ -198,7 +200,7 @@ namespace Carrom.Core
         /// <summary>Whether a striker at <paramref name="place"/> on a seat's baseline is on the line and clear of every piece.</summary>
         internal static ShotError? CheckPlacementOn(Piece[] pieces, int seat, long place)
         {
-            if (Math.Abs(place) > Params.BaselineHalf) return ShotError.OffBaseline;
+            if (place < -Params.BaselineHalf || place > Params.BaselineHalf) return ShotError.OffBaseline;
             V2 at = Layout.StrikerPosition(seat, place);
             long reach = Params.StrikerRadius + Params.CoinRadius;
             for (int id = 1; id < Layout.BodyCount; id++)

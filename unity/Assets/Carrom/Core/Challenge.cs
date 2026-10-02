@@ -66,7 +66,7 @@ namespace Carrom.Core
         public List<int> Returned = new List<int>();
         /// <summary>The striker fell.</summary>
         public bool Foul;
-        /// <summary>The striker met a cushion before its first piece (or met no piece).</summary>
+        /// <summary>The striker met a cushion (a recorded Cushion event) before any recorded hit on a piece.</summary>
         public bool CushionFirst;
         public int? FirstContact;
         public int Steps;
@@ -314,8 +314,11 @@ namespace Carrom.Core
         }
 
         /// <summary>
-        /// Whether the striker's first cushion came before its first hit on a piece,
-        /// or it hit no piece at all. Within one step every hit is recorded before any cushion.
+        /// Whether the striker met a cushion before its first piece: a striker Cushion
+        /// event before any striker Hit. Within one step every hit is recorded before any
+        /// cushion. Without such a cushion event the answer is no, even with no Hit
+        /// recorded: a contact slower than min_event_speed leaves no event, and a slow
+        /// direct nudge into a pocket must not pass for a cushion pot.
         /// </summary>
         static bool StrikerMetCushionFirst(List<SimEvent> events)
         {
@@ -324,7 +327,7 @@ namespace Carrom.Core
                 if (e.Kind == EventKind.Hit && (e.A == Layout.Striker || e.B == Layout.Striker)) return false;
                 if (e.Kind == EventKind.Cushion && e.A == Layout.Striker) return true;
             }
-            return true;
+            return false;
         }
     }
 

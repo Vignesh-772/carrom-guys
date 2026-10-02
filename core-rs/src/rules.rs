@@ -509,9 +509,11 @@ pub(crate) fn check_aim(shot: &ShotInput) -> Result<(), ShotError> {
     if !(1..=MAX_POWER).contains(&shot.power) {
         return Err(ShotError::BadPower);
     }
+    // `!contains` rather than `abs()`: i64::MIN has no absolute value, and
+    // in a release build `abs()` wraps it to itself, which then passes.
     if shot.dir_y < 0
         || (shot.dir_x == 0 && shot.dir_y == 0)
-        || shot.dir_x.abs() > DIR_LIMIT
+        || !(-DIR_LIMIT..=DIR_LIMIT).contains(&shot.dir_x)
         || shot.dir_y > DIR_LIMIT
     {
         return Err(ShotError::BadDirection);
@@ -525,7 +527,7 @@ pub(crate) fn check_placement_on(
     seat: u8,
     place: i64,
 ) -> Result<(), ShotError> {
-    if place.abs() > PARAMS.baseline_half {
+    if !(-PARAMS.baseline_half..=PARAMS.baseline_half).contains(&place) {
         return Err(ShotError::OffBaseline);
     }
     let at = striker_position(seat, place);

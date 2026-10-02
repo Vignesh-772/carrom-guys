@@ -226,6 +226,58 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         cases.push(c);
     }
 
+    // A slow direct nudge that sinks a coin and records no striker event at
+    // all (the contact is under min_event_speed): it is not a cushion pot.
+    let nudge: Stage = serde_json::from_str(
+        r#"{"id":"x-3","name":"Nudge","brief":"Pot a coin off a cushion",
+            "pieces":[{"kind":"white","x":33198,"y":33198}],
+            "goal":{"type":"cushion_pot","count":1},"shots":3,"stars":[1,2,3]}"#,
+    )?;
+    nudge.check()?;
+    let slow = ShotInput {
+        place: 54_592_000,
+        dir_x: 118_730,
+        dir_y: 583_980,
+        power: 216,
+    };
+    let mut c = case(
+        "synthetic x-3",
+        "No striker Cushion event before its first piece means no cushion pot, even when the contact was too slow to record a Hit.",
+        &nudge,
+        &[slow],
+    );
+    c["stage_def"] = serde_json::to_value(&nudge)?;
+    cases.push(c);
+
+    // Values no absolute value can hold are refused like any other out of
+    // range, and the stage plays on.
+    let s = stage("1-1")?;
+    let ok = s.solution[0];
+    cases.push(case(
+        "extreme values 1-1",
+        "place and dir_x of i64::MIN or i64::MAX are refused (abs() would wrap or throw), then the solution still wins.",
+        s,
+        &[
+            ShotInput {
+                place: i64::MIN,
+                ..ok
+            },
+            ShotInput {
+                dir_x: i64::MIN,
+                ..ok
+            },
+            ShotInput {
+                dir_x: i64::MAX,
+                ..ok
+            },
+            ShotInput {
+                dir_y: i64::MIN,
+                ..ok
+            },
+            ok,
+        ],
+    ));
+
     let doc = json!({
         "generated_by": "cd core-rs && cargo run --release --example gen_journey_corpus",
         "authority": "carrom-core (Rust). The C# twin must match every hash and every outcome exactly.",

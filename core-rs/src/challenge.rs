@@ -248,23 +248,80 @@ impl Stage {
             ));
         }
 
+        self.check_reachable(&ids)
+    }
+
+    /// Whether a clean run of strikes could meet the goal at all. A forbidden
+    /// kind can never fall on a clean strike, and the queen counts only once
+    /// a coin of an allowed kind covers it, so both shrink what is reachable.
+    fn check_reachable(&self, ids: &[usize]) -> Result<(), String> {
+        let forbidden = |id: usize| self.forbid.iter().any(|k| k.is(id));
+        // Coins that may fall: what a stage can pot, cover the queen with,
+        // or count toward a cushion, single-strike or score goal.
+        let coins: Vec<usize> = ids
+            .iter()
+            .copied()
+            .filter(|&id| id != QUEEN && !forbidden(id))
+            .collect();
+        let queen_on = ids.contains(&QUEEN);
+        let can_cover = queen_on && !forbidden(QUEEN) && !coins.is_empty();
+        let named_forbidden =
+            |kinds: &[PieceKind]| kinds.iter().copied().find(|k| self.forbid.contains(k));
         let count_of = |kinds: &[PieceKind]| {
             ids.iter()
                 .filter(|&&id| kinds.iter().any(|k| k.is(id)))
                 .count()
         };
-        let coins = ids.iter().filter(|&&id| id != QUEEN).count();
-        let reachable = match &self.goal {
-            Goal::PocketAll { kinds } => count_of(kinds) > 0,
-            Goal::PocketCount { kinds, count } => *count >= 1 && *count as usize <= count_of(kinds),
-            Goal::QueenCover => pieces[QUEEN].on_board && coins > 0,
-            Goal::CushionPot { count } | Goal::SingleStrike { count } => {
-                *count >= 1 && *count as usize <= coins
+        let unreachable = |why: String| Err(format!("the goal cannot be met: {why}"));
+        match &self.goal {
+            Goal::PocketAll { kinds } | Goal::PocketCount { kinds, .. } => {
+                if let Some(k) = named_forbidden(kinds) {
+                    return unreachable(format!("it asks for {k:?}, which is forbidden"));
+                }
+                let need = match &self.goal {
+                    Goal::PocketCount { count, .. } => *count as usize,
+                    _ => count_of(kinds),
+                };
+                if need == 0 || need > count_of(kinds) {
+                    return unreachable(format!(
+                        "it needs {need} of {} placed pieces",
+                        count_of(kinds)
+                    ));
+                }
+                if kinds.contains(&PieceKind::Queen) && queen_on && !can_cover {
+                    // Any count of these kinds that needs the queen needs a cover.
+                    let without_queen = count_of(kinds) - 1;
+                    if need > without_queen {
+                        return unreachable("the queen counts only once a coin covers it".into());
+                    }
+                }
             }
-            Goal::Score { points } => *points >= 1,
-        };
-        if !reachable {
-            return Err(format!("the layout cannot meet the goal {:?}", self.goal));
+            Goal::QueenCover => {
+                if !queen_on || forbidden(QUEEN) {
+                    return unreachable("no queen that may be potted".into());
+                }
+                if !can_cover {
+                    return unreachable("no coin of an allowed kind to cover the queen".into());
+                }
+            }
+            Goal::CushionPot { count } | Goal::SingleStrike { count } => {
+                if *count == 0 || *count as usize > coins.len() {
+                    return unreachable(format!(
+                        "it needs {count} coins and {} may fall",
+                        coins.len()
+                    ));
+                }
+            }
+            Goal::Score { points } => {
+                let most = coins
+                    .iter()
+                    .map(|&id| coin_points(id).unsigned_abs())
+                    .sum::<u32>()
+                    + if can_cover { QUEEN_POINTS } else { 0 };
+                if *points == 0 || *points > most {
+                    return unreachable(format!("{points} points, and the layout holds {most}"));
+                }
+            }
         }
         Ok(())
     }
@@ -305,7 +362,8 @@ pub struct StrikeOutcome {
     pub returned: Vec<u8>,
     /// The striker fell.
     pub foul: bool,
-    /// The striker met a cushion before its first piece (or met no piece).
+    /// The striker met a cushion (a recorded `Cushion` event) before any
+    /// recorded hit on a piece.
     pub cushion_first: bool,
     pub first_contact: Option<u8>,
     pub steps: u32,
@@ -545,9 +603,14 @@ impl ChallengeState {
     }
 }
 
-/// Whether the striker's first cushion came before its first hit on a piece,
-/// or it hit no piece at all. Events are in the order they happened, and
-/// within one step every hit is recorded before any cushion.
+/// Whether the striker met a cushion before its first piece: a striker
+/// `Cushion` event before any striker `Hit`. Events are in the order they
+/// happened, and within one step every hit is recorded before any cushion.
+///
+/// Without such a cushion event the answer is no, even when the striker
+/// recorded no `Hit`: a contact slower than `min_event_speed` leaves no
+/// event, so "no hit recorded" does not mean "no piece touched", and a slow
+/// direct nudge into a pocket must not pass for a cushion pot.
 fn striker_met_cushion_first(events: &[Event]) -> bool {
     for event in events {
         match *event {
@@ -558,7 +621,7 @@ fn striker_met_cushion_first(events: &[Event]) -> bool {
             _ => {}
         }
     }
-    true
+    false
 }
 
 /// Validate, simulate and settle one strike. `on_step` receives the bodies
@@ -820,16 +883,63 @@ mod tests {
         assert!(o.cushion_first, "the striker met the cushion first");
         assert_eq!(g.cushion_pots, 1, "the queen is not a coin");
         assert_eq!(g.status, ChallengeStatus::Playing);
-        // A cushion by another piece does not count; no striker contact at
-        // all counts as cushion first.
+        // A cushion by another piece does not count, and neither does a
+        // strike with no striker event at all: a contact too slow to record
+        // is still a contact.
         let other = Event::Cushion {
             step: 1,
             id: W1,
             speed: 99_999,
         };
         let o = strike(&mut g, &[B1], vec![other]);
-        assert!(o.cushion_first, "no hit at all reads as cushion first");
+        assert!(
+            !o.cushion_first,
+            "without a striker cushion event the striker did not bank first"
+        );
+        assert_eq!(g.cushion_pots, 1, "so the black is not a cushion pot");
+        let o = strike(&mut g, &[W1], vec![cushion()]);
+        assert!(o.cushion_first, "a cushion and no hit is a bank");
         assert_eq!(g.status, won(3), "two cushion pots");
+    }
+
+    /// The reviewers' case through the real simulation: a white 0.05 mm
+    /// outside a pocket's capture circle, nudged in by a slow direct strike.
+    /// The striker records neither a `Hit` (too slow) nor a `Cushion`.
+    #[test]
+    fn a_slow_direct_pot_with_no_striker_cushion_event_is_not_a_cushion_pot() {
+        let s = stage(
+            r#"{"id":"t-1","name":"t","brief":"t","pieces":[{"kind":"white","x":33198,"y":33198}],
+                "goal":{"type":"cushion_pot","count":1},"shots":3,"stars":[1,2,3]}"#,
+        );
+        assert_eq!(s.check(), Ok(()), "the white is just outside the pocket");
+        let mut g = ChallengeState::new(&s);
+        let shot = ShotInput {
+            place: 54_592_000,
+            dir_x: 118_730,
+            dir_y: 583_980,
+            power: 216,
+        };
+        let mut bodies = g.launch(&shot).expect("a legal strike");
+        let sim = physics::simulate(&mut bodies, |_, _| {});
+        assert_eq!(sim.pocketed, vec![1], "the white falls");
+        assert_eq!(sim.first_contact, Some(1), "the striker touched it");
+        assert!(
+            !sim.events.iter().any(|e| matches!(
+                *e,
+                Event::Hit { a: 0, .. } | Event::Hit { b: 0, .. } | Event::Cushion { id: 0, .. }
+            )),
+            "the case needs a strike that records no striker event"
+        );
+        let o = g.settle(&bodies, &sim);
+        assert!(
+            !o.cushion_first,
+            "a slow direct pot must not count as banking off a cushion first"
+        );
+        assert_eq!(
+            (g.cushion_pots, g.status),
+            (0, ChallengeStatus::Playing),
+            "no cushion pot, so the stage goes on"
+        );
     }
 
     #[test]
@@ -1159,6 +1269,141 @@ mod tests {
         assert!(s.check().is_err(), "s3 must not exceed s2");
         s.stars = [1, 2, 4];
         assert!(s.check().is_err(), "s1 must equal the strike limit");
+    }
+
+    #[test]
+    fn a_goal_the_layout_cannot_meet_cleanly_is_rejected() {
+        let with = |pieces: &str, goal: &str, forbid: &str| {
+            stage(&format!(
+                r#"{{"id":"t-1","name":"t","brief":"t","pieces":{pieces},"goal":{goal},
+                    "forbid":{forbid},"shots":3,"stars":[3,3,3]}}"#
+            ))
+            .check()
+        };
+        let queen = r#"[{"kind":"queen","x":0,"y":0}]"#;
+        let queen_black = r#"[{"kind":"queen","x":0,"y":0},{"kind":"black","x":0,"y":10000}]"#;
+        let one_white = r#"[{"kind":"white","x":0,"y":0}]"#;
+        let w_b = r#"[{"kind":"white","x":0,"y":0},{"kind":"black","x":0,"y":10000}]"#;
+        let all_q = r#"{"type":"pocket_all","kinds":["queen"]}"#;
+        let one_q = r#"{"type":"pocket_count","kinds":["queen"],"count":1}"#;
+        let cover = r#"{"type":"queen_cover"}"#;
+        for (pieces, goal, forbid, why) in [
+            (queen, all_q, "[]", "a lone queen can never be covered"),
+            (queen, one_q, "[]", "a lone queen never counts"),
+            (
+                one_white,
+                r#"{"type":"pocket_all","kinds":["white"]}"#,
+                r#"["white"]"#,
+                "a goal of a forbidden kind",
+            ),
+            (
+                w_b,
+                r#"{"type":"pocket_count","kinds":["white","black"],"count":1}"#,
+                r#"["black"]"#,
+                "a goal that names a forbidden kind",
+            ),
+            (queen_black, cover, r#"["queen"]"#, "a forbidden queen"),
+            (
+                queen_black,
+                cover,
+                r#"["black"]"#,
+                "the only cover is forbidden",
+            ),
+            (
+                queen_black,
+                all_q,
+                r#"["black"]"#,
+                "the only cover is forbidden",
+            ),
+            (
+                one_white,
+                r#"{"type":"score","points":500}"#,
+                "[]",
+                "one white is 20 points",
+            ),
+            (
+                queen_black,
+                r#"{"type":"score","points":60}"#,
+                r#"["black"]"#,
+                "the queen scores only once covered, by a black that is forbidden",
+            ),
+            (
+                w_b,
+                r#"{"type":"single_strike","count":2}"#,
+                r#"["black"]"#,
+                "only the white may fall",
+            ),
+            (
+                w_b,
+                r#"{"type":"cushion_pot","count":2}"#,
+                r#"["black"]"#,
+                "only the white may fall",
+            ),
+        ] {
+            assert!(
+                with(pieces, goal, forbid).is_err(),
+                "{why}: {goal} with forbid {forbid} must be rejected"
+            );
+        }
+        for (pieces, goal, forbid, why) in [
+            (queen_black, all_q, "[]", "the black covers the queen"),
+            (queen_black, cover, "[]", "the black covers the queen"),
+            (
+                queen_black,
+                r#"{"type":"score","points":60}"#,
+                "[]",
+                "queen 50 and black 10",
+            ),
+            (
+                w_b,
+                r#"{"type":"score","points":20}"#,
+                r#"["black"]"#,
+                "the white alone",
+            ),
+            (
+                r#"[{"kind":"queen","x":0,"y":0},{"kind":"white","x":0,"y":10000}]"#,
+                r#"{"type":"pocket_count","kinds":["white","queen"],"count":2}"#,
+                "[]",
+                "the white covers the queen and counts",
+            ),
+        ] {
+            assert_eq!(
+                with(pieces, goal, forbid),
+                Ok(()),
+                "{why}: {goal} with forbid {forbid} can be met"
+            );
+        }
+    }
+
+    /// `abs()` of i64::MIN wraps to itself in a release build, so a check of
+    /// `abs() > limit` would pass it (and C#'s Math.Abs throws instead).
+    #[test]
+    fn strike_values_beyond_any_limit_are_refused_not_wrapped() {
+        let s = journey().stage("1-1").expect("stage 1-1");
+        let g = ChallengeState::new(s);
+        let ok = s.solution[0];
+        for place in [i64::MIN, i64::MAX, i64::MIN + 1] {
+            assert_eq!(
+                g.validate(&ShotInput { place, ..ok }),
+                Err(ShotError::OffBaseline),
+                "place {place} is off the baseline"
+            );
+        }
+        for dir_x in [i64::MIN, i64::MAX, i64::MIN + 1] {
+            assert_eq!(
+                g.validate(&ShotInput { dir_x, ..ok }),
+                Err(ShotError::BadDirection),
+                "dir_x {dir_x} is out of range"
+            );
+        }
+        assert_eq!(
+            g.validate(&ShotInput {
+                dir_y: i64::MIN,
+                ..ok
+            }),
+            Err(ShotError::BadDirection),
+            "a backward aim"
+        );
     }
 
     #[test]
