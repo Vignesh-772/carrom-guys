@@ -208,6 +208,8 @@ namespace Carrom.Game.UI
             e.RegisterCallback<PointerUpEvent>(ev => release(ev), TrickleDown.TrickleDown);
             e.RegisterCallback<PointerLeaveEvent>(ev => release(ev));
             e.RegisterCallback<PointerCancelEvent>(ev => release(ev));
+            // A list that starts scrolling takes the pointer away: spring back then too.
+            e.RegisterCallback<PointerCaptureOutEvent>(ev => release(ev));
         }
 
         static float CurrentScale(VisualElement e)

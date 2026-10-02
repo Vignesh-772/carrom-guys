@@ -721,7 +721,9 @@ namespace Carrom.Game.UI
             var career = CareerMode.Service;
             if (career == null || e.Rounds.Count == 0) return;
             var round = e.Rounds[Mathf.Clamp(e.NextRound, 0, e.Rounds.Count - 1)];
-            Story.Show(round.BeatBefore, () => OpponentIntro.Show(career, e, round, () => career.Play(e.Id), null));
+            // The beat belongs to the first run; a replay of a title already held goes straight to the card.
+            string beat = e.Won ? null : round.BeatBefore;
+            Story.Show(beat, () => OpponentIntro.Show(career, e, round, () => career.Play(e.Id), null));
         }
     }
 }

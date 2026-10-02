@@ -21,6 +21,7 @@ namespace Carrom.Game.UI
             public Action Closed;
             public double At;
             public bool Done;
+            public VisualElement Box;
         }
 
         static readonly List<Entry> Waiting = new List<Entry>();
@@ -87,6 +88,8 @@ namespace Carrom.Game.UI
 
         static void Pump()
         {
+            // A popup that went with its panel (a scene load) no longer holds the queue.
+            if (_current != null && _current.Box != null && _current.Box.panel == null) _current = null;
             if (_current != null || Waiting.Count == 0) return;
             if (!Ready())
             {
@@ -114,6 +117,7 @@ namespace Carrom.Game.UI
                     box = RewardPopup.Show(ui, next.Grant, done);
                     break;
             }
+            next.Box = box;
             // A screen change can clear the popup without Collect: move on all the same.
             box?.RegisterCallback<DetachFromPanelEvent>(_ => done());
             if (box == null) done();

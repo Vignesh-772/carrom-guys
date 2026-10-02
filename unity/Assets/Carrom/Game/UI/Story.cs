@@ -29,9 +29,18 @@ namespace Carrom.Game.UI
         static readonly Queue<Pending> Waiting = new Queue<Pending>();
         static bool _showing;
         static Action _finishLine, _tap;
+        static VisualElement _root;
 
         /// <summary>A beat is on screen (popups wait for it).</summary>
-        public static bool Showing => _showing;
+        public static bool Showing
+        {
+            get
+            {
+                // A beat that went with its panel (a scene load) is over.
+                if (_showing && (_root == null || _root.panel == null)) _showing = false;
+                return _showing;
+            }
+        }
 
         /// <summary>
         /// Show a story beat, then call <paramref name="onDone"/>. A beat with no cards (or no
@@ -39,7 +48,7 @@ namespace Carrom.Game.UI
         /// </summary>
         public static void Show(string beatId, Action onDone = null)
         {
-            if (_showing)
+            if (Showing)
             {
                 Waiting.Enqueue(new Pending { Beat = beatId, Done = onDone });
                 return;
@@ -118,6 +127,7 @@ namespace Carrom.Game.UI
             var root = new VisualElement().Fill();
             root.pickingMode = PickingMode.Position;
             root.name = "story";
+            _root = root;
             var dim = new VisualElement { pickingMode = PickingMode.Ignore }.Fill().Bg(new Color(0.05f, 0.025f, 0.01f, 0.78f));
             root.Add(dim);
             var shade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_up"));
