@@ -2,6 +2,7 @@
 //! `unity/Assets/Carrom/Resources/Carrom/Data/journey.json`: `solution`,
 //! `par`, `stars`, `robustness` and `difficulty`. Those are never
 //! hand-edited; author the layout, goal and strike limit and run this.
+//! docs/design/journey.md ("The stage tool") is the full description.
 //!
 //! For each stage it:
 //! 1. **validates** the layout (on the board, no overlaps, clear of the
@@ -12,24 +13,33 @@
 //!    boards with the most goal progress, one strike deeper at a time. The
 //!    first depth with a clean win is the shortest solution; of the wins at
 //!    that depth the most forgiving is kept;
-//! 3. **measures** it: every shot of the solution is played with a wobbly
-//!    hand (placement ±2 mm, direction ±0.4°, power ±2%) 50 times, and
-//!    `robustness` is the share of those attempts that still win. Under 30%
-//!    the stage needs a kinder layout or more strikes;
-//! 4. writes back `solution`, `par`, `stars` (`[best, best + 1, shots]`),
-//!    `robustness` and `difficulty`, and prints a table.
+//! 3. **measures** it: 50 attempts by a wobbly hand (placement ±2 mm,
+//!    direction ±0.4°, power ±2%) that plays the solution while it keeps up
+//!    and its own choice of strike once it falls behind. `robustness` is the
+//!    share that win; under 30% the stage needs a kinder layout or more
+//!    strikes. `difficulty` counts the failures and missed third stars of
+//!    hands one to four times as wobbly;
+//! 4. writes back `solution`, `par`, `stars` (`[best, best + 1, shots]`,
+//!    the middle capped at `shots`), `robustness` and `difficulty`, and
+//!    prints a table.
 //!
-//! `generate` builds the whole Journey from the chapter plans below (the
-//! four hand-made stages of chapter 1 are kept as they are) and runs the
-//! same pipeline on every stage. The committed `journey.json` is its output.
+//! `generate` builds the whole Journey: chapter 1's four hand-made stages,
+//! then every stage of the chapter plans below, drawn across the range of
+//! hardness, drawn again near the difficulty ramp, and selected so that
+//! difficulty never falls. The committed `journey.json` is its output.
 //!
-//! Floats only pick candidates and wobble the hand; every strike is played by
-//! the integer core, which alone says whether a stage is won.
+//! Floats only pick candidates, draw layouts and wobble the hand; every
+//! strike is played by the integer core, which alone says whether a stage
+//! is won.
 //!
 //!   cargo run --release --example journey_tool                 (from core-rs/)
 //!   cargo run --release --example journey_tool -- 2-5 3-1     (only these)
 //!   cargo run --release --example journey_tool -- --check     (validate, measure, write nothing)
 //!   cargo run --release --example journey_tool -- generate    (rebuild all 72 stages)
+//!   cargo run --release --example journey_tool -- sample 3-5 0.2 0.8
+//!                                     (draw a planned stage at these hardnesses)
+//!
+//! `JT_CACHE=<file>` keeps `generate`'s draws between runs (see `Cache`).
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -2037,57 +2047,25 @@ fn sample(args: &[&String]) -> Result<(), Box<dyn std::error::Error>> {
     let plans = plans();
     let offset = if c == 1 { 5 } else { 1 };
     let slot = plans
-        .get(c - 1)
+        .get(c.wrapping_sub(1))
         .and_then(|p| p.slots.get(n.wrapping_sub(offset)))
         .ok_or("no such planned stage")?;
     for h in &args[1..] {
         let h: f64 = h.parse()?;
         for attempt in 0..3 {
-            let mut rng = Rng::new(seed_of(&format!("{id}/sample{attempt}")));
-            let Some(draft) = draw(slot.make, h, &mut rng) else {
-                println!("h {h}: no layout");
-                continue;
-            };
-            let pieces: Vec<StagePiece> = draft
-                .pieces
-                .iter()
-                .map(|s| StagePiece {
-                    kind: s.kind,
-                    x: (s.x * 100.0).round() as i64,
-                    y: (s.y * 100.0).round() as i64,
-                })
-                .collect();
-            let mut stage = Stage {
-                id: id.to_string(),
-                name: slot.name.into(),
-                brief: brief(&draft.goal, &draft.forbid, &pieces),
-                pieces,
-                goal: draft.goal,
-                forbid: draft.forbid,
-                shots: MAX_SHOTS,
-                stars: [MAX_SHOTS; 3],
-                par: 0,
-                robustness: 0,
-                difficulty: 0,
-                solution: Vec::new(),
-            };
-            validate(&stage)?;
             let started = std::time::Instant::now();
-            let wins = solve_all(&stage);
-            let Some(par) = wins.first().map(|w| w.len() as u32) else {
-                println!("h {h}: unsolved ({:.1} s)", started.elapsed().as_secs_f64());
-                continue;
-            };
-            stage.shots = (par + draft.slack).min(MAX_SHOTS);
-            let solved = finish(&stage, wins)?;
-            println!(
-                "h {h}: par {par}/{} robustness {}% difficulty {} ({:.1} s) {}",
-                stage.shots,
-                solved.robustness,
-                solved.difficulty,
-                started.elapsed().as_secs_f64(),
-                stage.brief
-            );
+            match candidate(id, slot, h, &format!("{id}/sample{attempt}")) {
+                Ok(s) => println!(
+                    "h {h}: par {}/{} robustness {}% difficulty {} ({:.1} s) {}",
+                    s.par,
+                    s.shots,
+                    s.robustness,
+                    s.difficulty,
+                    started.elapsed().as_secs_f64(),
+                    s.brief
+                ),
+                Err(e) => println!("h {h}: {e}"),
+            }
         }
     }
     Ok(())
