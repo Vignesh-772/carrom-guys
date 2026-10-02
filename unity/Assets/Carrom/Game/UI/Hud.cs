@@ -131,9 +131,7 @@ namespace Carrom.Game.UI
             }
             else
             {
-                var mode = Widgets.Tag(ModeName(session.State.Config.Mode), new Color(0, 0, 0, 0.45f), Ui.Gold, 28);
-                mode.style.marginTop = 26;
-                middle.Add(mode);
+                middle.Add(Widgets.Plate(ModeName(session.State.Config.Mode, session.Seats.Length), 100, 40));
             }
             header.Add(middle);
             header.Add(Ui.Space(100));
@@ -246,6 +244,7 @@ namespace Carrom.Game.UI
             sp.Root = panel;
 
             sp.Face = Face(seat, 148, out sp.Ring, out sp.RingTrack);
+            AddLevelStar(sp.Face, seat, you, 60, mirrored);
             panel.Add(sp.Face);
 
             var who = Ui.Column().NoPick();
@@ -299,6 +298,7 @@ namespace Carrom.Game.UI
             panel.Skin("hud_panel", 0.8f);
             sp.Root = panel;
             sp.Face = Face(seat, 118, out sp.Ring, out sp.RingTrack);
+            AddLevelStar(sp.Face, seat, you, 50, false);
             panel.Add(sp.Face);
             var name = Ui.Body(seat.Name, 24, Ui.Ink, semibold: true);
             name.style.whiteSpace = WhiteSpace.NoWrap;
@@ -333,8 +333,7 @@ namespace Carrom.Game.UI
             track.style.left = track.style.top = 0;
             track.style.display = DisplayStyle.None;
             face.Add(track);
-            string portrait = !string.IsNullOrEmpty(seat.CharacterId) ? seat.CharacterId
-                : seat.Kind == SeatKind.Computer ? Portraits.ForComputer(seat.Name) : Portraits.Player;
+            string portrait = Portraits.ForSeat(seat);
             var frame = seat.Kind == SeatKind.Local ? "gold" : !string.IsNullOrEmpty(seat.CharacterId) ? "silver" : "wood";
             face.Add(Widgets.Portrait(portrait, size * 0.84f, frame));
             ring = new RingMeter { Thickness = size * 0.065f };
@@ -343,6 +342,20 @@ namespace Carrom.Game.UI
             ring.style.display = DisplayStyle.None;
             face.Add(ring);
             return face;
+        }
+
+        /// <summary>The player's level star, tucked under the outer edge of their face.</summary>
+        static void AddLevelStar(VisualElement face, SeatInfo seat, bool you, float size, bool mirrored)
+        {
+            if (!you || seat.Kind != SeatKind.Local) return;
+            var level = Progress.Service?.Level;
+            if (level == null || level.Level <= 0) return;
+            var star = Widgets.LevelBadge(level.Level, size);
+            star.style.position = Position.Absolute;
+            star.style.bottom = -size * 0.12f;
+            if (mirrored) star.style.left = -size * 0.12f;
+            else star.style.right = -size * 0.12f;
+            face.Add(star);
         }
 
         static VisualElement Versus()
@@ -474,12 +487,16 @@ namespace Carrom.Game.UI
             return box;
         }
 
-        static string ModeName(Mode mode) => mode switch
+        static string ModeName(Mode mode, int players)
         {
-            Mode.Freestyle => "FREESTYLE · FIRST TO 160",
-            Mode.Classic => "CLASSIC",
-            _ => "DISC POOL",
-        };
+            string name = mode switch
+            {
+                Mode.Freestyle => "Freestyle · First to 160",
+                Mode.Classic => "Classic",
+                _ => "Disc Pool",
+            };
+            return players > 2 && mode != Mode.Freestyle ? $"{name} · {players} players" : name;
+        }
 
         // ---- Journey stage brief -------------------------------------------------------------
 

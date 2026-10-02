@@ -105,7 +105,7 @@ namespace Carrom.Game.UI
             rewards.style.alignItems = Align.Center;
             rewards.style.minHeight = 110;
             panel.Add(rewards);
-            var none = Ui.Body("Practice games pay no coins. Play online or on the Journey to earn.", 26, Ui.Dim);
+            var none = Ui.Body("Practice games pay no coins.\nPlay online or on the Journey to earn.", 26, Ui.Dim);
             none.style.marginTop = 16;
             rewards.Add(none);
 
@@ -252,9 +252,7 @@ namespace Carrom.Game.UI
             return duel;
         }
 
-        static string PortraitOf(SeatInfo seat) =>
-            !string.IsNullOrEmpty(seat.CharacterId) ? seat.CharacterId
-            : seat.Kind == SeatKind.Computer ? Portraits.ForComputer(seat.Name) : Portraits.Player;
+        static string PortraitOf(SeatInfo seat) => Portraits.ForSeat(seat);
 
         static string Score(GameState s, int p) =>
             s.Config.Mode == Mode.Freestyle ? s.Scores[p].ToString() : $"{s.OwnPocketed(s.TeamOf(p))}/9";

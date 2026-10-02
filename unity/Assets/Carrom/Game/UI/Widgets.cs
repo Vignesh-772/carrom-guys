@@ -34,6 +34,18 @@ namespace Carrom.Game.UI
             foreach (char c in name ?? "") h = h * 31 + c;
             return Casual[(h & 0x7fffffff) % Casual.Length];
         }
+
+        /// <summary>
+        /// The face for a seat: a career character's own, the player's avatar for the
+        /// phone's owner, and a face chosen by name for everyone else (bots, friends
+        /// at a pass-and-play table, online opponents), so no two seats look alike.
+        /// </summary>
+        public static string ForSeat(Carrom.Game.Play.SeatInfo seat)
+        {
+            if (!string.IsNullOrEmpty(seat.CharacterId)) return seat.CharacterId;
+            if (seat.Kind != Carrom.Game.Play.SeatKind.Computer && seat.Name == Carrom.Game.Services.Settings.PlayerName) return Player;
+            return ForComputer(seat.Name);
+        }
     }
 
     /// <summary>A circular progress arc drawn with the vector painter (the turn timer).</summary>

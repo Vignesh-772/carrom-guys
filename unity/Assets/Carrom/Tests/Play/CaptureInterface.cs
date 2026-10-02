@@ -1,6 +1,7 @@
 // Renders the interface to PNGs in build/screens (ui-*.png): the lobby, the
 // setup sheet, the game HUD against a career opponent, the match result, a
-// Journey stage under way and cleared, and a reward popup. This is how the look of
+// Journey stage under way and cleared, a reward popup, a four-player HUD and
+// a defeat. This is how the look of
 // the interface is reviewed without a person at the editor. Scenes are staged
 // with the dev career and progression services (UI/Dev), which install
 // themselves when no real service is registered.
@@ -128,6 +129,32 @@ namespace Carrom.Play.Tests
                 yield return Wait(1.6f);
                 yield return Save("ui-07-reward.png");
             }
+
+            // 8. Four at one phone (compact panels, the mode tag), then a casual defeat.
+            var table = new Screens.SetupChoice { Mode = Mode.Classic, Players = 4 };
+            var four = new LocalSession(new GameConfig(Mode.Classic, 4), Screens.Seats(table, vsComputer: false));
+            app.StartSession(four, () => { });
+            app.Match.TopDown = true;
+            yield return WaitFor(() => app.Ui.Hud.Screen != null, 5f);
+            yield return Wait(1.4f);
+            Pocket(four.State, 1, 2, 10);
+            app.Ui.Hud.ShowScores(four.State);
+            yield return Wait(0.6f);
+            yield return Save("ui-08-hud-four.png");
+
+            var duel = new LocalSession(new GameConfig(Mode.Freestyle, 2), new[]
+            {
+                new SeatInfo { Name = Settings.PlayerName, Kind = SeatKind.Local },
+                new SeatInfo { Name = "Munna", Kind = SeatKind.Computer, Level = 7, Style = "aggressive" },
+            });
+            app.StartSession(duel, () => { });
+            yield return WaitFor(() => app.Ui.Hud.Screen != null, 5f);
+            yield return Wait(1.0f);
+            duel.State.Scores[0] = 90;
+            duel.State.Scores[1] = 170;
+            app.Ui.Hud.ShowResult(new GameOverInfo { Winners = new[] { 1 }, Reason = "finished" }, duel);
+            yield return Wait(2.0f);
+            yield return Save("ui-09-defeat.png");
 
             app.Rig.Camera.targetTexture = null;
             app.Ui.Panel.targetTexture = null;
