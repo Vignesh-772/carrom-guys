@@ -14,6 +14,24 @@ namespace Carrom.Game.UI
         public const string Player = "player";
         static readonly Dictionary<string, Texture2D> Cache = new Dictionary<string, Texture2D>();
 
+        static readonly Dictionary<string, Texture2D> Busts = new Dictionary<string, Texture2D>();
+
+        /// <summary>
+        /// A story bust (the face on a drawn torso, no backdrop), or its dimmed, desaturated
+        /// twin for a speaker who is listening. Null for anyone without one (circuit players):
+        /// the story then shows their round portrait instead.
+        /// </summary>
+        public static Texture2D Bust(string id, bool listening = false)
+        {
+            id = string.IsNullOrEmpty(id) ? Player : id;
+            string key = listening ? id + "_dim" : id;
+            if (Busts.TryGetValue(key, out var t)) return t;
+            t = Resources.Load<Texture2D>("Carrom/UI/Portraits/Busts/" + key);
+            if (t == null && listening) t = Bust(id);
+            Busts[key] = t;
+            return t;
+        }
+
         public static Texture2D Get(string id)
         {
             id = string.IsNullOrEmpty(id) ? Player : id;
@@ -215,7 +233,8 @@ namespace Carrom.Game.UI
             var r = new VisualElement { pickingMode = PickingMode.Ignore };
             r.Size(width, 170 * s);
             r.Skin("ribbon_" + colour, s);
-            var label = Ui.Title(text, fontSize > 0 ? fontSize : 70 * s, Color.white, shadow: Ui.Hex("#000000", 0.45f));
+            // Every ribbon title is set in capitals, whatever the caller passes ("Day 3 reward").
+            var label = Ui.Title((text ?? "").ToUpperInvariant(), fontSize > 0 ? fontSize : 70 * s, Color.white, shadow: Ui.Hex("#000000", 0.45f));
             label.style.position = Position.Absolute;
             label.style.left = 190 * s;
             label.style.right = 190 * s;
@@ -250,7 +269,7 @@ namespace Carrom.Game.UI
             var row = Ui.Row().NoPick();
             for (int i = 0; i < of; i++)
             {
-                var st = Kit.ImageWidth(i < earned ? "star_on" : "star_off", size);
+                var st = Kit.ImageWidth(i < earned ? "star_on" : "star_empty", size);
                 st.style.marginLeft = st.style.marginRight = gap;
                 row.Add(st);
             }
@@ -286,7 +305,7 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>A small rounded tag (e.g. "NEW", "3 / 5").</summary>
-        public static VisualElement Tag(string text, Color bg, Color fg, float size = 26)
+        public static VisualElement Tag(string text, Color bg, Color fg, float size = 28)
         {
             var t = Ui.Body(text, size, fg, semibold: true).Bg(bg).Round(size);
             t.Pad(size * 0.15f, size * 0.6f);

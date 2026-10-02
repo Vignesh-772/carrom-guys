@@ -54,6 +54,13 @@ namespace Carrom.Game.UI
             }
         }
 
+        /// <summary>The kit has this sprite (a theme or skin without a thumbnail falls back).</summary>
+        public static bool Has(string name)
+        {
+            if (_info == null) Load();
+            return name != null && _info.ContainsKey(name);
+        }
+
         public static Info About(string name)
         {
             if (_info == null) Load();

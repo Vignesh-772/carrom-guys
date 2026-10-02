@@ -11,6 +11,11 @@
 // says how they play: red aggressive, blue defensive, purple trickster,
 // green steady, gold for the mentor.
 //
+// The named cast (and the player) also get a story bust in Portraits/Busts/: the
+// same face with no backdrop, standing on a drawn torso (a shirt in their style
+// colour, the mentor's kurta, the rival's academy polo), for dialogue cards,
+// and a greyed "_dim" twin of each for when they are listening.
+//
 // The generator packages are build-time only and are not shipped:
 //   npm install --prefix <dir> @dicebear/core @dicebear/lorelei @resvg/resvg-js
 //   node tools/make_portraits.mjs --modules <dir>
@@ -131,6 +136,70 @@ function render(id, seed, style) {
   fs.writeFileSync(path.join(out, `${id}.png`), png);
 }
 
+// ---- story busts ------------------------------------------------------------------
+
+const BUSTS = ['player', 'mentor', 'rival', 'harbour_raja', 'babu_bhai', 'kumaran', 'stanley', 'revathi',
+  'meena', 'karthik', 'vikram', 'anjali', 'tea_shop_mani', 'auto_kumar', 'selvi_akka'];
+const SHIRT = {
+  aggressive: ['e8553a', 'a82a18'],
+  defensive: ['3f86d8', '1d4f9c'],
+  trickster: ['9466e0', '5a33a8'],
+  steady: ['3fae62', '1f7038'],
+  mentor: ['f6eedb', 'cdbf9e'],
+  player: ['ffae3a', 'd9661a'],
+  rival: ['ffffff', 'c9d3e0'],
+};
+
+// The torso sits behind the face; the face's neck overlaps the shirt's neckline.
+function torso(id, style) {
+  const [hi, lo] = SHIRT[id === 'mentor' ? 'mentor' : id === 'player' ? 'player' : id === 'rival' ? 'rival' : style] || SHIRT.steady;
+  const ink = '1a1410';
+  const body = 'M 26 800 L 44 660 C 56 574 132 530 228 500 Q 320 478 412 500 C 508 530 584 574 596 660 L 614 800 Z';
+  let extra = '';
+  if (id === 'mentor') {
+    // a kurta: a placket with three buttons and a band collar
+    extra = `<path d="M 320 520 L 320 760" stroke="#${lo}" stroke-width="10" stroke-linecap="round"/>` +
+      [580, 640, 700].map((y) => `<circle cx="334" cy="${y}" r="9" fill="#c9a24a" stroke="#${ink}" stroke-width="3"/>`).join('') +
+      `<path d="M 236 505 Q 320 545 404 505" stroke="#${lo}" stroke-width="20" fill="none" stroke-linecap="round"/>`;
+  } else if (id === 'rival') {
+    // the academy polo: a navy collar and a crest
+    extra = `<path d="M 232 500 L 300 560 L 320 520 L 340 560 L 408 500" fill="#1d3a6e" stroke="#${ink}" stroke-width="5" stroke-linejoin="round"/>` +
+      `<path d="M 448 600 l 40 0 l 0 34 q -20 18 -40 0 z" fill="#1d3a6e" stroke="#${ink}" stroke-width="3"/>` +
+      `<path d="M 320 540 L 320 640" stroke="#${lo}" stroke-width="6"/>`;
+  } else {
+    extra = `<path d="M 236 502 Q 320 548 404 502" stroke="#${lo}" stroke-width="18" fill="none" stroke-linecap="round"/>`;
+  }
+  return `<defs><linearGradient id="shirt" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#${hi}"/><stop offset="1" stop-color="#${lo}"/></linearGradient></defs>` +
+    `<path d="${body}" fill="url(#shirt)" stroke="#${ink}" stroke-width="7" stroke-linejoin="round"/>` +
+    extra;
+}
+
+function renderBust(id, seed, style) {
+  const look = LOOKS[id];
+  const o = options(seed, look, style);
+  delete o.backgroundType;
+  delete o.backgroundRotation;
+  delete o.backgroundColor;
+  o.radius = 0;
+  o.scale = 100;
+  o.translateY = 0;
+  o.size = 520;
+  const head = createAvatar(lorelei, o).toString().replace(/<\?xml[^>]*>/, '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800">` +
+    torso(id, style) + `<g transform="translate(66 22)">${head}</g></svg>`;
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: 640 } }).render().asPng();
+  fs.mkdirSync(path.join(out, 'Busts'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'Busts', `${id}.png`), png);
+  // The listening twin: greyed and dimmed, for whoever is not speaking in a scene.
+  const listen = '<defs><filter id="listen" color-interpolation-filters="sRGB">' +
+    '<feColorMatrix type="saturate" values="0.18"/>' +
+    '<feComponentTransfer><feFuncR type="linear" slope="0.52"/><feFuncG type="linear" slope="0.5"/><feFuncB type="linear" slope="0.5"/></feComponentTransfer>' +
+    '</filter></defs>';
+  const dim = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800">${listen}<g filter="url(#listen)">` +
+    torso(id, style) + `<g transform="translate(66 22)">${head}</g></g></svg>`;
+  fs.writeFileSync(path.join(out, 'Busts', `${id}_dim.png`), new Resvg(dim, { fitTo: { mode: 'width', value: 640 } }).render().asPng());
+}
+
 fs.mkdirSync(out, { recursive: true });
 const cast = JSON.parse(fs.readFileSync(data, 'utf8')).characters;
 const written = new Set();
@@ -140,7 +209,13 @@ for (const c of cast) {
 }
 render('player', 'player', 'player');
 written.add('player');
+const styles = Object.fromEntries(cast.map((c) => [c.id, c]));
+for (const id of BUSTS) {
+  const c = styles[id];
+  if (id !== 'player' && !c) continue;
+  renderBust(id, c ? c.portrait_seed : 'player', id === 'player' ? 'player' : c.id === 'mentor' ? 'mentor' : c.style);
+}
 for (const f of fs.readdirSync(out)) {
   if (f.endsWith('.png') && !written.has(f.slice(0, -4))) fs.unlinkSync(path.join(out, f));
 }
-console.log(`${written.size} portraits -> ${path.relative(root, out)}`);
+console.log(`${written.size} portraits and ${BUSTS.length} busts -> ${path.relative(root, out)}`);
