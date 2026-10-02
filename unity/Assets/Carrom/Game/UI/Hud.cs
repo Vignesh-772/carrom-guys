@@ -1,11 +1,17 @@
-// The in-game overlay: a card per player (name, score or coins pocketed,
-// whose turn), a turn timer for online games, the striker placement slider,
-// the pause menu and the result sheet.
+// The in-game overlay. It keeps to the framing contract (overhaul.md section
+// 1): the board square, centred at 47% of the screen and as wide as the screen
+// less 16 px gutters, is never covered. The top band above it holds the pause
+// button, the event headline (career) or stage brief (Journey) and a panel per
+// player: portrait in a turn-timer ring, name, level or title, and score. The
+// bottom band below it holds the hint and the striker slider. Everything not
+// a button ignores touches, so aiming reaches the board through the gaps.
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using Carrom.Core;
 using Carrom.Game.Play;
+using Carrom.Game.Progression;
 using Carrom.Game.Services;
+using Carrom.Game.UI.Dev;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -13,15 +19,33 @@ namespace Carrom.Game.UI
 {
     public sealed class Hud : IMatchHud
     {
+        /// <summary>Board centre as a fraction of screen height, and its side gutters (framing contract).</summary>
+        public const float BoardCentre = 0.47f, BoardGutter = 16f;
+
+        sealed class SeatPanel
+        {
+            public VisualElement Root, Face;
+            public RingMeter Ring;
+            public VisualElement RingTrack;
+            public Label Score, ScoreSub;
+            public VisualElement Chip;
+            public int ShownScore = int.MinValue;
+        }
+
         readonly UiRoot _ui;
-        VisualElement _screen, _cards, _timerBar, _placement;
-        Label[] _names = Array.Empty<Label>(), _scores = Array.Empty<Label>();
-        VisualElement[] _cardBoxes = Array.Empty<VisualElement>();
-        Label _hint;
+        VisualElement _screen, _top, _bottom, _placement, _challengeBox;
+        SeatPanel[] _panels = Array.Empty<SeatPanel>();
+        Label _hint, _strikes, _goal;
+        VisualElement _strikePips, _thresholds;
         Action<float> _setSlider;
         IMatchSession _session;
+        IChallengeSession _challenge;
         long _turnEndsAtMs = -1;
         float _turnSeconds;
+        int _turn = -1;
+        IProgression _progress;
+        readonly List<Grant> _grants = new List<Grant>();
+        Action<Grant> _liveGrant;
 
         public Action OnQuit;
         public Action OnRematch;
@@ -31,73 +55,398 @@ namespace Carrom.Game.UI
 
         public VisualElement Screen => _screen;
 
+        /// <summary>Where the top and bottom bands sit, in panel coordinates (tests check the framing contract).</summary>
+        public Rect TopBand => _top?.worldBound ?? default;
+        public Rect BottomBand => _bottom?.worldBound ?? default;
+
+        /// <summary>The board square the bands keep clear of, in panel coordinates.</summary>
+        public Rect BoardSquare
+        {
+            get
+            {
+                var root = _ui.Root;
+                if (root == null) return default;
+                float w = root.layout.width, h = root.layout.height;
+                float side = w - 2 * BoardGutter;
+                return new Rect(BoardGutter, BoardCentre * h - side / 2, side, side);
+            }
+        }
+
         public void Bind(IMatchSession session)
         {
+            DevServices.Ensure();
             _session = session;
+            _challenge = session as IChallengeSession;
+            var career = session as ICareerSession;
+            _turn = -1;
+            _turnEndsAtMs = -1;
+            WatchGrants();
+
             _screen = new VisualElement().Grow();
             _screen.pickingMode = PickingMode.Ignore;
-            _screen.style.justifyContent = Justify.SpaceBetween;
+            _screen.AddToClassList(UiRoot.NoEntrance);
 
-            // Top: player cards and the menu button.
-            var top = Ui.Row().Pad(24);
-            top.pickingMode = PickingMode.Ignore;
-            _cards = Ui.Row().Grow();
-            _cards.pickingMode = PickingMode.Ignore;
-            int n = session.Seats.Length;
-            _names = new Label[n];
-            _scores = new Label[n];
-            _cardBoxes = new VisualElement[n];
-            for (int p = 0; p < n; p++)
-            {
-                var card = Ui.Column().Bg(Ui.Panel).Round(28).Pad(18).Grow();
-                card.Margin(0, 8);
-                card.style.borderBottomWidth = 8;
-                card.style.borderBottomColor = Color.clear;
-                card.pickingMode = PickingMode.Ignore;
-                _names[p] = Ui.Text(session.Seats[p].Name, 30, Ui.Muted);
-                _scores[p] = Ui.Text("0", 44, Ui.Ink, bold: true);
-                card.Add(_names[p]);
-                card.Add(_scores[p]);
-                _cards.Add(card);
-                _cardBoxes[p] = card;
-            }
-            top.Add(_cards);
-            var menu = Ui.Button("II", ShowPause, primary: false, size: 40);
-            menu.style.width = 110;
-            menu.style.marginLeft = 12;
-            top.Add(menu);
+            _top = Ui.Column();
+            _top.pickingMode = PickingMode.Ignore;
+            _top.style.position = Position.Absolute;
+            _top.style.left = _top.style.right = _top.style.top = 0;
+            _top.style.height = 300;
+            _top.style.justifyContent = Justify.FlexEnd;
+            _top.style.paddingLeft = _top.style.paddingRight = 20;
+            _top.style.paddingBottom = 14;
+            var fade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_down"));
+            fade.style.position = Position.Absolute;
+            fade.style.left = fade.style.right = 0;
+            fade.style.top = -200;
+            fade.style.bottom = -40;
+            _top.Add(fade);
+            _screen.Add(_top);
 
-            _timerBar = new VisualElement().Bg(Ui.Accent).Round(6);
-            _timerBar.style.height = 12;
-            _timerBar.style.marginLeft = _timerBar.style.marginRight = 32;
-            _timerBar.style.display = DisplayStyle.None;
-            _timerBar.pickingMode = PickingMode.Ignore;
-
-            var header = Ui.Column(top, _timerBar);
+            // Header: pause, the event or stage, and a balancing gap.
+            var header = Ui.Row();
             header.pickingMode = PickingMode.Ignore;
-            _screen.Add(header);
+            header.style.alignItems = Align.Center;
+            header.style.marginBottom = 18;
+            var pause = Ui.IconButton("pause", ShowPause, "wood", 100);
+            header.Add(pause);
+            var middle = Ui.Column().NoPick().Grow();
+            middle.style.alignItems = Align.Center;
+            middle.style.marginLeft = middle.style.marginRight = 16;
+            if (career != null)
+            {
+                var plate = Widgets.Plate(career.Headline ?? "", 96, 38);
+                middle.Add(plate);
+                if (!string.IsNullOrEmpty(career.Detail))
+                {
+                    var detail = Ui.Body(career.Detail, 28, Ui.Muted, semibold: true);
+                    detail.style.marginTop = 6;
+                    middle.Add(detail);
+                }
+            }
+            else if (_challenge != null)
+            {
+                middle.Add(Widgets.Plate(StageTitle(_challenge.StageId), 96, 38));
+            }
+            else
+            {
+                middle.Add(Widgets.Tag(ModeName(session.State.Config.Mode), new Color(0, 0, 0, 0.45f), Ui.Gold, 28));
+            }
+            header.Add(middle);
+            header.Add(Ui.Space(100));
+            _top.Add(header);
+
+            // Player panels.
+            int n = session.Seats.Length;
+            var row = Ui.Row().NoPick();
+            row.style.alignItems = Align.Stretch;
+            row.style.justifyContent = Justify.Center;
+            _panels = new SeatPanel[n];
+            if (n <= 2)
+            {
+                for (int p = 0; p < n; p++)
+                {
+                    _panels[p] = WidePanel(session.Seats[p], mirrored: p == 1, you: p == Viewer());
+                    if (p == 1) row.Add(Versus());
+                    row.Add(_panels[p].Root);
+                }
+                if (_challenge != null) row.Add(ChallengeBox());
+            }
+            else
+            {
+                for (int p = 0; p < n; p++)
+                {
+                    _panels[p] = CompactPanel(session.Seats[p], p == Viewer());
+                    row.Add(_panels[p].Root);
+                }
+            }
+            _top.Add(row);
 
             // Bottom: hint and striker placement.
-            var bottom = Ui.Column().Pad(40);
-            bottom.pickingMode = PickingMode.Ignore;
-            _hint = Ui.Text("", 34, Ui.Muted);
-            _hint.style.marginBottom = 12;
-            bottom.Add(_hint);
+            _bottom = Ui.Column();
+            _bottom.pickingMode = PickingMode.Ignore;
+            _bottom.style.position = Position.Absolute;
+            _bottom.style.left = _bottom.style.right = _bottom.style.bottom = 0;
+            _bottom.style.top = new Length(80, LengthUnit.Percent);
+            _bottom.style.paddingLeft = _bottom.style.paddingRight = 40;
+            _bottom.style.paddingTop = 18;
+            _hint = Ui.Body("", 30, Ui.Muted, semibold: true);
+            _hint.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
+            _hint.style.marginBottom = 10;
+            _bottom.Add(_hint);
             _placement = Ui.Slider(0.5f, v => Controller?.Aim.SetPlaceNormalised(v * 2 - 1), out _setSlider);
             _placement.style.display = DisplayStyle.None;
             if (Settings.LeftHanded) _placement.style.scale = new Scale(new Vector3(-1, 1, 1));
-            bottom.Add(_placement);
-            _screen.Add(bottom);
+            _bottom.Add(_placement);
+            _screen.Add(_bottom);
 
-            _screen.schedule.Execute(TickTimer).Every(100);
+            _screen.RegisterCallback<GeometryChangedEvent>(_ => Layout());
+            _screen.schedule.Execute(TickTimer).Every(50);
+            Tween.Move(_top, new Vector2(0, -80), Vector2.zero, 360, Ease.OutCubic);
+            _top.style.opacity = 0;
+            Tween.Fade(_top, 0, 1, 240);
         }
+
+        int Viewer() => _session.Viewer >= 0 ? _session.Viewer : 0;
+
+        /// <summary>Fit the bands around the board square (framing contract).</summary>
+        void Layout()
+        {
+            var root = _ui.Root;
+            if (root == null || _screen.panel == null) return;
+            float w = root.layout.width, h = root.layout.height;
+            if (w <= 0 || h <= 0) return;
+            float side = w - 2 * BoardGutter;
+            float boardTop = BoardCentre * h - side / 2;
+            float boardBottom = BoardCentre * h + side / 2;
+            float y0 = _screen.worldBound.yMin;
+            float topBand = Mathf.Max(0, boardTop - y0);
+            float bottomStart = Mathf.Max(0, boardBottom - y0);
+            _top.style.height = Mathf.Max(topBand, 220);
+            _bottom.style.top = bottomStart;
+        }
+
+        // ---- player panels -------------------------------------------------------------------
+
+        SeatPanel WidePanel(SeatInfo seat, bool mirrored, bool you)
+        {
+            var sp = new SeatPanel();
+            var panel = Ui.Row();
+            panel.pickingMode = PickingMode.Ignore;
+            panel.style.flexDirection = mirrored ? FlexDirection.RowReverse : FlexDirection.Row;
+            panel.style.flexGrow = 1;
+            panel.style.flexBasis = 0;
+            panel.style.height = 176;
+            panel.style.paddingLeft = panel.style.paddingRight = 16;
+            panel.Skin("hud_panel");
+            sp.Root = panel;
+
+            sp.Face = Face(seat, 148, out sp.Ring, out sp.RingTrack);
+            panel.Add(sp.Face);
+
+            var who = Ui.Column().NoPick();
+            who.style.flexGrow = 1;
+            who.style.flexShrink = 1;
+            who.style.marginLeft = who.style.marginRight = 14;
+            who.style.justifyContent = Justify.Center;
+            var align = mirrored ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+            var name = Ui.Body(seat.Name, 32, Ui.Ink, semibold: true, align: align);
+            name.style.whiteSpace = WhiteSpace.NoWrap;
+            name.style.overflow = Overflow.Hidden;
+            name.style.textOverflow = TextOverflow.Ellipsis;
+            who.Add(name);
+            var sub = Ui.Body(SubLine(seat, you), 23, Ui.Dim, semibold: true, align: align);
+            sub.style.whiteSpace = WhiteSpace.NoWrap;
+            sub.style.overflow = Overflow.Hidden;
+            sub.style.textOverflow = TextOverflow.Ellipsis;
+            who.Add(sub);
+            panel.Add(who);
+
+            var score = Ui.Column().NoPick();
+            score.style.alignItems = Align.Center;
+            score.style.minWidth = 92;
+            sp.Score = Ui.Title("0", 66, Ui.Gold);
+            sp.Score.style.marginBottom = -14;
+            score.Add(sp.Score);
+            var subRow = Ui.Row().NoPick();
+            sp.Chip = new VisualElement { pickingMode = PickingMode.Ignore }.Round(11);
+            sp.Chip.Size(22, 22);
+            sp.Chip.style.marginRight = 6;
+            sp.Chip.style.display = DisplayStyle.None;
+            subRow.Add(sp.Chip);
+            sp.ScoreSub = Ui.Body("pts", 22, Ui.Dim, semibold: true);
+            subRow.Add(sp.ScoreSub);
+            score.Add(subRow);
+            panel.Add(score);
+            return sp;
+        }
+
+        SeatPanel CompactPanel(SeatInfo seat, bool you)
+        {
+            var sp = new SeatPanel();
+            var panel = Ui.Column();
+            panel.pickingMode = PickingMode.Ignore;
+            panel.style.flexGrow = 1;
+            panel.style.flexBasis = 0;
+            panel.style.marginLeft = panel.style.marginRight = 6;
+            panel.style.alignItems = Align.Center;
+            panel.style.paddingTop = 14;
+            panel.style.paddingBottom = 12;
+            panel.Skin("hud_panel", 0.8f);
+            sp.Root = panel;
+            sp.Face = Face(seat, 118, out sp.Ring, out sp.RingTrack);
+            panel.Add(sp.Face);
+            var name = Ui.Body(seat.Name, 24, Ui.Ink, semibold: true);
+            name.style.whiteSpace = WhiteSpace.NoWrap;
+            name.style.overflow = Overflow.Hidden;
+            name.style.textOverflow = TextOverflow.Ellipsis;
+            name.style.maxWidth = 220;
+            name.style.marginTop = 4;
+            panel.Add(name);
+            var row = Ui.Row().NoPick();
+            sp.Chip = new VisualElement { pickingMode = PickingMode.Ignore }.Round(10);
+            sp.Chip.Size(20, 20);
+            sp.Chip.style.marginRight = 8;
+            sp.Chip.style.display = DisplayStyle.None;
+            row.Add(sp.Chip);
+            sp.Score = Ui.Title("0", 48, Ui.Gold);
+            row.Add(sp.Score);
+            sp.ScoreSub = Ui.Body("", 20, Ui.Dim, semibold: true);
+            sp.ScoreSub.style.marginLeft = 4;
+            row.Add(sp.ScoreSub);
+            panel.Add(row);
+            return sp;
+        }
+
+        static VisualElement Face(SeatInfo seat, float size, out RingMeter ring, out VisualElement track)
+        {
+            var face = new VisualElement { pickingMode = PickingMode.Ignore };
+            face.Size(size, size);
+            face.style.alignItems = Align.Center;
+            face.style.justifyContent = Justify.Center;
+            track = Kit.ImageWidth("ring_track", size);
+            track.style.position = Position.Absolute;
+            track.style.left = track.style.top = 0;
+            track.style.display = DisplayStyle.None;
+            face.Add(track);
+            string portrait = !string.IsNullOrEmpty(seat.CharacterId) ? seat.CharacterId
+                : seat.Kind == SeatKind.Computer ? Portraits.ForComputer(seat.Name) : Portraits.Player;
+            var frame = seat.Kind == SeatKind.Local ? "gold" : !string.IsNullOrEmpty(seat.CharacterId) ? "silver" : "wood";
+            face.Add(Widgets.Portrait(portrait, size * 0.84f, frame));
+            ring = new RingMeter { Thickness = size * 0.065f };
+            ring.style.position = Position.Absolute;
+            ring.style.left = ring.style.top = ring.style.right = ring.style.bottom = 0;
+            ring.style.display = DisplayStyle.None;
+            face.Add(ring);
+            return face;
+        }
+
+        static VisualElement Versus()
+        {
+            var vs = Ui.Column().NoPick();
+            vs.style.justifyContent = Justify.Center;
+            vs.style.width = 64;
+            var t = Ui.Title("VS", 40, Ui.Gold, shadow: Ui.Hex("#000000", 0.6f));
+            t.style.unityTextOutlineWidth = 2;
+            t.style.unityTextOutlineColor = Ui.Hex("#5e2503");
+            vs.Add(t);
+            return vs;
+        }
+
+        static string SubLine(SeatInfo seat, bool you)
+        {
+            if (!string.IsNullOrEmpty(seat.CharacterId))
+            {
+                var c = CareerMode.Service?.Character(seat.CharacterId);
+                if (c != null && !string.IsNullOrEmpty(c.Title)) return c.Title;
+            }
+            if (seat.Kind == SeatKind.Computer)
+            {
+                string style = string.IsNullOrEmpty(seat.Style) ? "" : " · " + char.ToUpperInvariant(seat.Style[0]) + seat.Style.Substring(1);
+                return $"Strength {seat.Level}{style}";
+            }
+            if (you && seat.Kind == SeatKind.Local)
+            {
+                var level = Progress.Service?.Level;
+                if (level != null) return $"Level {level.Level} · {level.Rank}";
+            }
+            return seat.Kind == SeatKind.Remote ? "Online" : "Player";
+        }
+
+        static string ModeName(Mode mode) => mode switch
+        {
+            Mode.Freestyle => "FREESTYLE · FIRST TO 160",
+            Mode.Classic => "CLASSIC",
+            _ => "DISC POOL",
+        };
+
+        // ---- Journey stage brief -------------------------------------------------------------
+
+        VisualElement ChallengeBox()
+        {
+            var box = new Kit.Surface("hud_panel");
+            box.style.flexGrow = 1.4f;
+            box.style.flexBasis = 0;
+            box.style.marginLeft = 14;
+            box.style.paddingLeft = box.style.paddingRight = 24;
+            box.style.paddingTop = 14;
+            box.style.paddingBottom = 12;
+            box.pickingMode = PickingMode.Ignore;
+            var brief = Ui.Body(_challenge.Brief ?? "", 27, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft);
+            box.Add(brief);
+            var line = Ui.Row().NoPick();
+            line.style.marginTop = 6;
+            _strikes = Ui.Body("", 22, Ui.Dim, semibold: true, align: TextAnchor.MiddleLeft);
+            line.Add(_strikes);
+            _strikePips = Ui.Row().NoPick();
+            _strikePips.style.marginLeft = 10;
+            line.Add(_strikePips);
+            box.Add(line);
+            var bottom = Ui.Row().NoPick();
+            bottom.style.marginTop = 4;
+            _thresholds = Ui.Row().NoPick();
+            bottom.Add(_thresholds);
+            _goal = Ui.Body("", 24, Ui.Gold, semibold: true, align: TextAnchor.MiddleRight).Grow();
+            bottom.Add(_goal);
+            box.Add(bottom);
+            _challengeBox = box;
+            RefreshChallenge();
+            return box;
+        }
+
+        void RefreshChallenge()
+        {
+            if (_challenge == null || _challengeBox == null) return;
+            int used = _challenge.ShotsUsed, allowed = Math.Max(1, _challenge.ShotsAllowed);
+            _strikes.text = $"Strikes {Math.Max(0, allowed - used)} left";
+            _strikePips.Clear();
+            for (int i = 0; i < allowed; i++)
+            {
+                var pip = new VisualElement { pickingMode = PickingMode.Ignore }.Round(9).Bg(i < allowed - used ? Ui.Gold : new Color(0, 0, 0, 0.45f));
+                pip.Size(18, 18);
+                pip.style.marginRight = 5;
+                _strikePips.Add(pip);
+            }
+            _thresholds.Clear();
+            var t = _challenge.StarThresholds ?? Array.Empty<int>();
+            for (int i = 0; i < t.Length && i < 3; i++)
+            {
+                bool still = used <= t[i];
+                var star = Kit.ImageWidth(still ? "star_on" : "star_off", 34);
+                _thresholds.Add(star);
+                var n = Ui.Body($"≤{t[i]}", 20, still ? Ui.Ink : Ui.Dim, semibold: true);
+                n.style.marginLeft = 2;
+                n.style.marginRight = 10;
+                _thresholds.Add(n);
+            }
+            _goal.text = _challenge.ProgressText ?? "";
+        }
+
+        static string StageTitle(string stageId)
+        {
+            var progress = Progress.Service;
+            if (progress != null)
+                foreach (var c in progress.Chapters)
+                foreach (var s in c.Stages)
+                    if (s.Id == stageId) return $"Stage {s.Id} · {s.Name}";
+            return $"Stage {stageId}";
+        }
+
+        // ---- IMatchHud ------------------------------------------------------------------------
 
         public void ShowTurn(int player, long remainingMs, bool localTurn)
         {
-            for (int p = 0; p < _cardBoxes.Length; p++)
+            _turn = player;
+            for (int p = 0; p < _panels.Length; p++)
             {
-                _cardBoxes[p].style.borderBottomColor = p == player ? Ui.Accent : Color.clear;
-                _cardBoxes[p].style.backgroundColor = p == player ? Ui.PanelLight : Ui.Panel;
+                bool on = p == player;
+                var sp = _panels[p];
+                sp.Root.Skin(on ? "hud_panel_active" : "hud_panel", _panels.Length > 2 ? 0.8f : 1f);
+                sp.Ring.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                sp.RingTrack.style.display = on && remainingMs >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                sp.Ring.Fraction = 1;
+                sp.Ring.Colour = on && remainingMs < 0 ? Ui.Gold : Ui.Good;
+                sp.Root.style.opacity = on ? 1f : 0.82f;
+                if (on) Tween.Scale(sp.Face, 0.9f, 1f, 260, Ease.OutBack);
             }
             string who = _session.Seats[player].Name;
             _hint.text = localTurn
@@ -107,12 +456,10 @@ namespace Carrom.Game.UI
             {
                 _turnSeconds = Mathf.Max(1, remainingMs / 1000f);
                 _turnEndsAtMs = NowMs() + remainingMs;
-                _timerBar.style.display = DisplayStyle.Flex;
             }
             else
             {
                 _turnEndsAtMs = -1;
-                _timerBar.style.display = DisplayStyle.None;
             }
         }
 
@@ -120,74 +467,118 @@ namespace Carrom.Game.UI
 
         void TickTimer()
         {
-            if (_turnEndsAtMs < 0) return;
+            if (_turnEndsAtMs < 0 || _turn < 0 || _turn >= _panels.Length) return;
             float left = Mathf.Max(0, (_turnEndsAtMs - NowMs()) / 1000f);
-            _timerBar.style.width = new Length(left / _turnSeconds * 100f, LengthUnit.Percent);
-            _timerBar.style.backgroundColor = left < 5 ? Ui.Bad : Ui.Accent;
+            float f = left / _turnSeconds;
+            var ring = _panels[_turn].Ring;
+            ring.Fraction = f;
+            ring.Colour = f > 0.5f ? Color.Lerp(Ui.Accent, Ui.Good, (f - 0.5f) * 2) : Color.Lerp(Ui.Bad, Ui.Accent, f * 2);
         }
 
         public void ShowScores(GameState s)
         {
-            for (int p = 0; p < _scores.Length; p++)
+            for (int p = 0; p < _panels.Length; p++)
             {
+                var sp = _panels[p];
+                int value;
                 if (s.Config.Mode == Mode.Freestyle)
                 {
-                    _scores[p].text = s.Scores[p].ToString();
+                    value = s.Scores[p];
+                    sp.ScoreSub.text = "pts";
+                    sp.Chip.style.display = DisplayStyle.None;
                 }
                 else
                 {
                     int team = s.TeamOf(p);
-                    _scores[p].text = $"{(team == 0 ? "White" : "Black")} {s.OwnPocketed(team)}/9";
+                    value = s.OwnPocketed(team);
+                    sp.ScoreSub.text = "/ 9";
+                    sp.Chip.style.display = DisplayStyle.Flex;
+                    sp.Chip.style.backgroundColor = team == 0 ? Ui.Hex("#f2e8d5") : Ui.Hex("#2b2522");
+                    sp.Chip.style.borderTopWidth = sp.Chip.style.borderBottomWidth = sp.Chip.style.borderLeftWidth = sp.Chip.style.borderRightWidth = 2;
+                    var edge = team == 0 ? Ui.Hex("#9a8a70") : Ui.Hex("#8a7a6a");
+                    sp.Chip.style.borderTopColor = sp.Chip.style.borderBottomColor = sp.Chip.style.borderLeftColor = sp.Chip.style.borderRightColor = edge;
                 }
+                if (sp.ShownScore == int.MinValue) sp.Score.text = value.ToString();
+                else if (value != sp.ShownScore)
+                {
+                    Tween.Count(sp.Score, sp.ShownScore, value, v => v.ToString(), 500);
+                    Tween.Scale(sp.Score, 1.4f, 1f, 420, Ease.OutBack);
+                }
+                sp.ShownScore = value;
             }
+            RefreshChallenge();
         }
 
         public void Flash(string text) => _ui.Toast(text, 1.4f);
 
         public void ShowPlacement(bool visible, float normalised)
         {
+            bool was = _placement.style.display == DisplayStyle.Flex;
             _placement.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             _setSlider?.Invoke((normalised + 1) / 2);
+            if (visible && !was)
+            {
+                _placement.style.opacity = 0;
+                Tween.Fade(_placement, 0, 1, 160);
+                Tween.Move(_placement, new Vector2(0, 40), Vector2.zero, 240, Ease.OutCubic);
+            }
         }
 
         void ShowPause()
         {
-            var sheet = Ui.Sheet();
+            var box = Ui.Dialog();
+            box.style.width = 820;
+            box.style.paddingTop = 120;
+            var ribbon = Widgets.Ribbon("PAUSED", "blue", 700, 60);
+            ribbon.style.position = Position.Absolute;
+            ribbon.style.top = -66;
+            ribbon.style.left = 60;
+            box.hierarchy.Add(ribbon);
             Action close = null;
-            sheet.Add(Ui.Text("Paused", 56, bold: true));
-            sheet.Add(Ui.Button("Resume", () => close()));
-            sheet.Add(Ui.Button(Controller != null && Controller.TopDown ? "Angled view" : "Top view", () =>
+            box.Add(Ui.KitButton("RESUME", () => close(), Ui.Look.Primary, "play_arrow", 150, 52));
+            var view = Ui.KitButton(Controller != null && Controller.TopDown ? "Angled view" : "Top view", () =>
             {
                 if (Controller != null) Controller.TopDown = !Controller.TopDown;
                 close();
-            }, primary: false));
-            sheet.Add(Ui.Button("Leave game", () =>
+            }, Ui.Look.Cream, "visibility", 140, 44);
+            view.style.marginTop = 22;
+            box.Add(view);
+            var leave = Ui.KitButton("Leave game", () =>
             {
                 close();
                 _session?.Resign();
                 OnQuit?.Invoke();
-            }, primary: false));
-            close = _ui.Push(sheet);
+            }, Ui.Look.Danger, "logout", 140, 44);
+            leave.style.marginTop = 22;
+            box.Add(leave);
+            close = _ui.Push(box);
+        }
+
+        // ---- result --------------------------------------------------------------------------
+
+        void WatchGrants()
+        {
+            var progress = Progress.Service;
+            if (_progress != progress)
+            {
+                if (_progress != null) _progress.Granted -= OnGranted;
+                _progress = progress;
+                if (_progress != null) _progress.Granted += OnGranted;
+            }
+            _grants.Clear();
+            _liveGrant = null;
+        }
+
+        void OnGranted(Grant g)
+        {
+            _grants.Add(g);
+            _liveGrant?.Invoke(g);
         }
 
         public void ShowResult(GameOverInfo info, IMatchSession session)
         {
-            var sheet = Ui.Sheet();
-            string title;
-            if (info.Winners == null || info.Winners.Length == 0) title = "Game over";
-            else if (session.Viewer >= 0) title = info.Winners.Contains(session.Viewer) ? "You win!" : "You lost";
-            else title = string.Join(" & ", info.Winners.Select(w => session.Seats[w].Name)) + " win" + (info.Winners.Length == 1 ? "s" : "") + "!";
-            sheet.Add(Ui.Text(title, 72, bold: true));
-            if (info.Reason == "resigned") sheet.Add(Ui.Text("by resignation", 34, Ui.Muted));
-            if (info.RewardCoins is long coins && coins > 0) sheet.Add(Ui.Text($"+{coins} coins", 44, Ui.Accent, bold: true));
-            var s = session.State;
-            if (s.Config.Mode == Mode.Freestyle)
-                for (int p = 0; p < session.Seats.Length; p++)
-                    sheet.Add(Ui.Text($"{session.Seats[p].Name}: {s.Scores[p]}", 38));
-            Action close = null;
-            if (OnRematch != null) sheet.Add(Ui.Button("Play again", () => { close(); OnRematch(); }));
-            sheet.Add(Ui.Button("Home", () => { close(); OnQuit?.Invoke(); }, primary: false));
-            close = _ui.Push(sheet);
+            _hint.text = "";
+            _liveGrant = ResultScreen.Show(_ui, info, session, _grants, OnRematch, OnQuit);
         }
     }
 }

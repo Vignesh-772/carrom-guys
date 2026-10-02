@@ -1,0 +1,168 @@
+// The game setup sheet, over a dimmed lobby: game type, players and, against
+// the computer, one of five strengths. The computer plays at 1–10; the five
+// choices map to 1, 3, 5, 7 and 10.
+using System;
+using Carrom.Core;
+using Carrom.Game.Services;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Carrom.Game.UI
+{
+    public static class SetupSheet
+    {
+        public static readonly int[] Strengths = { 1, 3, 5, 7, 10 };
+        static readonly string[] StrengthNames = { "Easy", "Medium", "Hard", "Expert", "Master" };
+
+        /// <summary>
+        /// The choice nearest a remembered strength; ties go to the stronger choice, so the
+        /// old default of 2 (from the 1–5 picker) opens on Medium rather than Easy.
+        /// </summary>
+        public static int NearestChoice(int level)
+        {
+            int best = 0;
+            for (int i = 1; i < Strengths.Length; i++)
+                if (Math.Abs(Strengths[i] - level) <= Math.Abs(Strengths[best] - level)) best = i;
+            return best;
+        }
+
+        public static VisualElement Build(bool vsComputer, Action<Screens.SetupChoice> start, Action back, VisualElement behind)
+        {
+            var choice = new Screens.SetupChoice();
+            choice.Level = Strengths[NearestChoice(choice.Level)];
+
+            var screen = new VisualElement().Grow();
+            screen.AddToClassList(UiRoot.NoEntrance);
+            if (behind != null)
+            {
+                behind.pickingMode = PickingMode.Ignore;
+                behind.SetEnabled(false);
+                screen.Add(behind);
+            }
+            else screen.Add(HomeScreen.Backdrop());
+            var scrim = new VisualElement().Fill().Bg(Ui.Scrim);
+            scrim.RegisterCallback<ClickEvent>(e =>
+            {
+                if (e.target == scrim) back();
+            });
+            screen.Add(scrim);
+            Tween.Fade(scrim, 0, 1, 200);
+
+            var sheet = Ui.Sheet();
+            sheet.style.paddingTop = 110;
+            screen.Add(sheet);
+
+            var ribbon = Widgets.Ribbon(vsComputer ? "VS COMPUTER" : "PASS & PLAY", vsComputer ? "red" : "blue", 760, 60);
+            ribbon.style.position = Position.Absolute;
+            ribbon.style.top = -76;
+            ribbon.style.left = new Length(50, LengthUnit.Percent);
+            ribbon.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
+            sheet.hierarchy.Add(ribbon);
+            var close = Ui.IconButton("close", back, "danger", 96);
+            close.style.position = Position.Absolute;
+            close.style.right = 36;
+            close.style.top = 34;
+            sheet.hierarchy.Add(close);
+
+            sheet.Add(Section("GAME"));
+            var describe = Ui.Body(Screens.Describe(choice.Mode), 30, Ui.Muted);
+            describe.style.minHeight = 92;
+            describe.style.marginTop = 16;
+            sheet.Add(Ui.Segmented(new[] { "Freestyle", "Classic", "Disc Pool" }, (int)ModeIndex(choice.Mode), i =>
+            {
+                choice.Mode = i == 0 ? Mode.Freestyle : i == 1 ? Mode.Classic : Mode.DiscPool;
+                describe.text = Screens.Describe(choice.Mode);
+            }));
+            sheet.Add(describe);
+
+            sheet.Add(Section("PLAYERS"));
+            sheet.Add(Ui.Segmented(new[] { "2 Players", "4 Players" }, choice.Players == 4 ? 1 : 0, i => choice.Players = i == 0 ? 2 : 4));
+
+            if (vsComputer)
+            {
+                sheet.Add(Section("COMPUTER"));
+                var row = Ui.Row();
+                row.style.alignItems = Align.Stretch;
+                row.style.marginLeft = row.style.marginRight = -6;
+                var cards = new VisualElement[Strengths.Length];
+                void Mark(int index)
+                {
+                    for (int i = 0; i < cards.Length; i++)
+                    {
+                        bool on = i == index;
+                        cards[i].Skin(on ? "tile_orange" : "card");
+                        cards[i].Q<Label>("strength-name").style.color = on ? Color.white : Ui.Muted;
+                        if (on) Tween.Scale(cards[i], 0.94f, 1f, 220, Ease.OutBack);
+                    }
+                }
+                for (int i = 0; i < Strengths.Length; i++)
+                {
+                    int index = i;
+                    var c = new Button(() =>
+                    {
+                        Feedback.Tap();
+                        choice.Level = Strengths[index];
+                        Mark(index);
+                    }) { text = "" };
+                    c.style.backgroundColor = Color.clear;
+                    c.style.borderLeftWidth = c.style.borderRightWidth = c.style.borderTopWidth = c.style.borderBottomWidth = 0;
+                    c.style.flexGrow = 1;
+                    c.style.flexBasis = 0;
+                    c.style.height = 210;
+                    c.style.marginLeft = c.style.marginRight = 6;
+                    c.style.paddingTop = 18;
+                    c.style.paddingBottom = 30;
+                    c.style.alignItems = Align.Center;
+                    c.style.justifyContent = Justify.SpaceBetween;
+                    var n = Ui.Title(Strengths[i].ToString(), 76, Color.white);
+                    c.Add(n);
+                    c.Add(Pips(i + 1));
+                    var name = Ui.Body(StrengthNames[i], 26, Ui.Muted, semibold: true);
+                    name.name = "strength-name";
+                    c.Add(name);
+                    Tween.Pressable(c);
+                    cards[i] = c;
+                    row.Add(c);
+                }
+                Mark(NearestChoice(choice.Level));
+                sheet.Add(row);
+            }
+
+            var play = Ui.KitButton("PLAY", () =>
+            {
+                Settings.LastLevel = choice.Level;
+                start(choice);
+            }, Ui.Look.Primary, "play_arrow", 170, 66);
+            play.style.marginTop = 52;
+            sheet.Add(play);
+
+            Tween.SlideUp(sheet, 1300);
+            return screen;
+        }
+
+        static long ModeIndex(Mode mode) => mode == Mode.Freestyle ? 0 : mode == Mode.Classic ? 1 : 2;
+
+        static VisualElement Pips(int lit)
+        {
+            var row = Ui.Row().NoPick();
+            for (int i = 0; i < 5; i++)
+            {
+                var pip = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(i < lit ? Ui.Gold : new Color(0, 0, 0, 0.35f)).Round(7);
+                pip.Size(14, 14);
+                pip.style.marginLeft = pip.style.marginRight = 3;
+                row.Add(pip);
+            }
+            return row;
+        }
+
+        static Label Section(string text)
+        {
+            var l = Ui.Body(text, 28, Ui.Gold, semibold: true, align: TextAnchor.MiddleLeft);
+            l.style.letterSpacing = 4;
+            l.style.marginTop = 30;
+            l.style.marginBottom = 14;
+            l.style.marginLeft = 8;
+            return l;
+        }
+    }
+}

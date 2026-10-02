@@ -16,6 +16,10 @@ namespace Carrom.Game.UI
         /// <summary>The panel, so tests can render the UI into a texture.</summary>
         public PanelSettings Panel => _doc != null ? _doc.panelSettings : null;
         public VisualElement Overlay => _overlay;
+        /// <summary>The document root: the whole panel, ignoring the safe-area padding.</summary>
+        public VisualElement Root => _root;
+        /// <summary>Set on elements that run their own entrance (Show and Push then leave them alone).</summary>
+        public const string NoEntrance = "carrom-own-entrance";
         public AimInput Aim { get; set; }
         public event Action BackPressed;
 
@@ -43,8 +47,10 @@ namespace Carrom.Game.UI
             // the panel; with no theme the root has no size, and every screen
             // collapses into a strip at the top. Size it ourselves.
             _root.Fill();
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font != null) _root.style.unityFontDefinition = FontDefinition.FromFont(font);
+            // The body face for anything that does not choose one (Fonts falls back to
+            // LegacyRuntime if the file is missing, so text never goes invisible).
+            _root.style.unityFontDefinition = Fonts.Body;
+            _root.style.color = Ui.Ink;
 
             _touch = new VisualElement().Fill();
             _touch.pickingMode = PickingMode.Position;
@@ -101,33 +107,62 @@ namespace Carrom.Game.UI
             return new Vector2(panel.x / w * Screen.width, Screen.height - panel.y / h * Screen.height);
         }
 
-        /// <summary>Replace whatever screen is showing.</summary>
+        /// <summary>Replace whatever screen is showing; the new one fades and rises in.</summary>
         public void Show(VisualElement screen)
         {
             _overlay.Clear();
-            if (screen != null) _overlay.Add(screen);
+            if (screen == null) return;
+            _overlay.Add(screen);
+            if (!screen.ClassListContains(NoEntrance))
+            {
+                if (screen.ClassListContains(Ui.SheetClass)) Tween.SlideUp(screen);
+                else Tween.ScreenIn(screen);
+            }
         }
 
-        /// <summary>Add a sheet above the current screen; returns a function that removes it.</summary>
+        /// <summary>
+        /// Add a sheet or popup above the current screen, over a dimming scrim; returns a
+        /// function that removes it. Sheets slide up, anything else pops in (0.85 → 1, 180 ms).
+        /// </summary>
         public Action Push(VisualElement sheet)
         {
             var scrim = new VisualElement().Fill().Bg(Ui.Scrim);
+            scrim.style.justifyContent = Justify.Center;
+            scrim.style.alignItems = Align.Center;
             scrim.Add(sheet);
             _overlay.Add(scrim);
-            return () => scrim.RemoveFromHierarchy();
+            Tween.Fade(scrim, 0, 1, 160);
+            if (!sheet.ClassListContains(NoEntrance))
+            {
+                if (sheet.ClassListContains(Ui.SheetClass)) Tween.SlideUp(sheet);
+                else Tween.PopIn(sheet);
+            }
+            bool closed = false;
+            return () =>
+            {
+                if (closed) return;
+                closed = true;
+                scrim.pickingMode = PickingMode.Ignore;
+                Tween.Fade(scrim, 1, 0, 140, done: () => scrim.RemoveFromHierarchy());
+            };
         }
 
         /// <summary>A transient message in the middle of the screen.</summary>
         public void Toast(string text, float seconds = 1.8f)
         {
-            var box = Ui.Text(text, 46, Ui.Ink, bold: true).Bg(new Color(0, 0, 0, 0.62f)).Pad(28).Round(36);
+            var box = new VisualElement { pickingMode = PickingMode.Ignore };
+            box.Skin("toast");
             box.style.position = Position.Absolute;
-            box.style.alignSelf = Align.Center;
-            box.style.top = new Length(38, LengthUnit.Percent);
-            box.style.left = new Length(10, LengthUnit.Percent);
-            box.style.right = new Length(10, LengthUnit.Percent);
+            box.style.top = new Length(40, LengthUnit.Percent);
+            box.style.left = new Length(12, LengthUnit.Percent);
+            box.style.right = new Length(12, LengthUnit.Percent);
+            box.Pad(30, 48);
+            var label = Ui.Body(text, 40, Ui.Ink, semibold: true);
+            box.Add(label);
             _overlay.Add(box);
-            box.schedule.Execute(() => box.RemoveFromHierarchy()).StartingIn((long)(seconds * 1000));
+            Tween.PopIn(box);
+            box.schedule.Execute(() => Tween.Fade(box, 1, 0, 200, done: () => box.RemoveFromHierarchy()))
+                .StartingIn((long)(seconds * 1000));
         }
     }
 }

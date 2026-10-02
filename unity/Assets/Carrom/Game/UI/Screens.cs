@@ -1,5 +1,6 @@
-// Home, game setup and settings. Online and shop screens live beside the
-// networking code; everything here works with no account and no network.
+// The entry points App calls for home, setup and settings. The screens
+// themselves live in HomeScreen, SetupSheet and friends; everything here works
+// with no account and no network.
 using System;
 using Carrom.Core;
 using Carrom.Game.Play;
@@ -11,78 +12,28 @@ namespace Carrom.Game.UI
 {
     public static class Screens
     {
+        static HomeScreen.Actions _home;
+
         public static VisualElement Home(Action vsComputer, Action passAndPlay, Action online, Action shop, Action settings)
         {
-            var screen = Ui.Column().Grow().Pad(64);
-            screen.style.justifyContent = Justify.SpaceBetween;
-            screen.pickingMode = PickingMode.Ignore;
-
-            var title = Ui.Column(
-                Ui.Text("CARROM", 150, Ui.Ink, bold: true),
-                Ui.Text("GUYS", 96, Ui.Accent, bold: true),
-                Ui.Text("Flick. Pocket. Win.", 38, Ui.Muted));
-            title.style.marginTop = 80;
-            title.pickingMode = PickingMode.Ignore;
-            screen.Add(title);
-
-            var menu = Ui.Card();
-            menu.Add(Ui.Button("Play vs Computer", vsComputer));
-            menu.Add(Ui.Button("Pass & Play", passAndPlay));
-            menu.Add(Ui.Button("Play Online", online, primary: false));
-            var row = Ui.Row(Ui.Button("Shop", shop, primary: false).Grow(), Ui.Button("Settings", settings, primary: false).Grow());
-            row.Q<Button>().style.marginRight = 16;
-            menu.Add(row);
-            screen.Add(menu);
-            return screen;
+            _home = new HomeScreen.Actions { VsComputer = vsComputer, PassAndPlay = passAndPlay, Online = online, Shop = shop, Settings = settings };
+            return HomeScreen.Build(_home);
         }
+
+        /// <summary>A still copy of the lobby to sit behind sheets opened from it.</summary>
+        static VisualElement LobbyBehind() => _home == null ? null : HomeScreen.Build(_home);
 
         public sealed class SetupChoice
         {
             public Mode Mode = Mode.Freestyle;
             public int Players = 2;
+            /// <summary>Computer strength, 1–10.</summary>
             public int Level = Settings.LastLevel;
         }
 
-        /// <summary>Mode, player count and (against the computer) level.</summary>
-        public static VisualElement Setup(bool vsComputer, Action<SetupChoice> start, Action back)
-        {
-            var choice = new SetupChoice();
-            var sheet = Ui.Sheet();
-            void Render()
-            {
-                sheet.Clear();
-                sheet.Add(Ui.Text(vsComputer ? "Play vs Computer" : "Pass & Play", 60, bold: true));
-                sheet.Add(Ui.Text("Game", 34, Ui.Muted, align: TextAnchor.MiddleLeft).Margin(12));
-                sheet.Add(Ui.Row(
-                    Ui.Chip("Freestyle", choice.Mode == Mode.Freestyle, () => { choice.Mode = Mode.Freestyle; Render(); }),
-                    Ui.Chip("Classic", choice.Mode == Mode.Classic, () => { choice.Mode = Mode.Classic; Render(); }),
-                    Ui.Chip("Disc Pool", choice.Mode == Mode.DiscPool, () => { choice.Mode = Mode.DiscPool; Render(); })));
-                sheet.Add(Ui.Text(Describe(choice.Mode), 30, Ui.Muted).Margin(8));
-                sheet.Add(Ui.Text("Players", 34, Ui.Muted, align: TextAnchor.MiddleLeft).Margin(12));
-                sheet.Add(Ui.Row(
-                    Ui.Chip("2 players", choice.Players == 2, () => { choice.Players = 2; Render(); }),
-                    Ui.Chip("4 players", choice.Players == 4, () => { choice.Players = 4; Render(); })));
-                if (vsComputer)
-                {
-                    sheet.Add(Ui.Text("Computer strength", 34, Ui.Muted, align: TextAnchor.MiddleLeft).Margin(12));
-                    var levels = Ui.Row();
-                    for (int l = 1; l <= 5; l++)
-                    {
-                        int level = l;
-                        levels.Add(Ui.Chip(l.ToString(), choice.Level == l, () => { choice.Level = level; Render(); }));
-                    }
-                    sheet.Add(levels);
-                }
-                sheet.Add(Ui.Button("Start", () =>
-                {
-                    Settings.LastLevel = choice.Level;
-                    start(choice);
-                }));
-                sheet.Add(Ui.Button("Back", back, primary: false));
-            }
-            Render();
-            return sheet;
-        }
+        /// <summary>Mode, player count and (against the computer) strength.</summary>
+        public static VisualElement Setup(bool vsComputer, Action<SetupChoice> start, Action back) =>
+            SetupSheet.Build(vsComputer, start, back, LobbyBehind());
 
         public static string Describe(Mode mode) => mode switch
         {
@@ -104,64 +55,122 @@ namespace Carrom.Game.UI
                     continue;
                 }
                 // Against the computer the human is player 0; in 4-player Classic
-                // the partner (player 2) is a computer too.
+                // the partner (player 2) is a computer too. The HUD shows the strength.
                 seats[p] = p == 0
                     ? new SeatInfo { Name = Settings.PlayerName, Kind = SeatKind.Local }
-                    : new SeatInfo { Name = bots[(p - 1) % bots.Length] + $" ({c.Level})", Kind = SeatKind.Computer, Level = c.Level };
+                    : new SeatInfo { Name = bots[(p - 1) % bots.Length], Kind = SeatKind.Computer, Level = c.Level };
             }
             return seats;
         }
 
         public static VisualElement SettingsScreen(Action back, Action onQualityChanged, Action account = null)
         {
-            var sheet = Ui.Sheet();
-            void Render()
+            var screen = new VisualElement().Grow();
+            screen.AddToClassList(UiRoot.NoEntrance);
+            var behind = LobbyBehind();
+            if (behind != null)
             {
-                sheet.Clear();
-                sheet.Add(Ui.Text("Settings", 60, bold: true));
-                sheet.Add(Toggle("Sound", Settings.Sound, v => { Settings.Sound = v; Render(); }));
-                sheet.Add(Toggle("Vibration", Settings.Haptics, v => { Settings.Haptics = v; Render(); }));
-                sheet.Add(Toggle("Aim guide", Settings.AimGuide, v => { Settings.AimGuide = v; Render(); }));
-                sheet.Add(Toggle("Left-handed slider", Settings.LeftHanded, v => { Settings.LeftHanded = v; Render(); }));
-                sheet.Add(Ui.Text("Graphics", 34, Ui.Muted, align: TextAnchor.MiddleLeft).Margin(12));
-                var q = Ui.Row();
-                foreach (Quality level in Enum.GetValues(typeof(Quality)))
-                {
-                    var l = level;
-                    q.Add(Ui.Chip(level.ToString(), Settings.Quality == level, () => { Settings.Quality = l; onQualityChanged?.Invoke(); Render(); }, 30));
-                }
-                sheet.Add(q);
-                sheet.Add(Ui.Text("Server (developers)", 30, Ui.Muted, align: TextAnchor.MiddleLeft).Margin(12));
-                var server = new TextField { value = Settings.ServerOverride };
-                server.style.fontSize = 34;
-                server.style.color = Ui.Ink;
-                var input = server.Q(className: TextField.inputUssClassName);
-                if (input != null)
-                {
-                    input.style.backgroundColor = new Color(0, 0, 0, 0.35f);
-                    input.style.color = Ui.Ink;
-                    input.Round(18).Pad(16);
-                }
-                server.RegisterValueChangedCallback(e => Settings.ServerOverride = e.newValue.Trim());
-                sheet.Add(server);
-                sheet.Add(Ui.Text("e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 26, Ui.Muted));
-                if (account != null) sheet.Add(Ui.Button("Account", account, primary: false));
-                sheet.Add(Ui.Text($"Version {Application.version}", 28, Ui.Muted).Margin(12));
-                sheet.Add(Ui.Button("Done", back));
+                behind.pickingMode = PickingMode.Ignore;
+                behind.SetEnabled(false);
+                screen.Add(behind);
             }
-            Render();
-            return sheet;
+            else screen.Add(HomeScreen.Backdrop());
+            var scrim = new VisualElement().Fill().Bg(Ui.Scrim);
+            scrim.RegisterCallback<ClickEvent>(e =>
+            {
+                if (e.target == scrim) back();
+            });
+            screen.Add(scrim);
+            Tween.Fade(scrim, 0, 1, 200);
+
+            var sheet = Ui.Sheet();
+            sheet.style.paddingTop = 110;
+            var ribbon = Widgets.Ribbon("SETTINGS", "blue", 700, 60);
+            ribbon.style.position = Position.Absolute;
+            ribbon.style.top = -76;
+            ribbon.style.left = new Length(50, LengthUnit.Percent);
+            ribbon.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
+            sheet.hierarchy.Add(ribbon);
+
+            sheet.Add(Toggle("volume_up", "Sound", Settings.Sound, v => Settings.Sound = v));
+            sheet.Add(Toggle("vibration", "Vibration", Settings.Haptics, v => Settings.Haptics = v));
+            sheet.Add(Toggle("my_location", "Aim guide", Settings.AimGuide, v => Settings.AimGuide = v));
+            sheet.Add(Toggle("swap_horiz", "Left-handed slider", Settings.LeftHanded, v => Settings.LeftHanded = v));
+
+            sheet.Add(Section("GRAPHICS"));
+            var levels = (Quality[])Enum.GetValues(typeof(Quality));
+            var names = Array.ConvertAll(levels, q => q.ToString());
+            sheet.Add(Ui.Segmented(names, Math.Max(0, Array.IndexOf(levels, Settings.Quality)), i =>
+            {
+                Settings.Quality = levels[i];
+                onQualityChanged?.Invoke();
+            }, 96, 34));
+
+            sheet.Add(Section("SERVER (DEVELOPERS)"));
+            var server = new TextField { value = Settings.ServerOverride };
+            server.style.fontSize = 32;
+            server.style.color = Ui.Ink;
+            server.style.marginLeft = server.style.marginRight = 0;
+            var input = server.Q(className: TextField.inputUssClassName);
+            if (input != null)
+            {
+                input.style.color = Ui.Ink;
+                input.style.backgroundColor = Color.clear;
+                input.style.height = 92;
+                input.Pad(0, 30);
+                input.Skin("well", 0.92f);
+                input.style.unityTextAlign = TextAnchor.MiddleLeft;
+            }
+            server.RegisterValueChangedCallback(e => Settings.ServerOverride = e.newValue.Trim());
+            sheet.Add(server);
+            var hint = Ui.Body("e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 24, Ui.Dim);
+            hint.style.marginTop = 8;
+            sheet.Add(hint);
+
+            var row = Ui.Row();
+            row.style.marginTop = 40;
+            if (account != null)
+            {
+                var acc = Ui.KitButton("Account", account, Ui.Look.Cream, "person", 140, 44);
+                acc.style.flexGrow = 1;
+                acc.style.flexBasis = 0;
+                acc.style.marginRight = 20;
+                row.Add(acc);
+            }
+            var done = Ui.KitButton("DONE", back, Ui.Look.Primary, "check", 140, 48);
+            done.style.flexGrow = 1;
+            done.style.flexBasis = 0;
+            row.Add(done);
+            sheet.Add(row);
+            var version = Ui.Body($"Version {Application.version}", 24, Ui.Dim);
+            version.style.marginTop = 20;
+            sheet.Add(version);
+            screen.Add(sheet);
+            Tween.SlideUp(sheet, 1400);
+            return screen;
         }
 
-        static VisualElement Toggle(string label, bool on, Action<bool> set)
+        static VisualElement Toggle(string icon, string label, bool on, Action<bool> set)
         {
             var row = Ui.Row();
-            row.Add(Ui.Text(label, 40, align: TextAnchor.MiddleLeft).Grow());
-            var b = Ui.Chip(on ? "On" : "Off", on, () => set(!on), 34);
-            b.style.flexGrow = 0;
-            b.style.width = 200;
-            row.Add(b);
+            row.style.height = 112;
+            row.style.borderBottomWidth = 2;
+            row.style.borderBottomColor = new Color(0, 0, 0, 0.25f);
+            row.Add(Ui.Icon(icon, 52, Ui.Gold));
+            var text = Ui.Body(label, 38, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft).Grow();
+            text.style.marginLeft = 26;
+            row.Add(text);
+            row.Add(Ui.Toggle(on, set));
             return row;
+        }
+
+        static Label Section(string text)
+        {
+            var l = Ui.Body(text, 26, Ui.Gold, semibold: true, align: TextAnchor.MiddleLeft);
+            l.style.letterSpacing = 4;
+            l.style.marginTop = 34;
+            l.style.marginBottom = 14;
+            return l;
         }
     }
 }
