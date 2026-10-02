@@ -12,6 +12,7 @@
 // Types are nested to keep clear of the game's own Reward, Badge and Mission.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -97,7 +98,9 @@ namespace Carrom.Core
         {
             public int CooldownHours;
             public int MaxBanked;
-            public Reward Contents;
+            Reward _contents;
+            /// <summary>What a chest holds, as a copy: changing it cannot change the table.</summary>
+            public Reward Contents { get => _contents.Clone(); internal set => _contents = value; }
         }
 
         public sealed class MissionDef
@@ -112,9 +115,11 @@ namespace Carrom.Core
 
         public sealed class Checkpoint
         {
-            public Reward Reward;
+            Reward _reward;
+            /// <summary>What reaching the stage pays, as a copy: changing it cannot change the table.</summary>
+            public Reward Reward { get => _reward.Clone(); internal set => _reward = value; }
             /// <summary>Finishing this stage also unlocks the chapter's board (journey.json names it).</summary>
-            public bool ChapterBoard;
+            public bool ChapterBoard { get; internal set; }
         }
 
         public sealed class StarRoadDef
@@ -200,7 +205,9 @@ namespace Carrom.Core
         public XpTable Xp { get; private set; }
         public IReadOnlyList<Rank> Ranks { get; private set; }
         public LevelRewardsDef LevelRewards { get; private set; }
-        public IReadOnlyList<Reward> Daily { get; private set; }
+        IReadOnlyList<Reward> _daily;
+        /// <summary>The calendar, as copies: changing one cannot change the table.</summary>
+        public IReadOnlyList<Reward> Daily => _daily.Select(r => r.Clone()).ToList();
         public FreeChestDef FreeChest { get; private set; }
         public int MissionsPerDay { get; private set; }
         public IReadOnlyList<MissionDef> MissionPool { get; private set; }
@@ -212,7 +219,17 @@ namespace Carrom.Core
         public long StartRating { get; private set; }
         public int PlacementGames { get; private set; }
         public IReadOnlyList<Division> Divisions { get; private set; }
-        public IReadOnlyDictionary<string, Reward> DivisionRewards { get; private set; }
+        IReadOnlyDictionary<string, Reward> _divisionRewards;
+        /// <summary>Division id → its reward, as copies: changing one cannot change the table.</summary>
+        public IReadOnlyDictionary<string, Reward> DivisionRewards
+        {
+            get
+            {
+                var copy = new SortedDictionary<string, Reward>(StringComparer.Ordinal);
+                foreach (var kv in _divisionRewards) copy[kv.Key] = kv.Value.Clone();
+                return copy;
+            }
+        }
         public IReadOnlyList<Badge> Badges { get; private set; }
 
         ProgressionTable() { }
@@ -342,7 +359,7 @@ namespace Carrom.Core
 
             var days = TableJson.Arr(TableJson.Obj(root, "daily"), "days");
             TableJson.Ensure(days.Count > 0, "daily.days is empty");
-            t.Daily = days.Select((d, i) => TableJson.RewardOf(d, $"daily day {i + 1}", items, badges)).ToList();
+            t._daily = days.Select((d, i) => TableJson.RewardOf(d, $"daily day {i + 1}", items, badges)).ToList();
 
             var chest = TableJson.Obj(root, "free_chest");
             t.FreeChest = new FreeChestDef
@@ -404,7 +421,7 @@ namespace Carrom.Core
             t.StartRating = TableJson.Long(rankedJson, "start_rating");
             t.PlacementGames = TableJson.UInt(rankedJson, "placement_games");
             t.Divisions = divisions;
-            t.DivisionRewards = divisionRewards;
+            t._divisionRewards = divisionRewards;
             t.FirstClearCoins = TableJson.Amount(TableJson.Long(journey, "first_clear_coins"), "journey.first_clear_coins");
             return t;
         }
@@ -467,8 +484,8 @@ namespace Carrom.Core
             return r;
         }
 
-        /// <summary>The calendar reward for the index-th claim (0-based). The loop never resets, so the index wraps (Euclidean).</summary>
-        public Reward DailyReward(long index) => Daily[(int)Wrap(index, Daily.Count)];
+        /// <summary>The calendar reward for the index-th claim (0-based), as a copy the caller may change. The loop never resets, so the index wraps (Euclidean).</summary>
+        public Reward DailyReward(long index) => _daily[(int)Wrap(index, _daily.Count)].Clone();
 
         /// <summary>UTC day d's missions: mission k is pool[(d·7 + k·3) mod len], stepping +1 past any already picked that day.</summary>
         public IReadOnlyList<MissionDef> MissionsForDay(long day)
@@ -494,7 +511,7 @@ namespace Carrom.Core
             return m == null ? null : new Reward { Coins = m.Coins, Xp = Xp.Mission };
         }
 
-        /// <summary>The checkpoint at a stage number (1-based, within a chapter), or null.</summary>
+        /// <summary>The checkpoint at a stage number (1-based, within a chapter), or null. Its Reward is a copy the caller may change.</summary>
         public Checkpoint CheckpointReward(int stage) => Checkpoints.TryGetValue(stage, out var c) ? c : null;
 
         /// <summary>What a stage's star-th star pays (once per star). The first star is the first clear.</summary>
@@ -561,8 +578,8 @@ namespace Carrom.Core
 
         public Division DivisionById(string id) => Divisions.FirstOrDefault(d => d.Id == id);
 
-        /// <summary>The reward for reaching a division, or null.</summary>
-        public Reward DivisionReward(string id) => id != null && DivisionRewards.TryGetValue(id, out var r) ? r : null;
+        /// <summary>The reward for reaching a division as a copy the caller may change, or null.</summary>
+        public Reward DivisionReward(string id) => id != null && _divisionRewards.TryGetValue(id, out var r) ? r.Clone() : null;
 
         public Item ItemById(string id) => id != null && Items.TryGetValue(id, out var it) ? it : null;
 
@@ -611,11 +628,21 @@ namespace Carrom.Core
             }
         }
 
+        /// <summary>
+        /// Any object that repeats a key is an error, as core-rs checks before
+        /// it parses: Newtonsoft would otherwise keep the last value, so a repeat
+        /// could load one way here and fail or load another way on the server.
+        /// </summary>
+        static readonly JsonLoadSettings Strict = new JsonLoadSettings
+        {
+            DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error,
+        };
+
         public static JObject Root(string json, string file)
         {
             try
             {
-                return JObject.Parse(json);
+                return JObject.Parse(json, Strict);
             }
             catch (JsonException e)
             {
@@ -718,12 +745,17 @@ namespace Carrom.Core
         /// <summary>An optional amount: absent reads as 0.</summary>
         public static long LongOr0(JToken parent, string key) => parent[key] == null ? 0 : Long(parent, key);
 
-        /// <summary>A map key that must be a level or stage number.</summary>
+        /// <summary>
+        /// A map key that must be a level or stage number: plain digits with no
+        /// leading zero, so "4" and "04" cannot both name level 4 and leave the
+        /// choice to map order, which differs between the twins.
+        /// </summary>
         public static int Key(string key, string what)
         {
             bool digits = key.Length > 0 && key.All(c => c >= '0' && c <= '9');
-            if (!digits || !int.TryParse(key, out int n))
-                throw new FormatException($"{what} key '{key}' is not a whole number up to {int.MaxValue}");
+            if (!digits || !int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int n)
+                || n.ToString(CultureInfo.InvariantCulture) != key)
+                throw new FormatException($"{what} key '{key}' is not a whole number up to {int.MaxValue} written in plain digits with no leading zero");
             return n;
         }
 

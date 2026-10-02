@@ -117,6 +117,36 @@ namespace Carrom.Core.Tests
         }
 
         [Test]
+        public void TierRewardsAreCopiesTheCallerCannotUseToChangeTheTable()
+        {
+            C.FindTier("street").WinReward.Coins = 999_999;
+            C.FindTier("district").TitleReward.Coins = 999_999;
+            C.FindTier("national").ChampionReward.Items.Clear();
+            Assert.That(C.FindTier("street").WinReward.Coins, Is.EqualTo(60), "the match reward must not change");
+            Assert.That(C.FindTier("district").TitleReward.Coins, Is.EqualTo(200), "the title reward must not change");
+            Assert.That(C.FindTier("national").ChampionReward.Items, Has.Count.EqualTo(2), "the champion reward must not change");
+        }
+
+        [Test]
+        public void ARepeatedKeyInACareerFileIsRejected()
+        {
+            // Newtonsoft alone keeps the last copy of a repeated beat; core-rs rejects it.
+            string career = TableData.Read("career.json"), cast = TableData.Read("characters.json"), story = TableData.Read("story.json");
+            const string version = "\"version\": 1,", twice = "\"version\": 1, \"version\": 2,";
+            foreach (var (file, a, b, s) in new[]
+            {
+                ("story.json", career, cast, story.Replace("\"beats\": {", "\"beats\": { \"intro\": [],")),
+                ("characters.json", career, cast.Replace(version, twice), story),
+                ("career.json", career.Replace(version, twice), cast, story),
+            })
+            {
+                var e = Assert.Throws<FormatException>(() => CareerTable.Parse(a, b, s, TableData.Progression),
+                    $"a repeated key in {file} must not load: core-rs rejects it");
+                StringAssert.Contains(file, e.Message);
+            }
+        }
+
+        [Test]
         public void LookupsFindCharactersEventsAndBeats()
         {
             Assert.That(C.FindCharacter("harbour_raja").Style, Is.EqualTo(CareerTable.Style.Trickster));

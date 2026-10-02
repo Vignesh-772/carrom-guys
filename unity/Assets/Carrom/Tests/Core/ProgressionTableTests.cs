@@ -337,6 +337,90 @@ namespace Carrom.Core.Tests
         }
 
         [Test]
+        public void ALevelOrStageKeyWithALeadingZeroIsRejected()
+        {
+            // With both "4" and "04", C#'s document order and Rust's sorted map
+            // would keep different items for level 4.
+            foreach (var key in new[] { "04", "00", "004" })
+            {
+                var e = Rejects(o => o["level_rewards"]["items"][key] = "board.teak");
+                StringAssert.Contains("leading zero", e.Message, $"level key '{key}'");
+                e = Rejects(o => o["journey"]["checkpoints"][key] = new JObject { ["coins"] = 1 });
+                StringAssert.Contains("leading zero", e.Message, $"stage key '{key}'");
+            }
+            Assert.Throws<FormatException>(
+                () => ProgressionTable.Parse(TableData.Edited("progression.json", o => o["level_rewards"]["items"]["04"] = "board.teak")),
+                "\"4\" and \"04\" together must not load: the twins would pick different items");
+        }
+
+        [Test]
+        public void CountsAboveTheLargestIntAreRejectedLikeRust()
+        {
+            var fields = new (string Name, Func<JObject, JToken> Parent, string Key)[]
+            {
+                ("xp.online_min_shots", o => o["xp"], "online_min_shots"),
+                ("ranks[10].from", o => o["ranks"][10], "from"),
+                ("badges[7].target", o => o["badges"][7], "target"),
+                ("missions.pool[0].target", o => o["missions"]["pool"][0], "target"),
+                ("level_rewards.room_card_every", o => o["level_rewards"], "room_card_every"),
+                ("free_chest.cooldown_hours", o => o["free_chest"], "cooldown_hours"),
+                ("free_chest.max_banked", o => o["free_chest"], "max_banked"),
+                ("journey.star_road.every", o => o["journey"]["star_road"], "every"),
+                ("ranked.placement_games", o => o["ranked"], "placement_games"),
+            };
+            foreach (var (name, parent, key) in fields)
+            {
+                Rejects(o => parent(o)[key] = (long)int.MaxValue + 1);
+                Assert.DoesNotThrow(() => ProgressionTable.Parse(TableData.Edited("progression.json", o => parent(o)[key] = int.MaxValue)),
+                    $"{name} at the largest int loads in core-rs, so it must load here");
+            }
+        }
+
+        [Test]
+        public void ARepeatedKeyIsRejectedAnywhereInATable()
+        {
+            // Newtonsoft alone keeps the last value; core-rs rejects every repeat.
+            var text = TableData.Read("progression.json");
+            foreach (var (find, replace) in new[]
+            {
+                ("\"cap_level\": 100,", "\"cap_level\": 100, \"cap_level\": 60,"),
+                ("\"4\": \"striker.copper\",", "\"4\": \"striker.copper\", \"4\": \"board.teak\","),
+                ("\"4\": { \"coins\": 100, \"xp\": 50 },", "\"4\": { \"coins\": 100, \"xp\": 50 }, \"4\": { \"coins\": 1 },"),
+                ("\"version\": 1,", "\"version\": 1, \"version\": 2,"),
+            })
+            {
+                StringAssert.Contains(find, text, "progression.json changed; update this test's anchor");
+                var edited = text.Replace(find, replace);
+                var e = Assert.Throws<FormatException>(() => ProgressionTable.Parse(edited), $"{replace} must not load: core-rs rejects it");
+                StringAssert.Contains("progression.json", e.Message);
+            }
+        }
+
+        [Test]
+        public void RewardsHandedOutAreCopiesTheCallerCannotUseToChangeTheTable()
+        {
+            // As if an ad doubled each reward before it was granted.
+            var day = T.DailyReward(0);
+            day.Coins *= 2;
+            day.Items.Add("striker.gold");
+            T.Daily[0].Coins = 0;
+            Assert.That(T.DailyReward(0).Coins, Is.EqualTo(100), "the day's coins must not change");
+            Assert.That(T.DailyReward(0).Items, Is.Empty, "the day's items must not change");
+
+            T.CheckpointReward(4).Reward.Coins = 999_999;
+            T.Checkpoints[4].Reward.Coins = 999_999;
+            Assert.That(T.CheckpointReward(4).Reward.Coins, Is.EqualTo(100), "the checkpoint must not change");
+
+            T.DivisionReward("champion").Items.Clear();
+            T.DivisionRewards["champion"].Coins = 0;
+            Assert.That(T.DivisionReward("champion").Items, Is.EqualTo(new[] { "striker.champion" }), "the division reward must not change");
+            Assert.That(T.DivisionReward("champion").Coins, Is.EqualTo(2000), "the division reward must not change");
+
+            T.FreeChest.Contents.Coins *= 2;
+            Assert.That(T.FreeChest.Contents.Coins, Is.EqualTo(50), "the free chest must not change");
+        }
+
+        [Test]
         public void ADivisionBadgeNamingAnUnknownDivisionIsRejected()
         {
             var e = Rejects(o => o["badges"][10]["target"] = "wood");

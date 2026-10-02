@@ -97,9 +97,13 @@ namespace Carrom.Core
             /// <summary>Titles that open the championship; 0 for a tier without one.</summary>
             public int TitlesNeeded;
             public string QualifyBeat;
-            public ProgressionTable.Reward WinReward;
-            public ProgressionTable.Reward TitleReward;
-            public ProgressionTable.Reward ChampionReward;
+            ProgressionTable.Reward _win, _title, _champion;
+            /// <summary>What each Street match pays, as a copy; null for a tier of tournaments.</summary>
+            public ProgressionTable.Reward WinReward { get => _win?.Clone(); internal set => _win = value; }
+            /// <summary>What each tournament title pays, as a copy; null for a tier of matches.</summary>
+            public ProgressionTable.Reward TitleReward { get => _title?.Clone(); internal set => _title = value; }
+            /// <summary>What the championship pays, as a copy; null for a tier of matches.</summary>
+            public ProgressionTable.Reward ChampionReward { get => _champion?.Clone(); internal set => _champion = value; }
         }
 
         public sealed class Character
@@ -461,13 +465,13 @@ namespace Carrom.Core
             var e = FindEvent(eventId);
             var t = e == null ? null : FindTier(e.Tier);
             if (t == null) return null;
-            var reward = e.Kind switch
+            // Each of these is already a copy.
+            return e.Kind switch
             {
                 EventKind.Match => t.WinReward,
                 EventKind.Tournament => t.TitleReward,
                 _ => t.ChampionReward,
             };
-            return reward?.Clone();
         }
 
         /// <summary>GrantFor, and on a grant the event is recorded as won.</summary>
