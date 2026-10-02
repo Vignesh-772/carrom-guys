@@ -177,8 +177,11 @@ These are specified in `docs/design/career.md`; the data is in `career.json`, `c
 - **Validation:**
   - Every amount must be within 0 to 1,000,000,000.
   - Every item, badge and division a reward or badge names must exist.
-  - Level and stage keys must be plain numbers.
+  - Level and stage keys must be plain digits with no leading zero, so each number has one spelling ("04" is rejected). Otherwise "4" and "04" in one map would leave the choice to map order, which differs between the two languages.
+  - Counts, levels and hours (`online_min_shots`, rank `from`, badge and mission `target`, `room_card_every`, `cooldown_hours`, `max_banked`, `star_road.every`, `placement_games`) go up to 2,147,483,647, the C# `int`. A table the server loads must also load on the phone.
+  - An object that repeats a key is an error anywhere in `progression.json`, `career.json`, `characters.json` and `story.json`, whether the key is a field, a map key or an unknown key.
   - A wrong JSON type is an error in both languages, never a conversion.
+- **C# copies:** every `Reward` the C# table hands out is a copy, including `DailyReward`, `CheckpointReward`, `DivisionReward`, `Daily`, `DivisionRewards`, `FreeChest.Contents` and a career tier's `WinReward`, `TitleReward` and `ChampionReward`. A caller can change it, for example to double coins for an ad, without changing the table.
 
 ## 5. Server additions (carrom, shared server)
 
