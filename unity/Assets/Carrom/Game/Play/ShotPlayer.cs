@@ -6,6 +6,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using Carrom.Core;
+using Carrom.Game.Effects;
 using Carrom.Game.Services;
 using UnityEngine;
 
@@ -24,6 +25,8 @@ namespace Carrom.Game.Play
         // simulation; the recording plays on exactly as simulated.
         const float HitStopSeconds = 0.05f;
         const float HitStopStrength = 0.6f;
+        /// <summary>Contacts harder than this kick up a puff of powder.</summary>
+        const float PuffStrength = 0.45f;
         float _hold;
         bool _strikerHit;
         bool _isBreak;
@@ -89,6 +92,9 @@ namespace Carrom.Game.Play
             for (int id = 0; id < Layout.BodyCount; id++)
                 if (rec.OnBoard[0][id]) _board.PlaceWorld(id, rec.Frames[0][id]);
 
+            _frameA = rec.Frames[0];
+            _frameB = rec.Frames[0];
+            _frac = 0;
             while (true)
             {
                 if (_hold > 0)
@@ -103,14 +109,18 @@ namespace Carrom.Game.Play
                 float frac = i >= total - 1 ? 0 : exact - i;
                 int stepNow = (int)(exact * StepsPerFrame);
 
+                var a = rec.Frames[i];
+                var b = rec.Frames[Mathf.Min(total - 1, i + 1)];
+                _frameA = a;
+                _frameB = b;
+                _frac = frac;
+
                 while (nextEvent < events.Count && events[nextEvent].Step <= stepNow)
                 {
                     Fire(events[nextEvent], host, dropping);
                     nextEvent++;
                 }
 
-                var a = rec.Frames[i];
-                var b = rec.Frames[Mathf.Min(total - 1, i + 1)];
                 var on = rec.OnBoard[i];
                 for (int id = 0; id < Layout.BodyCount; id++)
                 {
@@ -126,14 +136,30 @@ namespace Carrom.Game.Play
             onDone?.Invoke();
         }
 
+        // The frames on screen when an event fires, for placing its effect.
+        Vector3[] _frameA, _frameB;
+        float _frac;
+
+        Vector3 Where(int id) => _frameA == null ? Vector3.zero : Vector3.Lerp(_frameA[id], _frameB[id], _frac);
+
         void Fire(SimEvent e, MonoBehaviour host, HashSet<int> dropping)
         {
             float strength = Mathf.Clamp01(e.Speed / (float)Params.MaxSpeed * 1.6f);
+            var fx = _board.Fx;
             switch (e.Kind)
             {
                 case EventKind.Hit:
                     _sound?.Play(e.A == Layout.Striker ? Sfx.StrikerHit : Sfx.CoinHit, strength);
                     Haptics.Pulse(strength * (e.A == Layout.Striker ? 1f : 0.5f));
+                    if (fx != null && strength > PuffStrength && e.B >= 0 && e.B < Layout.BodyCount)
+                    {
+                        // Where they touch: along the line of centres, at the first piece's edge.
+                        var pa = Where(e.A);
+                        var pb = Where(e.B);
+                        float ra = (float)(Layout.Radius(e.A) * BoardView.MetresPerUnit);
+                        var contact = pa + (pb - pa).normalized * ra;
+                        fx.Puff(contact, strength);
+                    }
                     if (e.A == Layout.Striker && !_strikerHit)
                     {
                         _strikerHit = true;
@@ -148,8 +174,11 @@ namespace Carrom.Game.Play
                     _sound?.Play(Sfx.Cushion, strength * 0.8f);
                     break;
                 case EventKind.Pocketed:
-                    _sound?.Play(e.A == Layout.Striker ? Sfx.Foul : Sfx.Pocket, 0.8f);
+                    _sound?.Play(e.A == Layout.Striker ? Sfx.Foul : e.A == Layout.Queen ? Sfx.Queen : Sfx.Pocket, 0.8f);
                     Haptics.Pulse(0.6f);
+                    if (fx != null && e.B >= 0 && e.B < 4)
+                        fx.PocketBurst(BoardView.PocketWorld(e.B),
+                            e.A == Layout.Striker ? BurstKind.Foul : e.A == Layout.Queen ? BurstKind.Queen : BurstKind.Coin);
                     dropping.Add(e.A);
                     host.StartCoroutine(_board.Drop(e.A, e.B));
                     break;

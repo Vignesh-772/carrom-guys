@@ -1,9 +1,16 @@
 // The table as seen: board, frame, pockets, pieces, contact shadows and the
 // aiming overlays. It draws positions it is given and decides nothing.
 // World units are metres; board +y is world +z; the surface is at y = 0.
+//
+// Looks are data (Art/BoardThemes, Art/Skins): ApplyTheme and SetStrikerSkin
+// swap them at any time. Painted maps arrive from the painter thread a moment
+// later; until then the previous ones (or flat colours) stay on screen.
+using System;
 using System.Collections;
 using Carrom.Core;
 using Carrom.Game.Art;
+using Carrom.Game.Effects;
+using Carrom.Game.Services;
 using UnityEngine;
 
 namespace Carrom.Game.Play
@@ -18,6 +25,17 @@ namespace Carrom.Game.Play
         public static float StrikerRadius => (float)(Params.StrikerRadius * MetresPerUnit);
         public const float CoinHeight = 0.0075f;
         public const float StrikerHeight = 0.007f;
+        /// <summary>Width of the frame from the playing surface's edge to its outside.</summary>
+        public const float FrameWidth = 0.072f;
+        /// <summary>The table top, which the frame stands on.</summary>
+        public const float TableLevel = -0.06f;
+        /// <summary>The net at the bottom of a pocket.</summary>
+        public const float PocketDepth = 0.05f;
+        /// <summary>The polished round-over at a pocket's mouth.</summary>
+        const float RimWidth = 0.0032f;
+
+        /// <summary>Real size of each photo wood's tile, in metres (from Poly Haven).</summary>
+        static float TileMetres(FrameWood w) => w == FrameWood.Dark ? 2f : w == FrameWood.Maple ? 1f : 0.55f;
 
         public static Vector3 ToWorld(long x, long y, float height = 0) =>
             new Vector3((float)(x * MetresPerUnit), height, (float)(y * MetresPerUnit));
@@ -30,57 +48,78 @@ namespace Carrom.Game.Play
 
         readonly Transform[] _pieces = new Transform[Layout.BodyCount];
         readonly Transform[] _shadows = new Transform[Layout.BodyCount];
-        Material _surface, _frame, _white, _black, _queen, _striker;
-        Transform _halo;
-        Material _haloMat;
+        Material _surface, _frame, _band, _rim, _well, _net, _table, _white, _black, _queen, _striker;
+        Transform _halo, _glow;
+        Material _haloMat, _glowMat;
         LineRenderer _guide, _deflect;
         Transform _power;
         MeshFilter _powerMesh;
         float _lastPower = -1;
+        Vector2 _shadowOffset;
+        bool _built;
+        int _painting;
+        int _boardSize;
+        Color _glowColour = Color.white;
+        float _glowSince;
 
         public Transform Piece(int id) => _pieces[id];
 
-        /// <summary>The painted wood and markings have replaced the flat placeholder colours.</summary>
-        public bool TexturesReady { get; private set; }
+        /// <summary>The effects drawn on the table (bursts, puffs, the striker's trail).</summary>
+        public Fx Fx { get; private set; }
 
+        public string ThemeId { get; private set; } = BoardThemes.Default;
+        public string StrikerSkinId { get; private set; } = Skins.DefaultStriker;
+        public string CoinSetId { get; private set; } = Skins.DefaultCoins;
+
+        /// <summary>Every requested painted map (board, coins, striker) is on screen.</summary>
+        public bool TexturesReady => _built && _painting == 0;
+
+        /// <param name="textureSize">App's quality hint: 512 or less asks for the light board (2048 px), otherwise 4096 px where memory allows.</param>
         public void Build(int textureSize)
         {
             var root = transform;
-            // Lacquered but not a mirror: at 0.72 the lamp burnt a white hotspot
-            // into the board in the top-down view.
-            _surface = Materials.Lit(null, new Color(0.92f, 0.8f, 0.62f), 0.45f);
-            _frame = Materials.Lit(null, new Color(0.35f, 0.16f, 0.09f), 0.6f);
-            _white = Materials.Lit(null, new Color(0.93f, 0.89f, 0.8f), 0.55f);
-            _black = Materials.Lit(null, new Color(0.13f, 0.11f, 0.1f), 0.6f);
-            _queen = Materials.Lit(null, new Color(0.78f, 0.1f, 0.13f), 0.6f);
-            _striker = Materials.Lit(null, new Color(0.95f, 0.95f, 0.93f), 0.82f);
-            var table = Materials.Lit(null, new Color(0.2f, 0.13f, 0.08f), 0.35f);
-            var well = Materials.Lit(null, new Color(0.04f, 0.035f, 0.03f), 0.1f);
+            _boardSize = BoardTextureSize(textureSize);
+
+            // Flat stand-ins until the painter delivers; close to the final colours so the swap is quiet.
+            _surface = Materials.Pbr(null, null, null, new Color(0.87f, 0.72f, 0.5f), 0.75f);
+            _frame = Materials.Pbr(null, null, null, new Color(0.3f, 0.13f, 0.07f), 0.7f);
+            _band = Materials.Pbr(null, null, null, new Color(0.05f, 0.03f, 0.02f), 0.8f);
+            _rim = Materials.Pbr(null, null, null, new Color(0.08f, 0.05f, 0.04f), 0.88f);
+            _well = Materials.Lit(null, new Color(0.035f, 0.028f, 0.022f), 0.15f);
+            _net = Materials.Lit(ProceduralTextures.PocketNet(256).ToTexture("PocketNet"), Color.white, 0.1f);
+            _white = Materials.Pbr(null, null, null, new Color(0.9f, 0.85f, 0.76f), 0.75f);
+            _black = Materials.Pbr(null, null, null, new Color(0.11f, 0.09f, 0.08f), 0.75f);
+            _queen = Materials.Pbr(null, null, null, new Color(0.62f, 0.02f, 0.05f), 0.75f);
+            _striker = Materials.Pbr(null, null, null, new Color(0.95f, 0.94f, 0.91f), 0.9f);
 
             float half = Half;
             float inset = (float)(Params.PocketInset * MetresPerUnit);
             float pocketR = (float)(Params.PocketCapture * MetresPerUnit);
 
+            // The mouth is the capture circle, as on a real board (where it touches both
+            // cushions); its polished round-over and the well sit inside it.
             Spawn("Surface", ProceduralMeshes.Surface(half, inset, pocketR), _surface, root, Vector3.zero, shadows: false);
-            var profile = new[]
-            {
-                new Vector2(0f, 0f), new Vector2(0f, 0.013f), new Vector2(0.003f, 0.018f), new Vector2(0.01f, 0.021f),
-                new Vector2(0.058f, 0.021f), new Vector2(0.066f, 0.018f), new Vector2(0.071f, 0.011f), new Vector2(0.072f, -0.04f),
-            };
-            Spawn("Frame", ProceduralMeshes.Frame(half, profile), _frame, root, Vector3.zero, shadows: true);
+            var profile = ProceduralMeshes.FrameProfile(FrameWidth, TableLevel, out int bandEnd);
+            var frame = Spawn("Frame", ProceduralMeshes.Frame(half, profile, bandEnd, 1f), _band, root, Vector3.zero, shadows: true);
+            frame.GetComponent<MeshRenderer>().sharedMaterials = new[] { _band, _frame };
+            var rimMesh = ProceduralMeshes.PocketRim(pocketR - RimWidth, RimWidth);
+            var wellMesh = ProceduralMeshes.PocketWell(pocketR - RimWidth, -RimWidth, PocketDepth);
             foreach (var p in Layout.Pockets())
-                Spawn("Pocket", ProceduralMeshes.PocketWell(pocketR, 0.03f), well, root, ToWorld(p), shadows: false);
-            Spawn("Table", ProceduralMeshes.FlatQuad(6f, 6f), table, root, new Vector3(0, -0.04f, 0), shadows: false);
+            {
+                Spawn("PocketRim", rimMesh, _rim, root, ToWorld(p), shadows: false);
+                var well = Spawn("Pocket", wellMesh, _well, root, ToWorld(p), shadows: false);
+                well.GetComponent<MeshRenderer>().sharedMaterials = new[] { _well, _net };
+            }
 
-            // Underside of the board, so nothing shows through the pocket wells' gaps.
-            var under = Spawn("Underside", ProceduralMeshes.FlatQuad(2 * half + 0.14f), Materials.Lit(null, new Color(0.1f, 0.06f, 0.04f), 0.2f), root,
-                new Vector3(0, -0.031f, 0), shadows: false);
-            under.GetComponent<MeshRenderer>().receiveShadows = false;
+            BuildTable(root, half);
 
-            var blob = Materials.Overlay(ProceduralTextures.RadialFade(64, new Color32(0, 0, 0, 150)).ToTexture("Blob"), Color.white);
-            var coinMesh = ProceduralMeshes.Disc(CoinRadius, CoinHeight, 0.0012f);
-            var strikerMesh = ProceduralMeshes.Disc(StrikerRadius, StrikerHeight, 0.0016f);
+            var contact = Materials.Overlay(ProceduralTextures.ContactShadow(128, 0.62f, 150).ToTexture("ContactShadow"), Color.white);
+            var coinMesh = ProceduralMeshes.Disc(CoinRadius, CoinHeight, 0.0013f);
+            var strikerMesh = ProceduralMeshes.Disc(StrikerRadius, StrikerHeight, 0.0017f, 64);
             var shadowMesh = ProceduralMeshes.FlatQuad(1f);
+            // With real-time shadows the blob is only the contact darkening right under
+            // the piece; on Low (no shadows) it is offset to stand in for the cast shadow.
+            bool realShadows = Settings.Quality != Quality.Low;
             for (int id = 0; id < Layout.BodyCount; id++)
             {
                 var kind = Layout.KindOf(id);
@@ -92,19 +131,54 @@ namespace Carrom.Game.Play
                     _ => _striker,
                 };
                 _pieces[id] = Spawn(kind + "_" + id, id == Layout.Striker ? strikerMesh : coinMesh, mat, root, Vector3.zero, shadows: true);
-                float size = (id == Layout.Striker ? StrikerRadius : CoinRadius) * 3.2f;
-                _shadows[id] = Spawn("Shadow_" + id, shadowMesh, blob, root, Vector3.zero, shadows: false);
+                float r = id == Layout.Striker ? StrikerRadius : CoinRadius;
+                float size = r * 2f * (realShadows ? 1.32f : 1.6f);
+                _shadows[id] = Spawn("Shadow_" + id, shadowMesh, contact, root, Vector3.zero, shadows: false);
                 _shadows[id].localScale = new Vector3(size, 1, size);
             }
+            _shadowOffset = realShadows ? Lighting.ShadowDirection * 0.0008f : Lighting.ShadowDirection * 0.0035f;
 
             _haloMat = Materials.Overlay(ProceduralTextures.RadialFade(64, new Color32(255, 255, 255, 170)).ToTexture("Halo"), Color.white);
-            _halo = Spawn("Halo", ProceduralMeshes.Ring(StrikerRadius * 1.15f, StrikerRadius * 1.6f), _haloMat, root, Vector3.zero, shadows: false);
-            _guide = Line("AimGuide", new Color(1f, 1f, 1f, 0.75f), 0.0035f);
-            _deflect = Line("Deflect", new Color(1f, 0.85f, 0.3f, 0.7f), 0.0025f);
-            _power = Spawn("Power", ProceduralMeshes.Ring(StrikerRadius * 1.7f, StrikerRadius * 2.1f), Materials.Overlay(null, new Color(1f, 0.6f, 0.15f, 0.85f)), root, Vector3.zero, shadows: false);
+            _halo = Spawn("Halo", ProceduralMeshes.Ring(StrikerRadius * 1.12f, StrikerRadius * 1.45f), _haloMat, root, Vector3.zero, shadows: false);
+            _glowMat = Materials.Additive(ProceduralTextures.RingGlow(256, 0.62f, 0.16f).ToTexture("TurnGlow"), Color.white);
+            _glow = Spawn("TurnGlow", ProceduralMeshes.FlatQuad(StrikerRadius * 4.2f), _glowMat, root, Vector3.zero, shadows: false);
+            _glow.gameObject.SetActive(false);
+            _guide = Line("AimGuide", new Color(1f, 1f, 1f, 0.8f), 0.0032f);
+            _deflect = Line("Deflect", new Color(1f, 0.86f, 0.35f, 0.75f), 0.0024f);
+            _power = Spawn("Power", ProceduralMeshes.Ring(StrikerRadius * 1.7f, StrikerRadius * 2.05f), Materials.Additive(null, new Color(1f, 0.62f, 0.2f, 0.9f)), root, Vector3.zero, shadows: false);
             _powerMesh = _power.GetComponent<MeshFilter>();
             HideAim();
-            StartCoroutine(PaintTextures(textureSize));
+
+            Fx = gameObject.AddComponent<Fx>();
+            Fx.Init(_pieces[Layout.Striker]);
+
+            _built = true;
+            ApplyTheme(BoardThemes.Default);
+            SetStrikerSkin(Skins.DefaultStriker);
+        }
+
+        static int BoardTextureSize(int hint)
+        {
+            if (hint <= 512) return 2048;
+            // 4096² with its mips is about 85 MB on the GPU; only where there is room.
+            return SystemInfo.systemMemorySize >= 3000 ? 4096 : 2048;
+        }
+
+        void BuildTable(Transform root, float half)
+        {
+            var worn = Resources.Load<Texture2D>("Carrom/Art/Wood/wood_table_worn_diff_2k");
+            var wornN = Resources.Load<Texture2D>("Carrom/Art/Wood/wood_table_worn_nor_gl_2k");
+            var wornG = Resources.Load<Texture2D>("Carrom/Art/Wood/wood_table_worn_rough_2k");
+            // Tiled every 0.55 m (the scan's real size) and darkened about 35%, so the board is what you look at.
+            _table = Materials.Pbr(worn, wornN, wornG, worn != null ? new Color(0.62f, 0.6f, 0.58f) : new Color(0.16f, 0.1f, 0.06f), 1f, new Vector2(1f / 0.55f, 1f / 0.55f));
+            Spawn("Table", ProceduralMeshes.FlatQuad(8f, 8f), _table, root, new Vector3(0, TableLevel, 0), shadows: false);
+
+            float outer = half + FrameWidth;
+            var drop = Materials.Overlay(ProceduralTextures.SoftSquare(256, 0.32f, 175).ToTexture("BoardShadow"), Color.white);
+            var shadow = Spawn("BoardShadow", ProceduralMeshes.FlatQuad(outer * 2f * 1.22f), drop, root, new Vector3(0.012f, TableLevel + 0.0004f, -0.014f), shadows: false);
+            shadow.GetComponent<MeshRenderer>().receiveShadows = false;
+            var vignette = Materials.Overlay(ProceduralTextures.Vignette(256, 0.42f, 1f, 0.78f).ToTexture("TableVignette"), Color.white);
+            Spawn("TableVignette", ProceduralMeshes.FlatQuad(3.2f), vignette, root, new Vector3(0, TableLevel + 0.0008f, 0), shadows: false);
         }
 
         LineRenderer Line(string name, Color c, float width)
@@ -135,28 +209,167 @@ namespace Carrom.Game.Play
             return go.transform;
         }
 
-        /// <summary>Wait for the shared painter (ArtCache), then swap the painted textures in.</summary>
-        IEnumerator PaintTextures(int size)
+        // ------------------------------------------------------------------
+        // Looks.
+
+        /// <summary>
+        /// Show the board theme <paramref name="id"/> (an unknown id is the
+        /// classic board): frame wood and stain, rims and band at once, the
+        /// painted surface and the theme's coin set as soon as they are painted.
+        /// </summary>
+        public void ApplyTheme(string id)
         {
-            ArtCache.Request(size);
-            ArtCache.Set set;
-            while (!ArtCache.TryGet(size, out set)) yield return null;
-            Apply(_surface, set.Surface);
-            Apply(_frame, set.Frame);
-            Apply(_white, set.White);
-            Apply(_black, set.Black);
-            Apply(_queen, set.Queen);
-            Apply(_striker, set.Striker);
-            TexturesReady = true;
+            var theme = BoardThemes.Get(id);
+            ThemeId = theme.Id;
+            if (!_built) return;
+
+            var wood = theme.FrameWood;
+            string name = wood == FrameWood.Dark ? "dark_wood" : wood == FrameWood.Maple ? "white_maple_veneer" : "wood_table_worn";
+            var normal = Resources.Load<Texture2D>($"Carrom/Art/Wood/{name}_nor_gl_2k");
+            var gloss = Resources.Load<Texture2D>($"Carrom/Art/Wood/{name}_rough_2k");
+            float tile = 1f / TileMetres(wood);
+            Materials.SetTiling(_frame, new Vector2(tile, tile));
+            Materials.SetTint(_frame, (Color)theme.FrameStain);
+            // The gloss map carries the smoothness from here on.
+            Materials.SetSmoothness(_frame, gloss != null ? 1f : 0.7f);
+            if (wood == FrameWood.Maple)
+            {
+                // The maple's colour map is read by the painter, not drawn; the frame
+                // gets a mip-mapped copy from the painter instead.
+                Materials.SetMaps(_frame, null, normal, gloss);
+                Paint("wood:maple", () =>
+                {
+                    var maple = ArtCache.Maple();
+                    return () => new PaintedMaps { Albedo = maple != null ? new Pixels(maple.Size, (Color32[])maple.Data.Clone()) : ProceduralTextures.Wood(1024, ProceduralTextures.Birch) };
+                }, maps =>
+                {
+                    if (ThemeId == theme.Id && maps?.Albedo != null)
+                    {
+                        maps.Albedo.wrapMode = TextureWrapMode.Repeat;
+                        Materials.SetMaps(_frame, maps.Albedo, normal, gloss);
+                    }
+                });
+            }
+            else
+            {
+                var albedo = Resources.Load<Texture2D>($"Carrom/Art/Wood/{name}_diff_2k");
+                Materials.SetMaps(_frame, albedo, normal, gloss);
+                if (albedo == null) Materials.SetTint(_frame, new Color(0.3f, 0.13f, 0.07f));
+            }
+
+            Materials.SetTint(_band, (Color)theme.Band);
+            Materials.SetTint(_rim, (Color)theme.Rim);
+
+            var mapleNormal = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_nor_gl_2k");
+            var mapleGloss = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_rough_2k");
+            // The maple's gloss map is made at 0.75 (ArtImportRules); the theme scales it.
+            Materials.SetMaps(_surface, null, mapleNormal, mapleGloss);
+            Materials.SetSmoothness(_surface, mapleGloss != null ? theme.Gloss / 0.75f : theme.Gloss);
+            // A 2048 board first — painted in a second or two — then, after the coins
+            // and striker, the full-size one where memory allows.
+            PaintBoard(theme, Math.Min(2048, _boardSize), mapleNormal, mapleGloss, then: _boardSize > 2048);
+
+            SetCoinSet(theme.CoinSet);
         }
 
-        static void Apply(Material m, Texture2D tex, bool repeat = false)
+        void PaintBoard(BoardTheme theme, int size, Texture2D normal, Texture2D gloss, bool then)
         {
-            if (repeat) tex.wrapMode = TextureWrapMode.Repeat;
-            m.SetTexture("_BaseMap", tex);
-            m.SetTexture("_MainTex", tex);
-            Materials.SetTint(m, Color.white);
+            string key = $"board:{theme.Id}:{size}";
+            string full = $"board:{theme.Id}:{_boardSize}";
+            // Already holding the full-size board for this theme: nothing to upgrade.
+            if (then && ArtCache.TryGet(full, out var done) && done != null)
+            {
+                PaintBoard(theme, _boardSize, normal, gloss, then: false);
+                return;
+            }
+            Paint(key, () =>
+            {
+                var maple = ArtCache.Maple();
+                return () => new PaintedMaps { Albedo = ProceduralTextures.BoardSurface(size, theme, maple) };
+            }, maps =>
+            {
+                if (ThemeId != theme.Id) return;
+                if (maps?.Albedo != null)
+                {
+                    Materials.SetMaps(_surface, maps.Albedo, normal, gloss);
+                    Materials.SetTint(_surface, Color.white);
+                }
+                ArtCache.ReleaseAll("board:", key, full);
+                if (then) PaintBoard(theme, _boardSize, normal, gloss, then: false);
+            });
         }
+
+        /// <summary>Show the coin set <paramref name="id"/> (unknown: the classic set).</summary>
+        public void SetCoinSet(string id)
+        {
+            var set = Skins.Coins(id);
+            CoinSetId = set.Id;
+            if (!_built) return;
+            PaintCoin(set, Kind.White, _white, 3);
+            PaintCoin(set, Kind.Black, _black, 5);
+            PaintCoin(set, Kind.Queen, _queen, 9);
+        }
+
+        void PaintCoin(CoinSet set, Kind kind, Material target, int seed)
+        {
+            Paint($"coins:{set.Id}:{kind}", () => () => ProceduralTextures.Coin(512, set, kind, seed), maps =>
+            {
+                if (CoinSetId != set.Id || maps == null) return;
+                Materials.SetMaps(target, maps.Albedo, maps.Normal, maps.Gloss);
+                Materials.SetTint(target, Color.white);
+                Materials.SetSmoothness(target, 1f);
+            });
+        }
+
+        /// <summary>Show the striker skin <paramref name="id"/> (unknown: the classic striker).</summary>
+        public void SetStrikerSkin(string id)
+        {
+            var skin = Skins.Striker(id);
+            StrikerSkinId = skin.Id;
+            _glowColour = (Color)skin.Glow;
+            if (!_built) return;
+            Paint($"striker:{skin.Id}", () => () => ProceduralTextures.Striker(512, skin), maps =>
+            {
+                if (StrikerSkinId != skin.Id || maps == null) return;
+                Materials.SetMaps(_striker, maps.Albedo, maps.Normal, maps.Gloss);
+                Materials.SetTint(_striker, Color.white);
+                Materials.SetSmoothness(_striker, 1f);
+            });
+        }
+
+        /// <summary>
+        /// Ask the painter for <paramref name="key"/> and apply it when done.
+        /// <paramref name="prepare"/> runs on the main thread (it may read Unity
+        /// assets) and returns the work for the painter thread.
+        /// </summary>
+        void Paint(string key, Func<Func<PaintedMaps>> prepare, Action<ArtCache.Maps> apply)
+        {
+            if (ArtCache.TryGet(key, out var ready))
+            {
+                apply(ready);
+                return;
+            }
+            ArtCache.Request(key, prepare());
+            StartCoroutine(WaitForPaint(key, apply));
+        }
+
+        IEnumerator WaitForPaint(string key, Action<ArtCache.Maps> apply)
+        {
+            _painting++;
+            try
+            {
+                ArtCache.Maps maps;
+                while (!ArtCache.TryGet(key, out maps)) yield return null;
+                apply(maps);
+            }
+            finally
+            {
+                _painting--;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Pieces.
 
         /// <summary>Place every piece as the state has it. The striker is hidden between shots.</summary>
         public void ShowState(GameState s)
@@ -171,18 +384,20 @@ namespace Carrom.Game.Play
             var p = _pieces[id];
             p.gameObject.SetActive(visible);
             _shadows[id].gameObject.SetActive(visible);
+            if (id == Layout.Striker && !visible) _glow.gameObject.SetActive(false);
             if (!visible) return;
             var w = ToWorld(x, y);
             p.localPosition = w;
             p.localRotation = Quaternion.identity; // a drop interrupted mid-fall leaves a tilt
-            _shadows[id].localPosition = w + new Vector3(0.002f, 0.0004f, -0.002f);
+            _shadows[id].localPosition = w + new Vector3(_shadowOffset.x, 0.0004f, _shadowOffset.y);
         }
 
         /// <summary>Interpolated placement used during playback.</summary>
         public void PlaceWorld(int id, Vector3 w)
         {
             _pieces[id].localPosition = w;
-            _shadows[id].localPosition = new Vector3(w.x + 0.002f, Mathf.Max(0.0004f, w.y + 0.0004f), w.z - 0.002f);
+            _shadows[id].localPosition = new Vector3(w.x + _shadowOffset.x, Mathf.Max(0.0004f, w.y + 0.0004f), w.z + _shadowOffset.y);
+            if (id == Layout.Striker && _glow.gameObject.activeSelf) _glow.gameObject.SetActive(false);
         }
 
         public void HidePiece(int id)
@@ -191,33 +406,70 @@ namespace Carrom.Game.Play
             _shadows[id].gameObject.SetActive(false);
         }
 
+        /// <summary>World position of a pocket's centre at the surface.</summary>
+        public static Vector3 PocketWorld(int pocket) => ToWorld(Layout.Pockets()[pocket]);
+
         /// <summary>Slide a pocketed piece to the pocket centre and let it drop into the net.</summary>
         public IEnumerator Drop(int id, int pocket)
         {
             var p = _pieces[id];
             var start = p.localPosition;
-            var hole = ToWorld(Layout.Pockets()[pocket], -0.028f);
+            var mouth = ToWorld(Layout.Pockets()[pocket], -0.006f);
+            var net = ToWorld(Layout.Pockets()[pocket], -PocketDepth + 0.002f);
             _shadows[id].gameObject.SetActive(false);
-            for (float t = 0; t < 1; t += Time.deltaTime / 0.18f)
+            for (float t = 0; t < 1; t += Time.deltaTime / 0.12f)
             {
                 float e = t * t;
-                p.localPosition = Vector3.Lerp(start, hole, e);
-                p.localRotation = Quaternion.Euler(e * 25f, 0, e * 10f);
+                p.localPosition = Vector3.Lerp(start, mouth, e);
+                p.localRotation = Quaternion.Euler(e * 18f, 0, e * 8f);
+                yield return null;
+            }
+            for (float t = 0; t < 1; t += Time.deltaTime / 0.12f)
+            {
+                p.localPosition = Vector3.Lerp(mouth, net, t * t);
+                p.localRotation = Quaternion.Euler(18f + t * 20f, 0, 8f + t * 6f);
                 yield return null;
             }
             p.localRotation = Quaternion.identity;
             p.gameObject.SetActive(false);
         }
 
+        // ------------------------------------------------------------------
+        // Aiming overlays.
+
         public void ShowStriker(V2 at, bool valid)
         {
             Place(Layout.Striker, at.X, at.Y, true);
             _halo.gameObject.SetActive(true);
             _halo.localPosition = ToWorld(at, 0.0006f);
-            Materials.SetTint(_haloMat, valid ? new Color(1f, 1f, 1f, 0.9f) : new Color(1f, 0.25f, 0.2f, 0.95f));
+            Materials.SetTint(_haloMat, valid ? new Color(1f, 1f, 1f, 0.75f) : new Color(1f, 0.25f, 0.2f, 0.95f));
+            if (!_glow.gameObject.activeSelf)
+            {
+                _glow.gameObject.SetActive(true);
+                _glowSince = Time.time;
+            }
+            _glow.localPosition = ToWorld(at, 0.0005f);
+            _glowValid = valid;
         }
 
-        public void HideStrikerHalo() => _halo.gameObject.SetActive(false);
+        bool _glowValid = true;
+
+        void Update()
+        {
+            if (_glow == null || !_glow.gameObject.activeSelf) return;
+            // The turn glow: fades in, then breathes slowly.
+            float age = Time.time - _glowSince;
+            float pulse = 0.72f + 0.28f * Mathf.Sin(age * 3.2f);
+            float a = Mathf.Clamp01(age / 0.25f) * pulse * (_glowValid ? 0.85f : 0.4f);
+            var c = _glowValid ? _glowColour : new Color(1f, 0.3f, 0.25f);
+            Materials.SetTint(_glowMat, new Color(c.r, c.g, c.b, a));
+        }
+
+        public void HideStrikerHalo()
+        {
+            _halo.gameObject.SetActive(false);
+            _glow.gameObject.SetActive(false);
+        }
 
         /// <summary>The aiming overlay: a line to the first contact, the struck coin's likely path, and a power arc.</summary>
         public void ShowAim(Vector3 from, Vector3 contact, Vector3? deflectTo, float power01, bool guide)
@@ -243,7 +495,7 @@ namespace Carrom.Game.Play
             {
                 _lastPower = stepped;
                 if (_powerMesh.sharedMesh != null) Destroy(_powerMesh.sharedMesh);
-                _powerMesh.sharedMesh = ProceduralMeshes.Ring(StrikerRadius * 1.7f, StrikerRadius * 2.1f, 64, Mathf.Max(0.02f, stepped));
+                _powerMesh.sharedMesh = ProceduralMeshes.Ring(StrikerRadius * 1.7f, StrikerRadius * 2.05f, 64, Mathf.Max(0.02f, stepped));
             }
         }
 
@@ -252,12 +504,6 @@ namespace Carrom.Game.Play
             _guide.gameObject.SetActive(false);
             _deflect.gameObject.SetActive(false);
             _power.gameObject.SetActive(false);
-        }
-
-        public void SetStrikerSkin(Color32 body, Color32 inlay, Color32 accent)
-        {
-            var tex = ProceduralTextures.StrikerTop(256, body, inlay, accent).ToTexture("StrikerSkin");
-            Apply(_striker, tex);
         }
     }
 }

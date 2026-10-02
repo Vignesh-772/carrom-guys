@@ -5,7 +5,9 @@
     ProceduralTextures code: the UnityEngine types it uses (Color32, Vector2,
     Mathf, Rect) are plain managed structs.
 
-    dotnet run -project dotnet/Carrom.ArtPreview   -> build/art-preview/*.png
+    dotnet run (project dotnet/Carrom.ArtPreview) [size] [theme]  writes build/art-preview/*.png
+    With build/art-src/maple_2k.rgba (raw 2048² RGBA of the maple veneer), the
+    board is composited on the real wood; otherwise on the procedural fallback.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -20,7 +22,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../unity/Assets/Carrom/Core/Fixed.cs;../../unity/Assets/Carrom/Core/Params.cs;../../unity/Assets/Carrom/Core/Layout.cs;../../unity/Assets/Carrom/Core/Physics.cs;../../unity/Assets/Carrom/Core/Rules.cs" />
-    <Compile Include="../../unity/Assets/Carrom/Game/Art/Noise.cs;../../unity/Assets/Carrom/Game/Art/Pixels.cs;../../unity/Assets/Carrom/Game/Art/ProceduralTextures.cs" />
+    <Compile Include="../../unity/Assets/Carrom/Game/Art/Noise.cs;../../unity/Assets/Carrom/Game/Art/Pixels.cs;../../unity/Assets/Carrom/Game/Art/ProceduralTextures.cs;../../unity/Assets/Carrom/Game/Art/Skins.cs;../../unity/Assets/Carrom/Game/Art/BoardThemes.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(UnityManaged)/UnityEngine.CoreModule.dll" Private="true" />

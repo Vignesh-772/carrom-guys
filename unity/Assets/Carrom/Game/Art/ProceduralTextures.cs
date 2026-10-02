@@ -1,25 +1,52 @@
-// Every surface in the game is painted here, in code, from the same numbers
-// the physics uses — so the printed baseline is exactly where the striker may
-// sit, and the arrows point at the real pockets. Generating instead of
-// shipping images keeps the repository free of binary art that nobody can
-// review, and lets a skin be a few lines of colour.
+// Everything the game paints itself, from the same numbers the physics uses:
+// the printed markings (so the baseline is exactly where the striker may sit
+// and the arrows point at the real pockets), composited onto the photo maple;
+// the coins and strikers with their turned grooves as normal maps; the pocket
+// nets; and the soft sprites the effects use. The wood itself is shipped
+// (Poly Haven, CC0) — see Art/CREDITS.md.
 //
-// All methods return CPU pixels and are safe to call on a worker thread.
+// All methods return CPU pixels and are safe to call on a worker thread: no
+// Unity API beyond plain structs (Color32, Vector2, Mathf), and noise from
+// Art/Noise rather than Mathf.PerlinNoise.
 using System;
 using Carrom.Core;
 using UnityEngine;
 
 namespace Carrom.Game.Art
 {
+    /// <summary>Albedo, tangent-space normal and URP metallic/smoothness maps for one surface.</summary>
+    public sealed class PaintedMaps
+    {
+        public Pixels Albedo, Normal, Gloss;
+    }
+
     public static class ProceduralTextures
     {
+        /// <summary>The playing surface is 740 mm square.</summary>
+        const float SurfaceMm = 740f;
 
         /// <summary>Board millimetres (origin at the centre) to surface UV.</summary>
-        static Vector2 Uv(float xMm, float yMm) => new Vector2(xMm / 740f + 0.5f, yMm / 740f + 0.5f);
+        static Vector2 Uv(float xMm, float yMm) => new Vector2(xMm / SurfaceMm + 0.5f, yMm / SurfaceMm + 0.5f);
 
-        static float Mm(float mm) => mm / 740f;
+        static float Mm(float mm) => mm / SurfaceMm;
 
         static Color32 Rgb(int r, int g, int b, int a = 255) => new Color32((byte)r, (byte)g, (byte)b, (byte)a);
+
+        static float Smooth(float e0, float e1, float x)
+        {
+            float t = Mathf.Clamp01((x - e0) / (e1 - e0));
+            return t * t * (3 - 2 * t);
+        }
+
+        static byte B(float v) => (byte)(v <= 0 ? 0 : v >= 255 ? 255 : v + 0.5f);
+
+        static Color Lerp(Color a, Color b, float t) => a + (b - a) * Mathf.Clamp01(t);
+
+        static Color Shade(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, c.a);
+
+        // ------------------------------------------------------------------
+        // Procedural wood: only a fallback now, for when the photo maps are
+        // missing (the ArtPreview tool, or a stripped build).
 
         public struct WoodStyle
         {
@@ -40,21 +67,14 @@ namespace Carrom.Game.Art
             Light = Rgb(122, 58, 34), Dark = Rgb(62, 24, 14), RingFrequency = 26, Turbulence = 7f, Seed = 23,
         };
 
-        public static readonly WoodStyle Walnut = new WoodStyle
-        {
-            Light = Rgb(88, 58, 38), Dark = Rgb(42, 26, 17), RingFrequency = 18, Turbulence = 6f, Seed = 37,
-        };
-
-        /// <summary>Plank-sawn grain running along v.</summary>
+        /// <summary>Plank-sawn grain running along u.</summary>
         public static Color32 WoodAt(Noise n, WoodStyle w, float u, float v)
         {
-            // Growth rings seen edge-on: a slowly wandering stripe pattern…
-            float warp = n.Fbm(u * 1.7f + 3.1f, v * 0.9f, 4) * w.Turbulence;
-            float rings = (float)Math.Sin((u * w.RingFrequency + warp) * Math.PI);
+            float warp = n.Fbm(v * 1.7f + 3.1f, u * 0.9f, 4) * w.Turbulence;
+            float rings = (float)Math.Sin((v * w.RingFrequency + warp) * Math.PI);
             float grain = (float)Math.Pow(0.5f + 0.5f * rings, 3.0);
-            // …broken up by broad colour variation and fine fibres along the grain.
-            float patch = n.Fbm(u * 2.3f + 11f, v * 1.1f + 5f, 3) * 0.35f;
-            float fibre = n.Fbm(u * 140f, v * 4f, 2) * 0.22f;
+            float patch = n.Fbm(v * 2.3f + 11f, u * 1.1f + 5f, 3) * 0.35f;
+            float fibre = n.Fbm(v * 140f, u * 4f, 2) * 0.22f;
             float t = Mathf.Clamp01(grain * 0.55f + patch + fibre + 0.2f);
             return Color32.Lerp(w.Light, w.Dark, t);
         }
@@ -67,29 +87,142 @@ namespace Carrom.Game.Art
             return px;
         }
 
-        /// <summary>The playing surface: birch, ICF markings, a little wear toward the edges.</summary>
-        public static Pixels BoardSurface(int size, WoodStyle wood)
-        {
-            var n = new Noise(wood.Seed);
-            var px = new Pixels(size);
-            px.Fill((u, v) =>
-            {
-                var c = WoodAt(n, wood, u, v);
-                // Lacquer darkens slightly toward the frame where hands rest.
-                float edge = Math.Min(Math.Min(u, 1 - u), Math.Min(v, 1 - v));
-                float shade = 0.9f + 0.1f * Mathf.Clamp01(edge * 8f);
-                return new Color32((byte)(c.r * shade), (byte)(c.g * shade), (byte)(c.b * shade), 255);
-            });
+        // ------------------------------------------------------------------
+        // The playing surface.
 
-            var ink = Rgb(38, 22, 12);
-            var red = Rgb(176, 28, 30);
-            float line = Mm(1.6f);
+        /// <summary>How much the maple's figure is strengthened: the scan is very even (σ ≈ 1.5%).</summary>
+        const float GrainContrast = 1.9f;
+
+        /// <summary>
+        /// The playing surface: the maple veneer (stretched once over the
+        /// board, as the normal and gloss maps are) multiplied by the theme's
+        /// tint, darker lacquer toward the frame, and the ICF markings on top.
+        /// <paramref name="maple"/> may be null (procedural fallback).
+        /// </summary>
+        public static Pixels BoardSurface(int size, BoardTheme theme, Pixels maple)
+        {
+            var px = new Pixels(size);
+            var data = px.Data;
+            // Grain boost and tint are per-channel and linear in the input, so
+            // they are three 256-entry tables; the per-pixel work is the
+            // upsample and the edge shading.
+            float mr = 0, mg = 0, mb = 0;
+            if (maple != null)
+            {
+                long sr = 0, sg = 0, sb = 0, count = 0;
+                for (int i = 0; i < maple.Data.Length; i += 61)
+                {
+                    sr += maple.Data[i].r;
+                    sg += maple.Data[i].g;
+                    sb += maple.Data[i].b;
+                    count++;
+                }
+                mr = sr / (float)count;
+                mg = sg / (float)count;
+                mb = sb / (float)count;
+            }
+            float contrast = maple != null ? GrainContrast : 1f;
+            var lutR = new float[256];
+            var lutG = new float[256];
+            var lutB = new float[256];
+            for (int i = 0; i < 256; i++)
+            {
+                lutR[i] = Math.Max(0, mr + (i - mr) * contrast) * (theme.SurfaceTint.r / 255f);
+                lutG[i] = Math.Max(0, mg + (i - mg) * contrast) * (theme.SurfaceTint.g / 255f);
+                lutB[i] = Math.Max(0, mb + (i - mb) * contrast) * (theme.SurfaceTint.b / 255f);
+            }
+            // Slow tone drift across the veneer, from a coarse noise grid.
+            const int grid = 33;
+            var drift = new float[grid * grid];
+            var tone = new Noise(41);
+            for (int gy = 0; gy < grid; gy++)
+                for (int gx = 0; gx < grid; gx++)
+                    drift[gy * grid + gx] = 1f + 0.035f * tone.Fbm(gx / (grid - 1f) * 2.2f, gy / (grid - 1f) * 2.2f, 3);
+            int edgePixels = (int)Math.Ceiling(size * 26f / SurfaceMm);
+            var fallback = new Noise(Birch.Seed);
+            var row = new float[size * 3];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                SampleRow(maple, size, y, row, fallback);
+                float gyf = v * (grid - 1);
+                int gy0 = Math.Min(grid - 2, (int)gyf);
+                float fy = gyf - gy0;
+                int ey = Math.Min(y, size - 1 - y);
+                for (int x = 0; x < size; x++)
+                {
+                    float gxf = (x + 0.5f) / size * (grid - 1);
+                    int gx0 = Math.Min(grid - 2, (int)gxf);
+                    float fx = gxf - gx0;
+                    float d = (drift[gy0 * grid + gx0] * (1 - fx) + drift[gy0 * grid + gx0 + 1] * fx) * (1 - fy)
+                              + (drift[(gy0 + 1) * grid + gx0] * (1 - fx) + drift[(gy0 + 1) * grid + gx0 + 1] * fx) * fy;
+                    float sR = d, sG = d, sB = d;
+                    int e = Math.Min(ey, Math.Min(x, size - 1 - x));
+                    if (e < edgePixels)
+                    {
+                        // Lacquer is a little deeper and warmer where it meets the frame.
+                        float k = Smooth(0f, edgePixels, e);
+                        sR *= 0.80f + 0.20f * k;
+                        sG *= 0.74f + 0.26f * k;
+                        sB *= 0.66f + 0.34f * k;
+                    }
+                    int r = (int)row[3 * x], g = (int)row[3 * x + 1], b = (int)row[3 * x + 2];
+                    data[y * size + x] = new Color32(B(lutR[r] * sR), B(lutG[g] * sG), B(lutB[b] * sB), 255);
+                }
+            }
+            PaintMarkings(px, theme);
+            return px;
+        }
+
+        /// <summary>One row of the maple resampled to <paramref name="size"/> (0–255 floats), or the procedural fallback.</summary>
+        static void SampleRow(Pixels maple, int size, int y, float[] row, Noise fallback)
+        {
+            float v = (y + 0.5f) / size;
+            if (maple == null)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    var c = WoodAt(fallback, Birch, (x + 0.5f) / size, v);
+                    row[3 * x] = c.r;
+                    row[3 * x + 1] = c.g;
+                    row[3 * x + 2] = c.b;
+                }
+                return;
+            }
+            int n = maple.Size;
+            var src = maple.Data;
+            float fy = v * n - 0.5f;
+            int y0 = (int)Math.Floor(fy);
+            float ty = fy - y0;
+            int ya = Math.Max(0, Math.Min(n - 1, y0)) * n, yb = Math.Max(0, Math.Min(n - 1, y0 + 1)) * n;
+            float scale = n / (float)size;
+            for (int x = 0; x < size; x++)
+            {
+                float fx = (x + 0.5f) * scale - 0.5f;
+                int x0 = (int)Math.Floor(fx);
+                float tx = fx - x0;
+                int xa = Math.Max(0, Math.Min(n - 1, x0)), xb = Math.Max(0, Math.Min(n - 1, x0 + 1));
+                Color32 a = src[ya + xa], b = src[ya + xb], c = src[yb + xa], d = src[yb + xb];
+                float w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+                row[3 * x] = Math.Min(255f, a.r * w00 + b.r * w10 + c.r * w01 + d.r * w11);
+                row[3 * x + 1] = Math.Min(255f, a.g * w00 + b.g * w10 + c.g * w01 + d.g * w11);
+                row[3 * x + 2] = Math.Min(255f, a.b * w00 + b.b * w10 + c.b * w01 + d.b * w11);
+            }
+        }
+
+        /// <summary>The ICF markings, in the theme's ink and accent.</summary>
+        public static void PaintMarkings(Pixels px, BoardTheme theme)
+        {
+            var ink = new Color32(theme.Ink.r, theme.Ink.g, theme.Ink.b, 236);
+            var accent = new Color32(theme.Accent.r, theme.Accent.g, theme.Accent.b, 242);
+            float line = Mm(1.7f);
+            float fine = Mm(0.9f);
 
             // Baselines: two lines 31.8 mm apart either side of the striker's centre line,
-            // each ending in a red circle where the striker may be placed at its extremes.
+            // each ending in a filled circle where the striker may be placed at its extremes.
             float offset = (float)(Params.BaselineOffset / (double)Fixed.UnitsPerMm);
             float half = (float)(Params.BaselineHalf / (double)Fixed.UnitsPerMm);
-            float circleR = 15.9f;
+            const float circleR = 15.9f;
             for (int seat = 0; seat < 4; seat++)
             {
                 Vector2 P(float along, float across)
@@ -98,92 +231,583 @@ namespace Carrom.Game.Art
                     var w = Layout.SeatToWorld(seat, local);
                     return Uv(w.X / 1000f, w.Y / 1000f);
                 }
-                px.Line(P(-half, -15.9f), P(half, -15.9f), line, ink);
-                px.Line(P(-half, 15.9f), P(half, 15.9f), line, ink);
+                px.Line(P(-half, -circleR), P(half, -circleR), line, ink);
+                px.Line(P(-half, circleR), P(half, circleR), line, ink);
                 foreach (float end in new[] { -half, half })
                 {
-                    px.Disc(P(end, 0), Mm(circleR), red);
+                    px.Disc(P(end, 0), Mm(circleR - 0.4f), accent);
                     px.Ring(P(end, 0), Mm(circleR), line, ink);
+                    px.Ring(P(end, 0), Mm(circleR - 4.2f), fine, new Color32(255, 240, 220, 70));
                 }
             }
 
             // Arrows toward each pocket, with the decorative arc at their inner end.
-            var pockets = Layout.Pockets();
-            foreach (var p in pockets)
+            foreach (var p in Layout.Pockets())
             {
                 var pc = new Vector2(p.X / (float)Fixed.UnitsPerMm, p.Y / (float)Fixed.UnitsPerMm);
                 var dir = -pc.normalized;
-                var start = pc + dir * 70f;
-                var end = start + dir * 265f;
+                var start = pc + dir * 72f;
+                var end = start + dir * 262f;
                 px.Line(Uv(start.x, start.y), Uv(end.x, end.y), line, ink);
                 var side = new Vector2(-dir.y, dir.x);
-                // Arrowhead pointing into the pocket.
                 var tip = start;
-                var wingA = tip + (dir + side * 0.45f).normalized * 16f;
-                var wingB = tip + (dir - side * 0.45f).normalized * 16f;
+                var wingA = tip + (dir + side * 0.42f).normalized * 17f;
+                var wingB = tip + (dir - side * 0.42f).normalized * 17f;
                 px.Line(Uv(tip.x, tip.y), Uv(wingA.x, wingA.y), line, ink);
                 px.Line(Uv(tip.x, tip.y), Uv(wingB.x, wingB.y), line, ink);
-                var arcCentre = end + dir * 20f;
-                px.Ring(Uv(arcCentre.x, arcCentre.y), Mm(20f), line, ink);
+                // An open arc curling round the arrow's inner end.
+                var arcCentre = end + dir * 21f;
+                Arc(px, Uv(arcCentre.x, arcCentre.y), Mm(21f), line, ink, dir, 0.18f);
                 // Worn, darker lacquer around each pocket mouth.
-                px.Ring(Uv(pc.x, pc.y), Mm(26f), Mm(5f), Rgb(60, 36, 20, 120));
+                px.Ring(Uv(pc.x, pc.y), Mm(30f), Mm(8f), new Color32(70, 40, 20, 46));
             }
 
-            // Centre: the 170 mm circle, a rosette, and the red spot under the queen.
+            // Centre: the 170 mm circle, a rosette, and the spot under the queen.
             var centre = Uv(0, 0);
             px.Ring(centre, Mm(85f), line, ink);
-            px.Ring(centre, Mm(80f), Mm(0.9f), ink);
-            for (int k = 0; k < 8; k++)
-            {
-                double a = k * Math.PI / 4;
-                var tip = Uv((float)Math.Cos(a) * 62f, (float)Math.Sin(a) * 62f);
-                var l = Uv((float)Math.Cos(a + 0.35) * 24f, (float)Math.Sin(a + 0.35) * 24f);
-                var r = Uv((float)Math.Cos(a - 0.35) * 24f, (float)Math.Sin(a - 0.35) * 24f);
-                px.Line(l, tip, Mm(1.1f), red);
-                px.Line(r, tip, Mm(1.1f), red);
-            }
-            px.Disc(centre, Mm(16f), red);
+            px.Ring(centre, Mm(80.5f), fine, ink);
+            Star(px, centre, Mm(64f), Mm(27f), 8, 0f, new Color32(accent.r, accent.g, accent.b, 215), ink, fine);
+            Star(px, centre, Mm(44f), Mm(22f), 8, (float)(Math.PI / 8), new Color32(255, 246, 226, 70), ink, fine);
+            px.Ring(centre, Mm(22f), fine, ink);
+            px.Disc(centre, Mm(16f), accent);
             px.Ring(centre, Mm(16f), line, ink);
+            px.Ring(centre, Mm(10.5f), fine, new Color32(255, 240, 220, 80));
+        }
+
+        /// <summary>A circle with a gap facing <paramref name="gapDir"/> (<paramref name="gap"/>: fraction of the half-turn left open each side).</summary>
+        static void Arc(Pixels px, Vector2 centre, float radius, float width, Color32 c, Vector2 gapDir, float gap)
+        {
+            float r = radius + width;
+            float gapCos = (float)Math.Cos(gap * Math.PI);
+            var open = -gapDir.normalized;
+            // The arc's two ends, either side of the gap.
+            float ga = (float)Math.Atan2(open.y, open.x), half = (float)(gap * Math.PI);
+            var endA = centre + new Vector2((float)Math.Cos(ga + half), (float)Math.Sin(ga + half)) * radius;
+            var endB = centre + new Vector2((float)Math.Cos(ga - half), (float)Math.Sin(ga - half)) * radius;
+            px.Shape(new Rect(centre.x - r, centre.y - r, 2 * r, 2 * r), (u, v) =>
+            {
+                var p = new Vector2(u, v);
+                var d = p - centre;
+                float len = d.magnitude;
+                if (len > 1e-6f && Vector2.Dot(d / len, open) > gapCos)
+                    return Math.Min(Vector2.Distance(p, endA), Vector2.Distance(p, endB)) - width / 2;
+                return Math.Abs(len - radius) - width / 2;
+            }, c);
+        }
+
+        /// <summary>A filled star polygon with an outline.</summary>
+        static void Star(Pixels px, Vector2 centre, float outer, float inner, int points, float phase, Color32 fill, Color32 outline, float width)
+        {
+            int n = points * 2;
+            var verts = new Vector2[n];
+            for (int i = 0; i < n; i++)
+            {
+                double a = phase + i * Math.PI / points + Math.PI / 2;
+                float rr = i % 2 == 0 ? outer : inner;
+                verts[i] = centre + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * rr;
+            }
+            var bounds = new Rect(centre.x - outer, centre.y - outer, 2 * outer, 2 * outer);
+            px.Shape(bounds, (u, v) => PolygonDistance(new Vector2(u, v), verts), fill);
+            px.Shape(bounds, (u, v) => Math.Abs(PolygonDistance(new Vector2(u, v), verts)) - width / 2, outline);
+        }
+
+        /// <summary>Signed distance to a simple polygon (negative inside).</summary>
+        static float PolygonDistance(Vector2 p, Vector2[] verts)
+        {
+            float best = float.MaxValue;
+            bool inside = false;
+            for (int i = 0, j = verts.Length - 1; i < verts.Length; j = i++)
+            {
+                Vector2 a = verts[j], b = verts[i];
+                best = Math.Min(best, Pixels.SegmentDistance(p, a, b));
+                if ((b.y > p.y) != (a.y > p.y) && p.x < (a.x - b.x) * (p.y - b.y) / (a.y - b.y) + b.x) inside = !inside;
+            }
+            return inside ? -best : best;
+        }
+
+        // ------------------------------------------------------------------
+        // Discs: coins and strikers. Coordinates are (x, y) in [-1, 1] across
+        // the disc's full diameter; r = 1 is the edge, the flat top ends where
+        // the mesh's bevel starts (about r = 0.92).
+
+        delegate void DiscSampler(float x, float y, out Color colour, out float metal, out float gloss);
+
+        /// <summary>Supersampled albedo and gloss for a disc design.</summary>
+        static void PaintDisc(int size, DiscSampler sample, out Pixels albedo, out Pixels gloss, int ss = 3)
+        {
+            albedo = new Pixels(size);
+            gloss = new Pixels(size) { Linear = true };
+            float inv = 1f / (ss * ss);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Color acc = Color.clear;
+                    float metal = 0, sm = 0;
+                    for (int sy = 0; sy < ss; sy++)
+                    for (int sx = 0; sx < ss; sx++)
+                    {
+                        float fx = ((x + (sx + 0.5f) / ss) / size) * 2 - 1;
+                        float fy = ((y + (sy + 0.5f) / ss) / size) * 2 - 1;
+                        sample(fx, fy, out var c, out var m, out var g);
+                        acc += c;
+                        metal += m;
+                        sm += g;
+                    }
+                    acc *= inv;
+                    albedo.Data[y * size + x] = new Color32(B(acc.r * 255), B(acc.g * 255), B(acc.b * 255), 255);
+                    gloss.Data[y * size + x] = new Color32(B(metal * inv * 255), 0, 0, B(sm * inv * 255));
+                }
+            }
+        }
+
+        /// <summary>A radial height field to a tangent-space normal map (RGB = xyz, A = 1, so it unpacks on every platform).</summary>
+        static Pixels RadialNormals(int size, Func<float, float> height, float strength)
+        {
+            var px = new Pixels(size) { Linear = true };
+            float e = 1f / size;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float fx = ((x + 0.5f) / size) * 2 - 1, fy = ((y + 0.5f) / size) * 2 - 1;
+                    float r = (float)Math.Sqrt(fx * fx + fy * fy);
+                    float slope = r > 1.02f ? 0 : (height(r + e) - height(r - e)) / (2 * e) * strength;
+                    float nx = 0, ny = 0;
+                    if (r > 1e-5f)
+                    {
+                        nx = -slope * fx / r;
+                        ny = -slope * fy / r;
+                    }
+                    float len = (float)Math.Sqrt(nx * nx + ny * ny + 1);
+                    px.Data[y * size + x] = new Color32(B((nx / len * 0.5f + 0.5f) * 255), B((ny / len * 0.5f + 0.5f) * 255), B((1 / len * 0.5f + 0.5f) * 255), 255);
+                }
+            }
             return px;
         }
 
-        /// <summary>Top face of a coin: lacquered base with turned grooves.</summary>
-        public static Pixels CoinTop(int size, Color32 body, Color32 groove, int seed)
+        static float Bump(float r, float at, float width) => (float)Math.Exp(-((r - at) / width) * ((r - at) / width));
+
+        /// <summary>Where the turned grooves of a coin sit (fractions of the radius).</summary>
+        static readonly float[] CoinGrooves = { 0.14f, 0.40f, 0.64f };
+        const float CoinBead = 0.83f;
+
+        /// <summary>A coin's face: lacquer with turned grooves, a raised bead, and the bevelled edge.</summary>
+        public static PaintedMaps Coin(int size, CoinSet set, Kind kind, int seed)
         {
+            Color body, groove;
+            switch (kind)
+            {
+                case Kind.Black:
+                    body = set.Black;
+                    groove = set.BlackGroove;
+                    break;
+                case Kind.Queen:
+                    body = set.Queen;
+                    groove = Shade(set.Queen, 0.62f);
+                    break;
+                default:
+                    body = set.White;
+                    groove = set.WhiteGroove;
+                    break;
+            }
+            Color ring = set.QueenRing;
+            bool isQueen = kind == Kind.Queen;
+            bool dark = kind == Kind.Black;
             var n = new Noise(seed);
+            float baseGloss = set.Smoothness;
+            var finish = set.Finish;
+
+            void Sample(float x, float y, out Color c, out float metal, out float gloss)
+            {
+                float r = (float)Math.Sqrt(x * x + y * y);
+                metal = 0;
+                gloss = baseGloss;
+                c = body;
+                // Finish: the body's own figure.
+                switch (finish)
+                {
+                    case CoinFinish.Lacquer:
+                        c = Shade(c, 1f + 0.03f * n.Fbm(x * 3f + 7, y * 3f, 3) + 0.012f * (float)Math.Sin(r * 310f));
+                        break;
+                    case CoinFinish.Wood:
+                    {
+                        float w = n.Fbm(x * 1.2f, y * 9f, 4);
+                        float stripes = 0.5f + 0.5f * (float)Math.Sin((y * 9f + w * 3f) * Math.PI);
+                        c = Lerp(c, Shade(c, 0.78f), stripes * 0.55f);
+                        break;
+                    }
+                    case CoinFinish.Marble:
+                    {
+                        float t = n.Fbm(x * 1.6f + 3, y * 1.6f, 5) * 3.2f;
+                        float vein = (float)Math.Pow(1 - Math.Abs(Math.Sin((x * 2.1f + y * 1.3f + t) * Math.PI)), 9);
+                        c = Lerp(c, groove, vein * 0.8f);
+                        c = Shade(c, 1f + 0.05f * n.Fbm(x * 5, y * 5, 3));
+                        gloss = baseGloss + 0.05f;
+                        break;
+                    }
+                    case CoinFinish.Neon:
+                        c = Shade(c, 1f + 0.02f * n.Fbm(x * 4, y * 4, 2));
+                        break;
+                }
+                // Turned grooves: darker on light coins, lighter on dark ones (they catch the light).
+                float g = 0;
+                foreach (float at in CoinGrooves) g = Math.Max(g, Bump(r, at, 0.026f));
+                float grooveMix = finish == CoinFinish.Neon ? 1f : dark ? 0.9f : 0.75f;
+                c = Lerp(c, groove, g * grooveMix);
+                gloss -= g * 0.12f;
+                // The raised bead near the edge, polished.
+                float bead = Bump(r, CoinBead, 0.045f);
+                c = Lerp(c, dark ? Lerp(body, groove, 0.45f) : Shade(body, 1.05f), bead * 0.6f);
+                gloss += bead * 0.06f;
+                if (isQueen)
+                {
+                    float gold = Smooth(0.034f, 0.022f, Math.Abs(r - CoinBead));
+                    c = Lerp(c, ring, gold);
+                    metal = gold;
+                    gloss = Mathf.Lerp(gloss, 0.82f, gold);
+                    // A small gold star in the middle: the queen reads as the queen even at 38 px.
+                    float a = (float)Math.Atan2(y, x);
+                    float star = 0.19f * (0.55f + 0.45f * (float)Math.Pow(Math.Abs(Math.Cos(2.5f * a)), 3));
+                    float s = Smooth(star + 0.012f, star - 0.012f, r);
+                    c = Lerp(c, ring, s * 0.9f);
+                    metal = Math.Max(metal, s * 0.9f);
+                }
+                // The bevel: a touch darker so the edge reads from straight above.
+                if (r > 0.9f) c = Shade(c, Mathf.Lerp(1f, 0.84f, Smooth(0.9f, 1f, r)));
+            }
+
+            // Every feature of a coin is a smooth function of the radius: no supersampling needed.
+            PaintDisc(size, Sample, out var albedo, out var glossMap, ss: 1);
+            var normal = RadialNormals(size, r =>
+            {
+                // A faint dome (so each coin catches the room as a highlight), the grooves, and the bead.
+                float h = 0.05f * (1 - r * r);
+                foreach (float at in CoinGrooves) h -= 0.012f * Bump(r, at, 0.03f);
+                h += 0.014f * Bump(r, CoinBead, 0.05f);
+                return h;
+            }, 1f);
+            return new PaintedMaps { Albedo = albedo, Normal = normal, Gloss = glossMap };
+        }
+
+        /// <summary>A striker's face: clear acrylic over a printed design, with a rim band.</summary>
+        public static PaintedMaps Striker(int size, StrikerSkin skin)
+        {
+            Color body = skin.Body, print = skin.Print, accent = skin.Accent, rim = skin.Rim;
+            bool darkBody = body.grayscale < 0.3f;
+            var ink = new Ink();
+
+            void Sample(float x, float y, out Color c, out float metal, out float gloss)
+            {
+                float r = (float)Math.Sqrt(x * x + y * y);
+                metal = 0;
+                gloss = 0.9f;
+                // Acrylic: the base colour with a soft depth gradient (thicker looking in the middle).
+                c = Shade(body, darkBody ? 1f + 0.25f * (1 - r) : 1f - 0.035f * r * r);
+                if (r > 0.905f)
+                {
+                    // The clear edge: lighter, slightly translucent-looking.
+                    c = Lerp(c, darkBody ? Shade(body, 2.2f) : Color.white, 0.35f * Smooth(0.905f, 0.99f, r));
+                    return;
+                }
+                // Rim band, with a dark hairline where the print stops (it sits under the acrylic).
+                if (r > 0.79f)
+                {
+                    if (r < 0.885f)
+                    {
+                        c = rim;
+                        if (skin.FoilRim)
+                        {
+                            metal = 1;
+                            gloss = 0.82f;
+                            c = Shade(rim, 1f + 0.12f * (float)Math.Sin(Math.Atan2(y, x) * 2));
+                        }
+                    }
+                    else c = Shade(c, 0.88f);
+                    return;
+                }
+                if (skin.Premium && r > 0.745f)
+                {
+                    if (r < 0.768f)
+                    {
+                        c = skin.Foil ? print : accent;
+                        if (skin.Foil) { metal = 1; gloss = 0.8f; }
+                    }
+                    return;
+                }
+                ink.C = c;
+                ink.Metal = metal;
+                ink.Gloss = gloss;
+                Pattern(skin, x / 0.74f, y / 0.74f, ink, body, print, accent);
+                c = ink.C;
+                metal = ink.Metal;
+                gloss = ink.Gloss;
+            }
+
+            // The printed designs have hard edges: 2×2 samples per pixel.
+            PaintDisc(size, Sample, out var albedo, out var glossMap, ss: 2);
+            var normal = RadialNormals(size, r =>
+            {
+                float h = 0.04f * (1 - r * r);
+                h += 0.006f * Bump(r, 0.79f, 0.012f) + 0.006f * Bump(r, 0.885f, 0.012f);
+                return h;
+            }, 1f);
+            return new PaintedMaps { Albedo = albedo, Normal = normal, Gloss = glossMap };
+        }
+
+        /// <summary>One sample of a printed design: colour, metallic, smoothness.</summary>
+        sealed class Ink
+        {
+            public Color C;
+            public float Metal, Gloss;
+
+            public void Put(Color colour, bool foil)
+            {
+                C = colour;
+                if (foil)
+                {
+                    Metal = 1;
+                    Gloss = 0.8f;
+                }
+            }
+        }
+
+        /// <summary>The printed design inside the rim; (x, y) is the unit disc of the print area.</summary>
+        static void Pattern(StrikerSkin skin, float x, float y, Ink ink, Color body, Color print, Color accent)
+        {
+            float r = (float)Math.Sqrt(x * x + y * y);
+            float a = (float)Math.Atan2(y, x);
+            Action<Color, bool> Ink = ink.Put;
+            bool foilPrint = skin.Foil;
+            switch (skin.Pattern)
+            {
+                case StrikerPattern.Petals:
+                {
+                    float petal = 0.38f + 0.5f * (float)Math.Pow(Math.Abs(Math.Cos(4 * a)), 1.6);
+                    if (r > 0.86f && r < 0.94f) Ink(print, foilPrint);
+                    else if (r < petal * 0.92f && r > 0.3f) Ink(Lerp(print, body, 0.12f + 0.25f * r), foilPrint);
+                    else if (r < petal && r > 0.3f) Ink(Shade(print, 0.7f), foilPrint);
+                    else if (r < 0.26f) Ink(accent, false);
+                    else if (r < 0.3f) Ink(print, foilPrint);
+                    break;
+                }
+                case StrikerPattern.Rings:
+                {
+                    if (r < 0.2f) Ink(print, foilPrint);
+                    else if (r > 0.3f && r < 0.4f) Ink(accent, false);
+                    else if (r > 0.5f && r < 0.62f) Ink(print, foilPrint);
+                    else if (r > 0.72f && r < 0.76f) Ink(accent, false);
+                    else if (r > 0.84f && r < 0.95f) Ink(print, foilPrint);
+                    break;
+                }
+                case StrikerPattern.Gem:
+                {
+                    // A six-point star cut like a gem: facets alternate light and dark.
+                    float sector = a / (float)(Math.PI / 6);
+                    int idx = (int)Math.Floor(sector);
+                    float frac = sector - idx;
+                    float tip = 0.95f, inner = 0.5f;
+                    float edgeR = idx % 2 == 0 ? Mathf.Lerp(tip, inner, frac) : Mathf.Lerp(inner, tip, frac);
+                    if (r < edgeR)
+                    {
+                        bool light = frac < 0.5f;
+                        var face = light ? Lerp(print, Color.white, 0.25f) : Shade(print, 0.72f);
+                        if (r < 0.32f) face = Lerp(accent, Color.white, 0.2f + 0.3f * (1 - r / 0.32f));
+                        Ink(face, foilPrint);
+                    }
+                    else if (r > 0.96f) Ink(print, foilPrint);
+                    break;
+                }
+                case StrikerPattern.Sunburst:
+                {
+                    float rays = (float)Math.Abs(Math.Cos(12 * a));
+                    if (r < 0.3f)
+                    {
+                        float star = 0.3f * (0.5f + 0.5f * (float)Math.Pow(Math.Abs(Math.Cos(4 * a)), 2));
+                        Ink(r < star ? accent : print, foilPrint && r >= star);
+                    }
+                    else if (r < 0.96f && rays > 0.35f + 0.5f * (r - 0.3f)) Ink(Lerp(print, accent, 0.2f * r), foilPrint);
+                    break;
+                }
+                case StrikerPattern.Brilliant:
+                {
+                    // A brilliant cut seen from above: an octagonal table, star and kite facets.
+                    float oct = r * (float)Math.Cos((a % (Math.PI / 4) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8);
+                    int facet = (int)Math.Floor((a + Math.PI) / (Math.PI / 8));
+                    if (oct < 0.42f) Ink(Lerp(print, Color.white, 0.45f + 0.1f * (float)Math.Sin(a * 4)), foilPrint);
+                    else if (r < 0.97f)
+                    {
+                        float shade = facet % 2 == 0 ? 1.12f : 0.78f;
+                        if (r > 0.7f) shade = facet % 2 == 0 ? 0.88f : 1.05f;
+                        Ink(Shade(Lerp(print, accent, r > 0.7f ? 0.35f : 0.1f), shade), foilPrint);
+                        if (Math.Abs(oct - 0.42f) < 0.015f || Math.Abs(r - 0.7f) < 0.012f) Ink(Color.white, false);
+                    }
+                    break;
+                }
+                case StrikerPattern.Laurel:
+                {
+                    // A laurel wreath round a star.
+                    if (r > 0.6f && r < 0.98f)
+                    {
+                        float from = -(float)Math.PI / 2 + 0.35f;
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            for (int k = 0; k < 9; k++)
+                            {
+                                float t = from + k * 0.27f;
+                                float ang = side < 0 ? (float)Math.PI - t : t;
+                                float lr = 0.79f + (k % 2 == 0 ? 0.08f : -0.08f);
+                                var centre = new Vector2((float)Math.Cos(ang), (float)Math.Sin(ang)) * lr;
+                                var along = new Vector2(-(float)Math.Sin(ang), (float)Math.Cos(ang)) * side;
+                                var tilt = (along + centre.normalized * (k % 2 == 0 ? 0.6f : -0.6f)).normalized;
+                                var d = new Vector2(x, y) - centre;
+                                float du = Vector2.Dot(d, tilt), dv = Vector2.Dot(d, new Vector2(-tilt.y, tilt.x));
+                                if (du * du / 0.0144f + dv * dv / 0.0028f < 1) Ink(Lerp(print, Color.white, du > 0 ? 0.15f : 0f), foilPrint);
+                            }
+                        }
+                        if (Math.Abs(r - 0.79f) < 0.012f && y < 0.75f) Ink(Shade(print, 0.8f), foilPrint);
+                    }
+                    float star5 = 0.42f * (0.45f + 0.55f * (float)Math.Pow(Math.Abs(Math.Cos(2.5f * (a - Math.PI / 2))), 2.5));
+                    if (r < star5) Ink(accent, false);
+                    else if (r < star5 + 0.04f && r < 0.5f) Ink(print, foilPrint);
+                    break;
+                }
+                case StrikerPattern.Chakra:
+                {
+                    // The wheel: rim, hub and 24 spokes.
+                    if (r > 0.8f && r < 0.9f) Ink(print, false);
+                    else if (r < 0.15f) Ink(print, false);
+                    else if (r < 0.8f)
+                    {
+                        float spoke = (float)Math.Abs(Math.Sin(12 * a));
+                        float width = 0.18f + 0.35f * (1 - r);
+                        if (spoke < width * 0.5f) Ink(print, false);
+                        float dot = (float)Math.Abs(Math.Sin(12 * a + Math.PI / 2));
+                        if (r > 0.72f && r < 0.78f && dot < 0.2f) Ink(print, false);
+                    }
+                    else if (r > 0.93f) Ink(new Color(0.07f, 0.53f, 0.2f), false);
+                    if (r > 0.9f && r < 0.93f) Ink(accent, true);
+                    break;
+                }
+                case StrikerPattern.Crown:
+                {
+                    // A crown over a band, jewels, and a ring of dots.
+                    float bx = Math.Abs(x);
+                    bool band = y > -0.42f && y < -0.2f && bx < 0.55f;
+                    float peak = -0.2f + 0.62f * (float)Math.Pow(Math.Abs(Math.Cos(x * Math.PI * 2.5 / 1.1)), 0.7) * (1 - bx * 0.6f);
+                    bool body2 = y >= -0.2f && y < peak && bx < 0.55f;
+                    if (band || body2) Ink(Lerp(print, Color.white, band ? 0.1f : 0.25f * (y + 0.2f)), foilPrint);
+                    var jewelC = new Vector2(0, -0.31f);
+                    foreach (float jx in new[] { -0.3f, 0f, 0.3f })
+                        if ((new Vector2(x - jx, y) - jewelC).sqrMagnitude < 0.006f) Ink(accent, false);
+                    foreach (float jx in new[] { -0.55f, 0f, 0.55f })
+                    {
+                        float tipY = jx == 0 ? 0.48f : 0.3f;
+                        if ((new Vector2(x - jx, y - tipY)).sqrMagnitude < 0.007f) Ink(print, foilPrint);
+                    }
+                    if (Math.Abs(r - 0.86f) < 0.045f && Math.Abs(Math.Sin(a * 14)) > 0.55f) Ink(print, foilPrint);
+                    break;
+                }
+                case StrikerPattern.Flame:
+                {
+                    float wobble = 0.08f * (float)Math.Sin(r * 9 + a * 2);
+                    float tongue = (float)Math.Pow(0.5 + 0.5 * Math.Cos(7 * (a + wobble)), 2.2);
+                    float reach = 0.42f + 0.52f * tongue;
+                    if (r < reach) Ink(Lerp(accent, print, Smooth(0.15f, reach, r)), false);
+                    if (r < 0.2f) Ink(Lerp(Color.white, accent, r / 0.2f), false);
+                    break;
+                }
+                case StrikerPattern.Frost:
+                {
+                    // A six-armed snowflake.
+                    float best = 1;
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float ang = k * (float)Math.PI / 3;
+                        var dir = new Vector2((float)Math.Cos(ang), (float)Math.Sin(ang));
+                        var p = new Vector2(x, y);
+                        best = Math.Min(best, Pixels.SegmentDistance(p, Vector2.zero, dir * 0.92f));
+                        foreach (float at in new[] { 0.42f, 0.68f })
+                        {
+                            var root = dir * at;
+                            float len = at < 0.5f ? 0.24f : 0.17f;
+                            foreach (float turn in new[] { 1f, -1f })
+                            {
+                                float b = ang + turn * (float)Math.PI / 3;
+                                best = Math.Min(best, Pixels.SegmentDistance(p, root, root + new Vector2((float)Math.Cos(b), (float)Math.Sin(b)) * len));
+                            }
+                        }
+                    }
+                    if (best < 0.045f) Ink(Lerp(print, Color.white, 0.2f), false);
+                    if (r < 0.16f) Ink(accent, false);
+                    break;
+                }
+                case StrikerPattern.Wave:
+                {
+                    float w = r * 5f + 0.09f * (float)Math.Sin(a * 6);
+                    float band = w - (float)Math.Floor(w);
+                    if (band < 0.42f) Ink(((int)Math.Floor(w)) % 2 == 0 ? print : accent, false);
+                    break;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Pockets, table and effect sprites.
+
+        /// <summary>The floor of a pocket: the net bag seen from above, darkening toward the walls.</summary>
+        public static Pixels PocketNet(int size)
+        {
             var px = new Pixels(size);
+            var n = new Noise(77);
             px.Fill((u, v) =>
             {
-                float dx = u - 0.5f, dy = v - 0.5f;
-                float r = (float)Math.Sqrt(dx * dx + dy * dy) * 2f;
-                float grooves = 0;
-                foreach (float at in new[] { 0.28f, 0.55f, 0.82f })
-                    grooves = Math.Max(grooves, Mathf.Clamp01(1f - Math.Abs(r - at) / 0.035f));
-                float grainN = n.Fbm(u * 18f, v * 18f, 3) * 0.06f;
-                var c = Color32.Lerp(body, groove, Mathf.Clamp01(grooves * 0.85f + grainN));
-                return c;
+                float x = u * 2 - 1, y = v * 2 - 1;
+                float r = (float)Math.Sqrt(x * x + y * y);
+                // Diamond mesh with a little sag: the cords wander.
+                float wob = n.Fbm(u * 4, v * 4, 2) * 0.08f;
+                float d1 = Math.Abs(((x + y) * 3.2f + wob) % 1f);
+                float d2 = Math.Abs(((x - y) * 3.2f - wob) % 1f);
+                d1 = Math.Min(d1, 1 - d1);
+                d2 = Math.Min(d2, 1 - d2);
+                float cord = Math.Max(Smooth(0.075f, 0.03f, d1), Smooth(0.075f, 0.03f, d2));
+                float light = Mathf.Lerp(1f, 0.15f, Smooth(0.2f, 1f, r));
+                float baseV = 10 + 10 * light;
+                float cordV = 34 + 70 * light;
+                float val = Mathf.Lerp(baseV, cordV, cord);
+                return new Color32(B(val * 1.0f), B(val * 0.88f), B(val * 0.76f), 255);
             });
             return px;
         }
 
-        /// <summary>Striker face: an acrylic disc with a coloured inlay — the part a skin changes.</summary>
-        public static Pixels StrikerTop(int size, Color32 body, Color32 inlay, Color32 accent)
+        /// <summary>A soft, darkening vignette over the table (black, alpha rising toward the edges).</summary>
+        public static Pixels Vignette(int size, float inner, float outer, float strength)
         {
             var px = new Pixels(size);
             px.Fill((u, v) =>
             {
-                float dx = u - 0.5f, dy = v - 0.5f;
-                float r = (float)Math.Sqrt(dx * dx + dy * dy) * 2f;
-                double a = Math.Atan2(dy, dx);
-                float petals = (float)(0.5 + 0.5 * Math.Cos(a * 6));
-                if (r < 0.34f * (0.75f + 0.25f * petals)) return accent;
-                if (r > 0.58f && r < 0.74f) return inlay;
-                return body;
+                float x = u * 2 - 1, y = v * 2 - 1;
+                float r = (float)Math.Sqrt(x * x + y * y);
+                return new Color32(0, 0, 0, B(255 * strength * Smooth(inner, outer, r)));
             });
             return px;
         }
 
-        /// <summary>A soft radial shadow/glow used for pocket depths and contact shadows.</summary>
+        /// <summary>The board's soft shadow on the table: a rounded square fading out over <paramref name="soft"/> of the half-size.</summary>
+        public static Pixels SoftSquare(int size, float soft, byte alpha)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float x = Math.Abs(u * 2 - 1), y = Math.Abs(v * 2 - 1);
+                float edge = Math.Max(x, y);
+                float k = Smooth(1f, 1f - soft, edge);
+                return new Color32(0, 0, 0, B(alpha * k * k));
+            });
+            return px;
+        }
+
+        /// <summary>A soft radial shadow/glow used for contact shadows.</summary>
         public static Pixels RadialFade(int size, Color32 colour)
         {
             var px = new Pixels(size);
@@ -193,6 +817,61 @@ namespace Carrom.Game.Art
                 float r = Mathf.Clamp01((float)Math.Sqrt(dx * dx + dy * dy) * 2f);
                 byte a = (byte)(colour.a * (1f - r * r));
                 return new Color32(colour.r, colour.g, colour.b, a);
+            });
+            return px;
+        }
+
+        /// <summary>A contact shadow: dark core under the piece, soft penumbra beyond it.</summary>
+        public static Pixels ContactShadow(int size, float core, byte alpha)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
+                float k = r < core ? 1f : (float)Math.Exp(-Math.Pow((r - core) / ((1 - core) * 0.45f), 2));
+                return new Color32(0, 0, 0, B(alpha * k * Smooth(1f, 0.92f, r)));
+            });
+            return px;
+        }
+
+        /// <summary>A white glow, gaussian, alpha only — tinted by the material.</summary>
+        public static Pixels Glow(int size, float sharpness = 3.2f)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
+                float k = (float)Math.Exp(-r * r * sharpness) * Smooth(1f, 0.85f, r);
+                return new Color32(255, 255, 255, B(255 * k));
+            });
+            return px;
+        }
+
+        /// <summary>A soft ring of light at radius <paramref name="at"/> (fraction of the half-size).</summary>
+        public static Pixels RingGlow(int size, float at, float width)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
+                float k = (float)Math.Exp(-Math.Pow((r - at) / width, 2)) * Smooth(1f, 0.9f, r);
+                return new Color32(255, 255, 255, B(255 * k));
+            });
+            return px;
+        }
+
+        /// <summary>A puff of carrom powder: a soft, lumpy cloud.</summary>
+        public static Pixels Puff(int size, int seed)
+        {
+            var px = new Pixels(size);
+            var n = new Noise(seed);
+            px.Fill((u, v) =>
+            {
+                float x = u * 2 - 1, y = v * 2 - 1;
+                float r = (float)Math.Sqrt(x * x + y * y);
+                float lump = 0.75f + 0.45f * n.Fbm(u * 5, v * 5, 4);
+                float k = Smooth(1f, 0.15f, r / Math.Max(0.4f, lump));
+                return new Color32(255, 252, 244, B(255 * k * k));
             });
             return px;
         }

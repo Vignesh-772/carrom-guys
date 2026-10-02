@@ -15,18 +15,48 @@ static class Program
         string outDir = Path.Combine(root, "build", "art-preview");
         Directory.CreateDirectory(outDir);
         int size = args.Length > 0 ? int.Parse(args[0]) : 1024;
+        var theme = BoardThemes.Get(args.Length > 1 ? args[1] : BoardThemes.Default);
 
-        var board = ProceduralTextures.BoardSurface(size, ProceduralTextures.Birch);
-        Png.Write(Path.Combine(outDir, "board.png"), board);
-        Png.Write(Path.Combine(outDir, "rosewood.png"), ProceduralTextures.Wood(512, ProceduralTextures.Rosewood));
-        var white = ProceduralTextures.CoinTop(128, new Color32(236, 228, 206, 255), new Color32(196, 176, 140, 255), 3);
-        var black = ProceduralTextures.CoinTop(128, new Color32(34, 30, 28, 255), new Color32(92, 78, 64, 255), 5);
-        var queen = ProceduralTextures.CoinTop(128, new Color32(196, 26, 36, 255), new Color32(120, 12, 20, 255), 9);
-        var striker = ProceduralTextures.StrikerTop(128, new Color32(244, 242, 236, 255), new Color32(30, 90, 170, 255), new Color32(214, 160, 40, 255));
-        Png.Write(Path.Combine(outDir, "coin_white.png"), white);
-        Png.Write(Path.Combine(outDir, "striker.png"), striker);
+        Pixels maple = null;
+        string raw = Path.Combine(root, "build", "art-src", "maple_2k.rgba");
+        if (File.Exists(raw))
+        {
+            var bytes = File.ReadAllBytes(raw);
+            int n = (int)Math.Sqrt(bytes.Length / 4);
+            var data = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                int i = ((n - 1 - y) * n + x) * 4; // raw is top-down; textures are bottom-up
+                data[y * n + x] = new Color32(bytes[i], bytes[i + 1], bytes[i + 2], 255);
+            }
+            maple = new Pixels(n, data);
+        }
+
+        var board = ProceduralTextures.BoardSurface(size, theme, maple);
+        Png.Write(Path.Combine(outDir, $"board_{theme.Id}.png"), board);
+
+        var coins = Skins.Coins(theme.CoinSet);
+        foreach (var set in Skins.CoinSets)
+        foreach (var kind in new[] { Kind.White, Kind.Black, Kind.Queen })
+        {
+            var m = ProceduralTextures.Coin(512, set, kind, 3);
+            Png.Write(Path.Combine(outDir, $"coin_{set.Id}_{kind}.png"), m.Albedo);
+            Png.Write(Path.Combine(outDir, $"coin_{set.Id}_{kind}_normal.png"), m.Normal);
+        }
+        foreach (var skin in Skins.Strikers)
+        {
+            var m = ProceduralTextures.Striker(512, skin);
+            Png.Write(Path.Combine(outDir, $"striker_{skin.Id}.png"), m.Albedo);
+            Png.Write(Path.Combine(outDir, $"striker_{skin.Id}_gloss.png"), m.Gloss);
+        }
+        Png.Write(Path.Combine(outDir, "pocket_net.png"), ProceduralTextures.PocketNet(256));
 
         // Composite: the opening position drawn onto the board, plus a striker on seat 0's baseline.
+        var white = ProceduralTextures.Coin(128, coins, Kind.White, 3).Albedo;
+        var black = ProceduralTextures.Coin(128, coins, Kind.Black, 5).Albedo;
+        var queen = ProceduralTextures.Coin(128, coins, Kind.Queen, 9).Albedo;
+        var striker = ProceduralTextures.Striker(128, Skins.Striker(Skins.DefaultStriker)).Albedo;
         var state = new GameState(new GameConfig(Mode.Freestyle, 2));
         for (int id = 1; id < Layout.BodyCount; id++)
         {
@@ -79,7 +109,7 @@ static class Png
             for (int i = 0; i < n; i++)
             {
                 var c = px.Data[src + i];
-                raw[dst++] = c.r; raw[dst++] = c.g; raw[dst++] = c.b; raw[dst++] = 255;
+                raw[dst++] = c.r; raw[dst++] = c.g; raw[dst++] = c.b; raw[dst++] = c.a;
             }
         }
         byte[] idat;
