@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Renders a round 256 px portrait for every character in characters.json,
+// Renders a round 512 px portrait for every character in characters.json,
 // plus the default player avatar, into Resources/Carrom/UI/Portraits/.
 //
 // Style: DiceBear "Lorelei" by Lisa Wischofsky, CC0 1.0 (confirmed on
@@ -127,7 +127,7 @@ function render(id, seed, style) {
   const look = LOOKS[id];
   if (!look) throw new Error(`no look for ${id}: add it to LOOKS`);
   const svg = createAvatar(lorelei, options(seed, look, style)).toString();
-  const png = new Resvg(svg, { fitTo: { mode: 'width', value: 256 } }).render().asPng();
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: 512 } }).render().asPng();
   fs.writeFileSync(path.join(out, `${id}.png`), png);
 }
 

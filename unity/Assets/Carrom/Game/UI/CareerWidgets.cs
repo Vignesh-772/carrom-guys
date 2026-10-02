@@ -1,0 +1,471 @@
+// Pieces the career, Journey, profile and rewards screens share: an
+// opponent's style chip and strength pips, medals with an icon struck on
+// them, reward chips, item names from progression.json, a winding road
+// drawn between map nodes, and the countdown text the timers use.
+using System;
+using System.Collections.Generic;
+using Carrom.Game.Progression;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Carrom.Game.UI
+{
+    public static class PlayStyles
+    {
+        public static string Icon(string style) => style switch
+        {
+            "aggressive" => "local_fire_department",
+            "defensive" => "shield",
+            "trickster" => "auto_awesome",
+            _ => "target",
+        };
+
+        public static string Name(string style) => style switch
+        {
+            "aggressive" => "Aggressive",
+            "defensive" => "Defensive",
+            "trickster" => "Trickster",
+            _ => "Steady",
+        };
+
+        /// <summary>One line on how the computer plays in this style (it never changes the rules).</summary>
+        public static string Explain(string style) => style switch
+        {
+            "aggressive" => "Breaks hard and goes for two at once.",
+            "defensive" => "Plays it safe and leaves you nothing easy.",
+            "trickster" => "Loves cushion shots and thin cuts.",
+            _ => "Balanced and patient. Few mistakes.",
+        };
+
+        public static Color Colour(string style) => HomeScreen.StyleColour(style);
+
+        /// <summary>A coloured chip with the style's icon and name.</summary>
+        public static VisualElement Chip(string style, float size = 30)
+        {
+            var chip = Ui.Row().NoPick().Bg(Colour(style)).Round(size);
+            chip.Pad(size * 0.2f, size * 0.55f);
+            chip.style.flexShrink = 0;
+            chip.style.alignSelf = Align.FlexStart;
+            chip.style.borderBottomWidth = 4;
+            chip.style.borderBottomColor = Color.Lerp(Colour(style), Color.black, 0.45f);
+            var i = Ui.Icon(Icon(style), size * 1.15f, Color.white);
+            i.style.marginRight = size * 0.25f;
+            chip.Add(i);
+            var t = Ui.Body(Name(style), size, Color.white, semibold: true);
+            t.style.whiteSpace = WhiteSpace.NoWrap;
+            chip.Add(t);
+            return chip;
+        }
+    }
+
+    public static class CareerWidgets
+    {
+        /// <summary>Strength 1–10 as pips that warm from green to red.</summary>
+        public static VisualElement StrengthPips(int strength, float pip = 22, float gap = 6)
+        {
+            var row = Ui.Row().NoPick();
+            for (int i = 1; i <= 10; i++)
+            {
+                bool on = i <= strength;
+                var c = on ? Heat(i) : new Color(0, 0, 0, 0.4f);
+                var p = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(c).Round(pip * 0.3f);
+                p.Size(pip, pip * 1.25f);
+                p.style.marginRight = gap;
+                if (on)
+                {
+                    p.style.borderTopWidth = 3;
+                    p.style.borderTopColor = Color.Lerp(c, Color.white, 0.5f);
+                }
+                row.Add(p);
+            }
+            return row;
+        }
+
+        static Color Heat(int i)
+        {
+            float t = (i - 1) / 9f;
+            return t < 0.5f ? Color.Lerp(Ui.Hex("#6cd23a"), Ui.Hex("#ffc93a"), t * 2) : Color.Lerp(Ui.Hex("#ffc93a"), Ui.Hex("#ff4a3a"), (t - 0.5f) * 2);
+        }
+
+        /// <summary>A medal (gold, blue, red, purple, green, teal, orange or off) with an icon struck on its face.</summary>
+        public static VisualElement Medal(string kind, string icon, float size)
+        {
+            var m = Kit.ImageWidth("medal_" + kind, size);
+            m.style.alignItems = Align.Center;
+            m.style.justifyContent = Justify.Center;
+            if (icon != null)
+            {
+                bool off = kind == "off";
+                var g = Ui.Icon(icon, size * 0.46f, off ? Ui.Hex("#2a2420", 0.9f) : Color.white);
+                g.style.textShadow = new TextShadow { offset = new Vector2(0, size * 0.02f), color = new Color(0, 0, 0, off ? 0.2f : 0.45f) };
+                m.Add(g);
+            }
+            return m;
+        }
+
+        /// <summary>Small chips for what a reward holds: coins, room cards, XP and named items.</summary>
+        public static VisualElement RewardChips(Reward r, float size = 30, bool light = false)
+        {
+            var row = Ui.Row().NoPick();
+            row.style.flexWrap = Wrap.Wrap;
+            if (r == null) return row;
+            void Chip(string sprite, string icon, string text)
+            {
+                var chip = Ui.Row().NoPick().Bg(light ? Ui.Hex("#5a3816", 0.12f) : new Color(0, 0, 0, 0.32f)).Round(size);
+                chip.style.paddingRight = size * 0.55f;
+                chip.style.paddingLeft = size * 0.1f;
+                chip.style.height = size * 1.7f;
+                chip.style.marginRight = 10;
+                chip.style.marginTop = 6;
+                if (sprite != null)
+                {
+                    var s = Kit.ImageWidth(sprite, size * 1.45f);
+                    s.style.marginRight = size * 0.2f;
+                    chip.Add(s);
+                }
+                else
+                {
+                    var i = Ui.Icon(icon, size * 1.2f, light ? Ui.Brown : Ui.Gold);
+                    i.style.marginLeft = size * 0.2f;
+                    i.style.marginRight = size * 0.2f;
+                    chip.Add(i);
+                }
+                var t = Ui.Title(text, size * 1.05f, light ? Ui.Brown : Ui.Ink, shadow: new Color(0, 0, 0, 0));
+                t.style.whiteSpace = WhiteSpace.NoWrap;
+                chip.Add(t);
+                row.Add(chip);
+            }
+            if (r.Coins > 0) Chip("icon_coin", null, r.Coins.ToString("N0"));
+            if (r.RoomCards > 0) Chip("icon_card", null, r.RoomCards.ToString());
+            if (r.Xp > 0) Chip("icon_xp", null, r.Xp.ToString("N0"));
+            foreach (var item in r.Items) Chip(null, Items.Icon(item), Items.Name(item));
+            return row;
+        }
+
+        /// <summary>"3h 12m", "12m 05s" or "45s".</summary>
+        public static string Countdown(TimeSpan t)
+        {
+            if (t.TotalSeconds <= 0) return "now";
+            if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h {t.Minutes:D2}m";
+            if (t.TotalMinutes >= 1) return $"{t.Minutes}m {t.Seconds:D2}s";
+            return $"{t.Seconds}s";
+        }
+
+        /// <summary>A label that rewrites itself every second while it is on screen.</summary>
+        public static Label Ticking(Func<string> text, float size, Color colour, bool title = false)
+        {
+            var l = title ? Ui.Title(text(), size, colour) : Ui.Body(text(), size, colour, semibold: true);
+            l.schedule.Execute(() => l.text = text()).Every(1000);
+            return l;
+        }
+
+        /// <summary>Round progress pips for a knockout run: done green, current orange, the rest dark.</summary>
+        public static VisualElement RoundPips(int rounds, int next, bool won, float size = 22)
+        {
+            var row = Ui.Row().NoPick();
+            for (int i = 0; i < rounds; i++)
+            {
+                bool done = won || i < next;
+                bool current = !won && i == next;
+                var c = done ? Ui.Good : current ? Ui.Accent : new Color(0, 0, 0, 0.45f);
+                var p = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(c).Round(size / 2);
+                p.Size(current ? size * 2.2f : size, size);
+                p.style.marginRight = 8;
+                if (!done && !current)
+                {
+                    p.style.borderTopWidth = p.style.borderBottomWidth = p.style.borderLeftWidth = p.style.borderRightWidth = 2;
+                    p.style.borderTopColor = p.style.borderBottomColor = p.style.borderLeftColor = p.style.borderRightColor = Ui.Hex("#ffffff", 0.15f);
+                }
+                row.Add(p);
+            }
+            return row;
+        }
+
+        /// <summary>A horizontal divider for inside cards.</summary>
+        public static VisualElement Divider(float marginV = 24, bool light = false)
+        {
+            var d = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(light ? Ui.Hex("#5a3816", 0.18f) : Ui.Hex("#000000", 0.3f));
+            d.style.height = 3;
+            d.style.marginTop = d.style.marginBottom = marginV;
+            d.style.borderBottomWidth = 2;
+            d.style.borderBottomColor = light ? Ui.Hex("#ffffff", 0.6f) : Ui.Hex("#ffffff", 0.07f);
+            return d;
+        }
+
+        /// <summary>A small all-caps label (letter-spaced), e.g. above a number.</summary>
+        public static Label Caps(string text, float size, Color colour, TextAnchor align = TextAnchor.MiddleLeft)
+        {
+            var l = Ui.Body(text.ToUpperInvariant(), size, colour, semibold: true, align: align);
+            l.style.letterSpacing = size * 0.14f;
+            l.style.whiteSpace = WhiteSpace.NoWrap;
+            return l;
+        }
+    }
+
+    /// <summary>Cosmetic item names and kinds from progression.json → items.</summary>
+    public static class Items
+    {
+        static JObject _items;
+
+        static JObject Table
+        {
+            get
+            {
+                if (_items != null) return _items;
+                var asset = Resources.Load<TextAsset>("Carrom/Data/progression");
+                try
+                {
+                    _items = asset == null ? new JObject() : (JObject)JObject.Parse(asset.text)["items"] ?? new JObject();
+                }
+                catch (Exception)
+                {
+                    _items = new JObject();
+                }
+                return _items;
+            }
+        }
+
+        static List<(int level, string id)> _levelUnlocks;
+
+        /// <summary>The cosmetics levelling up unlocks (progression.json → level_rewards.items), lowest level first.</summary>
+        public static IReadOnlyList<(int level, string id)> LevelUnlocks()
+        {
+            if (_levelUnlocks != null) return _levelUnlocks;
+            _levelUnlocks = new List<(int, string)>();
+            var asset = Resources.Load<TextAsset>("Carrom/Data/progression");
+            try
+            {
+                var items = asset == null ? null : JObject.Parse(asset.text)["level_rewards"]?["items"] as JObject;
+                if (items != null)
+                    foreach (var p in items.Properties())
+                        if (int.TryParse(p.Name, out int level)) _levelUnlocks.Add((level, (string)p.Value));
+            }
+            catch (Exception)
+            {
+                // no unlock list is better than a broken profile
+            }
+            _levelUnlocks.Sort((a, b) => a.level.CompareTo(b.level));
+            return _levelUnlocks;
+        }
+
+        public static string Name(string id)
+        {
+            var name = (string)Table[id]?["name"];
+            if (!string.IsNullOrEmpty(name)) return name;
+            int dot = id?.IndexOf('.') ?? -1;
+            string tail = dot >= 0 ? id.Substring(dot + 1) : id ?? "";
+            return tail.Length == 0 ? "" : char.ToUpperInvariant(tail[0]) + tail.Substring(1);
+        }
+
+        /// <summary>"striker", "board" or "coin_set".</summary>
+        public static string Kind(string id)
+        {
+            var kind = (string)Table[id]?["kind"];
+            if (!string.IsNullOrEmpty(kind)) return kind;
+            return id != null && id.StartsWith("board") ? "board" : id != null && id.StartsWith("coins") ? "coin_set" : "striker";
+        }
+
+        public static string Icon(string id) => Kind(id) switch
+        {
+            "board" => "grid_view",
+            "coin_set" => "toll",
+            _ => "adjust",
+        };
+
+        /// <summary>A small picture of the item: a tinted striker, a coin pair or a miniature board.</summary>
+        public static VisualElement Art(string id, float size)
+        {
+            var box = new VisualElement { pickingMode = PickingMode.Ignore };
+            box.Size(size, size);
+            box.style.alignItems = Align.Center;
+            box.style.justifyContent = Justify.Center;
+            switch (Kind(id))
+            {
+                case "board":
+                    box.Add(Kit.ImageWidth("mini_board", size * 0.92f));
+                    break;
+                case "coin_set":
+                    var a = Kit.ImageWidth("coin_white", size * 0.55f);
+                    a.style.position = Position.Absolute;
+                    a.style.left = size * 0.08f;
+                    a.style.top = size * 0.12f;
+                    a.Skin("coin_white", size * 0.55f / Kit.About("coin_white").ShapeWidth, Tint(id));
+                    var b = Kit.ImageWidth("coin_black", size * 0.55f);
+                    b.style.position = Position.Absolute;
+                    b.style.right = size * 0.08f;
+                    b.style.bottom = size * 0.12f;
+                    box.Add(a);
+                    box.Add(b);
+                    break;
+                default:
+                    var s = Kit.ImageWidth("striker", size * 0.86f);
+                    s.Skin("striker", size * 0.86f / Kit.About("striker").ShapeWidth, Tint(id));
+                    box.Add(s);
+                    break;
+            }
+            return box;
+        }
+
+        /// <summary>A tint that hints at the item's finish (the real look is the Visuals theme).</summary>
+        public static Color Tint(string id)
+        {
+            string s = id ?? "";
+            if (s.Contains("ruby")) return Ui.Hex("#ff8a8a");
+            if (s.Contains("sapphire")) return Ui.Hex("#8ab8ff");
+            if (s.Contains("gold") || s.Contains("champion")) return Ui.Hex("#ffd877");
+            if (s.Contains("copper")) return Ui.Hex("#f0a878");
+            if (s.Contains("diamond")) return Ui.Hex("#c8f4ff");
+            if (s.Contains("sandalwood")) return Ui.Hex("#f2c896");
+            if (s.Contains("marble")) return Ui.Hex("#e8eef4");
+            if (s.Contains("district")) return Ui.Hex("#ffc07a");
+            if (s.Contains("state")) return Ui.Hex("#9fe39a");
+            if (s.Contains("national")) return Ui.Hex("#c9a6ff");
+            return Color.white;
+        }
+    }
+
+    /// <summary>
+    /// A road drawn through points (in this element's own space): a sunk dark band with
+    /// a dotted centre line, gold up to <see cref="Done"/> points and cream after.
+    /// </summary>
+    public sealed class Trail : VisualElement
+    {
+        readonly List<Vector2> _points = new List<Vector2>();
+        public int Done;
+        public float Width = 30;
+
+        public Trail()
+        {
+            pickingMode = PickingMode.Ignore;
+            style.position = Position.Absolute;
+            style.left = style.top = style.right = style.bottom = 0;
+            generateVisualContent += Draw;
+        }
+
+        public void SetPoints(IEnumerable<Vector2> points, int done)
+        {
+            _points.Clear();
+            _points.AddRange(points);
+            Done = done;
+            MarkDirtyRepaint();
+        }
+
+        void Draw(MeshGenerationContext ctx)
+        {
+            if (_points.Count < 2) return;
+            var p = ctx.painter2D;
+            p.lineJoin = LineJoin.Round;
+            p.lineCap = LineCap.Round;
+            Stroke(p, 0, _points.Count - 1, Width + 10, new Color(0, 0, 0, 0.35f));
+            Stroke(p, 0, _points.Count - 1, Width, Ui.Hex("#3a1d0c", 0.95f));
+            if (Done > 0) Stroke(p, 0, Mathf.Min(Done, _points.Count - 1), Width, Ui.Hex("#8a5a1c", 0.95f));
+            // dots along the centre
+            float step = 34, carry = 0;
+            for (int i = 0; i + 1 < _points.Count; i++)
+            {
+                var a = _points[i];
+                var b = _points[i + 1];
+                float len = Vector2.Distance(a, b);
+                bool gold = i < Done;
+                var col = gold ? Ui.Hex("#ffd257") : Ui.Hex("#f3e1c0", 0.55f);
+                for (float d = carry; d < len; d += step)
+                {
+                    var c = Vector2.Lerp(a, b, d / len);
+                    p.fillColor = col;
+                    p.BeginPath();
+                    p.Arc(c, Width * 0.17f, 0, 360);
+                    p.Fill();
+                }
+                carry = (carry - len) % step;
+                if (carry < 0) carry += step;
+            }
+        }
+
+        void Stroke(Painter2D p, int from, int to, float width, Color colour)
+        {
+            p.lineWidth = width;
+            p.strokeColor = colour;
+            p.BeginPath();
+            p.MoveTo(_points[from]);
+            for (int i = from + 1; i <= to; i++)
+            {
+                // round the corners with a quadratic through each midpoint
+                if (i < to)
+                {
+                    var mid = (_points[i] + _points[i + 1]) / 2;
+                    p.QuadraticCurveTo(_points[i], mid);
+                }
+                else p.LineTo(_points[i]);
+            }
+            p.Stroke();
+        }
+    }
+}
+
+namespace Carrom.Game.UI
+{
+    /// <summary>How a badge looks: a medal colour by group and an icon by badge.</summary>
+    public static class BadgeArt
+    {
+        public static string MedalKind(Badge b) => b == null ? "gold" : b.Group switch
+        {
+            "career" => "gold",
+            "online" => "blue",
+            "skill" => "red",
+            "training" => "purple",
+            "level" => "green",
+            _ => "teal",
+        };
+
+        public static string Icon(Badge b)
+        {
+            string id = b?.Id ?? "";
+            if (id.StartsWith("division_")) return "shield";
+            if (id.StartsWith("level_")) return "keyboard_double_arrow_up";
+            switch (id)
+            {
+                case "street_king": return "anchor";
+                case "first_title": return "emoji_events";
+                case "collector": return "inventory_2";
+                case "online_debut": return "public";
+                case "online_wins_10": return "sports_esports";
+                case "online_wins_100": return "military_tech";
+                case "win_streak_5": return "local_fire_department";
+                case "queen_hunter": return "crown";
+                case "sharpshooter": return "target";
+                case "cushion_master": return "adjust";
+                case "clean_sweep": return "auto_awesome";
+                case "perfect_chapter": return "school";
+            }
+            if (id.EndsWith("_champion")) return "workspace_premium";
+            return b?.Group switch
+            {
+                "career" => "emoji_events",
+                "online" => "public",
+                "skill" => "target",
+                "training" => "school",
+                "level" => "star",
+                _ => "award_star",
+            };
+        }
+
+        /// <summary>The badge as a medal: in colour when earned, struck in grey when not.</summary>
+        public static VisualElement Medal(Badge b, float size, bool earned) =>
+            CareerWidgets.Medal(earned ? MedalKind(b) : "off", Icon(b), size);
+
+        /// <summary>The badge a grant celebrates: "badge.{id}" among its items, else a badge of the same name.</summary>
+        public static Badge ForGrant(Grant g)
+        {
+            var career = CareerMode.Service;
+            if (career == null || g == null) return null;
+            foreach (var item in g.Reward?.Items ?? new List<string>())
+                if (item.StartsWith("badge."))
+                    foreach (var b in career.Badges)
+                        if (b.Id == item.Substring(6)) return b;
+            foreach (var b in career.Badges)
+                if (!string.IsNullOrEmpty(g.Title) && (g.Title == b.Name || g.Title.Contains(b.Name))) return b;
+            return null;
+        }
+    }
+}

@@ -62,6 +62,8 @@ ICONS = sorted(set("""
     done_all sentiment_very_satisfied hourglass_empty auto_stories menu_book campaign
     rocket_launch forum emoji_emotions keyboard_double_arrow_up expand_less
     radio_button_unchecked podium
+    grid_view location_city skip_next touch_app percent content_copy format_quote search
+    north east keyboard_arrow_up history_edu
 """.split()))
 
 # Latin, Latin-1, Latin Extended-A, general punctuation, currency (₹), arrows and a few symbols.

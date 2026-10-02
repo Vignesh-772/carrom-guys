@@ -127,26 +127,30 @@ namespace Carrom.Game.UI
             void Close() => close?.Invoke();
             var buttons = Ui.Row();
             buttons.style.marginTop = 40;
-            var homeButton = Ui.KitButton("Home", () =>
+            if (stage) StageButtons(buttons, info, celebrate, rematch, home, Close);
+            else
             {
-                Close();
-                home?.Invoke();
-            }, Ui.Look.Cream, "home", 150, 46);
-            homeButton.style.flexGrow = 1;
-            homeButton.style.flexBasis = 0;
-            buttons.Add(homeButton);
-            if (rematch != null)
-            {
-                var main = Ui.KitButton((info.ContinueLabel ?? "Rematch").ToUpperInvariant(), () =>
+                var homeButton = Ui.KitButton("Home", () =>
                 {
                     Close();
-                    rematch();
-                }, Ui.Look.Primary, info.ContinueLabel == null ? "replay" : "play_arrow", 150, 50);
-                main.style.flexGrow = 1.4f;
-                main.style.flexBasis = 0;
-                main.style.marginLeft = 22;
-                buttons.Add(main);
-                if (celebrate) Tween.Pulse(main, 0.03f, 1300);
+                    home?.Invoke();
+                }, Ui.Look.Cream, "home", 150, 46);
+                homeButton.style.flexGrow = 1;
+                homeButton.style.flexBasis = 0;
+                buttons.Add(homeButton);
+                if (rematch != null)
+                {
+                    var main = Ui.KitButton((info.ContinueLabel ?? "Rematch").ToUpperInvariant(), () =>
+                    {
+                        Close();
+                        rematch();
+                    }, Ui.Look.Primary, info.ContinueLabel == null ? "replay" : "play_arrow", 150, 50);
+                    main.style.flexGrow = 1.4f;
+                    main.style.flexBasis = 0;
+                    main.style.marginLeft = 22;
+                    buttons.Add(main);
+                    if (celebrate) Tween.Pulse(main, 0.03f, 1300);
+                }
             }
             panel.Add(buttons);
             box.Add(panel);
@@ -160,6 +164,59 @@ namespace Carrom.Game.UI
             Tween.Fade(buttons, 0, 1, 240, Ease.OutQuad, 900);
             Tween.Move(buttons, new Vector2(0, 30), Vector2.zero, 320, Ease.OutCubic, 900);
             return AddGrant;
+        }
+
+        /// <summary>
+        /// A Journey stage ends with Map, Retry and (when cleared) Next. Retry and Next start
+        /// stages through App.StartStage; without it, the session's own rematch stands in.
+        /// </summary>
+        static void StageButtons(VisualElement buttons, GameOverInfo info, bool cleared, Action rematch, Action home, Action close)
+        {
+            var app = App.Instance;
+            var next = cleared ? JourneyScreen.After(info.StageId) : null;
+            bool canStart = App.StartStage != null && app != null;
+            Action retry = canStart ? () => App.StartStage(app, info.StageId) : rematch;
+            Action forward = canStart && next != null ? () => App.StartStage(app, next.Id) : null;
+
+            var map = Ui.KitButton("", () =>
+            {
+                close();
+                if (app != null && App.OpenJourney != null)
+                {
+                    home?.Invoke();
+                    App.OpenJourney(app);
+                }
+                else home?.Invoke();
+            }, Ui.Look.Cream, "map", 150, 46);
+            map.style.width = 170;
+            buttons.Add(map);
+            if (retry != null)
+            {
+                bool primary = forward == null;
+                var again = Ui.KitButton(primary ? (info.ContinueLabel ?? "Retry").ToUpperInvariant() : "Retry", () =>
+                {
+                    close();
+                    retry();
+                }, primary ? Ui.Look.Primary : Ui.Look.Cream, "replay", 150, primary ? 50 : 44);
+                again.style.flexGrow = 1;
+                again.style.flexBasis = 0;
+                again.style.marginLeft = 20;
+                buttons.Add(again);
+                if (primary && cleared) Tween.Pulse(again, 0.03f, 1300);
+            }
+            if (forward != null)
+            {
+                var go = Ui.KitButton("NEXT", () =>
+                {
+                    close();
+                    forward();
+                }, Ui.Look.Primary, "play_arrow", 150, 50);
+                go.style.flexGrow = 1.2f;
+                go.style.flexBasis = 0;
+                go.style.marginLeft = 20;
+                buttons.Add(go);
+                Tween.Pulse(go, 0.03f, 1300);
+            }
         }
 
         static VisualElement StageStars(GameOverInfo info)

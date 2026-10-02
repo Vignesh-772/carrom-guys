@@ -1,8 +1,11 @@
 // Renders the interface to PNGs in build/screens (ui-*.png): the lobby, the
 // setup sheet, the game HUD against a career opponent, the match result, a
 // Journey stage under way and cleared, a reward popup, a four-player HUD and
-// a defeat. This is how the look of
-// the interface is reviewed without a person at the editor. Scenes are staged
+// a defeat; then the menus: the career ladder, a tier, Street, a bracket, an
+// opponent's card, a story beat, the Journey map and a stage intro, rewards,
+// the profile, the level-up and badge popups, the shop, settings and online.
+// This is how the look of the interface is reviewed without a person at the
+// editor. Scenes are staged
 // with the dev career and progression services (UI/Dev), which install
 // themselves when no real service is registered.
 using System.Collections;
@@ -11,6 +14,7 @@ using System.IO;
 using Carrom.Core;
 using Carrom.Game;
 using Carrom.Game.Play;
+using Carrom.Game.Net;
 using Carrom.Game.Progression;
 using Carrom.Game.Services;
 using Carrom.Game.UI;
@@ -19,6 +23,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace Carrom.Play.Tests
 {
@@ -109,7 +114,10 @@ namespace Carrom.Play.Tests
             yield return Wait(0.6f);
             yield return Save("ui-05-hud-journey.png");
 
-            // 6. The same stage cleared with three stars, over the board.
+            // 6. The same stage cleared with three stars, over the board, with Map, Retry and Next
+            // (a stand-in StartStage, since the progression layer registers the real one).
+            var savedStart = App.StartStage;
+            App.StartStage = (a, id) => { };
             var grants = new List<Grant>
             {
                 new Grant { Source = "stage", Title = "Stage 2-8 cleared", Reward = new Reward { Coins = 30, Xp = 120 } },
@@ -118,6 +126,7 @@ namespace Carrom.Play.Tests
                 stage, grants, () => { }, () => { });
             yield return Wait(2.0f);
             yield return Save("ui-06-stage-complete.png");
+            App.StartStage = savedStart;
 
             // 7. The daily reward claimed from the lobby.
             app.GoHome();
@@ -125,7 +134,7 @@ namespace Carrom.Play.Tests
             var progress = Progress.Service;
             if (progress != null && progress.Daily.ClaimableNow)
             {
-                progress.ClaimDaily(g => RewardPopup.Show(app.Ui, g), _ => { });
+                progress.ClaimDaily(g => Popups.Celebrate(g), _ => { });
                 yield return Wait(1.6f);
                 yield return Save("ui-07-reward.png");
             }
@@ -160,6 +169,213 @@ namespace Carrom.Play.Tests
             app.Ui.Panel.targetTexture = null;
             Settings.PlayerName = savedName;
             app.GoHome();
+        }
+
+        /// <summary>
+        /// Part two: the career (ladder, a tier, Street, a bracket, an opponent, a story beat),
+        /// training (the Journey map and a stage intro), rewards, the profile, the level-up and
+        /// badge popups, and the restyled shop, settings and online screens.
+        /// </summary>
+        [UnityTest, Category("Capture")]
+        public IEnumerator CaptureTheMenus()
+        {
+            Directory.CreateDirectory(OutDir);
+            string savedName = Settings.PlayerName;
+            Settings.PlayerName = "Arjun";
+            var savedProgress = Progress.Service;
+            var savedCareer = CareerMode.Service;
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            Assert.That(app, Is.Not.Null, "the game boots");
+            _world = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            _ui = new RenderTexture(Width, Height, 0, RenderTextureFormat.ARGB32);
+            app.Rig.Camera.targetTexture = _world;
+            app.Ui.Panel.targetTexture = _ui;
+            app.Ui.Panel.clearColor = true;
+            app.Ui.Panel.colorClearValue = new Color(0, 0, 0, 0);
+            float waited = 0;
+            while (!app.Board.TexturesReady && waited < 120f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            // Fresh stand-ins, so the daily reward is still waiting and the career sits mid-District.
+            var progress = new FakeProgression();
+            var career = new FakeCareer();
+            Progress.Service = progress;
+            CareerMode.Service = career;
+            try
+            {
+                app.GoHome();
+                yield return Wait(0.6f);
+
+                // 10. The ladder, District lit.
+                CareerMap.ShowLadder(app);
+                yield return Wait(1.4f);
+                yield return Save("ui-10-career-ladder.png");
+
+                // 11. District: three titles, the Tondiarpet run at its semi-final.
+                var district = career.Tiers[1];
+                CareerMap.ShowTier(app, district);
+                yield return Wait(1.4f);
+                yield return Save("ui-11-district-tier.png");
+
+                // 12. Street: the six matches up to the Harbour King.
+                CareerMap.ShowTier(app, career.Tiers[0]);
+                yield return Wait(1.4f);
+                yield return Save("ui-12-street.png");
+
+                // 13. The Tondiarpet Trophy bracket.
+                var run = district.Events.Find(e => e.NextRound > 0);
+                Bracket.Show(app, district, run);
+                yield return Wait(1.4f);
+                yield return Save("ui-13-bracket.png");
+
+                // 14. The semi-final opponent's card over it.
+                OpponentIntro.Show(career, run, run.Rounds[run.NextRound], () => { });
+                yield return Wait(1.2f);
+                yield return Save("ui-14-opponent-intro.png");
+
+                // 15. The intro beat: the narrator, then the mentor, then the player.
+                CareerMap.ShowLadder(app);
+                yield return Wait(0.4f);
+                Story.Show("intro");
+                yield return Wait(0.6f);
+                Story.FinishLine();
+                yield return Wait(0.3f);
+                yield return Save("ui-15-story-narrator.png");
+                Story.Tap();
+                yield return Wait(2.2f);
+                yield return Save("ui-16-story-mentor.png");
+                Story.Tap();
+                Story.Tap();
+                yield return Wait(1.6f);
+                yield return Save("ui-17-story-you.png");
+                for (int i = 0; i < 4; i++)
+                {
+                    Story.Tap();
+                    yield return null;
+                }
+                yield return WaitFor(() => !Story.Showing, 3f);
+                Assert.That(Story.Showing, Is.False, "tapping through every card ends the beat");
+
+                // 18. Training: the Journey map, scrolled to the current stage.
+                JourneyScreen.Show(app);
+                yield return Wait(1.6f);
+                yield return Save("ui-18-journey-map.png");
+
+                // 19. The stage intro for that stage.
+                StageInfo open = null;
+                foreach (var c in progress.Chapters)
+                foreach (var st in c.Stages)
+                    if (open == null && st.Status == StageStatus.Open) open = st;
+                StageIntro.Show(app, open);
+                yield return Wait(1.0f);
+                yield return Save("ui-19-stage-intro.png");
+
+                // 20. The rewards hub with day 3 waiting.
+                RewardsScreen.Show(app);
+                yield return Wait(1.4f);
+                yield return Save("ui-20-rewards.png");
+
+                // 21–22. The profile, then its trophy cabinet and badges.
+                ProfileScreen.Show(app);
+                yield return Wait(1.4f);
+                yield return Save("ui-21-profile.png");
+                var scroll = app.Ui.Overlay.Q<DragScroll>();
+                var cabinet = app.Ui.Overlay.Q("profile-cabinet");
+                Assert.That(scroll, Is.Not.Null, "the profile scrolls");
+                Assert.That(cabinet, Is.Not.Null, "the profile has a trophy cabinet");
+                scroll.ScrollTo(cabinet, 0.28f);
+                yield return Wait(0.5f);
+                yield return Save("ui-22-profile-trophies.png");
+
+                // 23–24. Celebrations: a level-up with an unlock, then a badge.
+                app.GoHome();
+                yield return Wait(0.6f);
+                var unlock = new Reward { Coins = 180 };
+                unlock.Items.Add("striker.ruby");
+                Popups.Celebrate(new Grant { Source = "level_up", Title = "Level 13!", Reward = unlock });
+                yield return Wait(1.6f);
+                yield return Save("ui-23-level-up.png");
+                app.GoHome();
+                yield return Wait(0.4f);
+                var badge = new Reward { Coins = 100 };
+                badge.Items.Add("badge.queen_hunter");
+                Popups.Celebrate(new Grant { Source = "badge", Title = "Queen Hunter", Reward = badge });
+                yield return Wait(1.6f);
+                yield return Save("ui-24-badge.png");
+                app.GoHome();
+                yield return Wait(0.4f);
+
+                // 25. The shop, from a made-up wallet and catalog.
+                app.Ui.Show(ShopScreen.Build(FakeMe(), FakeCatalog(), new ShopScreen.Actions { Back = app.GoHome }));
+                yield return Wait(1.4f);
+                yield return Save("ui-25-shop.png");
+
+                // 26. Settings.
+                app.OpenSettings();
+                yield return Wait(1.0f);
+                yield return Save("ui-26-settings.png");
+
+                // 27–29. The online lobby with the ranked division, a search, and a room.
+                app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView
+                {
+                    PlayerName = "Arjun",
+                    Ranked = career.Ranked,
+                    Mode = Mode.Classic,
+                    Players = 2,
+                    Back = app.GoHome,
+                }));
+                yield return Wait(1.4f);
+                yield return Save("ui-27-online-lobby.png");
+                app.Ui.Show(OnlineScreens.Searching(Mode.Classic, 2, app.GoHome));
+                yield return Wait(1.0f);
+                yield return Save("ui-28-online-search.png");
+                app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { ("Arjun", true), ("Divya", false), (null, false), (null, false) }, true, () => { }, app.GoHome));
+                yield return Wait(1.2f);
+                yield return Save("ui-29-online-room.png");
+            }
+            finally
+            {
+                app.Rig.Camera.targetTexture = null;
+                app.Ui.Panel.targetTexture = null;
+                Settings.PlayerName = savedName;
+                Progress.Service = savedProgress;
+                CareerMode.Service = savedCareer;
+                app.GoHome();
+            }
+        }
+
+        static MeInfo FakeMe()
+        {
+            return new MeInfo
+            {
+                Wallet = new Wallet { Coins = 12450, RoomCards = 3 },
+                Inventory = new List<string> { "striker.copper", "striker.ruby", "board.teak" },
+                Equipped = new Equipped { Striker = "striker.ruby", Board = "board.teak" },
+            };
+        }
+
+        static Catalog FakeCatalog()
+        {
+            var c = new Catalog { RoomCardPriceCoins = 100 };
+            void Item(string id, string kind, long price) => c.Items.Add(new CatalogItem { Id = id, Kind = kind, Name = Items.Name(id), PriceCoins = price });
+            Item("striker.copper", "striker", 500);
+            Item("striker.ruby", "striker", 800);
+            Item("striker.sapphire", "striker", 1200);
+            Item("striker.gold", "striker", 1500);
+            Item("board.teak", "board", 1000);
+            Item("board.rosewood", "board", 1200);
+            Item("board.ebony", "board", 1500);
+            Item("coins.sandalwood", "coin_set", 600);
+            Item("coins.marble", "coin_set", 900);
+            c.IapProducts.Add(new IapProduct { ProductId = "coins_1000", Coins = 1000, Items = new List<string>() });
+            c.IapProducts.Add(new IapProduct { ProductId = "coins_5000", Coins = 5000, RoomCards = 1, Items = new List<string>() });
+            c.IapProducts.Add(new IapProduct { ProductId = "coins_12000", Coins = 12000, RoomCards = 3, Items = new List<string>() });
+            c.IapProducts.Add(new IapProduct { ProductId = "coins_25000", Coins = 25000, RoomCards = 5, Items = new List<string> { "striker.gold" } });
+            return c;
         }
 
         static ICareerSession CareerSemiFinal()

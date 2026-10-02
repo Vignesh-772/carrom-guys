@@ -31,6 +31,7 @@ namespace Carrom.Game.UI
         public static VisualElement Build(Actions act)
         {
             DevServices.Ensure();
+            Popups.Watch();
             var screen = new VisualElement().Grow();
             screen.AddToClassList(UiRoot.NoEntrance);
             screen.Add(Backdrop());
@@ -377,7 +378,8 @@ namespace Carrom.Game.UI
         {
             var app = App.Instance;
             if (app == null) return;
-            RewardPopup.Show(app.Ui, g, () => app.GoHome());
+            // The lobby redraws once the popup is collected, so the banner and wallet catch up.
+            Popups.Celebrate(g, () => app.GoHome());
         }
     }
 }

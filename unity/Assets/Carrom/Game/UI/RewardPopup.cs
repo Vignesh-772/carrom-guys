@@ -10,7 +10,8 @@ namespace Carrom.Game.UI
 {
     public static class RewardPopup
     {
-        public static void Show(UiRoot ui, Grant grant, Action collected = null)
+        /// <summary>Show the popup; returns its box (Popups watches it leave the screen).</summary>
+        public static VisualElement Show(UiRoot ui, Grant grant, Action collected = null)
         {
             var box = Ui.Column();
             box.AddToClassList(UiRoot.NoEntrance);
@@ -62,6 +63,7 @@ namespace Carrom.Game.UI
             Tween.Burst(chest, 60, 420);
             Tween.PopIn(panel, 160);
             Tween.Scale(ribbon, 0.4f, 1f, 360, Ease.OutBack, 260);
+            return box;
         }
 
         static string Art(Grant g) => g.Source switch
@@ -103,10 +105,17 @@ namespace Carrom.Game.UI
             Line("icon_xp", reward.Xp, "XP");
             foreach (var item in reward.Items)
             {
+                if (item.StartsWith("badge.")) continue;
                 var row = Ui.Row();
-                row.Add(Ui.Icon("style", 64, Ui.Gold));
-                row.Add(Ui.Body(item, 32, Ui.Ink, semibold: true));
+                row.style.marginTop = 10;
+                row.Add(Items.Art(item, 96));
+                var name = Ui.Title(Items.Name(item), 44, Ui.Ink, TextAnchor.MiddleLeft);
+                name.style.marginLeft = 16;
+                row.Add(name);
                 list.Add(row);
+                row.style.opacity = 0;
+                Tween.Fade(row, 0, 1, 160, Ease.OutQuad, delayMs + i * 160);
+                i++;
             }
             return list;
         }

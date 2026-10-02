@@ -106,6 +106,7 @@ namespace Carrom.Game.UI
         public void Bind(IMatchSession session)
         {
             DevServices.Ensure();
+            Popups.Watch();
             _session = session;
             _challenge = session as IChallengeSession;
             var career = session as ICareerSession;

@@ -610,6 +610,22 @@ def navbar():
     return spec(c, (P + 70, P + 70, P + 70, 40), (P, P, P, 0))
 
 
+@sprite("topbar")
+def topbar():
+    """A screen's header band: dark lacquered wood with a gold lip along the bottom edge."""
+    W, H, PB = 400, 176, 34
+    c = Canvas(W, H + PB)
+    band = c.rrect(-40, -40, W + 40, H, 0)
+    c.shadow(band, dy=10, blur=12, opacity=0.6)
+    c.paint(band, wood_grain(c, C("#2c150a"), C("#4a2614"), seed=61, stretch=90, rings=0.15))
+    c.noise(band, 0.02, seed=62)
+    c.paint(band * c.alpha_v(0, H, 0.0, 0.18), BLACK)
+    lip = c.rrect(-40, H - 9, W + 40, H, 0)
+    c.paint(lip, c.vgrad(H - 9, H, [(0, C("#ffe39a")), (0.5, C("#e2a54a")), (1, C("#8a4a12"))]))
+    c.paint(c.rrect(-40, H - 11, W + 40, H - 9, 0), BLACK, 0.45)
+    return spec(c, (60, 20, 60, PB + 30), (0, 0, 0, PB))
+
+
 @sprite("nav_active")
 def nav_active():
     W, H, P = 190, 170, 20
@@ -1164,6 +1180,122 @@ def dialogue():
     c.paint(face, c.vgrad(y0, y1, [(0, C("#fffaf0")), (0.7, C("#f9ead0")), (1, C("#efd7ae"))]))
     c.bevel(face, 5, strength=0.3, dark=0.15)
     return spec(c, (P + 60, P + 110, P + 60, PB + 60), (P, P, P, PB))
+
+
+# =====================================================================================
+# Medals (badges, tier emblems), the trophy shelf and a miniature board
+# =====================================================================================
+
+MEDALS = {
+    #          face stops                                                   ribbon            ribbon dark      rim
+    "gold": ([(0, C("#fff3a6")), (0.5, C("#ffc93a")), (1, C("#d08414"))], C("#e0452b"), C("#8a1c0e"), GOLD),
+    "blue": ([(0, C("#9fe0ff")), (0.5, C("#3a9cf2")), (1, C("#1b55b8"))], C("#ffb627"), C("#a8540c"), GOLD),
+    "red": ([(0, C("#ffa094")), (0.5, C("#ec4434")), (1, C("#a8180f"))], C("#3a9cf2"), C("#134c97"), GOLD),
+    "purple": ([(0, C("#dcb8ff")), (0.5, C("#9a5cf0")), (1, C("#5a24b8"))], C("#ffb627"), C("#a8540c"), GOLD),
+    "green": ([(0, C("#c8f58a")), (0.5, C("#5cc832")), (1, C("#24871c"))], C("#e0452b"), C("#8a1c0e"), GOLD),
+    "teal": ([(0, C("#a8f5ea")), (0.5, C("#2ec9b6")), (1, C("#0e7d74"))], C("#ffb627"), C("#a8540c"), GOLD),
+    "orange": ([(0, C("#ffe0a0")), (0.5, C("#ff9a2e")), (1, C("#d0500c"))], C("#3a9cf2"), C("#134c97"), GOLD),
+    "off": ([(0, C("#8a8078")), (0.5, C("#5f5650")), (1, C("#3f3833"))], C("#4a423c"), C("#2a2420"),
+            [(0, C("#b5aca4")), (0.5, C("#8a8078")), (1, C("#4f4741"))]),
+}
+
+
+def make_medal(kind):
+    """A round medal on two ribbon tails. The shape box is the disc; the tails hang into the padding."""
+    face, ribbon, ribbon_dark, rim = MEDALS[kind]
+    S, P, PB = 200, 20, 96
+    c = Canvas(S + 2 * P, S + P + PB)
+    cx, cy, R = P + S / 2, P + S / 2, S / 2
+    tails = np.zeros((c.H, c.W), np.float32)
+    for side in (-1, 1):
+        x_top = cx + side * 34
+        x_bot = cx + side * 62
+        y_top, y_bot = cy + R * 0.45, cy + R + 78
+        notch = 22
+        pts = [(x_top - 26, y_top), (x_top + 26, y_top), (x_bot + 27, y_bot), (x_bot, y_bot - notch), (x_bot - 27, y_bot)]
+        t = c.soften(c.poly(pts), 2)
+        tails = np.clip(tails + t, 0, 1)
+        c.shadow(t, dy=5, blur=5, opacity=0.4)
+        c.paint(t, ribbon_dark)
+        inner = c.soften(c.poly([(x + (4 if x < (x_top + x_bot) / 2 else -4), y + (3 if y < y_bot - 1 else -4)) for x, y in pts]), 2)
+        c.paint(inner, c.hgrad(min(x_top, x_bot) - 30, max(x_top, x_bot) + 30, [(0, ribbon_dark), (0.35, ribbon), (0.65, ribbon), (1, ribbon_dark)]))
+        c.paint(inner * c.alpha_v(y_top, y_bot, 0.25, 0.0), WHITE)
+    disc = c.circle(cx, cy, R)
+    c.shadow(disc, dy=8, blur=9, opacity=0.5)
+    c.paint(disc, C("#2a1606") if kind != "off" else C("#1e1a17"))
+    band = c.circle(cx, cy, R - 4)
+    c.paint(band, c.vgrad(cy - R, cy + R, rim))
+    c.bevel(band, 9, strength=0.55, dark=0.35)
+    # a ring of small beads around the rim, like a struck medal
+    for k in range(28):
+        a = 2 * math.pi * k / 28
+        c.paint(c.circle(cx + (R - 12) * math.cos(a), cy + (R - 12) * math.sin(a), 2.6), WHITE, 0.45 if kind != "off" else 0.2)
+    c.paint(c.circle(cx, cy, R - 22), C("#2a1606") if kind != "off" else C("#1e1a17"), 0.85)
+    f = c.circle(cx, cy, R - 25)
+    c.paint(f, c.vgrad(cy - R, cy + R, face))
+    c.inner_shadow(f, dy=5, blur=6, opacity=0.4)
+    c.paint(c.ring(cx, cy, R - 36, R - 39), WHITE, 0.25)
+    c.gloss(cx - R * 0.55, cy - R + 28, cx + R * 0.55, cy - R * 0.05, R * 0.45, 0.32, 0.0)
+    return spec(c, (0, 0, 0, 0), (P, P, P, PB))
+
+
+for _k in MEDALS:
+    sprite(f"medal_{_k}")(lambda k=_k: make_medal(k))
+
+
+@sprite("mini_board")
+def mini_board():
+    """A carrom board seen from above: frame, maple surface, pockets and the printed lines."""
+    S, P, PB = 200, 14, 24
+    c = Canvas(S + 2 * P, S + P + PB)
+    x0, y0, x1, y1 = P, P, P + S, P + S
+    frame = c.rrect(x0, y0, x1, y1, 18)
+    c.shadow(frame, dy=8, blur=8, opacity=0.5)
+    c.paint(frame, C("#1e0d04"))
+    c.paint(c.rrect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, 15), wood_grain(c, C("#5a2c12"), C("#9a5a2c"), seed=41, stretch=20))
+    c.bevel(c.rrect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, 15), 6, strength=0.4, dark=0.3)
+    b = 24
+    surf = c.rrect(x0 + b, y0 + b, x1 - b, y1 - b, 4)
+    c.paint(surf, c.radial((x0 + x1) / 2, (y0 + y1) / 2, S * 0.7, [(0, C("#f8e2b4")), (1, C("#d8b47a"))]))
+    c.noise(surf, 0.03, seed=42)
+    c.inner_shadow(surf, dy=3, blur=3, opacity=0.5)
+    ink = C("#5a2a10")
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    for r_out, r_in in ((26, 24), (11, 9.5)):
+        c.paint(c.ring(cx, cy, r_out, r_in), ink, 0.75)
+    inner = 42
+    for (ax, ay, bx, by) in ((x0 + inner, y0 + inner, x1 - inner, y0 + inner + 7), (x0 + inner, y1 - inner - 7, x1 - inner, y1 - inner),
+                             (x0 + inner, y0 + inner, x0 + inner + 7, y1 - inner), (x1 - inner - 7, y0 + inner, x1 - inner, y1 - inner)):
+        c.paint(c.rrect(ax, ay, bx, by, 3) - c.rrect(ax + 1.5, ay + 1.5, bx - 1.5, by - 1.5, 2), ink, 0.75)
+    for px, py in ((x0 + inner + 3.5, y0 + inner + 3.5), (x1 - inner - 3.5, y0 + inner + 3.5), (x0 + inner + 3.5, y1 - inner - 3.5), (x1 - inner - 3.5, y1 - inner - 3.5)):
+        c.paint(c.circle(px, py, 4.5), C("#c8102e"), 0.9)
+    for px, py in ((x0 + b + 9, y0 + b + 9), (x1 - b - 9, y0 + b + 9), (x0 + b + 9, y1 - b - 9), (x1 - b - 9, y1 - b - 9)):
+        c.paint(c.circle(px, py, 10), C("#0b0503"))
+        c.paint(c.ring(px, py, 10, 8.5), C("#c99a4a"), 0.8)
+    for k, (dx, dy) in enumerate(((0, 0), (-7, -6), (7, -6), (-7, 6), (7, 6), (0, -12), (0, 12))):
+        col = C("#c8102e") if k == 0 else (C("#f2e8d5") if k % 2 else C("#2b2522"))
+        c.paint(c.circle(cx + dx, cy + dy, 4.2), col)
+    c.gloss(x0 + 6, y0 + 4, x1 - 6, y0 + 60, 14, 0.18, 0.0)
+    return spec(c, (0, 0, 0, 0), (P, P, P, PB))
+
+
+@sprite("shelf")
+def shelf():
+    """A wooden shelf plank that trophies stand on; stretches sideways."""
+    W, H, P, PB = 400, 64, 16, 40
+    c = Canvas(W + 2 * P, H + P + PB)
+    x0, y0, x1, y1 = P, P, P + W, P + H
+    plank = c.rrect(x0, y0, x1, y1, 10)
+    c.shadow(plank, dy=16, blur=14, opacity=0.6)
+    c.paint(plank, C("#1a0b04"))
+    top = c.rrect(x0 + 3, y0 + 3, x1 - 3, y0 + 24, 8)
+    c.paint(top, wood_grain(c, C("#8a5230"), C("#c48a52"), seed=51, stretch=60, rings=0.4))
+    c.paint(top * c.alpha_v(y0, y0 + 24, 0.25, 0.0), WHITE)
+    front = c.rrect(x0 + 3, y0 + 22, x1 - 3, y1 - 3, 8)
+    c.paint(front, wood_grain(c, C("#4a2410"), C("#7a4422"), seed=52, stretch=60, rings=0.3))
+    c.paint(c.rrect(x0 + 3, y0 + 22, x1 - 3, y0 + 25, 1), C("#1a0b04"), 0.6)
+    c.paint(front * c.alpha_v(y0 + 22, y1, 0.0, 0.35), BLACK)
+    return spec(c, (40, 0, 40, 0), (P, P, P, PB))
 
 
 # =====================================================================================
