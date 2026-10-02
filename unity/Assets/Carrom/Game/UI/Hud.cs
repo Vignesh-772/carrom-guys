@@ -91,9 +91,12 @@ namespace Carrom.Game.UI
             _top.style.position = Position.Absolute;
             _top.style.left = _top.style.right = _top.style.top = 0;
             _top.style.height = 300;
-            _top.style.justifyContent = Justify.FlexEnd;
+            // The band is taller than its two rows on a 20:9 phone: share the slack evenly
+            // above, between and below them rather than piling it up at the top.
+            _top.style.justifyContent = Justify.SpaceEvenly;
             _top.style.paddingLeft = _top.style.paddingRight = 20;
-            _top.style.paddingBottom = 14;
+            _top.style.paddingTop = 8;
+            _top.style.paddingBottom = 10;
             var fade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_down"));
             fade.style.position = Position.Absolute;
             fade.style.left = fade.style.right = 0;
@@ -105,8 +108,7 @@ namespace Carrom.Game.UI
             // Header: pause, the event or stage, and a balancing gap.
             var header = Ui.Row();
             header.pickingMode = PickingMode.Ignore;
-            header.style.alignItems = Align.Center;
-            header.style.marginBottom = 18;
+            header.style.alignItems = Align.FlexStart;
             var pause = Ui.IconButton("pause", ShowPause, "wood", 100);
             header.Add(pause);
             var middle = Ui.Column().NoPick().Grow();
@@ -114,45 +116,52 @@ namespace Carrom.Game.UI
             middle.style.marginLeft = middle.style.marginRight = 16;
             if (career != null)
             {
-                var plate = Widgets.Plate(career.Headline ?? "", 96, 38);
+                var plate = Widgets.Plate(career.Headline ?? "", 100, 40);
                 middle.Add(plate);
                 if (!string.IsNullOrEmpty(career.Detail))
                 {
-                    var detail = Ui.Body(career.Detail, 28, Ui.Muted, semibold: true);
-                    detail.style.marginTop = 6;
+                    var detail = Widgets.Tag(career.Detail, new Color(0, 0, 0, 0.45f), Ui.Gold, 26);
+                    detail.style.marginTop = 12;
                     middle.Add(detail);
                 }
             }
             else if (_challenge != null)
             {
-                middle.Add(Widgets.Plate(StageTitle(_challenge.StageId), 96, 38));
+                middle.Add(Widgets.Plate(StageTitle(_challenge.StageId), 100, 40));
             }
             else
             {
-                middle.Add(Widgets.Tag(ModeName(session.State.Config.Mode), new Color(0, 0, 0, 0.45f), Ui.Gold, 28));
+                var mode = Widgets.Tag(ModeName(session.State.Config.Mode), new Color(0, 0, 0, 0.45f), Ui.Gold, 28);
+                mode.style.marginTop = 26;
+                middle.Add(mode);
             }
             header.Add(middle);
             header.Add(Ui.Space(100));
             _top.Add(header);
 
-            // Player panels.
+            // Player panels, or for a Journey stage (a solo puzzle) the objective card.
             int n = session.Seats.Length;
             var row = Ui.Row().NoPick();
             row.style.alignItems = Align.Stretch;
             row.style.justifyContent = Justify.Center;
-            _panels = new SeatPanel[n];
-            if (n <= 2)
+            if (_challenge != null)
             {
+                _panels = Array.Empty<SeatPanel>();
+                row.Add(ObjectiveCard());
+            }
+            else if (n <= 2)
+            {
+                _panels = new SeatPanel[n];
                 for (int p = 0; p < n; p++)
                 {
                     _panels[p] = WidePanel(session.Seats[p], mirrored: p == 1, you: p == Viewer());
                     if (p == 1) row.Add(Versus());
                     row.Add(_panels[p].Root);
                 }
-                if (_challenge != null) row.Add(ChallengeBox());
             }
             else
             {
+                _panels = new SeatPanel[n];
                 for (int p = 0; p < n; p++)
                 {
                     _panels[p] = CompactPanel(session.Seats[p], p == Viewer());
@@ -161,27 +170,38 @@ namespace Carrom.Game.UI
             }
             _top.Add(row);
 
-            // Bottom: hint and striker placement.
+            // Bottom: the striker slider right under the board, the hint under it, and
+            // in a career knockout the road through its rounds, centred in what is left.
             _bottom = Ui.Column();
             _bottom.pickingMode = PickingMode.Ignore;
             _bottom.style.position = Position.Absolute;
             _bottom.style.left = _bottom.style.right = _bottom.style.bottom = 0;
             _bottom.style.top = new Length(80, LengthUnit.Percent);
             _bottom.style.paddingLeft = _bottom.style.paddingRight = 40;
-            _bottom.style.paddingTop = 18;
-            _hint = Ui.Body("", 30, Ui.Muted, semibold: true);
-            _hint.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
-            _hint.style.marginBottom = 10;
-            _bottom.Add(_hint);
+            _bottom.style.paddingTop = 30;
+            _bottom.style.paddingBottom = 24;
+            var placeRow = Ui.Column().NoPick();
+            placeRow.style.height = 150;
+            placeRow.style.flexShrink = 0;
+            placeRow.style.justifyContent = Justify.Center;
             _placement = Ui.Slider(0.5f, v => Controller?.Aim.SetPlaceNormalised(v * 2 - 1), out _setSlider);
             _placement.style.display = DisplayStyle.None;
             if (Settings.LeftHanded) _placement.style.scale = new Scale(new Vector3(-1, 1, 1));
-            _bottom.Add(_placement);
-            if (career != null)
-            {
-                var road = RoundTracker(career.EventId);
-                if (road != null) _bottom.Add(road);
-            }
+            placeRow.Add(_placement);
+            _bottom.Add(placeRow);
+            _hint = Ui.Body("", 30, Ui.Muted, semibold: true);
+            _hint.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
+            _hint.style.marginTop = 14;
+            _hint.style.minHeight = 44;
+            _bottom.Add(_hint);
+            var context = Ui.Column().NoPick().Grow();
+            context.style.justifyContent = Justify.Center;
+            context.style.alignItems = Align.Center;
+            var track = career != null ? RoundTracker(career.EventId)
+                : _challenge != null ? ChapterTrack(_challenge.StageId)
+                : null;
+            if (track != null) context.Add(track);
+            _bottom.Add(context);
             _screen.Add(_bottom);
 
             _screen.RegisterCallback<GeometryChangedEvent>(_ => Layout());
@@ -372,7 +392,6 @@ namespace Carrom.Game.UI
             int current = Mathf.Clamp(ev.NextRound, 0, ev.Rounds.Count - 1);
             var box = Ui.Column().NoPick();
             box.style.alignItems = Align.Center;
-            box.style.marginTop = 40;
             var caption = Ui.Body("ROAD TO THE TITLE", 24, Ui.Gold, semibold: true);
             caption.style.letterSpacing = 4;
             caption.style.marginBottom = 14;
@@ -409,6 +428,52 @@ namespace Carrom.Game.UI
             return box;
         }
 
+        /// <summary>Where a Journey stage sits in its chapter: cleared stages, this one, and the checkpoint chests.</summary>
+        static VisualElement ChapterTrack(string stageId)
+        {
+            var progress = Progress.Service;
+            if (progress == null) return null;
+            ChapterInfo chapter = null;
+            foreach (var c in progress.Chapters)
+            foreach (var st in c.Stages)
+                if (st.Id == stageId) chapter = c;
+            if (chapter == null || chapter.Stages.Count == 0) return null;
+            var box = Ui.Column().NoPick();
+            box.style.alignItems = Align.Center;
+            var caption = Ui.Body($"CHAPTER {chapter.Number} · {chapter.Name}".ToUpperInvariant(), 24, Ui.Gold, semibold: true);
+            caption.style.letterSpacing = 4;
+            caption.style.marginBottom = 16;
+            box.Add(caption);
+            var row = Ui.Row().NoPick();
+            int count = chapter.Stages.Count;
+            float node = count > 12 ? 52 : 64;
+            for (int i = 0; i < count; i++)
+            {
+                var st = chapter.Stages[i];
+                bool now = st.Id == stageId, done = st.Status == StageStatus.Cleared;
+                if (i > 0)
+                {
+                    var link = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(done || now ? Ui.Gold : new Color(0, 0, 0, 0.5f)).Round(3);
+                    link.Size(node * 0.22f, 6);
+                    row.Add(link);
+                }
+                string sprite = now ? "node_current" : done ? "node_done" : st.Status == StageStatus.Locked ? "node_locked" : "node_open";
+                var disc = Kit.ImageWidth(sprite, now ? node * 1.25f : node);
+                disc.style.alignItems = Align.Center;
+                disc.style.justifyContent = Justify.Center;
+                float size = now ? node * 1.25f : node;
+                VisualElement mark = st.IsCheckpoint
+                    ? Icons.Icon("redeem", size * 0.46f, Color.white)
+                    : Ui.Title(st.Number.ToString(), size * 0.42f, Color.white, shadow: Ui.Hex("#000000", 0.35f));
+                mark.style.marginBottom = size * 0.07f;
+                disc.Add(mark);
+                if (st.Status == StageStatus.Locked) disc.style.opacity = 0.75f;
+                row.Add(disc);
+            }
+            box.Add(row);
+            return box;
+        }
+
         static string ModeName(Mode mode) => mode switch
         {
             Mode.Freestyle => "FREESTYLE · FIRST TO 160",
@@ -418,62 +483,103 @@ namespace Carrom.Game.UI
 
         // ---- Journey stage brief -------------------------------------------------------------
 
-        VisualElement ChallengeBox()
+        /// <summary>
+        /// The stage's objective: the brief and the goal so far, then a striker per strike
+        /// (lit while still to play) and the star tiers, which dim once out of reach.
+        /// </summary>
+        VisualElement ObjectiveCard()
         {
-            var box = new Kit.Surface("hud_panel");
-            box.style.flexGrow = 1.4f;
-            box.style.flexBasis = 0;
-            box.style.marginLeft = 14;
-            box.style.paddingLeft = box.style.paddingRight = 24;
-            box.style.paddingTop = 14;
-            box.style.paddingBottom = 12;
-            box.pickingMode = PickingMode.Ignore;
-            var brief = Ui.Body(_challenge.Brief ?? "", 27, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft);
-            box.Add(brief);
-            var line = Ui.Row().NoPick();
-            line.style.marginTop = 6;
-            _strikes = Ui.Body("", 22, Ui.Dim, semibold: true, align: TextAnchor.MiddleLeft);
-            line.Add(_strikes);
-            _strikePips = Ui.Row().NoPick();
-            _strikePips.style.marginLeft = 10;
-            line.Add(_strikePips);
-            box.Add(line);
+            var card = new Kit.Surface("hud_panel");
+            card.style.flexGrow = 1;
+            card.style.paddingLeft = card.style.paddingRight = 30;
+            card.style.paddingTop = 24;
+            card.style.paddingBottom = 26;
+            card.pickingMode = PickingMode.Ignore;
+
+            var top = Ui.Row().NoPick();
+            var disc = Kit.ImageWidth("disc_primary", 96);
+            disc.style.alignItems = Align.Center;
+            disc.style.justifyContent = Justify.Center;
+            var target = Icons.Icon("target", 54, Color.white);
+            target.style.marginBottom = 8;
+            target.style.textShadow = new TextShadow { offset = new Vector2(0, 3), color = Ui.Hex("#8a3a00", 0.9f) };
+            disc.Add(target);
+            top.Add(disc);
+            var brief = Ui.Title(_challenge.Brief ?? "", 40, Ui.Ink, TextAnchor.MiddleLeft);
+            brief.style.flexGrow = 1;
+            brief.style.flexShrink = 1;
+            brief.style.marginLeft = 22;
+            brief.style.marginRight = 16;
+            top.Add(brief);
+            var goal = Ui.Row().NoPick();
+            goal.style.height = 76;
+            goal.style.flexShrink = 0;
+            goal.Pad(0, 26);
+            goal.Skin("well", 76f / 112f);
+            _goal = Ui.Title("", 36, Ui.Gold);
+            _goal.style.whiteSpace = WhiteSpace.NoWrap;
+            goal.Add(_goal);
+            top.Add(goal);
+            card.Add(top);
+
+            var divider = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(Ui.Hex("#000000", 0.3f));
+            divider.style.height = 3;
+            divider.style.marginTop = 20;
+            divider.style.marginBottom = 16;
+            divider.style.borderBottomWidth = 2;
+            divider.style.borderBottomColor = Ui.Hex("#ffffff", 0.06f);
+            card.Add(divider);
+
             var bottom = Ui.Row().NoPick();
-            bottom.style.marginTop = 4;
+            _strikePips = Ui.Row().NoPick();
+            bottom.Add(_strikePips);
+            _strikes = Ui.Body("", 26, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+            _strikes.style.marginLeft = 10;
+            _strikes.style.whiteSpace = WhiteSpace.NoWrap;
+            bottom.Add(_strikes);
+            bottom.Add(Ui.Space(0).Grow());
             _thresholds = Ui.Row().NoPick();
             bottom.Add(_thresholds);
-            _goal = Ui.Body("", 24, Ui.Gold, semibold: true, align: TextAnchor.MiddleRight).Grow();
-            bottom.Add(_goal);
-            box.Add(bottom);
-            _challengeBox = box;
+            card.Add(bottom);
+            _challengeBox = card;
             RefreshChallenge();
-            return box;
+            return card;
         }
 
         void RefreshChallenge()
         {
             if (_challenge == null || _challengeBox == null) return;
             int used = _challenge.ShotsUsed, allowed = Math.Max(1, _challenge.ShotsAllowed);
-            _strikes.text = $"Strikes {Math.Max(0, allowed - used)} left";
+            int left = Math.Max(0, allowed - used);
+            _strikes.text = left == 1 ? "1 strike left" : $"{left} strikes left";
+            _strikes.style.color = left <= 1 ? Ui.Bad : Ui.Muted;
             _strikePips.Clear();
+            float pip = allowed > 8 ? 34 : 44;
             for (int i = 0; i < allowed; i++)
             {
-                var pip = new VisualElement { pickingMode = PickingMode.Ignore }.Round(9).Bg(i < allowed - used ? Ui.Gold : new Color(0, 0, 0, 0.45f));
-                pip.Size(18, 18);
-                pip.style.marginRight = 5;
-                _strikePips.Add(pip);
+                var s = Kit.ImageWidth("striker", pip);
+                s.style.marginRight = 4;
+                if (i >= left) s.style.opacity = 0.22f;
+                _strikePips.Add(s);
             }
             _thresholds.Clear();
             var t = _challenge.StarThresholds ?? Array.Empty<int>();
             for (int i = 0; i < t.Length && i < 3; i++)
             {
                 bool still = used <= t[i];
-                var star = Kit.ImageWidth(still ? "star_on" : "star_off", 34);
-                _thresholds.Add(star);
-                var n = Ui.Body($"≤{t[i]}", 20, still ? Ui.Ink : Ui.Dim, semibold: true);
-                n.style.marginLeft = 2;
-                n.style.marginRight = 10;
-                _thresholds.Add(n);
+                var tier = Ui.Row().NoPick();
+                tier.style.marginLeft = 16;
+                // Three stars for the first tier, two, then one, overlapping like a printed medal.
+                for (int k = 0; k < 3 - i; k++)
+                {
+                    var star = Kit.ImageWidth(still ? "star_on" : "star_off", 34);
+                    if (k > 0) star.style.marginLeft = -12;
+                    tier.Add(star);
+                }
+                var n = Ui.Body($"≤{t[i]}", 24, still ? Ui.Ink : Ui.Dim, semibold: true);
+                n.style.marginLeft = 4;
+                tier.Add(n);
+                _thresholds.Add(tier);
             }
             _goal.text = _challenge.ProgressText ?? "";
         }
@@ -552,7 +658,7 @@ namespace Carrom.Game.UI
                     sp.Chip.style.display = DisplayStyle.Flex;
                     sp.Chip.style.backgroundColor = team == 0 ? Ui.Hex("#f2e8d5") : Ui.Hex("#2b2522");
                     sp.Chip.style.borderTopWidth = sp.Chip.style.borderBottomWidth = sp.Chip.style.borderLeftWidth = sp.Chip.style.borderRightWidth = 2;
-                    var edge = team == 0 ? Ui.Hex("#9a8a70") : Ui.Hex("#8a7a6a");
+                    var edge = team == 0 ? Ui.Hex("#9a8a70") : Ui.Hex("#c8b598"); // a light rim keeps a black coin visible on dark wood
                     sp.Chip.style.borderTopColor = sp.Chip.style.borderBottomColor = sp.Chip.style.borderLeftColor = sp.Chip.style.borderRightColor = edge;
                 }
                 if (sp.ShownScore == int.MinValue) sp.Score.text = value.ToString();

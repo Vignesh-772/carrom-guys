@@ -213,14 +213,16 @@ namespace Carrom.Game.UI
             }
             var duel = Ui.Row();
             duel.style.justifyContent = Justify.Center;
+            // Bottoms line up, so the names and scores sit on one line under faces of two sizes.
+            duel.style.alignItems = Align.FlexEnd;
             for (int p = 0; p < seats.Length; p++)
             {
                 if (p == 1)
                 {
-                    var dash = Ui.Title("–", 70, Ui.Dim);
-                    dash.style.marginLeft = dash.style.marginRight = 20;
-                    dash.style.marginTop = 120;
-                    duel.Add(dash);
+                    var vs = Ui.Title("VS", 48, Ui.Dim, shadow: Ui.Hex("#000000", 0.5f));
+                    vs.style.alignSelf = Align.Center;
+                    vs.style.marginLeft = vs.style.marginRight = 8;
+                    duel.Add(vs);
                 }
                 bool winner = info.Winners != null && info.Winners.Contains(p);
                 var col = Ui.Column();
