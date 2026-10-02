@@ -1224,9 +1224,14 @@ mod tests {
         for case in doc["cases"].as_array().expect("cases") {
             let name = case["name"].as_str().expect("name");
             let id = case["stage"].as_str().expect("stage");
-            let s = journey()
-                .stage(id)
-                .unwrap_or_else(|| panic!("{name}: journey.json has no stage {id}"));
+            let synthetic: Option<Stage> = case
+                .get("stage_def")
+                .map(|d| serde_json::from_value(d.clone()).expect("stage_def parses"));
+            let s = synthetic.as_ref().unwrap_or_else(|| {
+                journey()
+                    .stage(id)
+                    .unwrap_or_else(|| panic!("{name}: journey.json has no stage {id}"))
+            });
             let mut g = ChallengeState::new(s);
             assert_eq!(
                 state_hash(&g),

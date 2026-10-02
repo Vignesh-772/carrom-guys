@@ -459,6 +459,165 @@
         }
       ],
       "why": "A queen that falls alone waits for cover; a strike without a coin, or a foul, puts it back."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "synthetic x-1",
+      "stage": "x-1",
+      "stage_def": {
+        "brief": "Pot two coins with one strike",
+        "forbid": [],
+        "goal": {
+          "count": 2,
+          "type": "single_strike"
+        },
+        "id": "x-1",
+        "name": "Double",
+        "par": 0,
+        "pieces": [
+          {
+            "kind": "white",
+            "x": -22000,
+            "y": 22000
+          },
+          {
+            "kind": "white",
+            "x": -26000,
+            "y": 26000
+          },
+          {
+            "kind": "black",
+            "x": 22000,
+            "y": 22000
+          },
+          {
+            "kind": "black",
+            "x": 26000,
+            "y": 26000
+          }
+        ],
+        "shots": 3,
+        "solution": [],
+        "stars": [
+          3,
+          3,
+          3
+        ]
+      },
+      "start_hash": "67367b70323f119d",
+      "steps": [
+        {
+          "hash": "402e79d5e66c9f19",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              11,
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 658
+          },
+          "shot": {
+            "dir_x": 206577,
+            "dir_y": 223077,
+            "place": -56064000,
+            "power": 328
+          }
+        }
+      ],
+      "why": "single_strike counts the coins of the best strike, never the queen."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "synthetic x-2",
+      "stage": "x-2",
+      "stage_def": {
+        "brief": "Score 70 points",
+        "forbid": [],
+        "goal": {
+          "points": 70,
+          "type": "score"
+        },
+        "id": "x-2",
+        "name": "Score",
+        "par": 0,
+        "pieces": [
+          {
+            "kind": "white",
+            "x": -20000,
+            "y": 20000
+          },
+          {
+            "kind": "black",
+            "x": 20000,
+            "y": 20000
+          },
+          {
+            "kind": "queen",
+            "x": 0,
+            "y": 5000
+          },
+          {
+            "kind": "white",
+            "x": 10000,
+            "y": 28000
+          },
+          {
+            "kind": "black",
+            "x": -12000,
+            "y": -2000
+          }
+        ],
+        "shots": 4,
+        "solution": [],
+        "stars": [
+          4,
+          4,
+          4
+        ]
+      },
+      "start_hash": "7b7aac9f9898b552",
+      "steps": [
+        {
+          "hash": "9ec2d04e6719c3a2",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              1,
+              19
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1058
+          },
+          "shot": {
+            "dir_x": 48263,
+            "dir_y": 300675,
+            "place": -48054858,
+            "power": 501
+          }
+        }
+      ],
+      "why": "score adds white 20, black 10 and a covered queen 50."
     }
   ],
   "generated_by": "cd core-rs && cargo run --release --example gen_journey_corpus",

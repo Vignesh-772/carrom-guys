@@ -1,7 +1,8 @@
 //! Regenerates `conformance/journey_corpus.json`: every Journey stage's
-//! solution replayed strike by strike, plus sequences that deliberately go
-//! wrong (a foul, a forbidden pot, a queen left uncovered, running out of
-//! strikes, a strike after the end).
+//! solution replayed strike by strike, sequences that deliberately go wrong
+//! (a foul, a forbidden pot, a queen left uncovered, running out of strikes,
+//! a strike after the end), and two corpus-only stages for the goals the
+//! shipped chapters do not use yet.
 //!
 //! Like `corpus.json`, the expectations come from this crate, the authority.
 //! Two readers pin them: `challenge::tests` in Rust and `ChallengeTests` in
@@ -24,6 +25,25 @@ use carrom_core::challenge::{
 use carrom_core::layout::{pockets, striker_position, world_to_seat};
 use carrom_core::params::PARAMS;
 use serde_json::{Value, json};
+
+/// Stages that exist only in the corpus, for the goals chapter 1 does not use.
+const SYNTHETIC: [(&str, &str); 2] = [
+    (
+        "single_strike counts the coins of the best strike, never the queen.",
+        r#"{"id":"x-1","name":"Double","brief":"Pot two coins with one strike",
+            "pieces":[{"kind":"white","x":-22000,"y":22000},{"kind":"white","x":-26000,"y":26000},
+                      {"kind":"black","x":22000,"y":22000},{"kind":"black","x":26000,"y":26000}],
+            "goal":{"type":"single_strike","count":2},"shots":3,"stars":[3,3,3]}"#,
+    ),
+    (
+        "score adds white 20, black 10 and a covered queen 50.",
+        r#"{"id":"x-2","name":"Score","brief":"Score 70 points",
+            "pieces":[{"kind":"white","x":-20000,"y":20000},{"kind":"black","x":20000,"y":20000},
+                      {"kind":"queen","x":0,"y":5000},{"kind":"white","x":10000,"y":28000},
+                      {"kind":"black","x":-12000,"y":-2000}],
+            "goal":{"type":"score","points":70},"shots":4,"stars":[4,4,4]}"#,
+    ),
+];
 
 /// A strike to record: played if legal, recorded as rejected if not.
 fn step(state: &mut ChallengeState, shot: ShotInput) -> Value {
@@ -192,6 +212,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         s,
         &strikes,
     ));
+
+    // The shipped stages do not yet use every goal, so two layouts written
+    // here carry the rest. Their stage travels inside the case.
+    for (why, def) in SYNTHETIC {
+        let stage: Stage = serde_json::from_str(def)?;
+        stage.check()?;
+        let line = journey_tool::solve(&stage)
+            .ok_or_else(|| format!("synthetic stage {} has no solution", stage.id))?;
+        let mut c = case(&format!("synthetic {}", stage.id), why, &stage, &line);
+        c["stage_def"] = serde_json::to_value(&stage)?;
+        cases.push(c);
+    }
 
     let doc = json!({
         "generated_by": "cd core-rs && cargo run --release --example gen_journey_corpus",
