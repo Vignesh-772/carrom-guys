@@ -153,6 +153,57 @@ namespace Carrom.Play.Tests
         }
 
         [Test]
+        public void PassAndPlaySnapsStraightToTheNextSeatAndLooksStraightDown()
+        {
+            var go = new GameObject("TestCamera");
+            try
+            {
+                var cam = go.AddComponent<Camera>();
+                var rig = go.AddComponent<CameraRig>();
+                rig.Attach(cam);
+                foreach (int seat in new[] { 1, 2, 3, 0 })
+                {
+                    rig.FaceSeat(seat);
+                    var e = cam.transform.rotation.eulerAngles;
+                    Assert.That(Mathf.Abs(Mathf.DeltaAngle(e.x, 90f)), Is.LessThan(0.01f), $"seat {seat}: the camera looks straight down");
+                    Assert.That(Mathf.Abs(Mathf.DeltaAngle(e.y, -90f * seat)), Is.LessThan(0.01f),
+                        $"seat {seat}: the view is already square to the new seat, with no turn in between (yaw {e.y})");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void EveryThemePaintsItsOwnCentreDesignInItsOwnColours()
+        {
+            const int size = 512;
+            foreach (var theme in BoardThemes.All)
+            {
+                var px = ProceduralTextures.BoardSurface(size, theme, null);
+                int accent = 0, second = 0, total = 0;
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float mx = ((x + 0.5f) / size - 0.5f) * 740f, my = ((y + 0.5f) / size - 0.5f) * 740f;
+                    float r = Mathf.Sqrt(mx * mx + my * my);
+                    if (r < 24f || r > 72f) continue;
+                    total++;
+                    var c = px.Data[y * size + x];
+                    if (Near(c, theme.Accent)) accent++;
+                    if (Near(c, theme.Accent2)) second++;
+                }
+                Assert.That(accent + second, Is.GreaterThan(total / 10), $"{theme.Id}: its centre design ({theme.Motif}) is painted in its accents");
+                if (theme.Motif != Motif.Rosette)
+                    Assert.That(second, Is.GreaterThan(total / 50), $"{theme.Id}: the {theme.Motif} uses the theme's second accent");
+            }
+        }
+
+        static bool Near(Color32 a, Color32 b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 70;
+
+        [Test]
         public void PaintedMipChainsGoDownToOnePixel()
         {
             var px = ProceduralTextures.Glow(64);
