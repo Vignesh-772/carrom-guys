@@ -86,7 +86,9 @@ namespace Carrom.Game.Play
             _band = Materials.Pbr(null, null, null, new Color(0.05f, 0.03f, 0.02f), 0.8f);
             _rim = Materials.Pbr(null, null, null, new Color(0.08f, 0.05f, 0.04f), 0.88f);
             _well = Materials.Lit(null, new Color(0.035f, 0.028f, 0.022f), 0.15f);
-            _net = Materials.Lit(ProceduralTextures.PocketNet(256).ToTexture("PocketNet"), Color.white, 0.1f);
+            // The net is painted with its own light (bright in the middle, dark under the
+            // rim) rather than lit: from straight above, a lit floor read as a shallow dish.
+            _net = Materials.Overlay(ProceduralTextures.PocketNet(256).ToTexture("PocketNet"), Color.white);
             _white = Materials.Pbr(null, null, null, new Color(0.9f, 0.85f, 0.76f), 0.75f);
             _black = Materials.Pbr(null, null, null, new Color(0.11f, 0.09f, 0.08f), 0.75f);
             _queen = Materials.Pbr(null, null, null, new Color(0.62f, 0.02f, 0.05f), 0.75f);

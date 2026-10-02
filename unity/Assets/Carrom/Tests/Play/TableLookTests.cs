@@ -67,7 +67,8 @@ namespace Carrom.Play.Tests
         public void EveryBoardStrikerAndCoinSetTheGameCanGrantHasALook()
         {
             var ids = new HashSet<string>();
-            foreach (var file in new[] { "Carrom/Data/progression.json", "Carrom/Data/career.json" })
+            // Resources paths have no extension.
+            foreach (var file in new[] { "Carrom/Data/progression", "Carrom/Data/career" })
             {
                 var text = Resources.Load<TextAsset>(file);
                 Assert.That(text, Is.Not.Null, $"{file} ships in Resources");

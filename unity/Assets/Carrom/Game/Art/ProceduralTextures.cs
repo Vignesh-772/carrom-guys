@@ -1018,18 +1018,22 @@ namespace Carrom.Game.Art
             {
                 float x = u * 2 - 1, y = v * 2 - 1;
                 float r = (float)Math.Sqrt(x * x + y * y);
-                // Diamond mesh with a little sag: the cords wander.
+                // Diamond mesh sagging into the bag: the cells shrink toward the
+                // middle (it is further away) and the cords wander a little.
+                float sag = 1f + 0.35f * (1 - r * r);
                 float wob = n.Fbm(u * 4, v * 4, 2) * 0.08f;
-                float d1 = Math.Abs(((x + y) * 3.2f + wob) % 1f);
-                float d2 = Math.Abs(((x - y) * 3.2f - wob) % 1f);
+                float d1 = Math.Abs(((x + y) * 4.2f * sag + wob) % 1f);
+                float d2 = Math.Abs(((x - y) * 4.2f * sag - wob) % 1f);
                 d1 = Math.Min(d1, 1 - d1);
                 d2 = Math.Min(d2, 1 - d2);
-                float cord = Math.Max(Smooth(0.075f, 0.03f, d1), Smooth(0.075f, 0.03f, d2));
-                float light = Mathf.Lerp(1f, 0.15f, Smooth(0.2f, 1f, r));
-                float baseV = 10 + 10 * light;
-                float cordV = 34 + 70 * light;
+                float cord = Math.Max(Smooth(0.09f, 0.035f, d1), Smooth(0.09f, 0.035f, d2));
+                // Light falls in from above: the middle of the bag catches some, the
+                // walls under the rim none.
+                float light = (float)Math.Pow(1 - Smooth(0f, 0.92f, r), 1.6);
+                float baseV = 4 + 9 * light;
+                float cordV = 6 + 62 * light;
                 float val = Mathf.Lerp(baseV, cordV, cord);
-                return new Color32(B(val * 1.0f), B(val * 0.88f), B(val * 0.76f), 255);
+                return new Color32(B(val * 1.0f), B(val * 0.86f), B(val * 0.72f), 255);
             });
             return px;
         }
