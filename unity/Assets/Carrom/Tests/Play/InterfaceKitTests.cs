@@ -91,6 +91,44 @@ namespace Carrom.Play.Tests
             Assert.That(SetupSheet.Strengths[SetupSheet.NearestChoice(8)], Is.EqualTo(7), "a strength between choices picks the nearer");
         }
 
+        [UnityTest]
+        public IEnumerator OnA16By9PhoneTheCareerHudStillFitsAroundTheBoard()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            var rt = new RenderTexture(1080, 1920, 0, RenderTextureFormat.ARGB32);
+            app.Ui.Panel.targetTexture = rt;
+            var savedProgress = Progress.Service;
+            var savedCareer = CareerMode.Service;
+            try
+            {
+                Progress.Service = new FakeProgression();
+                var career = new FakeCareer();
+                CareerMode.Service = career;
+                CareerEvent run = null;
+                foreach (var tier in career.Tiers)
+                foreach (var e in tier.Events)
+                    if (e.NextRound > 0) run = e;
+                Assert.That(run, Is.Not.Null, "the dev career has a knockout under way");
+                app.StartSession(career.BuildSession(run, run.NextRound), () => { });
+                for (int i = 0; i < 20; i++) yield return null;
+                var hud = app.Ui.Hud;
+                float height = app.Ui.Root.layout.height;
+                Assert.That(height, Is.EqualTo(1920).Within(1f), "the panel lays out at the 16:9 size");
+                Assert.That(hud.TopContentBottom, Is.LessThanOrEqualTo(hud.BoardSquare.yMin + 0.5f), "the header and panels still end above the board");
+                Assert.That(hud.BottomContentBottom, Is.LessThanOrEqualTo(height + 0.5f), "the bottom band drops what does not fit instead of running off the screen");
+            }
+            finally
+            {
+                app.Ui.Panel.targetTexture = null;
+                app.GoHome();
+                rt.Release();
+                Progress.Service = savedProgress;
+                CareerMode.Service = savedCareer;
+            }
+        }
+
         sealed class Stub : IProgression
         {
             public LevelInfo Level => new LevelInfo();
@@ -163,6 +201,7 @@ namespace Carrom.Play.Tests
                 Assert.That(board.width, Is.EqualTo(1080 - 32).Within(1f), "the board spans the width less 16 px gutters");
                 Assert.That(board.center.y, Is.EqualTo(0.47f * 2400).Within(1f), "the board's centre sits at 47% of the height");
                 Assert.That(hud.TopBand.yMax, Is.LessThanOrEqualTo(board.yMin + 0.5f), "the top band (panels, headline) ends above the board");
+                Assert.That(hud.TopContentBottom, Is.LessThanOrEqualTo(board.yMin + 0.5f), "nothing in the top band hangs over the board");
                 Assert.That(hud.BottomBand.yMin, Is.GreaterThanOrEqualTo(board.yMax - 0.5f), "the bottom band (slider) starts below the board");
             }
             finally

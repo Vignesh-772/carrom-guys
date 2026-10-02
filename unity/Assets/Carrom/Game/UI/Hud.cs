@@ -1,10 +1,13 @@
 // The in-game overlay. It keeps to the framing contract (overhaul.md section
 // 1): the board square, centred at 47% of the screen and as wide as the screen
 // less 16 px gutters, is never covered. The top band above it holds the pause
-// button, the event headline (career) or stage brief (Journey) and a panel per
-// player: portrait in a turn-timer ring, name, level or title, and score. The
-// bottom band below it holds the hint and the striker slider. Everything not
-// a button ignores touches, so aiming reaches the board through the gaps.
+// button, the headline (career event, Journey stage or game mode) and a panel
+// per player: portrait in a turn-timer ring, name, level or title, and score;
+// a Journey stage, being solo, shows its objective card instead. The bottom
+// band holds the striker slider and the hint, then what is left on the board
+// and the road through a career knockout (or the Journey chapter's stages),
+// dropping those extras on screens too short for them. Everything not a
+// button ignores touches, so aiming reaches the board through the gaps.
 using System;
 using System.Collections.Generic;
 using Carrom.Core;
@@ -37,6 +40,7 @@ namespace Carrom.Game.UI
         SeatPanel[] _panels = Array.Empty<SeatPanel>();
         Label _hint, _strikes, _goal;
         Label _leftWhite, _leftBlack, _leftQueen;
+        VisualElement _tray, _road, _chapterTrack;
         VisualElement _strikePips, _thresholds;
         Action<float> _setSlider;
         IMatchSession _session;
@@ -59,6 +63,32 @@ namespace Carrom.Game.UI
         /// <summary>Where the top and bottom bands sit, in panel coordinates (tests check the framing contract).</summary>
         public Rect TopBand => _top?.worldBound ?? default;
         public Rect BottomBand => _bottom?.worldBound ?? default;
+
+        const string FadeName = "hud-fade";
+
+        /// <summary>The lowest edge of anything shown in the top band (tests: it must stay above the board).</summary>
+        public float TopContentBottom => Lowest(_top);
+
+        /// <summary>The lowest edge of anything shown in the bottom band (tests: it must stay on screen).</summary>
+        public float BottomContentBottom => Lowest(_bottom);
+
+        static float Lowest(VisualElement band)
+        {
+            if (band == null) return 0;
+            float lowest = band.worldBound.yMin;
+            void Walk(VisualElement e)
+            {
+                foreach (var child in e.hierarchy.Children())
+                {
+                    // Hidden subtrees, the backing fade and kit skins (whose shadows may overhang) don't count.
+                    if (child.resolvedStyle.display == DisplayStyle.None || child.name == FadeName || child.name == Kit.SkinLayer) continue;
+                    lowest = Mathf.Max(lowest, child.worldBound.yMax);
+                    Walk(child);
+                }
+            }
+            Walk(band);
+            return lowest;
+        }
 
         /// <summary>The board square the bands keep clear of, in panel coordinates.</summary>
         public Rect BoardSquare
@@ -98,7 +128,7 @@ namespace Carrom.Game.UI
             _top.style.paddingLeft = _top.style.paddingRight = 20;
             _top.style.paddingTop = 8;
             _top.style.paddingBottom = 10;
-            var fade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_down"));
+            var fade = new VisualElement { name = FadeName, pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_down"));
             fade.style.position = Position.Absolute;
             fade.style.left = fade.style.right = 0;
             fade.style.top = -200;
@@ -196,19 +226,21 @@ namespace Carrom.Game.UI
             var context = Ui.Column().NoPick().Grow();
             context.style.justifyContent = Justify.Center;
             context.style.alignItems = Align.Center;
+            _tray = _road = _chapterTrack = null;
             if (_challenge != null)
             {
-                var chapterTrack = ChapterTrack(_challenge.StageId);
-                if (chapterTrack != null) context.Add(chapterTrack);
+                _chapterTrack = ChapterTrack(_challenge.StageId);
+                if (_chapterTrack != null) context.Add(_chapterTrack);
             }
             else
             {
-                context.Add(BoardTray());
-                var road = career != null ? RoundTracker(career.EventId) : null;
-                if (road != null)
+                _tray = BoardTray();
+                context.Add(_tray);
+                _road = career != null ? RoundTracker(career.EventId) : null;
+                if (_road != null)
                 {
-                    road.style.marginTop = 44;
-                    context.Add(road);
+                    _road.style.marginTop = 44;
+                    context.Add(_road);
                 }
             }
             _bottom.Add(context);
@@ -238,6 +270,22 @@ namespace Carrom.Game.UI
             float bottomStart = Mathf.Max(0, boardBottom - y0);
             _top.style.height = Mathf.Max(topBand, 220);
             _bottom.style.top = bottomStart;
+
+            // A 16:9 phone has a much shorter bottom band than a 20:9 one: drop the
+            // extras that would not fit (the road first, then the tray) rather than
+            // let them run off the bottom of the screen.
+            float spare = _screen.layout.height - bottomStart - BottomBase;
+            Show(_chapterTrack, spare >= 130);
+            Show(_tray, spare >= 140);
+            Show(_road, spare >= 330);
+        }
+
+        /// <summary>The bottom band's fixed part: padding, the slider row and the hint.</summary>
+        const float BottomBase = 30 + 150 + 14 + 44 + 24;
+
+        static void Show(VisualElement e, bool visible)
+        {
+            if (e != null) e.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         // ---- player panels -------------------------------------------------------------------
