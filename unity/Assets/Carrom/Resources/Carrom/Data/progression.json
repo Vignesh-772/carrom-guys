@@ -102,6 +102,226 @@
     "board.teak": { "name": "Teak Board", "kind": "board" },
     "board.rosewood": { "name": "Rosewood Board", "kind": "board" },
     "board.ebony": { "name": "Ebony Board", "kind": "board" },
-    "board.royal": { "name": "Royal Board", "kind": "board" }
-  }
+    "board.royal": { "name": "Royal Board", "kind": "board" },
+    "board.chennai": { "name": "Chennai Classic", "kind": "board", "source": "career" },
+    "board.tamilnadu": { "name": "Tamil Nadu Teak", "kind": "board", "source": "career" },
+    "board.india": { "name": "National Ebony", "kind": "board", "source": "career" },
+    "striker.district": { "name": "District Champion Striker", "kind": "striker", "source": "career" },
+    "striker.state": { "name": "State Champion Striker", "kind": "striker", "source": "career" },
+    "striker.national": { "name": "National Champion Striker", "kind": "striker", "source": "career" },
+    "striker.champion": { "name": "Champion Striker", "kind": "striker", "source": "ranked" }
+  },
+  "career": {
+    "note": "Career rewards live in career.json per tier (win_reward, title_reward, champion_reward). Each title and championship is granted once per id.",
+    "file": "career.json"
+  },
+  "ranked": {
+    "start_rating": 1000,
+    "system": "glicko2",
+    "divisions": [
+      { "id": "bronze", "name": "Bronze", "from": 0 },
+      { "id": "silver", "name": "Silver", "from": 1000 },
+      { "id": "gold", "name": "Gold", "from": 1300 },
+      { "id": "platinum", "name": "Platinum", "from": 1600 },
+      { "id": "diamond", "name": "Diamond", "from": 1900 },
+      { "id": "champion", "name": "Champion", "from": 2200 }
+    ],
+    "division_reward": {
+      "bronze": { "coins": 0 },
+      "silver": { "coins": 100 },
+      "gold": { "coins": 250 },
+      "platinum": { "coins": 500 },
+      "diamond": { "coins": 1000 },
+      "champion": { "coins": 2000, "items": ["striker.champion"] }
+    },
+    "placement_games": 5
+  },
+  "badges": [
+    {
+      "id": "street_king",
+      "name": "Harbour King",
+      "group": "career",
+      "text": "Beat Harbour Raja",
+      "event": "career.street"
+    },
+    {
+      "id": "first_title",
+      "name": "First Silverware",
+      "group": "career",
+      "text": "Win your first tournament",
+      "event": "career.titles",
+      "target": 1
+    },
+    {
+      "id": "district_champion",
+      "name": "District Champion",
+      "group": "career",
+      "text": "Win the Chennai District Championship",
+      "event": "career.champion.district"
+    },
+    {
+      "id": "state_champion",
+      "name": "State Champion",
+      "group": "career",
+      "text": "Win the Tamil Nadu State Championship",
+      "event": "career.champion.state"
+    },
+    {
+      "id": "national_champion",
+      "name": "National Champion",
+      "group": "career",
+      "text": "Win the National Championship",
+      "event": "career.champion.national"
+    },
+    {
+      "id": "collector",
+      "name": "Trophy Collector",
+      "group": "career",
+      "text": "Win all 24 tournaments",
+      "event": "career.titles",
+      "target": 24
+    },
+    {
+      "id": "online_debut",
+      "name": "Debut",
+      "group": "online",
+      "text": "Finish your first online match",
+      "event": "online.games",
+      "target": 1
+    },
+    {
+      "id": "online_wins_10",
+      "name": "Contender",
+      "group": "online",
+      "text": "Win 10 online matches",
+      "event": "online.wins",
+      "target": 10
+    },
+    {
+      "id": "online_wins_100",
+      "name": "Veteran",
+      "group": "online",
+      "text": "Win 100 online matches",
+      "event": "online.wins",
+      "target": 100
+    },
+    {
+      "id": "win_streak_5",
+      "name": "On Fire",
+      "group": "online",
+      "text": "Win 5 online matches in a row",
+      "event": "online.streak",
+      "target": 5
+    },
+    {
+      "id": "division_silver",
+      "name": "Silver Division",
+      "group": "online",
+      "text": "Reach Silver",
+      "event": "ranked.division",
+      "target": "silver"
+    },
+    {
+      "id": "division_gold",
+      "name": "Gold Division",
+      "group": "online",
+      "text": "Reach Gold",
+      "event": "ranked.division",
+      "target": "gold"
+    },
+    {
+      "id": "division_platinum",
+      "name": "Platinum Division",
+      "group": "online",
+      "text": "Reach Platinum",
+      "event": "ranked.division",
+      "target": "platinum"
+    },
+    {
+      "id": "division_diamond",
+      "name": "Diamond Division",
+      "group": "online",
+      "text": "Reach Diamond",
+      "event": "ranked.division",
+      "target": "diamond"
+    },
+    {
+      "id": "division_champion",
+      "name": "Champion Division",
+      "group": "online",
+      "text": "Reach Champion",
+      "event": "ranked.division",
+      "target": "champion"
+    },
+    {
+      "id": "queen_hunter",
+      "name": "Queen Hunter",
+      "group": "skill",
+      "text": "Cover the queen 25 times",
+      "event": "queens",
+      "target": 25
+    },
+    {
+      "id": "sharpshooter",
+      "name": "Sharpshooter",
+      "group": "skill",
+      "text": "Pocket two of your coins with one strike",
+      "event": "multi_pot",
+      "target": 2
+    },
+    {
+      "id": "cushion_master",
+      "name": "Cushion Master",
+      "group": "skill",
+      "text": "Pocket a coin off a cushion 20 times",
+      "event": "cushion_pots",
+      "target": 20
+    },
+    {
+      "id": "clean_sweep",
+      "name": "Clean Sweep",
+      "group": "skill",
+      "text": "Win a board without your opponent pocketing a coin",
+      "event": "clean_sweep"
+    },
+    {
+      "id": "perfect_chapter",
+      "name": "Perfect Practice",
+      "group": "training",
+      "text": "Earn 3 stars on every drill in a chapter",
+      "event": "journey.perfect_chapter"
+    },
+    {
+      "id": "level_10",
+      "name": "Level 10",
+      "group": "level",
+      "text": "Reach level 10",
+      "event": "level",
+      "target": 10
+    },
+    {
+      "id": "level_25",
+      "name": "Level 25",
+      "group": "level",
+      "text": "Reach level 25",
+      "event": "level",
+      "target": 25
+    },
+    {
+      "id": "level_50",
+      "name": "Level 50",
+      "group": "level",
+      "text": "Reach level 50",
+      "event": "level",
+      "target": 50
+    },
+    {
+      "id": "level_100",
+      "name": "Level 100",
+      "group": "level",
+      "text": "Reach level 100",
+      "event": "level",
+      "target": 100
+    }
+  ]
 }
