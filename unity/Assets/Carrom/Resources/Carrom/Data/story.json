@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "note": "Dialogue cards for the career. The owner rewrites these freely: keep the beat ids and the speaker ids (from characters.json, or 'you' for the player, 'narrator' for captions). Shown one card per tap with the speaker's portrait.",
+  "beats": {
+    "intro": [
+      {
+        "speaker": "narrator",
+        "text": "Kasimedu, before sunrise. The boats are coming in, and behind the fish market a carrom board is already being powdered."
+      },
+      {
+        "speaker": "mentor",
+        "text": "You've been watching for a week. Sit. Show me your hands."
+      },
+      {
+        "speaker": "you",
+        "text": "I can beat anyone on this street."
+      },
+      {
+        "speaker": "mentor",
+        "text": "This street is small. Beat it first, then we'll talk about the city."
+      }
+    ],
+    "street.start": [
+      {
+        "speaker": "mentor",
+        "text": "Six boards between here and the harbour shed. Win them all and Harbour Raja will have to play you."
+      }
+    ],
+    "rival.street": [
+      {
+        "speaker": "rival",
+        "text": "Still playing on that cracked board? I start at the academy next month."
+      },
+      {
+        "speaker": "rival",
+        "text": "One game, for old times. Don't cry when I clear it in two turns."
+      },
+      {
+        "speaker": "mentor",
+        "text": "Ignore the talk. Watch the board, not the boy."
+      }
+    ],
+    "street.boss.before": [
+      {
+        "speaker": "harbour_raja",
+        "text": "Eleven years nobody has beaten me on this board. Sit down, kid. Tea's on me when you lose."
+      }
+    ],
+    "street.boss.after": [
+      {
+        "speaker": "harbour_raja",
+        "text": "...Who taught you that rebound?"
+      },
+      {
+        "speaker": "mentor",
+        "text": "The street is yours. Now the district will learn your name."
+      }
+    ],
+    "district.start": [
+      {
+        "speaker": "mentor",
+        "text": "Eight tournaments across Chennai. Win five and they'll seed you for the District Championship."
+      },
+      {
+        "speaker": "rival",
+        "text": "Heard you're playing tournaments now. See you in a final. Maybe."
+      }
+    ],
+    "rival.district": [
+      {
+        "speaker": "rival",
+        "text": "Academy boards are faster than your fish-market one. Try to keep up."
+      }
+    ],
+    "district.qualified": [
+      {
+        "speaker": "mentor",
+        "text": "Five titles. Stanley Joseph is waiting at the championship. Every cut the same, every time. Make him take a different one."
+      }
+    ],
+    "district.final.before": [
+      {
+        "speaker": "stanley",
+        "text": "I've watched your matches. You play loud. Championships are won quietly."
+      }
+    ],
+    "district.final.win": [
+      {
+        "speaker": "stanley",
+        "text": "Quiet enough. Go to the state. They'll be louder."
+      },
+      {
+        "speaker": "mentor",
+        "text": "District Champion. Pack a bag."
+      }
+    ],
+    "district.final.loss": [
+      {
+        "speaker": "mentor",
+        "text": "He didn't beat you. Your hurry did. Again."
+      }
+    ],
+    "state.start": [
+      {
+        "speaker": "mentor",
+        "text": "Madurai, Coimbatore, Tiruchi, Salem... eight cities. Five titles to reach Meena Ilango."
+      }
+    ],
+    "rival.state": [
+      {
+        "speaker": "rival",
+        "text": "State level suits me. Does it suit you?"
+      }
+    ],
+    "state.qualified": [
+      {
+        "speaker": "mentor",
+        "text": "Meena plays the coins you leave her. Leave her nothing."
+      }
+    ],
+    "state.final.before": [
+      {
+        "speaker": "meena",
+        "text": "Take your time. I always do."
+      }
+    ],
+    "state.final.win": [
+      {
+        "speaker": "meena",
+        "text": "Nationals will test your patience. You have some now."
+      },
+      {
+        "speaker": "mentor",
+        "text": "Tamil Nadu Champion. The boats will hear about this."
+      }
+    ],
+    "state.final.loss": [
+      {
+        "speaker": "mentor",
+        "text": "You chased. She waited. Wait with her next time."
+      }
+    ],
+    "national.start": [
+      {
+        "speaker": "mentor",
+        "text": "Mumbai, Delhi, Kolkata... the whole country plays now. Win five, and Vikram Desai has to face a boy from the harbour."
+      }
+    ],
+    "rival.national": [
+      {
+        "speaker": "rival",
+        "text": "Both of us here. Whoever loses buys the tea back home."
+      }
+    ],
+    "national.qualified": [
+      {
+        "speaker": "mentor",
+        "text": "Three national titles behind him. Not one of them against someone with nothing to lose."
+      }
+    ],
+    "national.final.before": [
+      {
+        "speaker": "vikram",
+        "text": "Kasimedu? I'll remember the name. For about a week."
+      }
+    ],
+    "national.final.win": [
+      {
+        "speaker": "vikram",
+        "text": "...I'll remember it longer than that."
+      },
+      {
+        "speaker": "narrator",
+        "text": "National Champion. Back home, someone is already powdering the board behind the fish market."
+      }
+    ],
+    "national.final.loss": [
+      {
+        "speaker": "mentor",
+        "text": "One board from the title. Sleep. We go again tomorrow."
+      }
+    ],
+    "epilogue": [
+      {
+        "speaker": "mentor",
+        "text": "Champions get invited everywhere. Let's see who's left to beat."
+      }
+    ]
+  }
+}

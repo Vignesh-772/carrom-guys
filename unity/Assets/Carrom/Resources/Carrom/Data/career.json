@@ -1,0 +1,764 @@
+{
+  "version": 1,
+  "note": "Career ladder. Edit names, opponents and strengths freely; ids are progress keys (keep them stable once shipped). strength is the computer's 1-10 scale. boards > 1 means best of that many boards.",
+  "tiers": [
+    {
+      "id": "street",
+      "name": "Street",
+      "place": "North Chennai",
+      "beat_start": "street.start",
+      "matches": [
+        {
+          "id": "street-1",
+          "name": "Morning board",
+          "venue": "Kasimedu tea shop",
+          "opponent": "tea_shop_mani",
+          "mode": "freestyle",
+          "strength": 1
+        },
+        {
+          "id": "street-2",
+          "name": "The auto stand",
+          "venue": "Washermanpet",
+          "opponent": "auto_kumar",
+          "mode": "freestyle",
+          "strength": 2
+        },
+        {
+          "id": "street-3",
+          "name": "Festival ground",
+          "venue": "Tondiarpet",
+          "opponent": "selvi_akka",
+          "mode": "classic",
+          "strength": 2
+        },
+        {
+          "id": "street-4",
+          "name": "Old friends",
+          "venue": "Royapuram",
+          "opponent": "rival",
+          "mode": "classic",
+          "strength": 2,
+          "beat_before": "rival.street"
+        },
+        {
+          "id": "street-5",
+          "name": "A hundred tricks",
+          "venue": "Perambur club",
+          "opponent": "babu_bhai",
+          "mode": "classic",
+          "strength": 3
+        },
+        {
+          "id": "street-6",
+          "name": "King of the harbour",
+          "venue": "Kasimedu harbour shed",
+          "opponent": "harbour_raja",
+          "mode": "classic",
+          "strength": 3,
+          "boss": true,
+          "beat_before": "street.boss.before",
+          "beat_after": "street.boss.after"
+        }
+      ],
+      "promote": {
+        "beat": "street-6"
+      },
+      "win_reward": {
+        "coins": 60,
+        "xp": 40
+      }
+    },
+    {
+      "id": "district",
+      "name": "District",
+      "place": "Chennai",
+      "beat_start": "district.start",
+      "tournaments": [
+        {
+          "id": "d1",
+          "name": "Royapuram Open",
+          "venue": "Royapuram",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "arul",
+              "strength": 3
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "divya",
+              "strength": 3
+            },
+            {
+              "round": "Final",
+              "opponent": "imran",
+              "strength": 4
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "name": "Perambur Cup",
+          "venue": "Perambur",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "prakash",
+              "strength": 3
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "lakshmi",
+              "strength": 4
+            },
+            {
+              "round": "Final",
+              "opponent": "gopi",
+              "strength": 4
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "name": "Tondiarpet Trophy",
+          "venue": "Tondiarpet",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "farhan",
+              "strength": 4
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "nisha",
+              "strength": 4
+            },
+            {
+              "round": "Final",
+              "opponent": "rival",
+              "strength": 4
+            }
+          ]
+        },
+        {
+          "id": "d4",
+          "name": "Washermanpet Classic",
+          "venue": "Washermanpet",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "divya",
+              "strength": 4
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "imran",
+              "strength": 4
+            },
+            {
+              "round": "Final",
+              "opponent": "prakash",
+              "strength": 5
+            }
+          ]
+        },
+        {
+          "id": "d5",
+          "name": "Vyasarpadi Shield",
+          "venue": "Vyasarpadi",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "lakshmi",
+              "strength": 4
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "gopi",
+              "strength": 4
+            },
+            {
+              "round": "Final",
+              "opponent": "kumaran",
+              "strength": 5
+            }
+          ]
+        },
+        {
+          "id": "d6",
+          "name": "Kodungaiyur Cup",
+          "venue": "Kodungaiyur",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "nisha",
+              "strength": 4
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "arul",
+              "strength": 5
+            },
+            {
+              "round": "Final",
+              "opponent": "divya",
+              "strength": 5
+            }
+          ]
+        },
+        {
+          "id": "d7",
+          "name": "Madhavaram Open",
+          "venue": "Madhavaram",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "imran",
+              "strength": 4
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "prakash",
+              "strength": 5
+            },
+            {
+              "round": "Final",
+              "opponent": "babu_bhai",
+              "strength": 5
+            }
+          ]
+        },
+        {
+          "id": "d8",
+          "name": "Tiruvottiyur Trophy",
+          "venue": "Tiruvottiyur",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "gopi",
+              "strength": 5
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "farhan",
+              "strength": 5
+            },
+            {
+              "round": "Final",
+              "opponent": "nisha",
+              "strength": 6
+            }
+          ]
+        }
+      ],
+      "qualify": {
+        "titles": 5,
+        "beat": "district.qualified"
+      },
+      "championship": {
+        "id": "district-champ",
+        "name": "Chennai District Championship",
+        "venue": "Chennai",
+        "mode": "classic",
+        "rounds": [
+          {
+            "round": "Semi-final",
+            "opponent": "revathi",
+            "strength": 5
+          },
+          {
+            "round": "Final",
+            "opponent": "stanley",
+            "strength": 6,
+            "boards": 3,
+            "beat_before": "district.final.before",
+            "beat_win": "district.final.win",
+            "beat_loss": "district.final.loss"
+          }
+        ]
+      },
+      "title_reward": {
+        "coins": 200,
+        "xp": 150
+      },
+      "champion_reward": {
+        "coins": 1000,
+        "items": [
+          "board.chennai",
+          "striker.district"
+        ],
+        "badge": "district_champion"
+      }
+    },
+    {
+      "id": "state",
+      "name": "State",
+      "place": "Tamil Nadu",
+      "beat_start": "state.start",
+      "tournaments": [
+        {
+          "id": "s1",
+          "name": "Madurai Open",
+          "venue": "Madurai",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "hari",
+              "strength": 5
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "priya",
+              "strength": 5
+            },
+            {
+              "round": "Final",
+              "opponent": "mohan",
+              "strength": 6
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "name": "Coimbatore Cup",
+          "venue": "Coimbatore",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "shalini",
+              "strength": 5
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "bala",
+              "strength": 6
+            },
+            {
+              "round": "Final",
+              "opponent": "ayesha",
+              "strength": 6
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "name": "Tiruchi Trophy",
+          "venue": "Tiruchirappalli",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "ganesh",
+              "strength": 6
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "keerthi",
+              "strength": 6
+            },
+            {
+              "round": "Final",
+              "opponent": "hari",
+              "strength": 6
+            }
+          ]
+        },
+        {
+          "id": "s4",
+          "name": "Salem Classic",
+          "venue": "Salem",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "priya",
+              "strength": 6
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "mohan",
+              "strength": 6
+            },
+            {
+              "round": "Final",
+              "opponent": "rival",
+              "strength": 7
+            }
+          ]
+        },
+        {
+          "id": "s5",
+          "name": "Tirunelveli Shield",
+          "venue": "Tirunelveli",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "bala",
+              "strength": 6
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "ayesha",
+              "strength": 6
+            },
+            {
+              "round": "Final",
+              "opponent": "ganesh",
+              "strength": 7
+            }
+          ]
+        },
+        {
+          "id": "s6",
+          "name": "Vellore Cup",
+          "venue": "Vellore",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "keerthi",
+              "strength": 6
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "hari",
+              "strength": 7
+            },
+            {
+              "round": "Final",
+              "opponent": "priya",
+              "strength": 7
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "name": "Thanjavur Open",
+          "venue": "Thanjavur",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "mohan",
+              "strength": 6
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "shalini",
+              "strength": 7
+            },
+            {
+              "round": "Final",
+              "opponent": "karthik",
+              "strength": 7
+            }
+          ]
+        },
+        {
+          "id": "s8",
+          "name": "Erode Trophy",
+          "venue": "Erode",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "ayesha",
+              "strength": 7
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "ganesh",
+              "strength": 7
+            },
+            {
+              "round": "Final",
+              "opponent": "keerthi",
+              "strength": 8
+            }
+          ]
+        }
+      ],
+      "qualify": {
+        "titles": 5,
+        "beat": "state.qualified"
+      },
+      "championship": {
+        "id": "state-champ",
+        "name": "Tamil Nadu State Championship",
+        "venue": "Chennai",
+        "mode": "classic",
+        "rounds": [
+          {
+            "round": "Semi-final",
+            "opponent": "karthik",
+            "strength": 7
+          },
+          {
+            "round": "Final",
+            "opponent": "meena",
+            "strength": 8,
+            "boards": 3,
+            "beat_before": "state.final.before",
+            "beat_win": "state.final.win",
+            "beat_loss": "state.final.loss"
+          }
+        ]
+      },
+      "title_reward": {
+        "coins": 350,
+        "xp": 250
+      },
+      "champion_reward": {
+        "coins": 2000,
+        "items": [
+          "board.tamilnadu",
+          "striker.state"
+        ],
+        "badge": "state_champion"
+      }
+    },
+    {
+      "id": "national",
+      "name": "National",
+      "place": "India",
+      "beat_start": "national.start",
+      "tournaments": [
+        {
+          "id": "n1",
+          "name": "Mumbai Masters",
+          "venue": "Mumbai",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "rohan",
+              "strength": 7
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "simran",
+              "strength": 7
+            },
+            {
+              "round": "Final",
+              "opponent": "sourav",
+              "strength": 8
+            }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Delhi Open",
+          "venue": "Delhi",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "deepa",
+              "strength": 7
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "irfan",
+              "strength": 8
+            },
+            {
+              "round": "Final",
+              "opponent": "neha",
+              "strength": 8
+            }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Kolkata Classic",
+          "venue": "Kolkata",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "agnelo",
+              "strength": 7
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "rajveer",
+              "strength": 8
+            },
+            {
+              "round": "Final",
+              "opponent": "rival",
+              "strength": 8
+            }
+          ]
+        },
+        {
+          "id": "n4",
+          "name": "Bengaluru Cup",
+          "venue": "Bengaluru",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "simran",
+              "strength": 8
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "sourav",
+              "strength": 8
+            },
+            {
+              "round": "Final",
+              "opponent": "deepa",
+              "strength": 8
+            }
+          ]
+        },
+        {
+          "id": "n5",
+          "name": "Hyderabad Trophy",
+          "venue": "Hyderabad",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "irfan",
+              "strength": 8
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "neha",
+              "strength": 8
+            },
+            {
+              "round": "Final",
+              "opponent": "agnelo",
+              "strength": 9
+            }
+          ]
+        },
+        {
+          "id": "n6",
+          "name": "Pune Open",
+          "venue": "Pune",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "rajveer",
+              "strength": 8
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "rohan",
+              "strength": 8
+            },
+            {
+              "round": "Final",
+              "opponent": "simran",
+              "strength": 9
+            }
+          ]
+        },
+        {
+          "id": "n7",
+          "name": "Goa Invitational",
+          "venue": "Goa",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "sourav",
+              "strength": 8
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "deepa",
+              "strength": 9
+            },
+            {
+              "round": "Final",
+              "opponent": "anjali",
+              "strength": 9
+            }
+          ]
+        },
+        {
+          "id": "n8",
+          "name": "Jaipur Shield",
+          "venue": "Jaipur",
+          "mode": "classic",
+          "rounds": [
+            {
+              "round": "Quarter-final",
+              "opponent": "neha",
+              "strength": 8
+            },
+            {
+              "round": "Semi-final",
+              "opponent": "agnelo",
+              "strength": 9
+            },
+            {
+              "round": "Final",
+              "opponent": "rajveer",
+              "strength": 9
+            }
+          ]
+        }
+      ],
+      "qualify": {
+        "titles": 5,
+        "beat": "national.qualified"
+      },
+      "championship": {
+        "id": "national-champ",
+        "name": "National Championship",
+        "venue": "New Delhi",
+        "mode": "classic",
+        "rounds": [
+          {
+            "round": "Semi-final",
+            "opponent": "anjali",
+            "strength": 9
+          },
+          {
+            "round": "Final",
+            "opponent": "vikram",
+            "strength": 10,
+            "boards": 3,
+            "beat_before": "national.final.before",
+            "beat_win": "national.final.win",
+            "beat_loss": "national.final.loss"
+          }
+        ]
+      },
+      "title_reward": {
+        "coins": 600,
+        "xp": 400
+      },
+      "champion_reward": {
+        "coins": 4000,
+        "items": [
+          "board.india",
+          "striker.national"
+        ],
+        "badge": "national_champion",
+        "title": "National Champion"
+      }
+    }
+  ]
+}
