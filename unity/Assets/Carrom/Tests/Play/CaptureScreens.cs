@@ -176,7 +176,32 @@ namespace Carrom.Play.Tests
                 yield return Wait(0.4f);
                 yield return Save(file, withUi: false);
             }
+            // Every striker skin side by side on the classic board.
             app.Board.ApplyTheme("board.classic");
+            var empty = new GameState(new GameConfig(Mode.Freestyle, 2));
+            for (int id = 1; id < Layout.BodyCount; id++) empty.Pieces[id] = new Piece { OnBoard = false };
+            app.Board.ShowState(empty);
+            app.Board.HideStrikerHalo();
+            var clones = new System.Collections.Generic.List<GameObject>();
+            var skins = Carrom.Game.Art.Skins.Strikers;
+            for (int i = 0; i < skins.Count; i++)
+            {
+                app.Board.SetStrikerSkin(skins[i].Id);
+                app.Board.Place(Layout.Striker, 0, 0, true);
+                yield return WaitForTextures(app);
+                var piece = app.Board.Piece(Layout.Striker).gameObject;
+                var clone = Object.Instantiate(piece, piece.transform.parent);
+                var r = clone.GetComponent<MeshRenderer>();
+                r.sharedMaterial = new Material(r.sharedMaterial);
+                int col = i % 4, row = i / 4;
+                clone.transform.localPosition = BoardView.ToWorld(Fixed.Mm(-195 + col * 130), Fixed.Mm(205 - row * 130));
+                clones.Add(clone);
+            }
+            app.Board.Place(Layout.Striker, 0, 0, false);
+            yield return Wait(0.3f);
+            yield return Save("11-strikers.png", withUi: false);
+            foreach (var c in clones) Object.Destroy(c);
+
             app.Board.SetStrikerSkin("striker.classic");
             yield return WaitForTextures(app);
             Release(app);

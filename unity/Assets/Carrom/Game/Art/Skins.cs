@@ -76,20 +76,20 @@ namespace Carrom.Game.Art
         static readonly StrikerSkin[] StrikerList =
         {
             new StrikerSkin { Id = "striker.classic", Name = "Classic", Body = Hex(0xF4F1EA), Print = Hex(0x1E3C78), Accent = Hex(0xD4A23A), Rim = Hex(0x1E3C78), Pattern = StrikerPattern.Petals, Glow = Hex(0xFFE7A8) },
-            new StrikerSkin { Id = "striker.copper", Name = "Copper", Body = Hex(0xF3E6DA), Print = Hex(0xB8652E), Accent = Hex(0x6B3416), Rim = Hex(0xB8652E), Pattern = StrikerPattern.Rings, Foil = true, FoilRim = true, Glow = Hex(0xFFB27A) },
-            new StrikerSkin { Id = "striker.ruby", Name = "Ruby", Body = Hex(0xF7EFF0), Print = Hex(0xB0102A), Accent = Hex(0xF2A7B4), Rim = Hex(0x7E0A1E), Pattern = StrikerPattern.Gem, Glow = Hex(0xFF7A8E) },
-            new StrikerSkin { Id = "striker.sapphire", Name = "Sapphire", Body = Hex(0xEEF3FA), Print = Hex(0x1546A8), Accent = Hex(0x8DB8F2), Rim = Hex(0x0C2C70), Pattern = StrikerPattern.Gem, Glow = Hex(0x8CC4FF) },
-            new StrikerSkin { Id = "striker.gold", Name = "Gold", Body = Hex(0xFFF7E6), Print = Hex(0xC8971E), Accent = Hex(0x7A4E08), Rim = Hex(0xC8971E), Pattern = StrikerPattern.Sunburst, Foil = true, FoilRim = true, Glow = Hex(0xFFD86A), Premium = true },
+            new StrikerSkin { Id = "striker.copper", Name = "Copper", Body = Hex(0x6E3416), Print = Hex(0xE08A50), Accent = Hex(0xF6D2B0), Rim = Hex(0xC8703A), Pattern = StrikerPattern.Rings, Foil = true, FoilRim = true, Glow = Hex(0xFFB27A) },
+            new StrikerSkin { Id = "striker.ruby", Name = "Ruby", Body = Hex(0x8E0C22), Print = Hex(0xE23A58), Accent = Hex(0xFFD6DE), Rim = Hex(0xF1E4E6), Pattern = StrikerPattern.Gem, Glow = Hex(0xFF7A8E) },
+            new StrikerSkin { Id = "striker.sapphire", Name = "Sapphire", Body = Hex(0x0E2F7A), Print = Hex(0x3C7BE0), Accent = Hex(0xD6E6FF), Rim = Hex(0xE6EDF7), Pattern = StrikerPattern.Gem, Glow = Hex(0x8CC4FF) },
+            new StrikerSkin { Id = "striker.gold", Name = "Gold", Body = Hex(0x3A250C), Print = Hex(0xE0AE36), Accent = Hex(0xFFF0C0), Rim = Hex(0xE0AE36), Pattern = StrikerPattern.Sunburst, Foil = true, FoilRim = true, Glow = Hex(0xFFD86A), Premium = true },
             new StrikerSkin { Id = "striker.diamond", Name = "Diamond", Body = Hex(0xF4F8FC), Print = Hex(0xBFD0E2), Accent = Hex(0x3E8FD6), Rim = Hex(0xBFD0E2), Pattern = StrikerPattern.Brilliant, Foil = true, FoilRim = true, Glow = Hex(0xBFE6FF), Premium = true },
             new StrikerSkin { Id = "striker.district", Name = "District Champion", Body = Hex(0xF4F0E8), Print = Hex(0xA9692E), Accent = Hex(0x23364F), Rim = Hex(0x23364F), Pattern = StrikerPattern.Laurel, Foil = true, Glow = Hex(0xFFC38A), Premium = true },
             new StrikerSkin { Id = "striker.state", Name = "State Champion", Body = Hex(0xF1F3F6), Print = Hex(0xA7B1BC), Accent = Hex(0x1E3C78), Rim = Hex(0x1E3C78), Pattern = StrikerPattern.Laurel, Foil = true, FoilRim = false, Glow = Hex(0xD8E6FF), Premium = true },
-            new StrikerSkin { Id = "striker.national", Name = "National Champion", Body = Hex(0xFBF8F1), Print = Hex(0x1C2F86), Accent = Hex(0xCFA23A), Rim = Hex(0xE07018), Pattern = StrikerPattern.Chakra, FoilRim = false, Glow = Hex(0xFFD27A), Premium = true },
+            new StrikerSkin { Id = "striker.national", Name = "National Champion", Body = Hex(0xFBF8F1), Print = Hex(0x1C2F86), Accent = Hex(0xCFA23A), Rim = Hex(0xE8741C), Pattern = StrikerPattern.Chakra, FoilRim = false, Glow = Hex(0xFFD27A), Premium = true },
             new StrikerSkin { Id = "striker.champion", Name = "Champion", Body = Hex(0x17140F), Print = Hex(0xD9AE48), Accent = Hex(0x8C6A1E), Rim = Hex(0xD9AE48), Pattern = StrikerPattern.Crown, Foil = true, FoilRim = true, Glow = Hex(0xFFD45C), Premium = true },
             // The server catalog's shop strikers.
-            new StrikerSkin { Id = "striker.ember", Name = "Ember", Body = Hex(0xFFF2E4), Print = Hex(0xE2541A), Accent = Hex(0xFFB02E), Rim = Hex(0xA8300C), Pattern = StrikerPattern.Flame, Glow = Hex(0xFF9A4A) },
+            new StrikerSkin { Id = "striker.ember", Name = "Ember", Body = Hex(0x2A0E06), Print = Hex(0xF06A1C), Accent = Hex(0xFFD040), Rim = Hex(0xE2541A), Pattern = StrikerPattern.Flame, Glow = Hex(0xFF9A4A) },
             new StrikerSkin { Id = "striker.frost", Name = "Frost", Body = Hex(0xF2F9FF), Print = Hex(0x3F95D0), Accent = Hex(0xBFE4FF), Rim = Hex(0x1F5F94), Pattern = StrikerPattern.Frost, Glow = Hex(0xA6DCFF) },
-            new StrikerSkin { Id = "striker.royal", Name = "Royal", Body = Hex(0xF8F2FA), Print = Hex(0x5B2A86), Accent = Hex(0xD4A23A), Rim = Hex(0x3A1458), Pattern = StrikerPattern.Crown, FoilRim = false, Glow = Hex(0xD9B8FF), Premium = true },
-            new StrikerSkin { Id = "striker.wave", Name = "Wave", Body = Hex(0xF1FAF9), Print = Hex(0x138C8C), Accent = Hex(0x9FE3DD), Rim = Hex(0x0B5A5A), Pattern = StrikerPattern.Wave, Glow = Hex(0x8FF0E6) },
+            new StrikerSkin { Id = "striker.royal", Name = "Royal", Body = Hex(0x3A1458), Print = Hex(0xE0B048), Accent = Hex(0xF3E3FF), Rim = Hex(0xE0B048), Pattern = StrikerPattern.Crown, Foil = true, FoilRim = true, Glow = Hex(0xD9B8FF), Premium = true },
+            new StrikerSkin { Id = "striker.wave", Name = "Wave", Body = Hex(0xEAF8F6), Print = Hex(0x0F8A8A), Accent = Hex(0x7FD8D0), Rim = Hex(0x0B5A5A), Pattern = StrikerPattern.Wave, Glow = Hex(0x8FF0E6) },
         };
 
         static readonly CoinSet[] CoinList =

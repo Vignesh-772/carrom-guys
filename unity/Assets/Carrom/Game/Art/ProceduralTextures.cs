@@ -174,6 +174,29 @@ namespace Carrom.Game.Art
             return px;
         }
 
+        /// <summary>
+        /// The maple for a light (stained) frame: its figure strengthened —
+        /// the scan is very even — in brightness only, so the stain alone
+        /// decides the colour and the scan's chroma noise stays hidden.
+        /// </summary>
+        public static Pixels FrameMaple(Pixels maple, float contrast = 3.4f)
+        {
+            var src = maple.Data;
+            double sum = 0;
+            for (int i = 0; i < src.Length; i += 7) sum += 0.2126 * src[i].r + 0.7152 * src[i].g + 0.0722 * src[i].b;
+            float mean = (float)(sum / ((src.Length + 6) / 7));
+            var px = new Pixels(maple.Size);
+            var dst = px.Data;
+            for (int i = 0; i < src.Length; i++)
+            {
+                var c = src[i];
+                float l = Math.Max(1f, 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b);
+                float k = Math.Max(0.2f, mean + (l - mean) * contrast) / l;
+                dst[i] = new Color32(B(c.r * k), B(c.g * k), B(c.b * k), 255);
+            }
+            return px;
+        }
+
         /// <summary>One row of the maple resampled to <paramref name="size"/> (0–255 floats), or the procedural fallback.</summary>
         static void SampleRow(Pixels maple, int size, int y, float[] row, Noise fallback)
         {
@@ -672,15 +695,16 @@ namespace Carrom.Game.Art
                 if (isQueen)
                 {
                     float gold = Smooth(0.034f, 0.022f, Math.Abs(r - CoinBead));
-                    c = Lerp(c, ring, gold);
-                    metal = gold;
-                    gloss = Mathf.Lerp(gloss, 0.82f, gold);
+                    var foil = Foil(ring, x, y);
+                    c = Lerp(c, foil, gold);
+                    metal = gold * FoilMetal;
+                    gloss = Mathf.Lerp(gloss, FoilGloss, gold);
                     // A small gold star in the middle: the queen reads as the queen even at 38 px.
                     float a = (float)Math.Atan2(y, x);
                     float star = 0.19f * (0.55f + 0.45f * (float)Math.Pow(Math.Abs(Math.Cos(2.5f * a)), 3));
                     float s = Smooth(star + 0.012f, star - 0.012f, r);
-                    c = Lerp(c, ring, s * 0.9f);
-                    metal = Math.Max(metal, s * 0.9f);
+                    c = Lerp(c, foil, s * 0.9f);
+                    metal = Math.Max(metal, s * 0.9f * FoilMetal);
                 }
                 // The bevel: a touch darker so the edge reads from straight above.
                 if (r > 0.9f) c = Shade(c, Mathf.Lerp(1f, 0.84f, Smooth(0.9f, 1f, r)));
@@ -727,9 +751,9 @@ namespace Carrom.Game.Art
                         c = rim;
                         if (skin.FoilRim)
                         {
-                            metal = 1;
-                            gloss = 0.82f;
-                            c = Shade(rim, 1f + 0.12f * (float)Math.Sin(Math.Atan2(y, x) * 2));
+                            metal = FoilMetal;
+                            gloss = FoilGloss;
+                            c = Foil(rim, x, y);
                         }
                     }
                     else c = Shade(c, 0.88f);
@@ -739,14 +763,16 @@ namespace Carrom.Game.Art
                 {
                     if (r < 0.768f)
                     {
-                        c = skin.Foil ? print : accent;
-                        if (skin.Foil) { metal = 1; gloss = 0.8f; }
+                        c = skin.Foil ? Foil(print, x, y) : accent;
+                        if (skin.Foil) { metal = FoilMetal; gloss = FoilGloss; }
                     }
                     return;
                 }
                 ink.C = c;
                 ink.Metal = metal;
                 ink.Gloss = gloss;
+                ink.X = x;
+                ink.Y = y;
                 Pattern(skin, x / 0.74f, y / 0.74f, ink, body, print, accent);
                 c = ink.C;
                 metal = ink.Metal;
@@ -764,19 +790,40 @@ namespace Carrom.Game.Art
             return new PaintedMaps { Albedo = albedo, Normal = normal, Gloss = glossMap };
         }
 
+        /// <summary>How metallic foil is: partly, so its colour survives a dark room in the reflection.</summary>
+        const float FoilMetal = 0.5f;
+        const float FoilGloss = 0.86f;
+
+        /// <summary>
+        /// Foil with its sheen painted in: a brushed-metal sweep, brightest
+        /// toward the key light (top left) and opposite it. A fully metallic
+        /// foil shows only what it mirrors, and seen from straight above that
+        /// is the room's dim ceiling: gold came out brown.
+        /// </summary>
+        static Color Foil(Color c, float x, float y)
+        {
+            float a = (float)Math.Atan2(y, x);
+            float sweep = 0.5f + 0.5f * (float)Math.Cos(2 * (a - 2.36f));
+            var lit = Shade(c, 0.72f + 0.62f * sweep * sweep);
+            lit = Lerp(lit, Color.white, 0.32f * (float)Math.Pow(sweep, 6));
+            return new Color(Math.Min(1f, lit.r), Math.Min(1f, lit.g), Math.Min(1f, lit.b), 1f);
+        }
+
         /// <summary>One sample of a printed design: colour, metallic, smoothness.</summary>
         sealed class Ink
         {
             public Color C;
             public float Metal, Gloss;
+            /// <summary>Where on the disc (−1…1), for the foil's sheen.</summary>
+            public float X, Y;
 
             public void Put(Color colour, bool foil)
             {
-                C = colour;
+                C = foil ? Foil(colour, X, Y) : colour;
                 if (foil)
                 {
-                    Metal = 1;
-                    Gloss = 0.8f;
+                    Metal = FoilMetal;
+                    Gloss = FoilGloss;
                 }
             }
         }
@@ -792,21 +839,21 @@ namespace Carrom.Game.Art
             {
                 case StrikerPattern.Petals:
                 {
-                    float petal = 0.38f + 0.5f * (float)Math.Pow(Math.Abs(Math.Cos(4 * a)), 1.6);
-                    if (r > 0.86f && r < 0.94f) Ink(print, foilPrint);
-                    else if (r < petal * 0.92f && r > 0.3f) Ink(Lerp(print, body, 0.12f + 0.25f * r), foilPrint);
-                    else if (r < petal && r > 0.3f) Ink(Shade(print, 0.7f), foilPrint);
-                    else if (r < 0.26f) Ink(accent, false);
-                    else if (r < 0.3f) Ink(print, foilPrint);
+                    // Bold enough to read at 45 px: eight solid petals, a gold eye, an outer ring.
+                    float petal = 0.5f + 0.45f * (float)Math.Pow(Math.Abs(Math.Cos(4 * a)), 1.3);
+                    if (r > 0.86f && r < 0.98f) Ink(print, foilPrint);
+                    else if (r < petal * 0.9f && r > 0.32f) Ink(Lerp(print, Color.white, 0.1f * (1 - r)), foilPrint);
+                    else if (r < petal && r > 0.32f) Ink(Shade(print, 0.62f), foilPrint);
+                    else if (r < 0.27f) Ink(accent, false);
+                    else if (r < 0.32f) Ink(Shade(print, 0.62f), foilPrint);
                     break;
                 }
                 case StrikerPattern.Rings:
                 {
-                    if (r < 0.2f) Ink(print, foilPrint);
-                    else if (r > 0.3f && r < 0.4f) Ink(accent, false);
-                    else if (r > 0.5f && r < 0.62f) Ink(print, foilPrint);
-                    else if (r > 0.72f && r < 0.76f) Ink(accent, false);
-                    else if (r > 0.84f && r < 0.95f) Ink(print, foilPrint);
+                    if (r < 0.26f) Ink(print, foilPrint);
+                    else if (r > 0.34f && r < 0.48f) Ink(accent, false);
+                    else if (r > 0.56f && r < 0.74f) Ink(print, foilPrint);
+                    else if (r > 0.82f && r < 0.98f) Ink(accent, false);
                     break;
                 }
                 case StrikerPattern.Gem:
@@ -829,13 +876,13 @@ namespace Carrom.Game.Art
                 }
                 case StrikerPattern.Sunburst:
                 {
-                    float rays = (float)Math.Abs(Math.Cos(12 * a));
-                    if (r < 0.3f)
+                    float rays = (float)Math.Abs(Math.Cos(8 * a));
+                    if (r < 0.34f)
                     {
-                        float star = 0.3f * (0.5f + 0.5f * (float)Math.Pow(Math.Abs(Math.Cos(4 * a)), 2));
+                        float star = 0.34f * (0.5f + 0.5f * (float)Math.Pow(Math.Abs(Math.Cos(4 * a)), 2));
                         Ink(r < star ? accent : print, foilPrint && r >= star);
                     }
-                    else if (r < 0.96f && rays > 0.35f + 0.5f * (r - 0.3f)) Ink(Lerp(print, accent, 0.2f * r), foilPrint);
+                    else if (r < 0.98f && rays > 0.05f + 0.35f * (r - 0.34f)) Ink(print, foilPrint);
                     break;
                 }
                 case StrikerPattern.Brilliant:
@@ -871,31 +918,29 @@ namespace Carrom.Game.Art
                                 var tilt = (along + centre.normalized * (k % 2 == 0 ? 0.6f : -0.6f)).normalized;
                                 var d = new Vector2(x, y) - centre;
                                 float du = Vector2.Dot(d, tilt), dv = Vector2.Dot(d, new Vector2(-tilt.y, tilt.x));
-                                if (du * du / 0.0144f + dv * dv / 0.0028f < 1) Ink(Lerp(print, Color.white, du > 0 ? 0.15f : 0f), foilPrint);
+                                if (du * du / 0.02f + dv * dv / 0.0055f < 1) Ink(Lerp(print, Color.white, du > 0 ? 0.15f : 0f), foilPrint);
                             }
                         }
                         if (Math.Abs(r - 0.79f) < 0.012f && y < 0.75f) Ink(Shade(print, 0.8f), foilPrint);
                     }
-                    float star5 = 0.42f * (0.45f + 0.55f * (float)Math.Pow(Math.Abs(Math.Cos(2.5f * (a - Math.PI / 2))), 2.5));
+                    float star5 = 0.54f * (0.42f + 0.58f * (float)Math.Pow(Math.Abs(Math.Cos(2.5f * (a - Math.PI / 2))), 2.2));
                     if (r < star5) Ink(accent, false);
-                    else if (r < star5 + 0.04f && r < 0.5f) Ink(print, foilPrint);
+                    else if (r < star5 + 0.05f && r < 0.62f) Ink(print, foilPrint);
                     break;
                 }
                 case StrikerPattern.Chakra:
                 {
-                    // The wheel: rim, hub and 24 spokes.
-                    if (r > 0.8f && r < 0.9f) Ink(print, false);
-                    else if (r < 0.15f) Ink(print, false);
-                    else if (r < 0.8f)
+                    // The wheel, bold enough to read at 45 px: a thick rim, a hub and
+                    // twelve spokes, inside a green ring (the rim band is saffron).
+                    if (r > 0.88f) Ink(new Color(0.07f, 0.5f, 0.2f), false);
+                    else if (r > 0.82f) Ink(Color.white, false);
+                    else if (r > 0.66f) Ink(print, false);
+                    else if (r < 0.2f) Ink(print, false);
+                    else
                     {
-                        float spoke = (float)Math.Abs(Math.Sin(12 * a));
-                        float width = 0.18f + 0.35f * (1 - r);
-                        if (spoke < width * 0.5f) Ink(print, false);
-                        float dot = (float)Math.Abs(Math.Sin(12 * a + Math.PI / 2));
-                        if (r > 0.72f && r < 0.78f && dot < 0.2f) Ink(print, false);
+                        float spoke = Math.Abs(Wrap(a, 12, 0f)) * r;
+                        if (spoke < 0.075f) Ink(print, false);
                     }
-                    else if (r > 0.93f) Ink(new Color(0.07f, 0.53f, 0.2f), false);
-                    if (r > 0.9f && r < 0.93f) Ink(accent, true);
                     break;
                 }
                 case StrikerPattern.Crown:
@@ -947,15 +992,15 @@ namespace Carrom.Game.Art
                             }
                         }
                     }
-                    if (best < 0.045f) Ink(Lerp(print, Color.white, 0.2f), false);
-                    if (r < 0.16f) Ink(accent, false);
+                    if (best < 0.075f) Ink(print, false);
+                    if (r < 0.2f) Ink(accent, false);
                     break;
                 }
                 case StrikerPattern.Wave:
                 {
-                    float w = r * 5f + 0.09f * (float)Math.Sin(a * 6);
+                    float w = r * 3.6f + 0.1f * (float)Math.Sin(a * 6);
                     float band = w - (float)Math.Floor(w);
-                    if (band < 0.42f) Ink(((int)Math.Floor(w)) % 2 == 0 ? print : accent, false);
+                    if (band < 0.55f) Ink(((int)Math.Floor(w)) % 2 == 0 ? print : accent, false);
                     break;
                 }
             }

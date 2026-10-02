@@ -131,7 +131,7 @@ namespace Carrom.Play.Tests
             var striker = ProceduralTextures.Striker(512, Skins.Striker("striker.champion"));
             Assert.That(striker.Albedo.Size, Is.GreaterThanOrEqualTo(512), "striker albedo");
             int metal = 0;
-            foreach (var g in striker.Gloss.Data) if (g.r > 200) metal++;
+            foreach (var g in striker.Gloss.Data) if (g.r > 90) metal++;
             Assert.That(metal, Is.GreaterThan(512 * 512 / 50), "the champion striker's foil print is metallic in its gloss map");
         }
 

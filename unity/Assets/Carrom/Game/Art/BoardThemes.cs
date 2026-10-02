@@ -81,7 +81,7 @@ namespace Carrom.Game.Art
                 Ink = Hex(0x14203A), Accent = Hex(0x1F5FA8), Accent2 = Hex(0xE0A030), Motif = Motif.Sun, Rim = Hex(0x101828), Band = Hex(0x0E1A30) },
             new BoardTheme { Id = "board.kolkata", Name = "Kolkata", SurfaceTint = Hex(0xF5DCB0), FrameWood = FrameWood.Dark, FrameStain = Hex(0xE6B8A0),
                 Ink = Hex(0x2A0E0A), Accent = Hex(0x9E1B1B), Accent2 = Hex(0xE8C27A), Motif = Motif.Mandala, Rim = Hex(0x220C08), Band = Hex(0x5A0E0E) },
-            new BoardTheme { Id = "board.goa", Name = "Goa", SurfaceTint = Hex(0xFCE6BE), FrameWood = FrameWood.Maple, FrameStain = Hex(0xB98250),
+            new BoardTheme { Id = "board.goa", Name = "Goa", SurfaceTint = Hex(0xFCE6BE), FrameWood = FrameWood.Maple, FrameStain = Hex(0xB07A4C),
                 Ink = Hex(0x0F3B3F), Accent = Hex(0x138C8C), Accent2 = Hex(0xF08A3C), Motif = Motif.Sun, Rim = Hex(0x0F2A2C), Band = Hex(0x0F4A4A) },
             new BoardTheme { Id = "board.jaipur", Name = "Jaipur", SurfaceTint = Hex(0xF8D5B2), FrameWood = FrameWood.Dark, FrameStain = Hex(0xF2B8B0),
                 Ink = Hex(0x3A1020), Accent = Hex(0xC2185B), Accent2 = Hex(0xF4A6C0), Motif = Motif.Lotus, Rim = Hex(0x2A0C18), Band = Hex(0x6A1036) },

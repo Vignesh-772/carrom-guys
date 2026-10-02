@@ -113,7 +113,7 @@ namespace Carrom.Game.Play
 
             BuildTable(root, half);
 
-            var contact = Materials.Overlay(ProceduralTextures.ContactShadow(128, 0.56f, 190).ToTexture("ContactShadow"), Color.white);
+            var contact = Materials.Overlay(ProceduralTextures.ContactShadow(128, 0.56f, 205).ToTexture("ContactShadow"), Color.white);
             var coinMesh = ProceduralMeshes.Disc(CoinRadius, CoinHeight, 0.0013f);
             var strikerMesh = ProceduralMeshes.Disc(StrikerRadius, StrikerHeight, 0.0017f, 64);
             var shadowMesh = ProceduralMeshes.FlatQuad(1f);
@@ -137,7 +137,7 @@ namespace Carrom.Game.Play
                 _shadows[id] = Spawn("Shadow_" + id, shadowMesh, contact, root, Vector3.zero, shadows: false);
                 _shadows[id].localScale = new Vector3(size, 1, size);
             }
-            _shadowReach = realShadows ? 0.0019f : 0.0035f;
+            _shadowReach = realShadows ? 0.0024f : 0.0035f;
 
             // Placement ring: a crisp line round the striker, white when the spot is
             // legal and red when not. Under it, the turn glow in the skin's colour.
@@ -260,7 +260,7 @@ namespace Carrom.Game.Play
                 Paint("wood:maple", () =>
                 {
                     var maple = ArtCache.Maple();
-                    return () => new PaintedMaps { Albedo = maple != null ? new Pixels(maple.Size, (Color32[])maple.Data.Clone()) : ProceduralTextures.Wood(1024, ProceduralTextures.Birch) };
+                    return () => new PaintedMaps { Albedo = maple != null ? ProceduralTextures.FrameMaple(maple) : ProceduralTextures.Wood(1024, ProceduralTextures.Birch) };
                 }, maps =>
                 {
                     if (ThemeId == theme.Id && maps?.Albedo != null)
