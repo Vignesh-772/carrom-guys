@@ -155,14 +155,16 @@ namespace Carrom.Game.Art
 
         /// <summary>
         /// The frame: <paramref name="profile"/> swept round the square, mitred
-        /// at the corners like a picture frame. Smooth normals across the
-        /// profile; UVs in metres over <paramref name="metresPerUv"/> with u
-        /// along each rail, so the grain runs along every rail and turns at
-        /// the mitres. Submesh 0 is the inner band, 1 the wood.
+        /// at the corners. Smooth normals across the profile; UVs in metres
+        /// over <paramref name="metresPerUv"/>. Submesh 0 is the inner band,
+        /// 1 the four rails, with u along each rail so the grain runs along
+        /// every rail; 2 the corner blocks (the frame beyond the ends of the
+        /// playing surface), with the grain running diagonally, so each corner
+        /// reads as its own piece of wood set between the rails.
         /// </summary>
         public static Mesh Frame(float innerHalf, Vector2[] profile, int bandEnd, float metresPerUv)
         {
-            var b = new Builder(2);
+            var b = new Builder(3);
             int count = profile.Length;
             // Profile normals: (outward, up), averaged from the neighbouring segments.
             var normals = new Vector2[count];
@@ -176,6 +178,8 @@ namespace Carrom.Game.Art
                 arc[k] = k == 0 ? 0 : arc[k - 1] + Vector2.Distance(profile[k - 1], profile[k]);
             }
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) };
+            const float diag = 0.70710678f;
+            Vector2 CornerUv(Vector3 p) => new Vector2((p.x + p.z) * diag / metresPerUv + 0.11f, (p.z - p.x) * diag / metresPerUv + 0.29f);
             for (int side = 0; side < 4; side++)
             {
                 Vector2 c0 = corners[side], c1 = corners[(side + 1) % 4];
@@ -186,21 +190,35 @@ namespace Carrom.Game.Art
                 // Each rail takes a different stretch of the texture, as separate boards would.
                 float uOffset = side * 0.37f;
                 float vOffset = side * 0.23f;
-                int prevA = -1, prevB = -1;
+                var prev = new int[6];
                 for (int k = 0; k < count; k++)
                 {
                     var p = profile[k];
                     float reach = innerHalf + p.x;
-                    var a = new Vector3(c0.x * reach, p.y, c0.y * reach);
-                    var bb = new Vector3(c1.x * reach, p.y, c1.y * reach);
                     var n = outward * normals[k].x + Vector3.up * normals[k].y;
-                    float ua = Vector3.Dot(a, along) / metresPerUv + uOffset, ub = Vector3.Dot(bb, along) / metresPerUv + uOffset;
+                    var mid = outward * reach + Vector3.up * p.y;
+                    // The row across the rail: mitre end, start of the rail proper,
+                    // end of the rail proper, mitre end.
+                    var a = mid - along * reach;
+                    var a1 = mid - along * innerHalf;
+                    var b1 = mid + along * innerHalf;
+                    var bb = mid + along * reach;
                     float v = arc[k] / metresPerUv + vOffset;
-                    int ia = b.Add(a, n, new Vector2(ua, v));
-                    int ib = b.Add(bb, n, new Vector2(ub, v));
-                    if (k > 0) b.FacingQuad(prevA, prevB, ib, ia, k <= bandEnd ? 0 : 1);
-                    prevA = ia;
-                    prevB = ib;
+                    Vector2 RailUv(Vector3 q) => new Vector2(Vector3.Dot(q, along) / metresPerUv + uOffset, v);
+                    var row = new[]
+                    {
+                        b.Add(a, n, CornerUv(a)), b.Add(a1, n, CornerUv(a1)),
+                        b.Add(a1, n, RailUv(a1)), b.Add(b1, n, RailUv(b1)),
+                        b.Add(b1, n, CornerUv(b1)), b.Add(bb, n, CornerUv(bb)),
+                    };
+                    if (k > 0)
+                    {
+                        bool band = k <= bandEnd;
+                        b.FacingQuad(prev[2], prev[3], row[3], row[2], band ? 0 : 1);
+                        b.FacingQuad(prev[0], prev[1], row[1], row[0], band ? 0 : 2);
+                        b.FacingQuad(prev[4], prev[5], row[5], row[4], band ? 0 : 2);
+                    }
+                    prev = row;
                 }
             }
             return b.Build("BoardFrame");

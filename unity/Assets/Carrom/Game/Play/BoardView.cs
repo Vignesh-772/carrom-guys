@@ -48,7 +48,7 @@ namespace Carrom.Game.Play
 
         readonly Transform[] _pieces = new Transform[Layout.BodyCount];
         readonly Transform[] _shadows = new Transform[Layout.BodyCount];
-        Material _surface, _frame, _band, _rim, _well, _net, _table, _white, _black, _queen, _striker;
+        Material _surface, _frame, _corner, _band, _rim, _well, _net, _table, _white, _black, _queen, _striker;
         Transform _halo, _glow, _ghost;
         Material _haloMat, _glowMat, _powerMat;
         LineRenderer _guide, _deflect, _arrow, _guideShade, _deflectShade, _arrowShade;
@@ -85,6 +85,7 @@ namespace Carrom.Game.Play
             // Flat stand-ins until the painter delivers; close to the final colours so the swap is quiet.
             _surface = Materials.Pbr(null, null, null, new Color(0.87f, 0.72f, 0.5f), 0.75f);
             _frame = Materials.Pbr(null, null, null, new Color(0.3f, 0.13f, 0.07f), 0.7f);
+            _corner = Materials.Pbr(null, null, null, new Color(0.25f, 0.11f, 0.06f), 0.7f);
             _band = Materials.Pbr(null, null, null, new Color(0.05f, 0.03f, 0.02f), 0.8f);
             _rim = Materials.Pbr(null, null, null, new Color(0.08f, 0.05f, 0.04f), 0.88f);
             _well = Materials.Lit(null, new Color(0.035f, 0.028f, 0.022f), 0.15f);
@@ -105,7 +106,7 @@ namespace Carrom.Game.Play
             Spawn("Surface", ProceduralMeshes.Surface(half, inset, pocketR), _surface, root, Vector3.zero, shadows: false);
             var profile = ProceduralMeshes.FrameProfile(FrameWidth, TableLevel, out int bandEnd);
             var frame = Spawn("Frame", ProceduralMeshes.Frame(half, profile, bandEnd, 1f), _band, root, Vector3.zero, shadows: true);
-            frame.GetComponent<MeshRenderer>().sharedMaterials = new[] { _band, _frame };
+            frame.GetComponent<MeshRenderer>().sharedMaterials = new[] { _band, _frame, _corner };
             var rimMesh = ProceduralMeshes.PocketRim(pocketR - RimWidth, RimWidth);
             var wellMesh = ProceduralMeshes.PocketWell(pocketR - RimWidth, -RimWidth, PocketDepth);
             foreach (var p in Layout.Pockets())
@@ -269,6 +270,7 @@ namespace Carrom.Game.Play
                     {
                         maps.Albedo.wrapMode = TextureWrapMode.Repeat;
                         Materials.SetMaps(_frame, maps.Albedo, normal, gloss);
+                        MatchCorners(theme);
                     }
                 });
             }
@@ -278,6 +280,7 @@ namespace Carrom.Game.Play
                 Materials.SetMaps(_frame, albedo, normal, gloss);
                 if (albedo == null) Materials.SetTint(_frame, new Color(0.3f, 0.13f, 0.07f));
             }
+            MatchCorners(theme);
 
             Materials.SetTint(_band, (Color)theme.Band);
             Materials.SetTint(_rim, (Color)theme.Rim);
@@ -292,6 +295,14 @@ namespace Carrom.Game.Play
             PaintBoard(theme, Math.Min(2048, _boardSize), mapleNormal, mapleGloss, then: _boardSize > 2048);
 
             SetCoinSet(theme.CoinSet);
+        }
+
+        /// <summary>The corner blocks: the frame's wood, a shade deeper, so they read as separate pieces.</summary>
+        void MatchCorners(BoardTheme theme)
+        {
+            _corner.CopyPropertiesFromMaterial(_frame);
+            var stain = (Color)theme.FrameStain;
+            Materials.SetTint(_corner, new Color(stain.r * 0.8f, stain.g * 0.78f, stain.b * 0.76f));
         }
 
         void PaintBoard(BoardTheme theme, int size, Texture2D normal, Texture2D gloss, bool then)
