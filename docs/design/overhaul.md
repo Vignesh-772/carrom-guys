@@ -8,6 +8,7 @@
 - `docs/design/journey.md`: stage data and challenge rules, implemented in both cores.
 - `unity/Assets/Carrom/Resources/Carrom/Data/progression.json`: the shared progression tables.
 - `unity/Assets/Carrom/Game/Progression/Contracts.cs`: `IProgression`, which every screen talks to.
+- `unity/Assets/Carrom/Game/Progression/CareerContracts.cs`: `ICareer` (the ladder, cast, story, trophies, badges and ranked standing). `ICareerSession` and the career fields of `SeatInfo` and `GameOverInfo` are in `Game/Play/IMatchSession.cs`.
 
 ## 0. Quality bar (owner feedback, 2 October 2026: "the graphics look very cheap")
 
@@ -166,11 +167,12 @@ Each workstream runs in its own git worktree and is merged by the integrator. Fi
 | Workstream | Owns |
 |---|---|
 | **Core: Journey** | `core-rs/src/challenge.rs`; `core-rs/examples/{journey_tool,gen_journey_corpus}.rs`; `conformance/journey_corpus.json`; `unity/Assets/Carrom/Core/Challenge*.cs`; `unity/Assets/Carrom/Tests/Core/Challenge*Tests.cs`; `unity/Assets/Carrom/Resources/Carrom/Data/journey.json` |
+| **Core: AI** | `unity/Assets/Carrom/Core/ShotPlanner.cs` (strength 1–10, styles), `Game/Play/LocalSession.cs` (passes level and style), `Tests/Core/ShotPlanner*Tests.cs` |
 | **Core: Progression** | `core-rs/src/progression.rs` (also reads `career.json`); `core-rs/examples/gen_progression_corpus.rs`; `conformance/progression_corpus.json`; `unity/Assets/Carrom/Core/ProgressionTable*.cs` and their tests (`progression.json` is fixed input) |
 | **Server** | the ChessMate worktree (`../chessmate-platform`) |
-| **Client: Progression** | `unity/Assets/Carrom/Game/Progression/**` except `Contracts.cs`, which is fixed; `unity/Assets/Carrom/Game/Career/**` (career sessions, tournament runs, story playback); `unity/Assets/Carrom/Game/Net/ProgressApi.cs` |
-| **Client: Visuals** | `unity/Assets/Carrom/Game/Art/**`, `Game/Play/{BoardView,CameraRig,ShotPlayer}.cs`, `Game/Effects/**` and art under `unity/Assets/Carrom/Art/**`; `tools/` scripts for art |
-| **Client: Interface** | `unity/Assets/Carrom/Game/UI/**`, fonts and icons under `unity/Assets/Carrom/Resources/Carrom/UI/**`, `tools/make_icon_font.py` |
+| **Client: Progression** | `unity/Assets/Carrom/Game/Progression/**` except `Contracts.cs` and `CareerContracts.cs`, which are fixed; `unity/Assets/Carrom/Game/Career/**` (career sessions, tournament runs, story playback); `unity/Assets/Carrom/Game/Net/ProgressApi.cs` |
+| **Client: Visuals** | `unity/Assets/Carrom/Game/Art/**`, `Game/Play/{BoardView,CameraRig,ShotPlayer}.cs`, `Game/Effects/**`, `Game/Services/SoundBank.cs` and audio under `Resources/Carrom/Audio/**`, and art under `unity/Assets/Carrom/Art/**`; `tools/` scripts for art and sound |
+| **Client: Interface** | `unity/Assets/Carrom/Game/UI/**` (career, story and badge screens included), fonts, icons, the sprite kit and portraits under `unity/Assets/Carrom/Resources/Carrom/UI/**`, and `tools/make_icon_font.py`, `tools/make_ui_kit.py` and `tools/make_portraits.py` |
 | **Integrator** | `App.cs`, `MatchController.cs`, `CLAUDE.md`, `docs/status.md`, merges and the final verification |
 
 **Verification gate for every workstream:**

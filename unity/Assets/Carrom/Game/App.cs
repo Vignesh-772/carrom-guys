@@ -28,6 +28,8 @@ namespace Carrom.Game
         public static Action<App> OpenJourney;
         public static Action<App> OpenRewards;
         public static Action<App> OpenProfile;
+        /// <summary>The career map (registered by the interface; the career service is CareerMode.Service).</summary>
+        public static Action<App> OpenCareer;
         /// <summary>Start a Journey stage by id (registered by the progression layer).</summary>
         public static Action<App, string> StartStage;
 

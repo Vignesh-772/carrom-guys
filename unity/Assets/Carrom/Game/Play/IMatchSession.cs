@@ -24,8 +24,12 @@ namespace Carrom.Game.Play
     {
         public string Name;
         public SeatKind Kind;
-        /// <summary>Computer strength 1–5 (Computer seats only).</summary>
+        /// <summary>Computer strength 1–10 (Computer seats only).</summary>
         public int Level;
+        /// <summary>Computer playing style: "aggressive", "defensive", "trickster", "steady" (null = steady).</summary>
+        public string Style;
+        /// <summary>Career opponent's character id, for the portrait and title; null otherwise.</summary>
+        public string CharacterId;
         public string StrikerSkin;
     }
 
@@ -99,6 +103,13 @@ namespace Carrom.Game.Play
         /// <summary>Journey stages only: the stage played and the stars earned (0 when failed).</summary>
         public string StageId;
         public int Stars;
+        /// <summary>
+        /// Replaces "Rematch" on the result screen's main button (career: "Next round",
+        /// "Next board", "Try again"); the button still calls the session's rematch action.
+        /// </summary>
+        public string ContinueLabel;
+        /// <summary>Career only: a line under the banner, e.g. "Royapuram Open won!".</summary>
+        public string Headline;
     }
 
     /// <summary>
@@ -115,5 +126,18 @@ namespace Carrom.Game.Play
         int[] StarThresholds { get; }
         /// <summary>Goal progress for the HUD, e.g. "2 / 3 whites".</summary>
         string ProgressText { get; }
+    }
+
+    /// <summary>
+    /// A career match (docs/design/career.md). The HUD shows the event and
+    /// round, and the opponent's portrait comes from CharacterId on their seat.
+    /// </summary>
+    public interface ICareerSession : IMatchSession
+    {
+        string EventId { get; }
+        /// <summary>e.g. "Royapuram Open · Semi-final".</summary>
+        string Headline { get; }
+        /// <summary>e.g. "Board 2 of 3 · You lead 1–0"; empty for a single board.</summary>
+        string Detail { get; }
     }
 }
