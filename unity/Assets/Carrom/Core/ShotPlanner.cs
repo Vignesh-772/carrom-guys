@@ -15,7 +15,10 @@
 // At every strength and style it refuses a shot it has simulated to be a
 // foul when a clean one exists — a computer that sinks its own striker on
 // purpose reads as broken, not as weak. That filter runs before any taste or
-// any settling, so neither can bring a foul back.
+// any settling, so neither can bring a foul back. When nothing it aimed comes
+// out clean, it tries those shots without its style's extra power, then
+// straight shots and taps from anywhere the striker fits, before it accepts
+// a foul.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -126,6 +129,14 @@ namespace Carrom.Core
         const double FollowUpWeight = 0.5;
         /// <summary>Weight of the geometric score in a simulated shot's value.</summary>
         const double Sureness = 2.0;
+        /// <summary>
+        /// Baseline spots checked when looking for somewhere to stand: a quarter
+        /// of a millimetre apart, so a gap between coins barely wider than the
+        /// striker is still found.
+        /// </summary>
+        const int BaselineScan = 1753;
+        /// <summary>Straight shots tried from free spots when nothing aimed is clean: firm, gentle and a tap.</summary>
+        static readonly int[] StraightPowers = { 650, 120, 40 };
 
         struct Candidate
         {
@@ -136,6 +147,8 @@ namespace Carrom.Core
             public bool Bank;
             public int Target;
             public int Pocket;
+            /// <summary>The power the shot needs, before a style changed it.</summary>
+            public int Planned;
 
             public bool Simulated;
             public bool Foul;
@@ -175,13 +188,16 @@ namespace Carrom.Core
                 .ToList();
             SimulateAll(state, shortlist, taste, keepAfter: lv.Lookahead > 0);
 
-            // Nothing aimed came out clean (or nothing could be aimed): try plain
-            // straight shots before accepting a foul.
+            // Nothing aimed came out clean, or nothing could be aimed. Before
+            // accepting a foul, try the same shots at the power they need (a
+            // style's extra power is taste, and taste never earns a foul), then
+            // straight shots and soft taps from every free stretch of baseline.
             if (!shortlist.Any(c => c.Simulated && !c.Foul))
             {
-                var fallbacks = Fallbacks(state);
-                SimulateAll(state, fallbacks, taste, keepAfter: false);
-                shortlist.AddRange(fallbacks);
+                var rescue = Unshaped(shortlist);
+                rescue.AddRange(Straights(state));
+                SimulateAll(state, rescue, taste, keepAfter: false);
+                shortlist.AddRange(rescue);
             }
 
             if (lv.Lookahead > 0) LookAhead(shortlist, lv, taste);
@@ -383,28 +399,87 @@ namespace Carrom.Core
             long dirX = local.X / 1024, dirY = local.Y / 1024;
             // Directions must stay within the rules' limits after scaling.
             if (Math.Abs(dirX) > GameState.DirLimit || dirY <= 0 || dirY > GameState.DirLimit) return;
-            shape.Shot = new ShotInput { Place = place, DirX = dirX, DirY = dirY, Power = PowerFor(launch) };
+            shape.Planned = PowerFor(launch);
+            shape.Shot = new ShotInput { Place = place, DirX = dirX, DirY = dirY, Power = shape.Planned };
             list.Add(shape);
         }
 
-        /// <summary>Plain straight shots from free baseline spots, for when nothing aimed works.</summary>
-        static List<Candidate> Fallbacks(GameState state)
+        /// <summary>The candidates a style hit harder than planned, back at their planned power and not yet simulated.</summary>
+        static List<Candidate> Unshaped(List<Candidate> list)
+        {
+            var result = new List<Candidate>();
+            foreach (var c in list)
+            {
+                if (c.Shot.Power == c.Planned) continue;
+                var plain = c;
+                plain.Shot.Power = c.Planned;
+                plain.Simulated = false;
+                plain.Foul = false;
+                plain.Continues = false;
+                plain.Value = 0;
+                plain.After = null;
+                result.Add(plain);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Plain straight shots, firm to a tap, from free baseline spots: the
+        /// last resort when nothing aimed comes out clean. A tap that reaches
+        /// nothing is not a foul, so wherever the striker may stand, one of
+        /// these is usually clean.
+        /// </summary>
+        static List<Candidate> Straights(GameState state)
         {
             var list = new List<Candidate>();
-            for (int k = -4; k <= 4; k++)
+            foreach (long place in FreeSpots(state))
             {
-                long place = k * Params.BaselineHalf / 4;
-                if (state.CheckPlacement(place).HasValue) continue;
-                list.Add(new Candidate
+                double offCentre = Math.Abs(place) / (double)Params.BaselineHalf;
+                foreach (int power in StraightPowers)
                 {
-                    Shot = new ShotInput { Place = place, DirX = 0, DirY = 1000, Power = 650 },
-                    Geometric = -10 - Math.Abs(k),
-                    Cut = 1,
-                    Target = -1,
-                    Pocket = -1,
-                });
+                    list.Add(new Candidate
+                    {
+                        Shot = new ShotInput { Place = place, DirX = 0, DirY = 1000, Power = power },
+                        // Below any aimed shot; nearer the centre and firmer is a little better.
+                        Geometric = -10 - 4 * offCentre - (StraightPowers[0] - power) / (double)StraightPowers[0],
+                        Cut = 1,
+                        Target = -1,
+                        Pocket = -1,
+                        Planned = power,
+                    });
+                }
             }
             return list;
+        }
+
+        /// <summary>
+        /// Where the striker may stand, from a fine scan of the baseline: the
+        /// middle of each free stretch, and evenly spread spots along a long
+        /// one (an open baseline gives nine). Every spot is one the scan found
+        /// free: a coin can block a sliver narrower than the scan's step, so a
+        /// point between two free scanned spots is not known to be free.
+        /// </summary>
+        static List<long> FreeSpots(GameState state)
+        {
+            var spots = new List<long>();
+            long At(int i) => -Params.BaselineHalf + 2 * Params.BaselineHalf * i / (BaselineScan - 1);
+            int start = -1;
+            for (int i = 0; i <= BaselineScan; i++)
+            {
+                bool free = i < BaselineScan && !state.CheckPlacement(At(i)).HasValue;
+                if (free)
+                {
+                    if (start < 0) start = i;
+                    continue;
+                }
+                if (start < 0) continue;
+                int last = i - 1;
+                long count = 1 + (At(last) - At(start)) / (Params.BaselineHalf / 4);
+                for (long j = 0; j < count; j++)
+                    spots.Add(At(start + (int)((last - start) * (2 * j + 1) / (2 * count))));
+                start = -1;
+            }
+            return spots;
         }
 
         /// <summary>Coins this player may usefully aim at.</summary>
@@ -570,18 +645,18 @@ namespace Carrom.Core
             return new ShotInput { Place = place, DirX = 0, DirY = 1000, Power = 1000 };
         }
 
+        /// <summary>
+        /// Only reached when nothing could be simulated. The straight shots cover
+        /// every spot the baseline scan finds free, so by then the scan found
+        /// nowhere to stand (a gap narrower than its step, or none at all) and
+        /// the centre is as good as anywhere. The session checks the shot before
+        /// playing it.
+        /// </summary>
         static ShotInput Fallback(GameState state)
         {
-            for (int k = 0; k <= 8; k++)
-            {
-                foreach (long sign in new long[] { 1, -1 })
-                {
-                    long place = sign * k * Params.BaselineHalf / 8;
-                    if (!state.CheckPlacement(place).HasValue)
-                        return new ShotInput { Place = place, DirX = 0, DirY = 1000, Power = 650 };
-                }
-            }
-            return new ShotInput { Place = 0, DirX = 0, DirY = 1000, Power = 650 };
+            var spots = FreeSpots(state);
+            long place = spots.Count > 0 ? spots.OrderBy(p => Math.Abs(p)).First() : 0;
+            return new ShotInput { Place = place, DirX = 0, DirY = 1000, Power = 650 };
         }
 
         /// <summary>Human-like error: turn the aim a little and misjudge the power.</summary>

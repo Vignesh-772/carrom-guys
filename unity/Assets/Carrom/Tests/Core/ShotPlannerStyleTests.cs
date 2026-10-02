@@ -43,6 +43,45 @@ namespace Carrom.Core.Tests
         }
 
         [Test]
+        public void NoStylePlaysASimulatedFoulWhenOnlyItsExtraPowerFouls()
+        {
+            // Every pot the aggressive player lines up here follows the coin in
+            // when hit at its extra power, and the nine spots the old straight
+            // fallbacks used are all blocked, yet the same pots at the power
+            // they need are clean, and so is a tap from a free spot.
+            var state = new GameState(new GameConfig(Mode.Classic, 4)) { Turn = 2, ShotNumber = 40 };
+            for (int id = 1; id < Layout.BodyCount; id++) state.Pieces[id].OnBoard = false;
+            var pieces = new (int id, long x, long y)[]
+            {
+                (3, -14263143, 72704000), (5, -55443517, 56320000), (6, -27456572, 56320000),
+                (8, 41899901, 72704000), (11, -42164711, 72704000), (12, 13571240, 72704000),
+                (13, 55903004, 72704000), (15, 27181745, 72704000), (17, 647586, 72704000),
+                (19, 87543402, 78287711),
+            };
+            foreach (var (id, x, y) in pieces) state.Pieces[id] = new Piece { X = x, Y = y, OnBoard = true };
+            var tap = new ShotInput { Place = -51328000, DirX = 0, DirY = 1000, Power = 30 };
+            Assert.That(state.Validate(tap), Is.Null, "the tap that proves a clean shot exists should be legal");
+            Assert.That(Rules.ApplyShot(state.Clone(), tap).Foul, Is.False, "a straight tap from a free spot should be clean here");
+
+            var failures = new List<string>();
+            var gate = new object();
+            Parallel.For(AiLevel.Weakest, AiLevel.Strongest + 1, strength =>
+            {
+                foreach (string style in PlannerPositions.NamedStyles)
+                {
+                    foreach (int seed in new[] { 0, 1, 2, 3, 54339 })
+                    {
+                        var plan = ShotPlanner.Decide(state, strength, seed, style);
+                        bool fouls = Rules.ApplyShot(state.Clone(), plan.Intended).Foul;
+                        if (plan.IntendedFoul || fouls)
+                            lock (gate) failures.Add($"{style} strength {strength} seed {seed}: intended a foul ({plan.Simulated} simulated, {plan.Fouls} fouled)");
+                    }
+                }
+            });
+            Assert.That(failures, Is.Empty, "a style's taste must never make the planner play a simulated foul while a clean shot exists");
+        }
+
+        [Test]
         public void AggressiveHitsHarderThanDefensiveOnAverage()
         {
             var positions = PlannerPositions.MidGame;

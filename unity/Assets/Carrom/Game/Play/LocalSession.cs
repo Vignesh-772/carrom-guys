@@ -122,13 +122,14 @@ namespace Carrom.Game.Play
             _thinkClock += dt;
             if (!_hasPlan && _thinking != null && _thinking.IsCompleted)
             {
-                if (_thinking.Status != TaskStatus.RanToCompletion)
+                // The computer plans once per shot, so a plan the rules would
+                // reject must be replaced here or it would wait forever.
+                bool planned = _thinking.Status == TaskStatus.RanToCompletion;
+                _planned = planned ? _thinking.Result : default;
+                if (!planned || State.Validate(_planned).HasValue)
                 {
+                    if (planned) UnityEngine.Debug.LogWarning($"[carrom] computer planned an illegal shot ({State.Validate(_planned)}); playing straight instead");
                     _planned = new ShotInput { Place = AimInput.DefaultPlace(State), DirX = 0, DirY = 1000, Power = 600 };
-                }
-                else
-                {
-                    _planned = _thinking.Result;
                 }
                 _hasPlan = true;
                 _thinkClock = 0;

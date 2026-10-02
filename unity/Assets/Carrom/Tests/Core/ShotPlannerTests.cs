@@ -33,6 +33,45 @@ namespace Carrom.Core.Tests
         }
 
         [Test]
+        public void EveryPlanIsLegalAndCleanWhenOnlyANarrowGapOnTheBaselineIsFree()
+        {
+            // Coins sit along the shooter's baseline with one gap 3 mm wide, between
+            // every spot the planner samples for aimed shots and every spot its
+            // old fallbacks tried. The striker fits nowhere else.
+            var state = new GameState(new GameConfig(Mode.Freestyle, 2)) { ShotNumber = 9 };
+            for (int id = 1; id < Layout.BodyCount; id++) state.Pieces[id].OnBoard = false;
+            long reach = Params.StrikerRadius + Params.CoinRadius, step = 2 * reach - Fixed.Mm(1);
+            long gapMid = Params.BaselineHalf / 16, halfGap = Fixed.Mm(3) / 2;
+            int next = 1;
+            for (long x = gapMid + halfGap + reach; x - reach < Params.BaselineHalf; x += step)
+                state.Pieces[next++] = new Piece { X = x, Y = -Params.BaselineOffset, OnBoard = true };
+            for (long x = gapMid - halfGap - reach; x + reach > -Params.BaselineHalf; x -= step)
+                state.Pieces[next++] = new Piece { X = x, Y = -Params.BaselineOffset, OnBoard = true };
+
+            Assert.That(state.CheckPlacement(gapMid), Is.Null, "the striker should fit in the gap");
+            var sampled = Enumerable.Range(0, 15).Select(k => -Params.BaselineHalf + 2 * Params.BaselineHalf * k / 14)
+                .Concat(Enumerable.Range(-8, 17).Select(k => k * Params.BaselineHalf / 8));
+            Assert.That(sampled.Where(p => state.CheckPlacement(p) == null), Is.Empty,
+                "every coarsely sampled spot should be blocked, or this test proves nothing");
+            var tap = new ShotInput { Place = gapMid, DirX = 0, DirY = 1000, Power = 40 };
+            Assert.That(Rules.ApplyShot(state.Clone(), tap).Foul, Is.False, "a tap from the gap should be clean");
+
+            foreach (string style in PlannerPositions.Styles)
+            {
+                for (int strength = AiLevel.Weakest; strength <= AiLevel.Strongest; strength++)
+                {
+                    var plan = ShotPlanner.Decide(state, strength, seed: strength, style);
+                    string who = $"{style ?? "null"} strength {strength}";
+                    Assert.That(state.Validate(plan.Intended), Is.Null, $"{who}: the planned shot must be legal");
+                    Assert.That(state.Validate(plan.Played), Is.Null, $"{who}: the played shot must be legal");
+                    Assert.That(plan.Simulated, Is.GreaterThan(0), $"{who}: the planner should simulate shots from the gap, not guess");
+                    Assert.That(plan.IntendedFoul || Rules.ApplyShot(state.Clone(), plan.Intended).Foul, Is.False,
+                        $"{who}: a clean shot exists, so the planner must not intend a foul");
+                }
+            }
+        }
+
+        [Test]
         public void StrengthsNineAndTenSinkASittingCoin()
         {
             var state = new GameState(new GameConfig(Mode.Freestyle, 2)) { ShotNumber = 5 };
