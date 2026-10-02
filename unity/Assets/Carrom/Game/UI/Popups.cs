@@ -55,13 +55,13 @@ namespace Carrom.Game.UI
         public static void Celebrate(Grant g, Action closed = null)
         {
             if (g == null || g.Reward == null) return;
-            Recent.RemoveAll(e => Now - e.At > 6);
+            // The same grant from Granted and from a claim's callback arrives within moments;
+            // anything later, or after the first was dismissed, is a grant of its own.
+            Recent.RemoveAll(e => e.Done || Now - e.At > 1.5);
             var same = Recent.FirstOrDefault(e => Same(e.Grant, g));
             if (same != null)
             {
-                if (closed == null) return;
-                if (same.Done) closed();
-                else same.Closed += closed;
+                if (closed != null) same.Closed += closed;
                 return;
             }
             var entry = new Entry { Grant = g, Closed = closed, At = Now };

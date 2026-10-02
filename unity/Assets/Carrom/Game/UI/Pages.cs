@@ -10,6 +10,7 @@
 // a swipe never presses a card), and a released fling coasts and springs
 // back at the ends.
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -334,20 +335,35 @@ namespace Carrom.Game.UI
             if (view.Nav != null) Tween.Move(view.Nav, new Vector2(0, 120), Vector2.zero, 360, Ease.OutCubic, 100);
         }
 
-        /// <summary>The device's back key calls <paramref name="back"/> while <paramref name="screen"/> is shown.</summary>
+        // Back goes to whatever is on top: a popup before the page under it.
+        static readonly List<(VisualElement owner, Action back)> BackStack = new List<(VisualElement, Action)>();
+        static UiRoot _backSource;
+
+        /// <summary>The device's back key calls <paramref name="back"/> while <paramref name="screen"/> is the topmost one listening.</summary>
         public static void OnBackKey(VisualElement screen, Action back)
         {
-            Action handler = () => back();
-            screen.RegisterCallback<AttachToPanelEvent>(_ =>
+            void Listen()
             {
                 var ui = App.Instance != null ? App.Instance.Ui : null;
-                if (ui != null) ui.BackPressed += handler;
-            });
-            screen.RegisterCallback<DetachFromPanelEvent>(_ =>
-            {
-                var ui = App.Instance != null ? App.Instance.Ui : null;
-                if (ui != null) ui.BackPressed -= handler;
-            });
+                if (ui != null && ui != _backSource)
+                {
+                    _backSource = ui;
+                    BackStack.Clear();
+                    ui.BackPressed += Back;
+                }
+                BackStack.RemoveAll(b => b.owner == screen);
+                BackStack.Add((screen, back));
+            }
+            screen.RegisterCallback<AttachToPanelEvent>(_ => Listen());
+            screen.RegisterCallback<DetachFromPanelEvent>(_ => BackStack.RemoveAll(b => b.owner == screen));
+            // Popups are pushed before they ask: they are already on screen.
+            if (screen.panel != null) Listen();
+        }
+
+        static void Back()
+        {
+            BackStack.RemoveAll(b => b.owner.panel == null);
+            if (BackStack.Count > 0) BackStack[BackStack.Count - 1].back();
         }
 
         /// <summary>A gold small-caps label with rules either side, between groups of cards.</summary>

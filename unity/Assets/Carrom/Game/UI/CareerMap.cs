@@ -696,14 +696,10 @@ namespace Carrom.Game.UI
             node.Add(label);
             if (current)
             {
-                var play = Ui.KitButton("PLAY", () => PlayNext(app, e, () => ShowStreet(app, FindTier(e))), Ui.Look.Primary, "play_arrow", 96, 34);
-                play.style.position = Position.Absolute;
-                play.style.bottom = -16;
-                play.style.left = new Length(50, LengthUnit.Percent);
-                play.style.minWidth = 220;
-                play.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
-                label.hierarchy.Add(play);
-                Tween.Pulse(play, 0.04f, 1100);
+                var play = Ui.KitButton("PLAY", () => PlayNext(app, e, () => ShowStreet(app, FindTier(e))), Ui.Look.Primary, "play_arrow", 92, 34);
+                play.style.marginTop = 14;
+                label.Add(play);
+                Tween.Pulse(play, 0.03f, 1100);
             }
             return node;
         }

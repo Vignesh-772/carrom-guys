@@ -230,7 +230,8 @@ namespace Carrom.Game.UI.Dev
             var app = App.Instance;
             if (e == null || app == null || e.Rounds.Count == 0) return;
             int index = Mathf.Clamp(e.NextRound, 0, e.Rounds.Count - 1);
-            app.StartSession(BuildSession(e, index), () => Play(eventId));
+            // "Next round" goes through the round's beat and the opponent's card, as the map does.
+            app.StartSession(BuildSession(e, index), () => CareerMap.PlayNext(app, e, null));
         }
 
         /// <summary>A round as a session (public so captures can stage one).</summary>

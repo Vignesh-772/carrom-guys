@@ -121,6 +121,22 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>
+        /// Swap a screen for a fresh copy of itself in place (a redraw after a claim), keeping
+        /// whatever popups sit above it. Falls back to Show when the old screen is gone.
+        /// </summary>
+        public void Replace(VisualElement old, VisualElement fresh)
+        {
+            if (old == null || old.parent != _overlay)
+            {
+                Show(fresh);
+                return;
+            }
+            int index = _overlay.IndexOf(old);
+            _overlay.Insert(index, fresh);
+            old.RemoveFromHierarchy();
+        }
+
+        /// <summary>
         /// Add a sheet or popup above the current screen, over a dimming scrim; returns a
         /// function that removes it. Sheets slide up, anything else pops in (0.85 → 1, 180 ms).
         /// </summary>

@@ -11,6 +11,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Carrom.Core;
 using Carrom.Game;
 using Carrom.Game.Play;
@@ -313,6 +314,10 @@ namespace Carrom.Play.Tests
                 app.Ui.Show(ShopScreen.Build(FakeMe(), FakeCatalog(), new ShopScreen.Actions { Back = app.GoHome }));
                 yield return Wait(1.4f);
                 yield return Save("ui-25-shop.png");
+                var shopScroll = app.Ui.Overlay.Q<DragScroll>();
+                shopScroll.ScrollTo(shopScroll.Content[shopScroll.Content.childCount - 1], 0.75f);
+                yield return Wait(0.4f);
+                yield return Save("ui-25b-shop-items.png");
 
                 // 26. Settings.
                 app.OpenSettings();
@@ -336,6 +341,133 @@ namespace Carrom.Play.Tests
                 app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { ("Arjun", true), ("Divya", false), (null, false), (null, false) }, true, () => { }, app.GoHome));
                 yield return Wait(1.2f);
                 yield return Save("ui-29-online-room.png");
+            }
+            finally
+            {
+                app.Rig.Camera.targetTexture = null;
+                app.Ui.Panel.targetTexture = null;
+                Settings.PlayerName = savedName;
+                Progress.Service = savedProgress;
+                CareerMode.Service = savedCareer;
+                app.GoHome();
+            }
+        }
+
+        /// <summary>
+        /// A 16:9 phone (1080×1920): the screens most likely to run out of height, so the
+        /// shorter layout is looked at, not only measured. Also the views the tall captures
+        /// scroll past: the championship card, the top of the Journey and a rival's line.
+        /// </summary>
+        [UnityTest, Category("Capture")]
+        public IEnumerator CaptureAShortPhone()
+        {
+            Directory.CreateDirectory(OutDir);
+            string savedName = Settings.PlayerName;
+            Settings.PlayerName = "Arjun";
+            var savedProgress = Progress.Service;
+            var savedCareer = CareerMode.Service;
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            _world = new RenderTexture(Width, 1920, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            _ui = new RenderTexture(Width, 1920, 0, RenderTextureFormat.ARGB32);
+            app.Rig.Camera.targetTexture = _world;
+            app.Ui.Panel.targetTexture = _ui;
+            app.Ui.Panel.clearColor = true;
+            app.Ui.Panel.colorClearValue = new Color(0, 0, 0, 0);
+            float waited = 0;
+            while (!app.Board.TexturesReady && waited < 120f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            var progress = new FakeProgression();
+            var career = new FakeCareer();
+            Progress.Service = progress;
+            CareerMode.Service = career;
+            try
+            {
+                app.GoHome();
+                yield return Wait(1.0f);
+                yield return Save("ui-s01-home.png");
+
+                CareerMap.ShowLadder(app);
+                yield return Wait(1.4f);
+                yield return Save("ui-s02-career-ladder.png");
+
+                var district = career.Tiers[1];
+                CareerMap.ShowTier(app, district);
+                yield return Wait(1.2f);
+                var scroll = app.Ui.Overlay.Q<DragScroll>();
+                scroll.ScrollTo(scroll.Content[scroll.Content.childCount - 1], 0.6f);
+                yield return Wait(0.5f);
+                yield return Save("ui-s03-championship.png");
+
+                var run = district.Events.Find(e => e.NextRound > 0);
+                Bracket.Show(app, district, run);
+                yield return Wait(0.6f);
+                OpponentIntro.Show(career, run, run.Rounds[run.NextRound], () => { });
+                yield return Wait(1.2f);
+                yield return Save("ui-s04-opponent-intro.png");
+
+                CareerMap.ShowLadder(app);
+                yield return Wait(0.3f);
+                Story.Show("rival.street");
+                yield return Wait(2.4f);
+                yield return Save("ui-s05-story-rival.png");
+                for (int i = 0; i < 8 && Story.Showing; i++)
+                {
+                    Story.Tap();
+                    yield return null;
+                }
+                yield return WaitFor(() => !Story.Showing, 3f);
+
+                JourneyScreen.Show(app);
+                yield return Wait(1.2f);
+                scroll = app.Ui.Overlay.Q<DragScroll>();
+                scroll.ScrollTo(scroll.Content[0], 0f);
+                yield return Wait(0.4f);
+                yield return Save("ui-s06-journey-top.png");
+
+                StageInfo open = null;
+                foreach (var c in progress.Chapters)
+                foreach (var st in c.Stages)
+                    if (open == null && st.Status == StageStatus.Open) open = st;
+                StageIntro.Show(app, open);
+                yield return Wait(1.0f);
+                yield return Save("ui-s07-stage-intro.png");
+
+                RewardsScreen.Show(app);
+                yield return Wait(1.4f);
+                yield return Save("ui-s08-rewards.png");
+
+                ProfileScreen.Show(app);
+                yield return Wait(1.0f);
+                ProfileScreen.BadgeDetail(career.Badges.First(b => !b.Earned && b.Target > 1));
+                yield return Wait(1.0f);
+                yield return Save("ui-s09-badge-detail.png");
+
+                app.GoHome();
+                yield return Wait(0.5f);
+                var unlock = new Reward { Coins = 200, RoomCards = 1 };
+                unlock.Items.Add("board.teak");
+                Popups.Celebrate(new Grant { Source = "level_up", Title = "Level 15!", Reward = unlock });
+                yield return Wait(1.6f);
+                yield return Save("ui-s10-level-up.png");
+                app.GoHome();
+                yield return Wait(0.3f);
+
+                // Street half-way: three matches won, the fourth (the rival) up next, the rest locked.
+                var street = career.Tiers[0];
+                street.Completed = false;
+                for (int i = 0; i < street.Events.Count; i++)
+                {
+                    street.Events[i].Won = i < 3;
+                    street.Events[i].Unlocked = i <= 3;
+                }
+                CareerMap.ShowTier(app, street);
+                yield return Wait(1.4f);
+                yield return Save("ui-s11-street-progress.png");
             }
             finally
             {

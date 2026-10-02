@@ -313,6 +313,39 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
+        public IEnumerator AClaimOnTheRewardsHubKeepsItsPopupThroughTheRedraw()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            var savedProgress = Progress.Service;
+            var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
+            app.Ui.Panel.targetTexture = rt;
+            try
+            {
+                var progress = new FakeProgression();
+                Progress.Service = progress;
+                app.GoHome();
+                yield return null;
+                RewardsScreen.Show(app);
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(Popped(app), Is.EqualTo(0), "the hub opens with nothing over it");
+                // Granted shows the popup, then Changed redraws the hub under it.
+                progress.ClaimDaily(g => Popups.Celebrate(g), _ => { });
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(Popped(app), Is.EqualTo(1), "the reward popup stays up while the hub redraws beneath it");
+                Assert.That(app.Ui.Overlay.Q<DragScroll>(), Is.Not.Null, "and the hub is still there under it");
+            }
+            finally
+            {
+                app.Ui.Panel.targetTexture = null;
+                Progress.Service = savedProgress;
+                app.GoHome();
+                rt.Release();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StoryBeatsQueueAndAnEmptyBeatContinuesAtOnce()
         {
             SceneManager.LoadScene("Main");

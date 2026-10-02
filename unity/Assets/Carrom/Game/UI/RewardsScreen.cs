@@ -28,6 +28,7 @@ namespace Carrom.Game.UI
         }
 
         static bool _building;
+        static VisualElement _shown;
 
         static void Build(App app, float keepOffset)
         {
@@ -66,7 +67,9 @@ namespace Carrom.Game.UI
             };
             view.Screen.RegisterCallback<AttachToPanelEvent>(_ => progress.Changed += changed);
             view.Screen.RegisterCallback<DetachFromPanelEvent>(_ => progress.Changed -= changed);
-            app.Ui.Show(view.Screen);
+            if (keepOffset >= 0 && _shown != null) app.Ui.Replace(_shown, view.Screen);
+            else app.Ui.Show(view.Screen);
+            _shown = view.Screen;
             if (keepOffset >= 0) view.Scroll.JumpWhenReady(keepOffset);
             else Page.Enter(view);
         }
