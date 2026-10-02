@@ -9,9 +9,10 @@ namespace Carrom.Core.Tests
     public class ShotPlannerStrengthTests
     {
         [Test]
-        public void OldLevelsAreOddStrengthsAndEvenStrengthsSitBetweenThem()
+        public void OldLevelSettingsAreOddStrengthsAndEvenStrengthsSitBetweenThem()
         {
-            // The five settings players already knew, as strengths 1, 3, 5, 7 and 9.
+            // The old five levels' settings, as strengths 1, 3, 5, 7 and 9. (They play stronger
+            // than the old levels did: the planner around them improved. See career.md.)
             var old = new[]
             {
                 (4, 0.060, 0.16, 0.50),
@@ -25,7 +26,7 @@ namespace Carrom.Core.Tests
                 var lv = AiLevel.For(2 * k + 1);
                 var (candidates, aim, power, settle) = old[k];
                 Assert.That((lv.Candidates, lv.AimNoise, lv.PowerNoise, lv.SettleRate), Is.EqualTo((candidates, aim, power, settle)),
-                    $"strength {2 * k + 1} should play exactly as old level {k + 1}");
+                    $"strength {2 * k + 1} should use exactly the settings of old level {k + 1}");
                 Assert.That(lv.Lookahead, Is.Zero, $"strength {2 * k + 1} should not look ahead");
             }
             for (int s = 2; s <= 8; s += 2)
@@ -58,25 +59,44 @@ namespace Carrom.Core.Tests
         }
 
         [Test]
-        public void StrengthIsMonotonic_NineBeatsTwoInMostOf40SeededGames()
+        public void StrengthClimbs_FourBeatsOne_SevenBeatsFour_TenBeatsSeven()
         {
-            const int games = 40;
+            // A single step wins only 56-76% of games, too close to tell from noise
+            // in 40 games. Three steps apart is a clear margin, so a stretch of the
+            // ladder that stops climbing fails here, although one inverted pair of
+            // neighbours inside a stretch that still climbs overall would not.
+            const int games = 40, needed = 26;
+            var chain = new[] { 1, 4, 7, 10 };
+            var report = new List<string>();
+            var failures = new List<string>();
+            for (int i = 1; i < chain.Length; i++)
+            {
+                int weak = chain[i - 1], strong = chain[i];
+                var clock = Stopwatch.StartNew();
+                int wins = Wins(strong, weak, games);
+                report.Add($"{strong} beat {weak} in {wins}/{games} ({clock.ElapsedMilliseconds} ms)");
+                if (wins < needed) failures.Add($"strength {strong} beat {weak} in only {wins} of {games} (needs {needed})");
+            }
+            TestContext.Progress.WriteLine("strength chain, seeded Classic games: " + string.Join("; ", report));
+            Assert.That(failures, Is.Empty, "each strength in 1 < 4 < 7 < 10 should beat the one before it in most games");
+        }
+
+        /// <summary>Seeded Classic games between two strengths, taking turns to break; how many the stronger won.</summary>
+        static int Wins(int strong, int weak, int games)
+        {
             var won = new bool[games];
-            var clock = Stopwatch.StartNew();
             Parallel.For(0, games, g =>
             {
-                int strongSeat = g % 2; // take turns breaking
+                int strongSeat = g % 2;
                 var state = new GameState(new GameConfig(Mode.Classic, 2));
                 for (int shot = 0; shot < 600 && !state.Status.Over; shot++)
                 {
-                    int strength = state.Turn == strongSeat ? 9 : 2;
-                    Rules.ApplyShot(state, ShotPlanner.Plan(state, strength, g * 7919 + shot));
+                    int strength = state.Turn == strongSeat ? strong : weak;
+                    Rules.ApplyShot(state, ShotPlanner.Plan(state, strength, g * 7919 + shot * 31 + strong * 1009 + weak));
                 }
                 won[g] = state.Status.Over && state.Status.Winners.Contains(strongSeat);
             });
-            int wins = won.Count(w => w);
-            TestContext.Progress.WriteLine($"strength 9 beat strength 2 in {wins}/{games} Classic games ({clock.ElapsedMilliseconds} ms)");
-            Assert.That(wins, Is.GreaterThanOrEqualTo(30), $"strength 9 should beat strength 2 in most games (at least 30 of {games}); won {wins}");
+            return won.Count(w => w);
         }
 
         [Test]
