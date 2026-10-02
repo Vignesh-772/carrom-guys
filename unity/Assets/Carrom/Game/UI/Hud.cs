@@ -689,7 +689,7 @@ namespace Carrom.Game.UI
             _strikes.text = left == 1 ? "1 strike left" : $"{left} strikes left";
             _strikes.style.color = left <= 1 ? Ui.Bad : Ui.Muted;
             _strikePips.Clear();
-            float pip = allowed > 8 ? 34 : 44;
+            float pip = allowed > 8 ? 38 : 52;
             for (int i = 0; i < allowed; i++)
             {
                 var s = Kit.ImageWidth("striker", pip);
@@ -707,11 +707,11 @@ namespace Carrom.Game.UI
                 // Three stars for the first tier, two, then one, overlapping like a printed medal.
                 for (int k = 0; k < 3 - i; k++)
                 {
-                    var star = Kit.ImageWidth(still ? "star_on" : "star_off", 34);
-                    if (k > 0) star.style.marginLeft = -12;
+                    var star = Kit.ImageWidth(still ? "star_on" : "star_off", 40);
+                    if (k > 0) star.style.marginLeft = -14;
                     tier.Add(star);
                 }
-                var n = Ui.Body($"≤{t[i]}", 24, still ? Ui.Ink : Ui.Dim, semibold: true);
+                var n = Ui.Body($"≤{t[i]}", 27, still ? Ui.Ink : Ui.Dim, semibold: true);
                 n.style.marginLeft = 4;
                 tier.Add(n);
                 _thresholds.Add(tier);

@@ -675,8 +675,8 @@ def make_toggle(on):
 
 @sprite("pill")
 def pill():
-    W, H, P = 260, 84, 10
-    c = Canvas(W + 2 * P, H + 2 * P)
+    W, H, P, PB = 260, 84, 10, 18
+    c = Canvas(W + 2 * P, H + P + PB)
     x0, y0, x1, y1 = P, P, P + W, P + H
     c.shadow(c.rrect(x0, y0, x1, y1, H / 2), dy=4, blur=5, opacity=0.4)
     m = c.rrect(x0, y0, x1, y1, H / 2)
@@ -685,7 +685,7 @@ def pill():
     c.paint(inner, c.vgrad(y0, y1, [(0, C("#1c0d05")), (1, C("#3a1f10"))]))
     c.inner_shadow(inner, dy=4, blur=4, opacity=0.6)
     c.paint(c.rrect(x0 + 18, y1 - 10, x1 - 18, y1 - 6, 2), WHITE, 0.07)
-    return spec(c, (P + 44, P + 42, P + 44, P + 42), (P, P, P, P))
+    return spec(c, (P + 44, P + 42, P + 44, PB + 42), (P, P, P, PB))
 
 
 @sprite("bar_track")
@@ -762,9 +762,10 @@ DIVISIONS = {
 def make_division(kind):
     field, rim_dark, tier = DIVISIONS[kind]
     W, H, P = 220, 250, 20
-    top_extra = 50 if kind == "champion" else 0
+    top_extra = 84 if kind == "champion" else 0  # the crown's gems stand ~70 px above the shield
     side_extra = 70 if kind in ("diamond", "champion") else 0
-    c = Canvas(W + 2 * P + 2 * side_extra, H + 2 * P + top_extra)
+    bottom_extra = 16  # room for the drop shadow to fade out
+    c = Canvas(W + 2 * P + 2 * side_extra, H + 2 * P + top_extra + bottom_extra)
     x0, y0 = P + side_extra, P + top_extra
     x1, y1 = x0 + W, y0 + H
     cx = (x0 + x1) / 2
@@ -831,7 +832,7 @@ def make_division(kind):
             c.paint(c.circle(gx, gy, 9), C("#ff3b6b"))
             c.paint(c.circle(gx - 2, gy - 3, 3.5), WHITE, 0.8)
     c.gloss(x0 + 30, y0 + 12, x1 - 30, y0 + H * 0.3, 30, 0.22, 0.0)
-    return spec(c, (0, 0, 0, 0), (P + side_extra, P + top_extra, P + side_extra, P))
+    return spec(c, (0, 0, 0, 0), (P + side_extra, P + top_extra, P + side_extra, P + bottom_extra))
 
 
 for _k in DIVISIONS:
@@ -904,8 +905,8 @@ def trophy_empty():
 
 @sprite("plinth")
 def plinth():
-    W, H, P = 260, 80, 16
-    c = Canvas(W + 2 * P, H + 2 * P)
+    W, H, P, PB = 260, 80, 16, 34
+    c = Canvas(W + 2 * P, H + P + PB)
     x0, y0, x1, y1 = P, P, P + W, P + H
     top = c.ellipse(x0, y0, x1, y0 + 34)
     body = c.rrect(x0, y0 + 17, x1, y1, 14)
@@ -915,7 +916,7 @@ def plinth():
     c.paint(top, c.vgrad(y0, y0 + 34, [(0, C("#a8703f")), (1, C("#6a3c1f"))]))
     c.paint(c.ellipse(x0 + 4, y0 + 3, x1 - 4, y0 + 31), wood_grain(c, C("#5a2f15"), C("#9a6136"), seed=9))
     c.paint(c.ellipse(x0 + 4, y0 + 3, x1 - 4, y0 + 31) * c.alpha_v(y0, y0 + 34, 0.25, 0), WHITE)
-    return spec(c, (60, 0, 60, 0), (P, P, P, P))
+    return spec(c, (60, 0, 60, 0), (P, P, P, PB))
 
 
 def make_node(face, ring, size=150):
@@ -980,8 +981,8 @@ def lock_badge():
 
 @sprite("chest")
 def chest():
-    W, H, P = 240, 200, 20
-    c = Canvas(W + 2 * P, H + 2 * P)
+    W, H, P, PB = 240, 200, 20, 36
+    c = Canvas(W + 2 * P, H + P + PB)
     x0, y0 = P, P
     x1, y1 = x0 + W, y0 + H
     body = c.rrect(x0 + 6, y0 + 86, x1 - 6, y1, 18)
@@ -1007,6 +1008,65 @@ def chest():
     c.bevel(c.rrect(x0 + W / 2 - 24, y0 + 86, x0 + W / 2 + 24, y0 + 136, 8), 4, strength=0.5, dark=0.3)
     c.paint(c.circle(x0 + W / 2, y0 + 104, 7), C("#3a1a02"))
     c.paint(c.poly([(x0 + W / 2 - 4, y0 + 106), (x0 + W / 2 + 4, y0 + 106), (x0 + W / 2 + 6, y0 + 124), (x0 + W / 2 - 6, y0 + 124)]), C("#3a1a02"))
+    return spec(c, (0, 0, 0, 0), (P, P, P, PB))
+
+
+@sprite("chest_open")
+def chest_open():
+    """The chest thrown open: lid tipped back, light and coins spilling from inside."""
+    W, H, P = 240, 250, 64  # wide padding: the inner glow must fade out inside the texture
+    c = Canvas(W + 2 * P, H + 2 * P)
+    x0, y0 = P, P
+    x1, y1 = x0 + W, y0 + H
+    by0 = y0 + 136  # top of the body (its rim)
+    body = c.rrect(x0 + 6, by0, x1 - 6, y1, 18)
+    # lid tipped back: a shallow slab seen from inside, above and behind the rim
+    lid_out = c.poly([(x0 + 4, by0 + 4), (x1 - 4, by0 + 4), (x1 - 22, y0 + 40), (x0 + 22, y0 + 40)])
+    lid_out = np.clip(lid_out + c.rrect(x0 + 22, y0 + 18, x1 - 22, y0 + 60, 26), 0, 1)
+    c.shadow(np.clip(body + lid_out, 0, 1), dy=10, blur=10, opacity=0.55)
+    c.paint(lid_out, C("#1e0d04"))
+    lid_in = c.poly([(x0 + 14, by0 + 2), (x1 - 14, by0 + 2), (x1 - 30, y0 + 46), (x0 + 30, y0 + 46)])
+    lid_in = np.clip(lid_in + c.rrect(x0 + 30, y0 + 26, x1 - 30, y0 + 58, 20), 0, 1)
+    c.paint(lid_in, wood_grain(c, C("#3e1e0c"), C("#7a4422"), seed=33, stretch=30))
+    c.paint(lid_in * c.alpha_v(y0 + 26, by0, 0.0, 0.45), BLACK)
+    for bx in (x0 + 46, x1 - 70):
+        band = c.poly([(bx - 4, by0 + 2), (bx + 22, by0 + 2), (bx + 18 + (bx - x0 - W / 2) * -0.08, y0 + 30), (bx + 2 + (bx - x0 - W / 2) * -0.08, y0 + 30)])
+        c.paint(band, c.vgrad(y0 + 30, by0, [(0, C("#fff2a8")), (1, C("#b8701a"))]), 0.9)
+    # light from inside, washing up over the lid
+    mouth = c.ellipse(x0 + 14, by0 - 20, x1 - 14, by0 + 22)
+    beam = c.radial(x0 + W / 2, by0, W * 0.62, [(0, WHITE), (1, WHITE)])
+    fall = np.clip(1 - np.sqrt(((c.x - x0 - W / 2) / (W * 0.55)) ** 2 + ((c.y - by0) / (H * 0.62)) ** 2), 0, 1) ** 1.5
+    c.paint(lid_in * fall, C("#ffcf5a"), 0.75)
+    c.glow(mouth, 22, C("#ffe27a"), 1.0)
+    c.paint(fall * (c.y < by0), C("#fff1b0"), 0.25)
+    c.paint(mouth, c.radial(x0 + W / 2, by0, W * 0.5, [(0, C("#fff8d0")), (0.6, C("#ffd257")), (1, C("#e9a12b"))], sy=0.4))
+    # coins heaped in the mouth
+    rng = np.random.default_rng(5)
+    for i in range(9):
+        cx = x0 + 44 + i * 19 + rng.uniform(-4, 4)
+        cy = by0 - 6 - 10 * math.sin(math.pi * i / 8) + rng.uniform(-3, 3)
+        coin = c.ellipse(cx - 17, cy - 9, cx + 17, cy + 9)
+        c.paint(coin, C("#8a4a06"))
+        c.paint(c.ellipse(cx - 15, cy - 8, cx + 15, cy + 6), c.vgrad(cy - 8, cy + 6, [(0, C("#fff3a0")), (1, C("#e9a12b"))]))
+    # the body, as on the closed chest
+    c.paint(body, C("#1e0d04"))
+    c.paint(c.rrect(x0 + 12, by0 + 6, x1 - 12, y1 - 6, 14), wood_grain(c, C("#6a3415"), C("#b06a35"), seed=31, stretch=30))
+    c.paint(c.rrect(x0 + 12, by0 + 6, x1 - 12, y1 - 6, 14) * c.alpha_v(by0, y1, 0.0, 0.4), BLACK)
+    for bx in (x0 + 40, x1 - 64):
+        band = c.rrect(bx, by0, bx + 24, y1 - 2, 6)
+        c.paint(band, C("#5a2d02"))
+        c.paint(c.rrect(bx + 3, by0 + 3, bx + 21, y1 - 5, 4), c.hgrad(bx, bx + 24, [(0, C("#b8701a")), (0.4, C("#fff2a8")), (1, C("#c98b25"))]))
+    rim = c.rrect(x0 + 2, by0 - 4, x1 - 2, by0 + 12, 5)
+    c.paint(rim, C("#5a2d02"))
+    c.paint(c.rrect(x0 + 4, by0 - 2, x1 - 4, by0 + 10, 4), c.vgrad(by0 - 4, by0 + 12, GOLD))
+    plate_ = c.rrect(x0 + W / 2 - 28, by0 + 6, x0 + W / 2 + 28, by0 + 56, 10)
+    c.paint(plate_, C("#5a2d02"))
+    inner = c.rrect(x0 + W / 2 - 24, by0 + 10, x0 + W / 2 + 24, by0 + 52, 8)
+    c.paint(inner, c.vgrad(by0 + 6, by0 + 56, GOLD))
+    c.bevel(inner, 4, strength=0.5, dark=0.3)
+    # sparkles
+    for (sx, sy, r) in ((x0 + 40, y0 + 92, 9), (x1 - 36, y0 + 76, 11), (x0 + W / 2 + 6, y0 + 70, 7)):
+        c.paint(c.soften(c.poly(star_points(sx, sy, r, r * 0.25, n=4, rot=-90)), 0.8), C("#fffbe0"))
     return spec(c, (0, 0, 0, 0), (P, P, P, P))
 
 
@@ -1090,7 +1150,7 @@ def ring_track():
 @sprite("dialogue")
 def dialogue():
     """A cream speech box; its tail sits in the top-left corner so slicing never stretches it."""
-    W, H, P, PB = 600, 260, 40, 48
+    W, H, P, PB = 600, 260, 60, 48
     c = Canvas(W + 2 * P, H + P + PB)
     x0, y0, x1, y1 = P, P, P + W, P + H
     tail = c.soften(c.poly([(x0 + 4, y0 + 46), (x0 - 34, y0 + 62), (x0 + 4, y0 + 96)]), 3)
@@ -1256,10 +1316,10 @@ def striker():
 
 
 def make_coin(kind):
-    S, P = 80, 8
-    c = Canvas(S + 2 * P, S + 2 * P + 6)
+    S, P, PB = 80, 16, 30
+    c = Canvas(S + 2 * P, S + P + PB)
     draw_coin(c, P + S / 2, P + S / 2, S / 2, kind)
-    return spec(c, (0, 0, 0, 0), (P, P, P, P + 6))
+    return spec(c, (0, 0, 0, 0), (P, P, P, PB))
 
 
 for _k in COIN_LOOKS:

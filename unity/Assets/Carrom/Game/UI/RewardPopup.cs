@@ -20,16 +20,17 @@ namespace Carrom.Game.UI
             var light = Ui.Column().NoPick();
             light.style.alignItems = Align.Center;
             light.style.justifyContent = Justify.Center;
-            light.style.height = 360;
+            light.style.height = 380;
             light.style.width = 940;
             var rays = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("rays"), Ui.Hex("#ffcf5a", 0.55f));
             rays.Size(720, 720);
             rays.style.position = Position.Absolute;
             rays.style.left = 110;
-            rays.style.top = -180;
+            rays.style.top = -208;
             light.Add(rays);
             Tween.Spin(rays, 14);
-            var chest = Kit.ImageWidth(Art(grant), 250);
+            var chest = Kit.ImageWidth(Art(grant), 260);
+            chest.style.marginBottom = 74; // clear of the ribbon that overlaps the panel's top
             light.Add(chest);
             box.Add(light);
 
@@ -67,9 +68,9 @@ namespace Carrom.Game.UI
         {
             "level_up" => "level_star",
             "stage" => "star_on",
-            "checkpoint" => "chest",
+            "checkpoint" => "chest_open",
             "mission" => "trophy_gold",
-            _ => g.Reward.RoomCards > 0 && g.Reward.Coins == 0 ? "icon_card" : "chest",
+            _ => g.Reward.RoomCards > 0 && g.Reward.Coins == 0 ? "icon_card" : "chest_open",
         };
 
         /// <summary>One line per reward kind, each counting up from zero after a delay.</summary>
