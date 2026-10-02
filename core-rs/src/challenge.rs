@@ -97,6 +97,14 @@ pub struct Stage {
     /// Strikes the stage tool's solution needs.
     #[serde(default)]
     pub par: u32,
+    /// Percent of the stage tool's wobbly replays of the solution that win
+    /// (placement ±2 mm, direction ±0.4°, power ±2%). Informational.
+    #[serde(default)]
+    pub robustness: u32,
+    /// 1..=100, measured by the stage tool; rises through the Journey.
+    /// Informational: no rule reads it.
+    #[serde(default)]
+    pub difficulty: u32,
     /// Strikes that win the stage, found by `examples/journey_tool.rs`.
     #[serde(default)]
     pub solution: Vec<ShotInput>,

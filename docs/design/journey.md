@@ -7,7 +7,7 @@ Journey stages are solo puzzles: a fixed layout, a goal, and a strike limit, wit
 
 ## Data: `unity/Assets/Carrom/Resources/Carrom/Data/journey.json`
 
-There is one file, read by Unity through Resources and embedded into `carrom-core` with `include_str!`. Never hand-edit the `solution`, `stars` or `par` fields: the stage tool (`core-rs/examples/journey_tool.rs`) computes them.
+There is one file, read by Unity through Resources and embedded into `carrom-core` with `include_str!`. Never hand-edit the `solution`, `stars`, `par`, `robustness` or `difficulty` fields: the stage tool (`core-rs/examples/journey_tool.rs`) computes them.
 
 ```json
 {
@@ -28,6 +28,8 @@ There is one file, read by Unity through Resources and embedded into `carrom-cor
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
+          "robustness": 100,
+          "difficulty": 5,
           "solution": [ { "place": 0, "dir_x": 120, "dir_y": 1000, "power": 420 } ]
         }
       ]
@@ -43,6 +45,8 @@ There is one file, read by Unity through Resources and embedded into `carrom-cor
 - **`kind`** is `white`, `black` or `queen`. Body ids are assigned in order of appearance: whites take 1..9, blacks 10..18, and the queen 19 (at most one).
 - **`stars`** is `[s3, s2, s1]`, the maximum number of strikes for 3, 2 and 1 stars, where `s3 ≤ s2 ≤ s1 = shots`. Three stars also require no foul.
 - **`solution`** is a sequence of shots that wins the stage within `s3`. It is found by the tool and replayed by both cores' tests.
+- **`par`** is the solution's length, which is also `s3`.
+- **`robustness`** (percent) and **`difficulty`** (1 to 100) are measured by the tool (see below). No rule reads them; they are there for the tool's checks, the tests and the map screen.
 - **Stages 4, 8 and 12** of each chapter are checkpoints. Their rewards live in `progression.json`, not here.
 
 ## Goals
@@ -110,18 +114,31 @@ Where the rules above left a choice, both cores take the simplest deterministic 
 
 ### The stage tool
 
-`cd core-rs && cargo run --release --example journey_tool [stage-id ...]` searches strikes breadth first, as the computer opponent aims:
-- **Placements:** 15 spots along the baseline.
-- **Aims:** the ghost spot behind each coin for each pocket, played straight or banked off the left, right or top cushion.
-- **Powers:** four multiples of the estimated power.
-- **Boards kept:** the 24 most promising boards at each depth, up to the strike limit.
+`cd core-rs && cargo run --release --example journey_tool` runs every stage in `journey.json` through the pipeline below and writes the computed fields back. Name stage ids after it to run only those; `-- --check` measures without writing. It prints a table of every stage, and warns about a stage under 30% robustness or a difficulty that falls.
 
-It writes back:
-- `solution`: the shortest line it found, preferring a win without a foul.
-- `par`: the length of that line, `best`.
-- `stars`: `[best, min(best + 1, shots), shots]`.
+1. **Validate.** `Stage::check` (on the board, no overlaps, clear of the pockets and the baseline strip, ids within limits, a goal the layout can meet), plus a name of at most 24 characters, a brief of at most 60, and at most 6 strikes.
+2. **Solve** with a beam search over strikes, one strike deeper at a time:
+   - **Aims:** the ghost-ball spot behind each coin the goal wants, for each pocket. Cushion goals also bank the striker off the left, right or top cushion; other goals bank only if no straight line wins.
+   - **Placements:** 13 evenly along the baseline, plus the spot that lines the striker up with the coin and the pocket, and 15 mm and 40 mm either side of it.
+   - **Powers:** six multiples (0.85 to 2.3) of the estimated power.
+   - **Pruning:** only clean (foul-free) boards go on, and the 32 with the most goal progress are kept at each depth.
+   - The first depth with a clean win is the shortest solution, `best`. Of up to 24 wins at that depth, the most forgiving is kept, then nudged (±0.3°, ±3 mm, ±8% power) toward the middle of the window of strikes that still win.
+3. **Measure robustness.** 50 attempts by a wobbly hand: every strike is moved by up to ±2 mm along the baseline, ±0.4° in direction and ±2% in power, uniformly. The hand plays the solution's strikes while each keeps up with it (no foul, at least the solution's progress so far). Once one falls behind, it chooses its own strikes from then on: of the 16 easiest-looking aims, the one whose clean result goes furthest toward the goal. `robustness` is the percentage of attempts that win, with any number of stars, within the strike limit. A stage under **30%** needs a kinder layout or more strikes.
+4. **Measure difficulty.** The same attempts with hands 1, 2, 3 and 4 times as wobbly. For each hand, count the attempts that fail and the attempts that miss three stars. `difficulty` is the total over the four hands as a percentage of the most it could be (400), clamped to 1..100.
+5. **Write back** `solution`, `par = best`, `stars = [best, min(best + 1, shots), shots]`, `robustness` and `difficulty`.
+
+The search and the wobbles use floats and a fixed integer generator (SplitMix64 seeded from the stage id), so the same machine always writes the same file. Only the integer core decides whether a strike wins. A different machine may find a different, still valid, solution; if it does, regenerate the corpus afterwards.
 
 After changing `journey.json`, run the tool and then `gen_journey_corpus`.
+
+### Generating the Journey
+
+`cargo run --release --example journey_tool -- generate` rebuilds all 72 stages and writes `journey.json`; the committed file is its output. It keeps chapter 1's four hand-made stages, and builds every other stage from the chapter plans in the tool:
+1. **Plans.** Each chapter lists its stages as templates (a name and what the stage asks: coins to clear, cuts, decoys, guards beside the lanes, cushion pots, a queen and cover, a double, a score). Layouts are drawn around the top pockets: goal coins at a distance and angle from a pocket, clear of each other's lanes, with decoys away from every lane and guards close beside them. A hardness from 0 to 1 sets distances, cut angles and how close guards stand.
+2. **Survey.** Each planned stage is drawn twice at each of 9 hardness steps, and every draw goes through the pipeline. A draw is dropped if the search cannot win it, if it is won in fewer strikes than the stage asks for (one per coin, two for a queen and its cover; a lucky double teaches something else), if it needs every strike, or if its robustness is under 30%. The strike limit is the solution plus two strikes of slack (one for harder draws).
+3. **Select.** One draw per stage, by dynamic programming over the whole Journey: difficulty never falls, each chapter's stage 12 is harder than its stage 11, and the sum of squared distances from a straight ramp is as small as it can be. The ramp runs from the last hand-made stage's difficulty to 75 at stage 6-12.
+
+`JT_CACHE=<file>` keeps the survey between runs while plans are tuned; delete the file after changing how layouts are drawn or measured.
 
 ### State hash and JSON (contract with the C# twin)
 
@@ -165,6 +182,6 @@ It also plays sequences that go wrong on purpose:
 - misses until the strike limit, followed by a refused strike;
 - a queen that falls alone and is returned, then falls alone again and is returned by a foul.
 
-Two corpus-only stages, `x-1` (`single_strike`) and `x-2` (`score`), cover the goals that chapter 1 doesn't use. Their definition travels in the case as `stage_def`.
+Two corpus-only stages, `x-1` (`single_strike`) and `x-2` (`score`), were written before the shipped chapters used those goals. They stay as fixed layouts that do not move when the Journey is regenerated. Their definition travels in the case as `stage_def`.
 
 The C# twin must match all of it exactly.

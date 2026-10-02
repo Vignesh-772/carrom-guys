@@ -11,15 +11,17 @@
           "name": "First Pot",
           "brief": "Pot the white coin",
           "pieces": [
-            { "kind": "white", "x": -16900, "y": 10800 }
+            { "kind": "white", "x": -29611, "y": 25063 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": [],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
+          "robustness": 100,
+          "difficulty": 5,
           "solution": [
-            { "place": -56064000, "dir_x": 8422, "dir_y": 172308, "power": 466 }
+            { "place": -56064000, "dir_x": -29975, "dir_y": 235179, "power": 264 }
           ]
         },
         {
@@ -27,20 +29,22 @@
           "name": "Blacks Only",
           "brief": "Pot 2 blacks and leave the whites alone",
           "pieces": [
-            { "kind": "black", "x": 21000, "y": 22000 },
-            { "kind": "black", "x": -23000, "y": 24000 },
-            { "kind": "black", "x": 4000, "y": 6000 },
-            { "kind": "white", "x": 0, "y": 19000 },
-            { "kind": "white", "x": 13000, "y": -4000 }
+            { "kind": "black", "x": -31958, "y": 29477 },
+            { "kind": "black", "x": 31958, "y": 29477 },
+            { "kind": "black", "x": -12000, "y": 12000 },
+            { "kind": "white", "x": 0, "y": 20000 },
+            { "kind": "white", "x": 0, "y": 6000 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["black"], "count": 2 },
           "forbid": ["white"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
+          "robustness": 100,
+          "difficulty": 8,
           "solution": [
-            { "place": -56064000, "dir_x": 201100, "dir_y": 223573, "power": 429 },
-            { "place": -56064000, "dir_x": 284175, "dir_y": 62285, "power": 644 }
+            { "place": -56064000, "dir_x": -41710, "dir_y": 257249, "power": 238 },
+            { "place": -56064000, "dir_x": 260710, "dir_y": 257249, "power": 283 }
           ]
         },
         {
@@ -48,8 +52,8 @@
           "name": "Off the Cushion",
           "brief": "Bank the striker off a cushion and pot a coin",
           "pieces": [
-            { "kind": "white", "x": -34000, "y": 27000 },
-            { "kind": "white", "x": 34000, "y": 27000 },
+            { "kind": "white", "x": -34300, "y": 27600 },
+            { "kind": "white", "x": 34300, "y": 27600 },
             { "kind": "black", "x": 0, "y": 12000 }
           ],
           "goal": { "type": "cushion_pot", "count": 1 },
@@ -57,8 +61,10 @@
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
+          "robustness": 100,
+          "difficulty": 8,
           "solution": [
-            { "place": -56064000, "dir_x": -65175, "dir_y": 210568, "power": 228 }
+            { "place": -56064000, "dir_x": -65175, "dir_y": 222725, "power": 226 }
           ]
         },
         {
@@ -66,18 +72,19 @@
           "name": "Cover the Queen",
           "brief": "Pot the queen, then cover it with a coin",
           "pieces": [
-            { "kind": "queen", "x": 0, "y": 0 },
-            { "kind": "white", "x": -25000, "y": 28000 },
-            { "kind": "white", "x": 26000, "y": 27000 }
+            { "kind": "queen", "x": 31275, "y": 28713 },
+            { "kind": "white", "x": -31275, "y": 28713 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": [],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
+          "robustness": 100,
+          "difficulty": 11,
           "solution": [
-            { "place": -56064000, "dir_x": 284175, "dir_y": 74064, "power": 855 },
-            { "place": -56064000, "dir_x": -25324, "dir_y": 300675, "power": 927 }
+            { "place": -56064000, "dir_x": 256072, "dir_y": 254409, "power": 276 },
+            { "place": -56064000, "dir_x": -37737, "dir_y": 253738, "power": 264 }
           ]
         }
       ]

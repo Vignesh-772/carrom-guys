@@ -1,8 +1,8 @@
 //! Regenerates `conformance/journey_corpus.json`: every Journey stage's
 //! solution replayed strike by strike, sequences that deliberately go wrong
 //! (a foul, a forbidden pot, a queen left uncovered, running out of strikes,
-//! a strike after the end), and two corpus-only stages for the goals the
-//! shipped chapters do not use yet.
+//! a strike after the end), and two corpus-only stages with fixed layouts
+//! for the single-strike and score goals.
 //!
 //! Like `corpus.json`, the expectations come from this crate, the authority.
 //! Two readers pin them: `challenge::tests` in Rust and `ChallengeTests` in
@@ -26,7 +26,8 @@ use carrom_core::layout::{pockets, striker_position, world_to_seat};
 use carrom_core::params::PARAMS;
 use serde_json::{Value, json};
 
-/// Stages that exist only in the corpus, for the goals chapter 1 does not use.
+/// Stages that exist only in the corpus. Unlike the shipped stages, their
+/// layouts never move when the Journey is regenerated.
 const SYNTHETIC: [(&str, &str); 2] = [
     (
         "single_strike counts the coins of the best strike, never the queen.",
@@ -213,8 +214,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &strikes,
     ));
 
-    // The shipped stages do not yet use every goal, so two layouts written
-    // here carry the rest. Their stage travels inside the case.
+    // Two fixed layouts for the single-strike and score goals. Their stage
+    // travels inside the case.
     for (why, def) in SYNTHETIC {
         let stage: Stage = serde_json::from_str(def)?;
         stage.check()?;
