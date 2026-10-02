@@ -368,9 +368,21 @@ struct RawRanked {
     placement_games: u32,
 }
 
+/// A level or stage number used as a map key: plain digits, within an `int`
+/// so the C# twin reads the same keys.
 fn parse_key(key: &str, what: &str) -> Result<u32, TableError> {
-    key.parse::<u32>()
-        .map_err(|_| TableError(format!("{what} key '{key}' is not a whole number")))
+    let err = || {
+        TableError(format!(
+            "{what} key '{key}' is not a whole number up to {MAX_LEVEL}"
+        ))
+    };
+    if key.is_empty() || !key.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(err());
+    }
+    match key.parse::<u32>() {
+        Ok(n) if n <= MAX_LEVEL => Ok(n),
+        _ => Err(err()),
+    }
 }
 
 impl FromStr for ProgressionTable {
@@ -1698,6 +1710,14 @@ mod tests {
         assert!(err.0.contains("daily day 1"), "{err}");
         let err = with(|v| v["xp"]["own_piece"] = 2_000_000_000i64.into()).unwrap_err();
         assert!(err.0.contains("own_piece"), "{err}");
+    }
+
+    #[test]
+    fn map_keys_must_be_plain_level_numbers() {
+        for key in ["+4", "4.0", "", "2147483648"] {
+            let err = with(|v| v["level_rewards"]["items"][key] = "board.teak".into()).unwrap_err();
+            assert!(err.0.contains("not a whole number"), "key '{key}': {err}");
+        }
     }
 
     #[test]
