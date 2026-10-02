@@ -13,7 +13,9 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-use crate::progression::{self, ProgressionTable, RawReward, Reward, TableError, ensure};
+use crate::progression::{
+    self, ProgressionTable, RawReward, Reward, TableError, ensure, parse_json,
+};
 use crate::rules::Mode;
 
 pub const CAREER_JSON: &str =
@@ -468,12 +470,9 @@ impl Career {
         story: &str,
         progression: &ProgressionTable,
     ) -> Result<Self, TableError> {
-        let raw: RawCareer =
-            serde_json::from_str(career).map_err(|e| TableError(format!("career.json: {e}")))?;
-        let cast: RawCharacters = serde_json::from_str(characters)
-            .map_err(|e| TableError(format!("characters.json: {e}")))?;
-        let story: RawStory =
-            serde_json::from_str(story).map_err(|e| TableError(format!("story.json: {e}")))?;
+        let raw: RawCareer = parse_json(career, "career.json")?;
+        let cast: RawCharacters = parse_json(characters, "characters.json")?;
+        let story: RawStory = parse_json(story, "story.json")?;
 
         let mut people: Vec<Character> = Vec::with_capacity(cast.characters.len());
         for c in cast.characters {
@@ -897,6 +896,27 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.0.contains("'d1' is used twice"), "{err}");
+    }
+
+    #[test]
+    fn a_repeated_key_in_a_career_file_is_rejected() {
+        // A repeated beat would otherwise keep the last copy in Rust's map;
+        // C# rejects every repeated key, so Rust must too.
+        let story = STORY_JSON.replacen("\"beats\": {", "\"beats\": { \"intro\": [],", 1);
+        let cast =
+            CHARACTERS_JSON.replacen("\"version\": 1,", "\"version\": 1, \"version\": 2,", 1);
+        let career = CAREER_JSON.replacen("\"version\": 1,", "\"version\": 1, \"version\": 2,", 1);
+        for (file, a, b, s) in [
+            ("story.json", CAREER_JSON, CHARACTERS_JSON, story.as_str()),
+            ("characters.json", CAREER_JSON, cast.as_str(), STORY_JSON),
+            ("career.json", career.as_str(), CHARACTERS_JSON, STORY_JSON),
+        ] {
+            let err = Career::from_strs(a, b, s, progression::table()).unwrap_err();
+            assert!(
+                err.0.starts_with(file) && err.0.contains("duplicate"),
+                "{file}: {err}"
+            );
+        }
     }
 
     #[test]

@@ -10,9 +10,11 @@
 //! `docs/design/overhaul.md` section 4b.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
+use serde::de::{self, DeserializeOwned, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
 /// The shared table, exactly as the Unity client ships it.
@@ -26,6 +28,11 @@ pub const MAX_LEVEL: u32 = 2_147_483_647;
 /// Every amount in a table stays within this, so products such as
 /// `per_level * level` and `own_piece * pieces` cannot overflow an i64.
 pub const MAX_AMOUNT: i64 = 1_000_000_000;
+
+/// Counts, levels and hours are `u32` here but `int` in the C# twin, so a
+/// table may not exceed the largest `int`: what the server loads, the phone
+/// must load too.
+pub const MAX_COUNT: u32 = 2_147_483_647;
 
 /// The badge event whose target is a division id rather than a count.
 pub const DIVISION_EVENT: &str = "ranked.division";
@@ -44,6 +51,81 @@ pub(crate) fn amount(value: i64, what: &str) -> Result<i64, TableError> {
         format!("{what} is {value}; amounts must be within 0..={MAX_AMOUNT}")
     })?;
     Ok(value)
+}
+
+pub(crate) fn count(value: u32, what: &str) -> Result<u32, TableError> {
+    ensure(value <= MAX_COUNT, || {
+        format!("{what} is {value}; counts must be within 0..={MAX_COUNT}")
+    })?;
+    Ok(value)
+}
+
+/// Reads one of the shared table files. Any object that repeats a key is an
+/// error: serde rejects a repeated struct field but lets the last key win in
+/// a map (and never looks at unknown fields), while the C# twin rejects every
+/// repeat. Checking the whole document first gives both the same rule.
+pub(crate) fn parse_json<T: DeserializeOwned>(json: &str, file: &str) -> Result<T, TableError> {
+    serde_json::from_str::<UniqueKeys>(json)
+        .and_then(|_| serde_json::from_str(json))
+        .map_err(|e| TableError(format!("{file}: {e}")))
+}
+
+/// Any JSON value, accepted only if none of its objects repeats a key.
+struct UniqueKeys;
+
+impl<'de> Deserialize<'de> for UniqueKeys {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(UniqueKeys)
+    }
+}
+
+impl<'de> Visitor<'de> for UniqueKeys {
+    type Value = UniqueKeys;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("any JSON value")
+    }
+
+    fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self, E> {
+        Ok(UniqueKeys)
+    }
+
+    fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self, E> {
+        Ok(UniqueKeys)
+    }
+
+    fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self, E> {
+        Ok(UniqueKeys)
+    }
+
+    fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self, E> {
+        Ok(UniqueKeys)
+    }
+
+    fn visit_str<E: de::Error>(self, _: &str) -> Result<Self, E> {
+        Ok(UniqueKeys)
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self, E> {
+        Ok(UniqueKeys)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self, A::Error> {
+        while seq.next_element::<UniqueKeys>()?.is_some() {}
+        Ok(UniqueKeys)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self, A::Error> {
+        let mut seen = BTreeSet::new();
+        while let Some(key) = map.next_key::<String>()? {
+            if seen.contains(&key) {
+                return Err(de::Error::custom(format_args!("duplicate key '{key}'")));
+            }
+            map.next_value::<UniqueKeys>()?;
+            seen.insert(key);
+        }
+        Ok(UniqueKeys)
+    }
 }
 
 /// What a grant contains. Empty fields mean "none of this".
@@ -368,19 +450,21 @@ struct RawRanked {
     placement_games: u32,
 }
 
-/// A level or stage number used as a map key: plain digits, within an `int`
-/// so the C# twin reads the same keys.
+/// A level or stage number used as a map key: plain digits with no leading
+/// zero, within an `int`. Only one spelling per number is allowed, so "4" and
+/// "04" cannot both name level 4 and leave the choice between them to each
+/// twin's map order.
 fn parse_key(key: &str, what: &str) -> Result<u32, TableError> {
     let err = || {
         TableError(format!(
-            "{what} key '{key}' is not a whole number up to {MAX_LEVEL}"
+            "{what} key '{key}' is not a whole number up to {MAX_COUNT} written in plain digits with no leading zero"
         ))
     };
     if key.is_empty() || !key.bytes().all(|b| b.is_ascii_digit()) {
         return Err(err());
     }
     match key.parse::<u32>() {
-        Ok(n) if n <= MAX_LEVEL => Ok(n),
+        Ok(n) if n <= MAX_COUNT && n.to_string() == key => Ok(n),
         _ => Err(err()),
     }
 }
@@ -389,8 +473,7 @@ impl FromStr for ProgressionTable {
     type Err = TableError;
 
     fn from_str(json: &str) -> Result<Self, TableError> {
-        let raw: RawTable =
-            serde_json::from_str(json).map_err(|e| TableError(format!("progression.json: {e}")))?;
+        let raw: RawTable = parse_json(json, "progression.json")?;
 
         let x = &raw.xp;
         ensure((1..=10_000).contains(&x.cap_level), || {
@@ -417,11 +500,15 @@ impl FromStr for ProgressionTable {
         ] {
             amount(v, &format!("xp.{name}"))?;
         }
+        count(x.online_min_shots, "xp.online_min_shots")?;
 
         ensure(!raw.ranks.is_empty(), || "ranks is empty".into())?;
         ensure(raw.ranks[0].from == 1, || {
             "the first rank must start at level 1".into()
         })?;
+        for r in &raw.ranks {
+            count(r.from, &format!("rank '{}' from", r.name))?;
+        }
         for w in raw.ranks.windows(2) {
             ensure(w[0].from < w[1].from, || {
                 format!("rank '{}' must start after '{}'", w[1].name, w[0].name)
@@ -464,6 +551,7 @@ impl FromStr for ProgressionTable {
                         format!("badge '{}' must target a division id", b.id)
                     })?;
                     ensure(*n >= 1, || format!("badge '{}' has a target of 0", b.id))?;
+                    count(*n, &format!("badge '{}' target", b.id))?;
                 }
             }
         }
@@ -472,6 +560,7 @@ impl FromStr for ProgressionTable {
         ensure(lr.room_card_every >= 1, || {
             "level_rewards.room_card_every must be at least 1".into()
         })?;
+        count(lr.room_card_every, "level_rewards.room_card_every")?;
         let mut level_items = BTreeMap::new();
         for (k, id) in lr.items {
             let level = parse_key(&k, "level_rewards.items")?;
@@ -503,8 +592,8 @@ impl FromStr for ProgressionTable {
             .collect::<Result<Vec<_>, _>>()?;
 
         let free_chest = FreeChest {
-            cooldown_hours: raw.free_chest.cooldown_hours,
-            max_banked: raw.free_chest.max_banked,
+            cooldown_hours: count(raw.free_chest.cooldown_hours, "free_chest.cooldown_hours")?,
+            max_banked: count(raw.free_chest.max_banked, "free_chest.max_banked")?,
             contents: raw
                 .free_chest
                 .contents
@@ -526,6 +615,7 @@ impl FromStr for ProgressionTable {
             ensure(mission.target >= 1, || {
                 format!("mission '{}' has a target of 0", mission.id)
             })?;
+            count(mission.target, &format!("mission '{}' target", mission.id))?;
             amount(mission.coins, &format!("mission '{}' coins", mission.id))?;
         }
 
@@ -546,6 +636,7 @@ impl FromStr for ProgressionTable {
         ensure(j.star_road.every >= 1, || {
             "journey.star_road.every must be at least 1".into()
         })?;
+        count(j.star_road.every, "journey.star_road.every")?;
         amount(j.star_road.coins, "journey.star_road.coins")?;
 
         let r = raw.ranked;
@@ -579,7 +670,7 @@ impl FromStr for ProgressionTable {
             star_road: j.star_road,
             items,
             start_rating: r.start_rating,
-            placement_games: r.placement_games,
+            placement_games: count(r.placement_games, "ranked.placement_games")?,
             divisions: r.divisions,
             division_rewards,
             badges: raw.badges,
@@ -1717,6 +1808,104 @@ mod tests {
         for key in ["+4", "4.0", "", "2147483648"] {
             let err = with(|v| v["level_rewards"]["items"][key] = "board.teak".into()).unwrap_err();
             assert!(err.0.contains("not a whole number"), "key '{key}': {err}");
+        }
+    }
+
+    #[test]
+    fn a_level_or_stage_key_with_a_leading_zero_is_rejected() {
+        // With both "4" and "04", Rust's sorted map and C#'s document order
+        // would keep different items for level 4.
+        for key in ["04", "00", "004"] {
+            let err = with(|v| v["level_rewards"]["items"][key] = "board.teak".into()).unwrap_err();
+            assert!(err.0.contains("leading zero"), "level key '{key}': {err}");
+            let err =
+                with(|v| v["journey"]["checkpoints"][key] = serde_json::json!({ "coins": 1 }))
+                    .unwrap_err();
+            assert!(err.0.contains("leading zero"), "stage key '{key}': {err}");
+        }
+        let both = with(|v| v["level_rewards"]["items"]["04"] = "board.teak".into());
+        assert!(
+            both.is_err(),
+            "\"4\" and \"04\" together must not load: the twins would pick different items"
+        );
+    }
+
+    #[test]
+    fn counts_above_the_largest_int_are_rejected_because_the_phone_could_not_load_them() {
+        type Field = fn(&mut serde_json::Value) -> &mut serde_json::Value;
+        let fields: [(&str, Field); 9] = [
+            ("xp.online_min_shots", |v| &mut v["xp"]["online_min_shots"]),
+            ("rank 'Legend' from", |v| &mut v["ranks"][10]["from"]),
+            (
+                "badge 'online_wins_10' target",
+                |v| &mut v["badges"][7]["target"],
+            ),
+            ("mission 'play_3' target", |v| {
+                &mut v["missions"]["pool"][0]["target"]
+            }),
+            ("level_rewards.room_card_every", |v| {
+                &mut v["level_rewards"]["room_card_every"]
+            }),
+            (
+                "free_chest.cooldown_hours",
+                |v| &mut v["free_chest"]["cooldown_hours"],
+            ),
+            (
+                "free_chest.max_banked",
+                |v| &mut v["free_chest"]["max_banked"],
+            ),
+            ("journey.star_road.every", |v| {
+                &mut v["journey"]["star_road"]["every"]
+            }),
+            (
+                "ranked.placement_games",
+                |v| &mut v["ranked"]["placement_games"],
+            ),
+        ];
+        for (name, field) in fields {
+            let err = with(|v| *field(v) = (u64::from(MAX_COUNT) + 1).into()).unwrap_err();
+            assert!(
+                err.0.contains(name) && err.0.contains("counts must be"),
+                "{name} at 2^31 would load on the server and fail on the phone: {err}"
+            );
+            let largest = with(|v| *field(v) = MAX_COUNT.into());
+            assert!(
+                largest.is_ok(),
+                "{name} at the largest int must load: {}",
+                largest.unwrap_err()
+            );
+        }
+    }
+
+    fn with_text(find: &str, replace: &str) -> Result<ProgressionTable, TableError> {
+        assert!(
+            PROGRESSION_JSON.contains(find),
+            "progression.json has no '{find}'"
+        );
+        PROGRESSION_JSON.replacen(find, replace, 1).parse()
+    }
+
+    #[test]
+    fn a_repeated_key_is_rejected_anywhere_in_a_table() {
+        // serde alone rejects the first (a struct field) but lets the last
+        // key win in a map and skips unknown fields; C# rejects all of them.
+        for (find, replace) in [
+            (
+                "\"cap_level\": 100,",
+                "\"cap_level\": 100, \"cap_level\": 60,",
+            ),
+            (
+                "\"4\": \"striker.copper\",",
+                "\"4\": \"striker.copper\", \"4\": \"board.teak\",",
+            ),
+            (
+                "\"4\": { \"coins\": 100, \"xp\": 50 },",
+                "\"4\": { \"coins\": 100, \"xp\": 50 }, \"4\": { \"coins\": 1 },",
+            ),
+            ("\"version\": 1,", "\"version\": 1, \"version\": 2,"),
+        ] {
+            let err = with_text(find, replace).unwrap_err();
+            assert!(err.0.contains("duplicate"), "{replace}: {err}");
         }
     }
 
