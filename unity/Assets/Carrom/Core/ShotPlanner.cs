@@ -1,14 +1,21 @@
 // The computer opponent. Client-only: the server never plays for anyone,
 // so floating point is fine here — nothing it computes has to match Rust.
 //
-// Strength comes from three levers, changed together (as ChessMate's engine
-// ladder does):
+// Strength runs from 1 to 10 and comes from three levers, changed together
+// (as ChessMate's engine ladder does):
 //   1. how many candidate shots it actually simulates,
 //   2. how much it misjudges aim and power after choosing,
 //   3. how often it settles for a lesser candidate.
-// At every level it refuses a shot it has simulated to be a foul when a
-// clean one exists — a computer that sinks its own striker on purpose reads
-// as broken, not as weak.
+// Strength 10 adds a fourth: after a shot that keeps the turn, it simulates
+// the best follow-ups too, so it prefers pots that leave the next pot on.
+//
+// Style (aggressive, defensive, trickster, steady) only re-weighs the legal
+// shots it has found. Physics and rules are the same for every style.
+//
+// At every strength and style it refuses a shot it has simulated to be a
+// foul when a clean one exists — a computer that sinks its own striker on
+// purpose reads as broken, not as weak. That filter runs before any taste or
+// any settling, so neither can bring a foul back.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,68 +24,247 @@ namespace Carrom.Core
 {
     public sealed class AiLevel
     {
+        public const int Weakest = 1;
+        public const int Strongest = 10;
+
         public int Candidates;
         public double AimNoise;
         public double PowerNoise;
         public double SettleRate;
+        /// <summary>How many turn-keeping candidates it looks one shot past (0 = none).</summary>
+        public int Lookahead;
+        /// <summary>Follow-up shots simulated for each of those.</summary>
+        public int FollowUps;
 
-        public static AiLevel For(int level) => Math.Max(1, Math.Min(5, level)) switch
+        // The five original levels, unchanged, as strengths 1, 3, 5, 7 and 9.
+        // Even strengths sit halfway between their neighbours.
+        static readonly AiLevel[] OddStrengths =
         {
-            1 => new AiLevel { Candidates = 4, AimNoise = 0.060, PowerNoise = 0.16, SettleRate = 0.50 },
-            2 => new AiLevel { Candidates = 10, AimNoise = 0.034, PowerNoise = 0.10, SettleRate = 0.30 },
-            3 => new AiLevel { Candidates = 24, AimNoise = 0.018, PowerNoise = 0.06, SettleRate = 0.15 },
-            4 => new AiLevel { Candidates = 48, AimNoise = 0.009, PowerNoise = 0.035, SettleRate = 0.05 },
-            _ => new AiLevel { Candidates = 90, AimNoise = 0.004, PowerNoise = 0.015, SettleRate = 0.0 },
+            new AiLevel { Candidates = 4, AimNoise = 0.060, PowerNoise = 0.16, SettleRate = 0.50 },
+            new AiLevel { Candidates = 10, AimNoise = 0.034, PowerNoise = 0.10, SettleRate = 0.30 },
+            new AiLevel { Candidates = 24, AimNoise = 0.018, PowerNoise = 0.06, SettleRate = 0.15 },
+            new AiLevel { Candidates = 48, AimNoise = 0.009, PowerNoise = 0.035, SettleRate = 0.05 },
+            new AiLevel { Candidates = 90, AimNoise = 0.004, PowerNoise = 0.015, SettleRate = 0.0 },
         };
+
+        // Sized to plan a mid-game position in well under 400 ms on a laptop's
+        // debug build; see ShotPlannerStrengthTests for the measurement.
+        static readonly AiLevel Ten = new AiLevel
+        {
+            Candidates = 100, AimNoise = 0.002, PowerNoise = 0.008, SettleRate = 0.0, Lookahead = 4, FollowUps = 8,
+        };
+
+        /// <summary>The settings for a strength; anything outside 1–10 is clamped.</summary>
+        public static AiLevel For(int strength)
+        {
+            int s = Math.Max(Weakest, Math.Min(Strongest, strength));
+            if (s == Strongest) return Ten.Copy();
+            if (s % 2 == 1) return OddStrengths[s / 2].Copy();
+            AiLevel a = OddStrengths[s / 2 - 1], b = OddStrengths[s / 2];
+            return new AiLevel
+            {
+                Candidates = (int)Math.Round((a.Candidates + b.Candidates) / 2.0),
+                AimNoise = (a.AimNoise + b.AimNoise) / 2,
+                PowerNoise = (a.PowerNoise + b.PowerNoise) / 2,
+                SettleRate = (a.SettleRate + b.SettleRate) / 2,
+            };
+        }
+
+        AiLevel Copy() => (AiLevel)MemberwiseClone();
+    }
+
+    /// <summary>Which legal shot a computer opponent prefers. Never changes physics or the rules.</summary>
+    public enum AiStyle
+    {
+        /// <summary>No bias: the most valuable shot.</summary>
+        Steady,
+        /// <summary>Hits harder and likes sinking several at once.</summary>
+        Aggressive,
+        /// <summary>When it gives up the turn, leaves the opponent as few easy pots as it can.</summary>
+        Defensive,
+        /// <summary>Likes banking the striker off a cushion and thin cuts.</summary>
+        Trickster,
+    }
+
+    public static class AiStyles
+    {
+        /// <summary>"aggressive", "defensive", "trickster" or "steady"; anything else, null included, plays steady.</summary>
+        public static AiStyle Parse(string style) => style?.Trim().ToLowerInvariant() switch
+        {
+            "aggressive" => AiStyle.Aggressive,
+            "defensive" => AiStyle.Defensive,
+            "trickster" => AiStyle.Trickster,
+            _ => AiStyle.Steady,
+        };
+    }
+
+    /// <summary>A planned shot and what the planner knew when it chose it.</summary>
+    public sealed class PlannedShot
+    {
+        /// <summary>The shot it chose, before any human-like error.</summary>
+        public ShotInput Intended;
+        /// <summary>What it plays: <see cref="Intended"/> with its strength's aim and power error.</summary>
+        public ShotInput Played;
+        /// <summary>Its own simulation of <see cref="Intended"/> ended in a foul.</summary>
+        public bool IntendedFoul;
+        /// <summary>Candidate first shots it simulated.</summary>
+        public int Simulated;
+        /// <summary>Of those, how many fouled.</summary>
+        public int Fouls;
     }
 
     public static class ShotPlanner
     {
         const int Placements = 15;
+        /// <summary>Thinner than this and the coin barely moves; not worth simulating.</summary>
+        const double MinCut = 0.3;
+        /// <summary>A bank is harder to judge than a straight shot of the same length.</summary>
+        const double BankPenalty = 0.5;
+        /// <summary>A pot whose geometric score reaches this is one any opponent would take.</summary>
+        const double EasyPot = 1.0;
+        /// <summary>The follow-up shot counts for half: it is one more shot away from certain.</summary>
+        const double FollowUpWeight = 0.5;
+        /// <summary>Weight of the geometric score in a simulated shot's value.</summary>
+        const double Sureness = 2.0;
 
         struct Candidate
         {
             public ShotInput Shot;
             public double Geometric;
-            public double Value;
+            /// <summary>Cosine between the striker's path into the coin and the coin's path to the pocket.</summary>
+            public double Cut;
+            public bool Bank;
+            public int Target;
+            public int Pocket;
+
+            public bool Simulated;
             public bool Foul;
+            public bool Continues;
+            public double Value;
+            public GameState After;
         }
 
-        /// <summary>Choose a shot for the player to move. Pure: <paramref name="state"/> is not changed.</summary>
-        public static ShotInput Plan(GameState state, int level, int seed)
+        /// <summary>
+        /// Choose a shot for the player to move. Pure: <paramref name="state"/> is not changed.
+        /// <paramref name="level"/> is the strength 1–10; <paramref name="style"/> is
+        /// "aggressive", "defensive", "trickster" or "steady" (null plays steady).
+        /// </summary>
+        public static ShotInput Plan(GameState state, int level, int seed, string style = null) =>
+            Decide(state, level, seed, style).Played;
+
+        /// <summary><see cref="Plan"/>, also saying what the planner simulated and intended.</summary>
+        public static PlannedShot Decide(GameState state, int level, int seed, string style = null)
         {
             var rng = new Random(seed);
             var lv = AiLevel.For(level);
-            int seat = state.SeatOf(state.Turn);
+            var taste = AiStyles.Parse(style);
+            var result = new PlannedShot();
 
-            if (state.ShotNumber == 0) return Jitter(state, Break(state), lv, rng);
-
-            var candidates = Generate(state, seat);
-            if (candidates.Count == 0) return Jitter(state, Fallback(state), lv, rng);
-
-            var shortlist = candidates.OrderByDescending(c => c.Geometric).Take(lv.Candidates).ToList();
-            for (int i = 0; i < shortlist.Count; i++)
+            if (state.ShotNumber == 0)
             {
-                var c = shortlist[i];
-                var trial = state.Clone();
-                if (trial.Validate(c.Shot).HasValue) continue;
-                var outcome = Rules.ApplyShot(trial, c.Shot);
-                c.Foul = outcome.Foul;
-                c.Value = Evaluate(state, trial, outcome);
-                shortlist[i] = c;
+                result.Intended = Break(state);
+                result.Played = Jitter(state, result.Intended, lv, rng);
+                return result;
             }
 
-            var clean = shortlist.Where(c => !c.Foul).OrderByDescending(c => c.Value).ToList();
-            var pool = clean.Count > 0 ? clean : shortlist.OrderByDescending(c => c.Value).ToList();
+            var candidates = Generate(state, banks: true);
+            Shape(candidates, taste);
+            var shortlist = candidates
+                .OrderByDescending(c => c.Geometric + Lean(taste, c))
+                .Take(lv.Candidates)
+                .ToList();
+            SimulateAll(state, shortlist, taste, keepAfter: lv.Lookahead > 0);
+
+            // Nothing aimed came out clean (or nothing could be aimed): try plain
+            // straight shots before accepting a foul.
+            if (!shortlist.Any(c => c.Simulated && !c.Foul))
+            {
+                var fallbacks = Fallbacks(state);
+                SimulateAll(state, fallbacks, taste, keepAfter: false);
+                shortlist.AddRange(fallbacks);
+            }
+
+            if (lv.Lookahead > 0) LookAhead(shortlist, lv, taste);
+
+            var simulated = shortlist.Where(c => c.Simulated).ToList();
+            result.Simulated = simulated.Count;
+            result.Fouls = simulated.Count(c => c.Foul);
+            if (simulated.Count == 0)
+            {
+                result.Intended = Fallback(state);
+                result.Played = Jitter(state, result.Intended, lv, rng);
+                return result;
+            }
+
+            var clean = simulated.Where(c => !c.Foul).OrderByDescending(c => c.Value).ToList();
+            var pool = clean.Count > 0 ? clean : simulated.OrderByDescending(c => c.Value).ToList();
             var pick = pool[0];
             if (pool.Count > 1 && rng.NextDouble() < lv.SettleRate)
                 pick = pool[1 + rng.Next(Math.Min(3, pool.Count - 1))];
-            return Jitter(state, pick.Shot, lv, rng);
+
+            result.Intended = pick.Shot;
+            result.IntendedFoul = pick.Foul;
+            result.Played = Jitter(state, pick.Shot, lv, rng);
+            return result;
         }
 
-        static List<Candidate> Generate(GameState state, int seat)
+        static void SimulateAll(GameState state, List<Candidate> list, AiStyle taste, bool keepAfter)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                var c = list[i];
+                if (state.Validate(c.Shot).HasValue) continue;
+                var after = state.Clone();
+                var outcome = Rules.ApplyShot(after, c.Shot, out var sim);
+                c.Simulated = true;
+                c.Foul = outcome.Foul;
+                c.Continues = outcome.Continues && !after.Status.Over;
+                c.Value = Evaluate(state, after, outcome) + Sureness * c.Geometric + Taste(taste, c, state, after, outcome, sim);
+                c.After = keepAfter ? after : null;
+                list[i] = c;
+            }
+        }
+
+        /// <summary>
+        /// For the best few clean shots that keep the turn, add half the value of
+        /// the best shot they leave. A poor follow-up adds nothing rather than
+        /// taking away, or the turn-keepers it never examined would look better
+        /// than the ones it did. Only first shots are ever played, so the foul
+        /// filter still decides on them alone.
+        /// </summary>
+        static void LookAhead(List<Candidate> shortlist, AiLevel lv, AiStyle taste)
+        {
+            var keepers = Enumerable.Range(0, shortlist.Count)
+                .Where(i => shortlist[i].Simulated && !shortlist[i].Foul && shortlist[i].Continues && shortlist[i].After != null)
+                .OrderByDescending(i => shortlist[i].Value)
+                .Take(lv.Lookahead)
+                .ToList();
+            foreach (int i in keepers)
+            {
+                var c = shortlist[i];
+                c.Value += FollowUpWeight * Math.Max(0, BestFollowUp(c.After, lv.FollowUps, taste));
+                shortlist[i] = c;
+            }
+        }
+
+        static double BestFollowUp(GameState state, int count, AiStyle taste)
+        {
+            var list = Generate(state, banks: true);
+            Shape(list, taste);
+            var top = list.OrderByDescending(c => c.Geometric + Lean(taste, c)).Take(count).ToList();
+            SimulateAll(state, top, taste, keepAfter: false);
+            var simulated = top.Where(c => c.Simulated).ToList();
+            if (simulated.Count == 0) return 0;
+            var clean = simulated.Where(c => !c.Foul).ToList();
+            return (clean.Count > 0 ? clean : simulated).Max(c => c.Value);
+        }
+
+        // ---- Candidates ---------------------------------------------------
+
+        static List<Candidate> Generate(GameState state, bool banks)
         {
             var list = new List<Candidate>();
+            int seat = state.SeatOf(state.Turn);
             var targets = Targets(state);
             var pockets = Layout.Pockets();
             double contact = Params.StrikerRadius + Params.CoinRadius;
@@ -92,8 +278,9 @@ namespace Carrom.Core
                 foreach (int t in targets)
                 {
                     V2 tp = state.Pieces[t].Pos;
-                    foreach (V2 hole in pockets)
+                    for (int p = 0; p < pockets.Length; p++)
                     {
+                        V2 hole = pockets[p];
                         // Where the striker's centre must be at impact to send the coin at the pocket.
                         double ux = hole.X - tp.X, uy = hole.Y - tp.Y;
                         double toPocket = Math.Sqrt(ux * ux + uy * uy);
@@ -101,36 +288,123 @@ namespace Carrom.Core
                         ux /= toPocket;
                         uy /= toPocket;
                         double gx = tp.X - ux * contact, gy = tp.Y - uy * contact;
-                        double dx = gx - s.X, dy = gy - s.Y;
-                        double toGhost = Math.Sqrt(dx * dx + dy * dy);
-                        if (toGhost < 1) continue;
+                        double coinPath = PathPenalty(state, tp, hole.X, hole.Y, t, Params.CoinRadius);
+                        var shape = new Candidate { Target = t, Pocket = p };
 
-                        V2 local = Layout.WorldToSeat(seat, new V2((long)dx, (long)dy));
-                        if (local.Y <= 0) continue;
-
-                        double cut = (dx * ux + dy * uy) / toGhost;
-                        if (cut < 0.3) continue;
-
-                        double clearance = PathPenalty(state, s, gx, gy, t, Params.StrikerRadius)
-                                           + PathPenalty(state, tp, hole.X, hole.Y, t, Params.CoinRadius);
-                        double geometric = cut * 2.0 - (toGhost + toPocket) / Fixed.Mm(740) - clearance;
-
-                        list.Add(new Candidate
-                        {
-                            Shot = new ShotInput
-                            {
-                                Place = place,
-                                DirX = local.X / 1024,
-                                DirY = local.Y / 1024,
-                                Power = PowerFor(toGhost, toPocket, cut),
-                            },
-                            Geometric = geometric,
-                        });
+                        Direct(list, state, seat, place, s, gx, gy, ux, uy, toPocket, coinPath, shape);
+                        if (!banks) continue;
+                        for (int wall = 0; wall < 4; wall++)
+                            Bank(list, state, seat, place, s, gx, gy, ux, uy, toPocket, coinPath, shape, wall);
                     }
                 }
             }
+            return list;
+        }
+
+        static void Direct(List<Candidate> list, GameState state, int seat, long place, V2 s,
+            double gx, double gy, double ux, double uy, double toPocket, double coinPath, Candidate shape)
+        {
+            double dx = gx - s.X, dy = gy - s.Y;
+            double toGhost = Math.Sqrt(dx * dx + dy * dy);
+            if (toGhost < 1) return;
+            double cut = (dx * ux + dy * uy) / toGhost;
+            if (cut < MinCut) return;
+
+            double clearance = PathPenalty(state, s, gx, gy, shape.Target, Params.StrikerRadius) + coinPath;
+            double impact = ImpactSpeed(toPocket, cut);
+            double launch = Math.Sqrt(impact * impact + 2 * Params.Friction * toGhost);
+
+            shape.Geometric = cut * 2.0 - (toGhost + toPocket) / Fixed.Mm(740) - clearance;
+            shape.Cut = cut;
+            Add(list, seat, place, dx, dy, launch, shape);
+        }
+
+        /// <summary>
+        /// The striker goes off one cushion and then into the coin. A cushion
+        /// keeps the along-cushion part of the velocity and returns only
+        /// <see cref="Params.ECushion"/> of the rest, so the striker aims at the
+        /// ghost point mirrored across the cushion and stretched by 1/e.
+        /// </summary>
+        static void Bank(List<Candidate> list, GameState state, int seat, long place, V2 s,
+            double gx, double gy, double ux, double uy, double toPocket, double coinPath, Candidate shape, int wall)
+        {
+            // wall: 0 = +x, 1 = -x, 2 = +y, 3 = -y. "a" is the axis across the cushion, "o" the one along it.
+            bool acrossX = wall < 2;
+            double sign = wall % 2 == 0 ? 1 : -1;
+            double e = Params.ECushion / (double)Fixed.Q16;
+            double turn = Params.BoardHalf - Params.StrikerRadius; // where the striker's centre meets the cushion
+            double sa = acrossX ? s.X : s.Y, so = acrossX ? s.Y : s.X;
+            double ga = acrossX ? gx : gy, go = acrossX ? gy : gx;
+            double ua = acrossX ? ux : uy, uo = acrossX ? uy : ux;
+
+            double sGap = turn - sign * sa, gGap = turn - sign * ga;
+            if (sGap <= 0 || gGap <= 0) return;
+            double aimA = sign * (turn + gGap / e) - sa, aimO = go - so;
+            double len = Math.Sqrt(aimA * aimA + aimO * aimO);
+            if (len < 1) return;
+            double inA = aimA / len, inO = aimO / len;
+            if (sign * inA <= 0) return;
+
+            double leg1 = sGap / (sign * inA);
+            double bounceO = so + inO * leg1;
+            // Too near a corner and the striker drops into the pocket instead.
+            if (Math.Abs(bounceO) > Params.BoardHalf - Params.PocketInset - Params.PocketCapture - Fixed.Mm(10)) return;
+
+            double outA = -inA * e, outO = inO;
+            double keep = Math.Sqrt(outA * outA + outO * outO);
+            outA /= keep;
+            outO /= keep;
+            double cut = outA * ua + outO * uo;
+            if (cut < MinCut) return;
+
+            double bounceA = sign * turn;
+            double leg2 = Math.Sqrt((ga - bounceA) * (ga - bounceA) + (go - bounceO) * (go - bounceO));
+            double bx = acrossX ? bounceA : bounceO, by = acrossX ? bounceO : bounceA;
+            double clearance = PathPenalty(state, s, bx, by, shape.Target, Params.StrikerRadius)
+                               + PathPenalty(state, new V2((long)bx, (long)by), gx, gy, shape.Target, Params.StrikerRadius)
+                               + coinPath;
+
+            double impact = ImpactSpeed(toPocket, cut);
+            double afterCushion = Math.Sqrt(impact * impact + 2 * Params.Friction * leg2);
+            double beforeCushion = afterCushion / keep;
+            double launch = Math.Sqrt(beforeCushion * beforeCushion + 2 * Params.Friction * leg1);
+
+            shape.Geometric = cut * 2.0 - (leg1 + leg2 + toPocket) / Fixed.Mm(740) - clearance - BankPenalty;
+            shape.Cut = cut;
+            shape.Bank = true;
+            double dx = acrossX ? aimA : aimO, dy = acrossX ? aimO : aimA;
+            Add(list, seat, place, dx, dy, launch, shape);
+        }
+
+        static void Add(List<Candidate> list, int seat, long place, double dx, double dy, double launch, Candidate shape)
+        {
+            V2 local = Layout.WorldToSeat(seat, new V2((long)dx, (long)dy));
+            if (local.Y <= 0) return;
+            long dirX = local.X / 1024, dirY = local.Y / 1024;
             // Directions must stay within the rules' limits after scaling.
-            return list.Where(c => Math.Abs(c.Shot.DirX) <= GameState.DirLimit && c.Shot.DirY > 0 && c.Shot.DirY <= GameState.DirLimit).ToList();
+            if (Math.Abs(dirX) > GameState.DirLimit || dirY <= 0 || dirY > GameState.DirLimit) return;
+            shape.Shot = new ShotInput { Place = place, DirX = dirX, DirY = dirY, Power = PowerFor(launch) };
+            list.Add(shape);
+        }
+
+        /// <summary>Plain straight shots from free baseline spots, for when nothing aimed works.</summary>
+        static List<Candidate> Fallbacks(GameState state)
+        {
+            var list = new List<Candidate>();
+            for (int k = -4; k <= 4; k++)
+            {
+                long place = k * Params.BaselineHalf / 4;
+                if (state.CheckPlacement(place).HasValue) continue;
+                list.Add(new Candidate
+                {
+                    Shot = new ShotInput { Place = place, DirX = 0, DirY = 1000, Power = 650 },
+                    Geometric = -10 - Math.Abs(k),
+                    Cut = 1,
+                    Target = -1,
+                    Pocket = -1,
+                });
+            }
+            return list;
         }
 
         /// <summary>Coins this player may usefully aim at.</summary>
@@ -155,16 +429,19 @@ namespace Carrom.Core
             return result;
         }
 
-        /// <summary>Striker speed needed: coin must reach the pocket, striker must reach the coin.</summary>
-        static int PowerFor(double toGhost, double toPocket, double cut)
+        /// <summary>Striker speed at impact for the coin to reach the pocket with some to spare.</summary>
+        static double ImpactSpeed(double toPocket, double cut)
         {
             double decel = Params.Friction; // units per step per step
             double coinSpeed = Math.Sqrt(2 * decel * toPocket) * 1.25 + 2 * decel;
             // Speed handed to a coin by a full-on hit: (1 + e) * m_striker / (m_striker + m_coin).
             double restitution = Params.EPiece / (double)Fixed.Q16;
             double transfer = (1 + restitution) * Params.StrikerMass / (double)(Params.StrikerMass + Params.CoinMass);
-            double impact = coinSpeed / Math.Max(0.3, cut * transfer);
-            double launch = Math.Sqrt(impact * impact + 2 * decel * toGhost);
+            return coinSpeed / Math.Max(0.3, cut * transfer);
+        }
+
+        static int PowerFor(double launch)
+        {
             int power = (int)Math.Round(launch / Params.MaxSpeed * GameState.MaxPower);
             return Math.Max(120, Math.Min(GameState.MaxPower, power));
         }
@@ -190,6 +467,8 @@ namespace Carrom.Core
             return penalty;
         }
 
+        // ---- Value and taste ----------------------------------------------
+
         static double Evaluate(GameState before, GameState after, ShotOutcome outcome)
         {
             int me = before.Turn;
@@ -212,6 +491,77 @@ namespace Carrom.Core
             }
             return value;
         }
+
+        /// <summary>The aggressive player hits everything harder than it needs to.</summary>
+        static void Shape(List<Candidate> list, AiStyle taste)
+        {
+            if (taste != AiStyle.Aggressive) return;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var c = list[i];
+                c.Shot.Power = Math.Min(GameState.MaxPower, (int)Math.Round(c.Shot.Power * 1.15 + 40));
+                list[i] = c;
+            }
+        }
+
+        /// <summary>Style's say in which candidates get simulated at all.</summary>
+        static double Lean(AiStyle taste, Candidate c) => taste switch
+        {
+            // Enough to put banks and thin cuts on the shortlist, not enough to crowd out a sitter.
+            AiStyle.Trickster => (c.Bank ? BankPenalty + 0.3 : 0) + 0.5 * (1 - c.Cut),
+            _ => 0,
+        };
+
+        /// <summary>Style's bias on a simulated shot, added to its value. A finished game is beyond taste.</summary>
+        static double Taste(AiStyle taste, Candidate c, GameState before, GameState after, ShotOutcome outcome, SimResult sim)
+        {
+            if (taste == AiStyle.Steady || after.Status.Over) return 0;
+            int fell = 0;
+            foreach (int id in outcome.Pocketed) if (id != Layout.Striker) fell++;
+            switch (taste)
+            {
+                case AiStyle.Aggressive:
+                    return 6.0 * c.Shot.Power / GameState.MaxPower + (outcome.Foul ? 0 : 8.0 * Math.Max(0, fell - 1));
+                case AiStyle.Defensive:
+                    // What the shot leaves the next opponent counts in full when they
+                    // are about to play it, and a little while the turn goes on.
+                    return -(outcome.Continues ? 1.0 : 3.0) * EasyPots(after, before.NextPlayer());
+                case AiStyle.Trickster:
+                    double flair = StrikerMetCushionFirst(sim) ? 2 : 0;
+                    if (!outcome.Foul && fell > 0) flair += 3 * (1 - c.Cut);
+                    return flair;
+                default:
+                    return 0;
+            }
+        }
+
+        /// <summary>
+        /// Easy pots for <paramref name="player"/> in this position: coin–pocket pairs
+        /// they could play straight from some baseline spot with a geometric score of
+        /// at least <see cref="EasyPot"/>.
+        /// </summary>
+        static int EasyPots(GameState state, int player)
+        {
+            var view = state.Clone();
+            view.Turn = player;
+            var easy = new HashSet<int>();
+            foreach (var c in Generate(view, banks: false))
+                if (c.Geometric >= EasyPot) easy.Add(c.Target * 4 + c.Pocket);
+            return easy.Count;
+        }
+
+        static bool StrikerMetCushionFirst(SimResult sim)
+        {
+            foreach (var e in sim.Events)
+            {
+                if (e.A != Layout.Striker) continue;
+                if (e.Kind == EventKind.Hit) return false;
+                if (e.Kind == EventKind.Cushion) return true;
+            }
+            return false;
+        }
+
+        // ---- Fixed shots and error ----------------------------------------
 
         static ShotInput Break(GameState state)
         {

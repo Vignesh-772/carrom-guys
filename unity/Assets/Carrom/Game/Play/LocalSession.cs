@@ -108,11 +108,12 @@ namespace Carrom.Game.Play
                 _thinkClock = 0;
                 var snapshot = State.Clone();
                 int level = seat.Level, seed = _seed + (int)State.ShotNumber * 7919;
+                string style = seat.Style;
                 _thinking = Task.Run(() =>
                 {
                     var clock = System.Diagnostics.Stopwatch.StartNew();
-                    var plan = ShotPlanner.Plan(snapshot, level, seed);
-                    UnityEngine.Debug.Log($"[carrom] computer (level {level}) planned shot {snapshot.ShotNumber} in {clock.ElapsedMilliseconds} ms");
+                    var plan = ShotPlanner.Plan(snapshot, level, seed, style);
+                    UnityEngine.Debug.Log($"[carrom] computer (strength {level}, {style ?? "steady"}) planned shot {snapshot.ShotNumber} in {clock.ElapsedMilliseconds} ms");
                     return plan;
                 });
                 return;
