@@ -241,6 +241,22 @@ namespace Carrom.Game.UI
             return b;
         }
 
+        /// <summary>A kit button whose label leads with a kit sprite (a coin for a price) instead of a glyph.</summary>
+        public static Button SpriteButton(string label, string sprite, Action onClick, Look look = Look.Primary, float height = 150, float fontSize = 0)
+        {
+            var b = KitButton(label, onClick, look, null, height, fontSize);
+            VisualElement content = null;
+            foreach (var child in b.Children()) if (child.name != Kit.SkinLayer) content = child;
+            if (content != null)
+            {
+                float fs = fontSize > 0 ? fontSize : height * 0.36f;
+                var art = Kit.ImageWidth(sprite, fs * 1.35f);
+                art.style.marginRight = fs * 0.3f;
+                content.Insert(0, art);
+            }
+            return b;
+        }
+
         /// <summary>The older call: primary is orange-gold, the rest cream.</summary>
         public static Button Button(string text, Action onClick, bool primary = true, int size = 44)
         {

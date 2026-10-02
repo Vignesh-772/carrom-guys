@@ -2,7 +2,9 @@
 // sprite imports at its drawn size with borders that fit, every icon the
 // screens ask for is in the font, every character has a portrait, the setup
 // strengths map onto the computer's 1–10 scale, dev services never displace
-// real ones, and the HUD never covers the board square.
+// real ones, the HUD never covers the board square, the menus register on
+// App's hooks, a grant celebrates once and only off the table, story beats
+// queue, and a drag scrolls a list without pressing what is under it.
 using System.Collections;
 using System.Collections.Generic;
 using Carrom.Core;
@@ -15,6 +17,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace Carrom.Play.Tests
 {
@@ -203,6 +206,214 @@ namespace Carrom.Play.Tests
                 Assert.That(hud.TopBand.yMax, Is.LessThanOrEqualTo(board.yMin + 0.5f), "the top band (panels, headline) ends above the board");
                 Assert.That(hud.TopContentBottom, Is.LessThanOrEqualTo(board.yMin + 0.5f), "nothing in the top band hangs over the board");
                 Assert.That(hud.BottomBand.yMin, Is.GreaterThanOrEqualTo(board.yMax - 0.5f), "the bottom band (slider) starts below the board");
+            }
+            finally
+            {
+                app.Ui.Panel.targetTexture = null;
+                app.GoHome();
+                rt.Release();
+            }
+        }
+
+        // ---- the menus (part two) ------------------------------------------------------------
+
+        [Test]
+        public void EveryIconAndSpriteTheMenusAskForIsShipped()
+        {
+            var career = new FakeCareer();
+            var icons = new List<string>
+            {
+                "arrow_back", "route", "location_on", "check_circle", "play_circle", "schedule", "format_quote",
+                "history_edu", "skip_next", "keyboard_double_arrow_up", "auto_stories", "palette", "grid_view", "toll",
+                "adjust", "task_alt", "lock_open", "hourglass_top", "percent", "bar_chart", "bolt", "group", "content_copy",
+                "person_add", "logout", "block", "videocam", "confirmation_number", "savings", "smart_toy", "arrow_forward",
+                "map", "military_tech", "workspace_premium", "crown", "local_fire_department", "sports_esports",
+            };
+            foreach (var style in new[] { "aggressive", "defensive", "trickster", "steady" }) icons.Add(PlayStyles.Icon(style));
+            foreach (var tier in career.Tiers) icons.Add(CareerMap.Icon(tier));
+            foreach (var badge in career.Badges) icons.Add(BadgeArt.Icon(badge));
+            foreach (var name in icons) Assert.That(Icons.Get(name), Is.Not.Empty, $"icon '{name}' must be baked into CarromIcons (tools/make_icon_font.py)");
+
+            var kit = new HashSet<string>(Kit.Names);
+            var sprites = new List<string> { "topbar", "shelf", "mini_board", "plinth", "chest", "chest_open", "lock_badge", "glow", "rays", "fade_up" };
+            foreach (var m in new[] { "gold", "blue", "red", "purple", "green", "teal", "orange", "off" }) sprites.Add("medal_" + m);
+            foreach (var n in new[] { "node_open", "node_done", "node_locked", "node_current" }) sprites.Add(n);
+            foreach (var tier in career.Tiers) sprites.Add("medal_" + CareerMap.Medal(tier, career.Tiers));
+            foreach (var badge in career.Badges) sprites.Add("medal_" + BadgeArt.MedalKind(badge));
+            foreach (var name in sprites) Assert.That(kit, Does.Contain(name), $"kit sprite '{name}' must be drawn by tools/make_ui_kit.py");
+        }
+
+        [UnityTest]
+        public IEnumerator TheMenusRegisterThemselvesOnAppsNavigationHooks()
+        {
+            SceneManager.LoadScene("Main");
+            yield return null;
+            Assert.That(App.OpenCareer, Is.Not.Null, "the career map opens from Continue and the Career tab");
+            Assert.That(App.OpenJourney, Is.Not.Null, "the Journey map opens from Training");
+            Assert.That(App.OpenRewards, Is.Not.Null, "the rewards hub opens from the gift");
+            Assert.That(App.OpenProfile, Is.Not.Null, "the profile opens from the face and the Profile tab");
+            Assert.That(App.OpenShop, Is.Not.Null, "the shop opens from the + pills and the Shop tab");
+            Assert.That(App.OpenOnline, Is.Not.Null, "online play opens from its tile");
+        }
+
+        static int Popped(App app) => app.Ui.Overlay.childCount - 1;
+
+        [UnityTest]
+        public IEnumerator AGrantCelebratesOnceAndOnlyOffTheTable()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            var savedProgress = Progress.Service;
+            var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
+            app.Ui.Panel.targetTexture = rt;
+            try
+            {
+                var progress = new FakeProgression();
+                Progress.Service = progress;
+                app.GoHome();
+                yield return null;
+                Assert.That(Popped(app), Is.EqualTo(0), "the lobby opens with nothing over it");
+
+                // The claim raises Granted and hands the same grant back: one popup, not two.
+                progress.ClaimDaily(g => Popups.Celebrate(g), _ => { });
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(Popped(app), Is.EqualTo(1), "a grant both raised and returned by a claim shows one popup");
+
+                // During a match a level-up waits, then plays once back at the lobby.
+                app.GoHome();
+                yield return null;
+                var seats = new[]
+                {
+                    new SeatInfo { Name = "You", Kind = SeatKind.Local },
+                    new SeatInfo { Name = "Chotu", Kind = SeatKind.Computer, Level = 3 },
+                };
+                app.StartSession(new LocalSession(new GameConfig(Mode.Freestyle, 2), seats));
+                yield return null;
+                int hud = app.Ui.Overlay.childCount;
+                Popups.Celebrate(new Grant { Source = "level_up", Title = "Level 13!", Reward = new Reward { Coins = 180 } });
+                for (int i = 0; i < 30; i++) yield return null;
+                Assert.That(app.Ui.Overlay.childCount, Is.EqualTo(hud), "no popup covers the table while a match is on");
+                app.GoHome();
+                float t = 0;
+                while (Popped(app) == 0 && t < 2f)
+                {
+                    t += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                Assert.That(Popped(app), Is.EqualTo(1), "the waiting level-up plays once the player is back at the lobby");
+            }
+            finally
+            {
+                app.Ui.Panel.targetTexture = null;
+                Progress.Service = savedProgress;
+                app.GoHome();
+                rt.Release();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StoryBeatsQueueAndAnEmptyBeatContinuesAtOnce()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            var savedCareer = CareerMode.Service;
+            try
+            {
+                CareerMode.Service = new FakeCareer();
+                bool none = false;
+                Story.Show("no.such.beat", () => none = true);
+                Assert.That(none, Is.True, "a beat with no cards continues straight away");
+                Assert.That(Story.Showing, Is.False, "and shows nothing");
+
+                var order = new List<string>();
+                Story.Show("intro", () => order.Add("intro"));
+                Story.Show("street.start", () => order.Add("street.start"));
+                Assert.That(Story.Showing, Is.True, "the first beat is up");
+                for (int i = 0; i < 40 && order.Count == 0; i++)
+                {
+                    Story.Tap();
+                    yield return null;
+                    yield return null;
+                }
+                yield return null;
+                for (int i = 0; i < 20 && !Story.Showing; i++) yield return null;
+                Assert.That(order, Is.EqualTo(new[] { "intro" }), "the first beat finishes before the queued one plays");
+                Assert.That(Story.Showing, Is.True, "the queued beat follows on its own");
+                for (int i = 0; i < 40 && order.Count < 2; i++)
+                {
+                    Story.Tap();
+                    yield return null;
+                    yield return null;
+                }
+                for (int i = 0; i < 30 && Story.Showing; i++) yield return null;
+                Assert.That(order, Is.EqualTo(new[] { "intro", "street.start" }), "queued beats play in the order asked");
+                Assert.That(Story.Showing, Is.False, "and the overlay is gone after the last");
+            }
+            finally
+            {
+                CareerMode.Service = savedCareer;
+                app.GoHome();
+            }
+        }
+
+        static void Pointer(VisualElement root, EventType type, Vector2 at)
+        {
+            var e = new Event { type = type, mousePosition = at, button = 0, clickCount = type == EventType.MouseDown ? 1 : 0 };
+            EventBase evt = type switch
+            {
+                EventType.MouseDown => PointerDownEvent.GetPooled(e),
+                EventType.MouseUp => PointerUpEvent.GetPooled(e),
+                _ => PointerMoveEvent.GetPooled(e),
+            };
+            using (evt) root.panel.visualTree.SendEvent(evt);
+        }
+
+        [UnityTest]
+        public IEnumerator ADragScrollsTheListWithoutPressingTheCardUnderTheFinger()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
+            app.Ui.Panel.targetTexture = rt;
+            try
+            {
+                int clicks = 0;
+                var scroll = new DragScroll();
+                scroll.style.position = Position.Absolute;
+                scroll.style.left = scroll.style.right = scroll.style.top = scroll.style.bottom = 0;
+                for (int i = 0; i < 30; i++)
+                {
+                    var b = new Button(() => clicks++) { text = "Card " + i };
+                    b.style.height = 150;
+                    scroll.Add(b);
+                }
+                var screen = new VisualElement();
+                screen.style.flexGrow = 1;
+                screen.Add(scroll);
+                app.Ui.Show(screen);
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(scroll.MaxOffset, Is.GreaterThan(1000), "thirty cards overflow the screen");
+
+                var at = new Vector2(540, 1200);
+                Pointer(app.Ui.Root, EventType.MouseDown, at);
+                Pointer(app.Ui.Root, EventType.MouseUp, at);
+                yield return null;
+                Assert.That(clicks, Is.EqualTo(1), "a tap presses the card under the finger");
+                Assert.That(scroll.Offset, Is.EqualTo(0).Within(0.5f), "and does not scroll");
+
+                Pointer(app.Ui.Root, EventType.MouseDown, at);
+                for (int k = 1; k <= 10; k++)
+                {
+                    Pointer(app.Ui.Root, EventType.MouseMove, at + new Vector2(0, -60 * k));
+                    yield return null;
+                }
+                Pointer(app.Ui.Root, EventType.MouseUp, at + new Vector2(0, -600));
+                yield return null;
+                Assert.That(clicks, Is.EqualTo(1), "a drag that starts on a card never presses it");
+                Assert.That(scroll.Offset, Is.GreaterThan(500), "the list follows the finger up");
             }
             finally
             {

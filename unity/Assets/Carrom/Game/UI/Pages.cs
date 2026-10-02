@@ -22,6 +22,7 @@ namespace Carrom.Game.UI
         float _offset, _velocity;
         int _pointer = -1;
         bool _dragging, _swallowClick;
+        VisualElement _watched;
         float _startY, _startOffset, _lastY;
         double _lastMoveAt, _lastStepAt;
 
@@ -44,9 +45,10 @@ namespace Carrom.Game.UI
             hierarchy.Add(_content);
 
             RegisterCallback<PointerDownEvent>(OnDown, TrickleDown.TrickleDown);
+            RegisterCallback<PointerDownEvent>(_ => Follow());
             RegisterCallback<PointerMoveEvent>(OnMove, TrickleDown.TrickleDown);
             RegisterCallback<PointerUpEvent>(OnUp, TrickleDown.TrickleDown);
-            RegisterCallback<PointerCancelEvent>(e => Release(e.pointerId), TrickleDown.TrickleDown);
+            RegisterCallback<PointerCancelEvent>(OnCancel, TrickleDown.TrickleDown);
             // A drag that ended over a button must not also click it.
             RegisterCallback<ClickEvent>(e =>
             {
@@ -69,7 +71,7 @@ namespace Carrom.Game.UI
 
         void OnDown(PointerDownEvent e)
         {
-            if (_pointer >= 0) return;
+            if (_pointer >= 0) Release();
             _pointer = e.pointerId;
             _dragging = false;
             _swallowClick = false;
@@ -77,6 +79,31 @@ namespace Carrom.Game.UI
             _startY = _lastY = e.position.y;
             _startOffset = _offset;
             _lastMoveAt = Now;
+            // A button under the finger takes the pointer as this event reaches it, and from
+            // then on the pointer's events go to that button alone. Find it once it has.
+            schedule.Execute(Follow);
+        }
+
+        /// <summary>Listen on whatever captured the pointer (a card's button) until the finger moves far enough to scroll.</summary>
+        void Follow()
+        {
+            if (_pointer < 0 || _dragging || panel == null) return;
+            var capturer = panel.GetCapturingElement(_pointer) as VisualElement;
+            if (capturer == null || capturer == this || capturer == _watched) return;
+            Unwatch();
+            _watched = capturer;
+            capturer.RegisterCallback<PointerMoveEvent>(OnMove);
+            capturer.RegisterCallback<PointerUpEvent>(OnUp);
+            capturer.RegisterCallback<PointerCancelEvent>(OnCancel);
+        }
+
+        void Unwatch()
+        {
+            if (_watched == null) return;
+            _watched.UnregisterCallback<PointerMoveEvent>(OnMove);
+            _watched.UnregisterCallback<PointerUpEvent>(OnUp);
+            _watched.UnregisterCallback<PointerCancelEvent>(OnCancel);
+            _watched = null;
         }
 
         void OnMove(PointerMoveEvent e)
@@ -86,7 +113,8 @@ namespace Carrom.Game.UI
             if (!_dragging && Mathf.Abs(dy) > Threshold)
             {
                 _dragging = true;
-                // Taking the capture cancels the press on whatever card the finger started on.
+                Unwatch();
+                // Taking the pointer cancels the press on the card the finger started on.
                 this.CapturePointer(e.pointerId);
             }
             if (!_dragging) return;
@@ -114,13 +142,18 @@ namespace Carrom.Game.UI
                 if (Now - _lastMoveAt > 0.08) _velocity = 0;
                 e.StopPropagation();
             }
-            Release(e.pointerId);
+            Release();
         }
 
-        void Release(int pointerId)
+        void OnCancel(PointerCancelEvent e)
         {
-            if (pointerId != _pointer) return;
-            if (this.HasPointerCapture(pointerId)) this.ReleasePointer(pointerId);
+            if (e.pointerId == _pointer) Release();
+        }
+
+        void Release()
+        {
+            if (_pointer >= 0 && this.HasPointerCapture(_pointer)) this.ReleasePointer(_pointer);
+            Unwatch();
             _pointer = -1;
             _dragging = false;
         }

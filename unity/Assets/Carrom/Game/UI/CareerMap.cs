@@ -114,35 +114,45 @@ namespace Carrom.Game.UI
 
             // National at the top: the player climbs.
             var ladder = Ui.Column();
-            ladder.style.position = Position.Relative;
-            var trail = new Trail { Width = 26 };
-            ladder.Add(trail);
-            var medals = new List<VisualElement>();
             VisualElement current = null;
             var tiers = career.Tiers;
-            int reached = 0;
-            for (int i = 0; i < tiers.Count; i++) if (tiers[i].Unlocked) reached = i;
             for (int i = tiers.Count - 1; i >= 0; i--)
             {
                 var t = tiers[i];
-                var card = TierCard(app, t, tiers, t == career.Current, out var medal);
-                card.style.marginBottom = i > 0 ? 34 : 0;
-                ladder.Add(card);
-                medals.Add(medal);
-                if (t == career.Current) current = card;
+                ladder.Add(TierCard(app, t, tiers, t == career.Current, out _));
+                if (t == career.Current) current = ladder[ladder.childCount - 1];
+                if (i > 0) ladder.Add(Rung(t.Unlocked));
             }
-            ladder.RegisterCallback<GeometryChangedEvent>(_ =>
-            {
-                // bottom (Street) first, so the gold part runs up to the tier reached
-                var points = new List<Vector2>();
-                for (int k = medals.Count - 1; k >= 0; k--) points.Add(Centre(medals[k], ladder));
-                trail.SetPoints(points, reached);
-            });
             body.Add(ladder);
 
             app.Ui.Show(view.Screen);
             Page.Enter(view);
             if (current != null) view.Scroll.RevealWhenReady(current, 60);
+        }
+
+        /// <summary>The step between two tiers: an arrow up, gold once the tier above is reached.</summary>
+        static VisualElement Rung(bool reached)
+        {
+            var rung = Ui.Row().NoPick();
+            rung.style.height = 74;
+            rung.style.justifyContent = Justify.Center;
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(reached ? Ui.Hex("#c98a2a") : Ui.Hex("#000000", 0.35f));
+            bar.style.position = Position.Absolute;
+            bar.style.top = -10;
+            bar.style.bottom = -10;
+            bar.style.width = 14;
+            bar.style.left = new Length(50, LengthUnit.Percent);
+            bar.style.marginLeft = -7;
+            rung.Add(bar);
+            var disc = Ui.Row().NoPick().Bg(reached ? Ui.Hex("#2a1206") : Ui.Hex("#1e1410")).Round(34);
+            disc.Size(68, 68);
+            disc.style.justifyContent = Justify.Center;
+            disc.style.borderTopWidth = disc.style.borderBottomWidth = disc.style.borderLeftWidth = disc.style.borderRightWidth = 4;
+            var edge = reached ? Ui.Hex("#ffd257") : Ui.Hex("#5f5650");
+            disc.style.borderTopColor = disc.style.borderBottomColor = disc.style.borderLeftColor = disc.style.borderRightColor = edge;
+            disc.Add(Ui.Icon("keyboard_double_arrow_up", 44, reached ? Ui.Gold : Ui.Hex("#8a8078")));
+            rung.Add(disc);
+            return rung;
         }
 
         /// <summary>The centre of an element in an ancestor's own space (layout only, so tweens do not move it).</summary>

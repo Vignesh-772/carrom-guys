@@ -225,7 +225,7 @@ namespace Carrom.Game.UI
             text.Add(Ui.Title("1 room card", 48, Ui.Ink, TextAnchor.MiddleLeft));
             text.Add(Ui.Body("Host a private room for friends. Charged only when the game starts.", 26, Ui.Muted, align: TextAnchor.MiddleLeft));
             card.Add(text);
-            var b = Ui.KitButton(price.ToString("N0"), buy, Ui.Look.Primary, "toll", 120, 40);
+            var b = Ui.SpriteButton(price.ToString("N0"), "icon_coin", buy, Ui.Look.Primary, 120, 40);
             b.style.minWidth = 230;
             b.style.marginLeft = 20;
             card.Add(b);
@@ -288,7 +288,7 @@ namespace Carrom.Game.UI
             Button b;
             if (equipped) b = Ui.KitButton("EQUIPPED", null, Ui.Look.Disabled, "check", 96, 28);
             else if (owned) b = Ui.KitButton("EQUIP", () => act?.Invoke(item, true), Ui.Look.Cream, null, 96, 30);
-            else b = Ui.KitButton(item.PriceCoins.ToString("N0"), () => act?.Invoke(item, false), Ui.Look.Primary, "toll", 96, 32);
+            else b = Ui.SpriteButton(item.PriceCoins.ToString("N0"), "icon_coin", () => act?.Invoke(item, false), Ui.Look.Primary, 96, 32);
             b.style.alignSelf = Align.Stretch;
             b.style.paddingLeft = b.style.paddingRight = 8;
             b.style.marginTop = 8;

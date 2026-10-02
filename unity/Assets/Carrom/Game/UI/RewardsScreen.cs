@@ -149,24 +149,29 @@ namespace Carrom.Game.UI
             var ink = now ? Color.white : state == 1 ? Ui.Brown : state == 0 ? Ui.Dim : Ui.Muted;
             var label = Ui.Title($"DAY {index + 1}", 30, ink, shadow: now ? Ui.Hex("#8a3a00", 0.8f) : new Color(0, 0, 0, 0));
             cell.Add(label);
-            string art = big ? "chest" : r.RoomCards > 0 && r.Coins == 0 ? "icon_card" : "icon_coin";
-            var pic = Kit.ImageWidth(art, big ? 150 : 84);
-            if (state == 0) pic.style.opacity = 0.45f;
-            cell.Add(pic);
-            var amount = Ui.Title(r.Coins > 0 ? r.Coins.ToString("N0") : r.RoomCards > 0 ? $"×{r.RoomCards}" : "", 36, ink, shadow: now ? Ui.Hex("#8a3a00", 0.8f) : new Color(0, 0, 0, 0));
-            cell.Add(amount);
-            if (r.RoomCards > 0 && r.Coins > 0)
+            // The main prize, with a room card tucked against it when the day has one.
+            var pic = new VisualElement { pickingMode = PickingMode.Ignore };
+            pic.Size(big ? 190 : 120, big ? 120 : 96);
+            pic.style.alignItems = Align.Center;
+            pic.style.justifyContent = Justify.Center;
+            bool cardOnly = r.RoomCards > 0 && r.Coins == 0;
+            pic.Add(Kit.ImageWidth(big ? "chest" : cardOnly ? "icon_card" : "icon_coin", big ? 140 : 84));
+            if (r.RoomCards > 0 && !cardOnly)
             {
-                var extra = Ui.Row().NoPick();
-                extra.style.position = Position.Absolute;
-                extra.style.right = -6;
-                extra.style.top = big ? 54 : 68;
-                extra.Add(Kit.ImageWidth("icon_card", 44));
-                var n = Ui.Title($"×{r.RoomCards}", 26, ink, shadow: new Color(0, 0, 0, 0));
-                extra.Add(n);
-                if (state == 0) extra.style.opacity = 0.45f;
-                cell.hierarchy.Add(extra);
+                var card = Kit.ImageWidth("icon_card", 52);
+                card.style.position = Position.Absolute;
+                card.style.right = big ? 6 : -4;
+                card.style.bottom = -6;
+                card.style.rotate = new Rotate(new Angle(12));
+                pic.Add(card);
             }
+            if (state == 0) pic.style.opacity = 0.4f;
+            cell.Add(pic);
+            string amount = r.Coins > 0 ? r.Coins.ToString("N0") : r.RoomCards > 0 ? $"×{r.RoomCards}" : "";
+            if (r.Coins > 0 && r.RoomCards > 0) amount += $" +{r.RoomCards}";
+            var amountLabel = Ui.Title(amount, 34, ink, shadow: now ? Ui.Hex("#8a3a00", 0.8f) : new Color(0, 0, 0, 0));
+            amountLabel.style.whiteSpace = WhiteSpace.NoWrap;
+            cell.Add(amountLabel);
             if (state == 0)
             {
                 var tick = Ui.IconButton("check", null, "claim", 76);
@@ -283,7 +288,7 @@ namespace Carrom.Game.UI
             card.style.paddingRight = 30;
             card.Content.style.flexDirection = FlexDirection.Row;
             card.Content.style.alignItems = Align.Center;
-            var icon = CareerWidgets.Medal(m.Claimed ? "green" : ready ? "gold" : "off", m.Claimed ? "check" : MissionIcon(m.Id), 112);
+            var icon = CareerWidgets.Medal(m.Claimed ? "green" : ready ? "gold" : "blue", m.Claimed ? "check" : MissionIcon(m.Id), 112);
             card.Add(icon);
             var text = Ui.Column().NoPick();
             text.style.flexGrow = 1;

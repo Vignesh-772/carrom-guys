@@ -272,7 +272,7 @@ namespace Carrom.Game.UI
             slot.Add(Kit.ImageWidth("trophy_gold", t.Championship ? 150 : 118));
             var name = Ui.Body(t.Name ?? "", 21, Ui.Ink, semibold: true);
             name.style.marginTop = 6;
-            name.style.height = 58;
+            name.style.height = 70;
             name.style.unityTextAlign = TextAnchor.UpperCenter;
             slot.Add(name);
             return slot;
@@ -287,7 +287,7 @@ namespace Carrom.Game.UI
             var t = Kit.ImageWidth("trophy_empty", 118);
             t.style.opacity = 0.45f;
             slot.Add(t);
-            slot.Add(Ui.Space(64));
+            slot.Add(Ui.Space(76));
             return slot;
         }
 
