@@ -27,7 +27,9 @@ namespace Carrom.Game.UI
         public static readonly Color AccentDark = Hex("#b8520c");
         public static readonly Color Good = Hex("#6cd23a");
         public static readonly Color Bad = Hex("#ff5a4a");
-        public static readonly Color Scrim = new Color(0.05f, 0.02f, 0.01f, 0.72f);
+        // Blending happens in linear space, so a scrim needs a high alpha to read as
+        // dimmed: 0.86 leaves about 38% of the screen's brightness, not 14%.
+        public static readonly Color Scrim = new Color(0.05f, 0.02f, 0.01f, 0.86f);
         public static readonly Color TextShadow = Hex("#1a0a03", 0.85f);
 
         public static Color Hex(string hex, float alpha = 1f)

@@ -58,6 +58,10 @@ ICONS = sorted(set("""
     sports_score stadium star stars storefront swap_horiz swords sync target task_alt
     timer toll tour trending_up trophy verified videocam visibility volume_off volume_up
     vibration whatshot wifi_off workspace_premium
+    style palette badge chat mood account_circle arrow_upward arrow_downward timer_off block
+    done_all sentiment_very_satisfied hourglass_empty auto_stories menu_book campaign
+    rocket_launch forum emoji_emotions keyboard_double_arrow_up expand_less
+    radio_button_unchecked podium
 """.split()))
 
 # Latin, Latin-1, Latin Extended-A, general punctuation, currency (₹), arrows and a few symbols.
@@ -148,6 +152,7 @@ def icon_font(cache):
             name.setName("Carrom Icons", rec.nameID, rec.platformID, rec.platEncID, rec.langID)
         elif rec.nameID == 6:
             name.setName("CarromIcons", rec.nameID, rec.platformID, rec.platEncID, rec.langID)
+    font.recalcTimestamp = False  # same inputs, same bytes: reruns leave git clean
     font.save(os.path.join(OUT, "CarromIcons.ttf"))
 
     with open(os.path.join(OUT, "icons.json"), "w") as f:
@@ -177,6 +182,7 @@ def text_fonts(cache):
         sub = subset.Subsetter(options)
         sub.populate(unicodes=subset.parse_unicodes(TEXT_UNICODES))
         sub.subset(font)
+        font.recalcTimestamp = False
         font.save(os.path.join(OUT, out))
 
     baloo = fetch(f"{FONTS_BASE}/baloo2/Baloo2%5Bwght%5D.ttf", os.path.join(cache, "Baloo2-VF.ttf"))

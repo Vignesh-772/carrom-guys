@@ -272,16 +272,7 @@ namespace Carrom.Game.UI
             tile.style.overflow = Overflow.Visible;
             tile.Skin("tile_" + colour);
 
-            // A big faded glyph behind the words, like a printed card.
-            if (icon != null)
-            {
-                var ghost = Icons.Icon(icon, 230, new Color(1, 1, 1, 0.13f));
-                ghost.style.position = Position.Absolute;
-                ghost.style.right = -14;
-                ghost.style.bottom = 30;
-                tile.Add(ghost);
-                tile.Add(TileIcon(icon));
-            }
+            if (icon != null) tile.Add(TileIcon(icon));
             var t = Ui.Title(title, 50, Color.white, TextAnchor.MiddleLeft, Ui.Hex("#000000", 0.35f));
             t.style.whiteSpace = WhiteSpace.NoWrap;
             tile.Add(t);
@@ -294,17 +285,13 @@ namespace Carrom.Game.UI
 
         static VisualElement TileIcon(string icon)
         {
-            var disc = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(new Color(0, 0, 0, 0.18f)).Round(60);
-            disc.Size(120, 120);
-            disc.style.position = Position.Absolute;
-            disc.style.left = 30;
-            disc.style.top = 30;
-            disc.style.alignItems = Align.Center;
-            disc.style.justifyContent = Justify.Center;
-            var g = Icons.Icon(icon, 76, Color.white);
-            g.style.textShadow = new TextShadow { offset = new Vector2(0, 3), color = new Color(0, 0, 0, 0.3f) };
-            disc.Add(g);
-            return disc;
+            // The emblem sits top-right, where the Online tile wears its ranked shield.
+            var g = Icons.Icon(icon, 150, Color.white);
+            g.style.position = Position.Absolute;
+            g.style.right = 26;
+            g.style.top = 22;
+            g.style.textShadow = new TextShadow { offset = new Vector2(0, 6), color = new Color(0, 0, 0, 0.28f) };
+            return g;
         }
 
         // ---- the daily banner --------------------------------------------------------------------
@@ -348,23 +335,15 @@ namespace Carrom.Game.UI
             banner.style.height = 196;
             banner.Content.style.flexDirection = FlexDirection.Row;
             banner.Content.style.alignItems = Align.Center;
-            banner.style.paddingLeft = 190;
+            banner.style.paddingLeft = 214;
             banner.style.paddingRight = 28;
             banner.style.paddingBottom = 10;
-            var chestArt = Kit.ImageWidth("chest", 190);
+            var chestArt = Kit.ImageWidth("chest", 196);
             chestArt.style.position = Position.Absolute;
-            chestArt.style.left = 2;
-            chestArt.style.top = 6;
+            chestArt.style.left = -4;
+            chestArt.style.top = -18;
             banner.hierarchy.Add(chestArt);
-            if (ready)
-            {
-                var glow = Widgets.Glow(300, Ui.Hex("#ffd257", 0.55f));
-                glow.style.position = Position.Absolute;
-                glow.style.left = -52;
-                glow.style.top = -60;
-                banner.hierarchy.Insert(1, glow);
-                Tween.Pulse(chestArt, 0.04f, 1400);
-            }
+            if (ready) Tween.Pulse(chestArt, 0.04f, 1400);
             var words = Ui.Column();
             words.style.flexGrow = 1;
             words.style.flexShrink = 1;

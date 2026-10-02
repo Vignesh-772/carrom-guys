@@ -69,7 +69,7 @@ namespace Carrom.Play.Tests
             // 3. The HUD in a career semi-final, a few coins down.
             DevServices.Ensure();
             var session = CareerSemiFinal();
-            app.StartSession(session);
+            app.StartSession(session, () => { });
             app.Match.TopDown = true;
             yield return WaitFor(() => session.State.ShotNumber == 0 && app.Ui.Hud.Screen != null, 5f);
             yield return Wait(1.6f);

@@ -86,10 +86,10 @@ namespace Carrom.Game.UI
                 row.Add(Kit.ImageWidth(sprite, 84));
                 var n = Ui.Title("+0", 64, Ui.Ink, TextAnchor.MiddleLeft);
                 n.style.marginLeft = 20;
-                n.style.minWidth = 260;
                 row.Add(n);
-                var s = Ui.Body(suffix, 30, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
-                s.style.marginLeft = 8;
+                var s = Ui.Body(suffix, 32, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+                s.style.marginLeft = 12;
+                s.style.marginTop = 10;
                 row.Add(s);
                 list.Add(row);
                 Tween.Count(n, 0, amount, v => "+" + v.ToString("N0"), Tween.CountMs, delayMs + i * 160);

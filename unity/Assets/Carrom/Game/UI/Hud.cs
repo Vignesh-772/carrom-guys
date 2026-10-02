@@ -177,6 +177,11 @@ namespace Carrom.Game.UI
             _placement.style.display = DisplayStyle.None;
             if (Settings.LeftHanded) _placement.style.scale = new Scale(new Vector3(-1, 1, 1));
             _bottom.Add(_placement);
+            if (career != null)
+            {
+                var road = RoundTracker(career.EventId);
+                if (road != null) _bottom.Add(road);
+            }
             _screen.Add(_bottom);
 
             _screen.RegisterCallback<GeometryChangedEvent>(_ => Layout());
@@ -350,6 +355,58 @@ namespace Carrom.Game.UI
                 if (level != null) return $"Level {level.Level} · {level.Rank}";
             }
             return seat.Kind == SeatKind.Remote ? "Online" : "Player";
+        }
+
+        /// <summary>The road through a knockout: rounds won, the one being played, the ones ahead.</summary>
+        static VisualElement RoundTracker(string eventId)
+        {
+            var career = CareerMode.Service;
+            if (career == null) return null;
+            CareerEvent ev = null;
+            foreach (var tier in career.Tiers)
+            {
+                foreach (var e in tier.Events) if (e.Id == eventId) ev = e;
+                if (tier.Championship != null && tier.Championship.Id == eventId) ev = tier.Championship;
+            }
+            if (ev == null || ev.Rounds.Count < 2) return null;
+            int current = Mathf.Clamp(ev.NextRound, 0, ev.Rounds.Count - 1);
+            var box = Ui.Column().NoPick();
+            box.style.alignItems = Align.Center;
+            box.style.marginTop = 40;
+            var caption = Ui.Body("ROAD TO THE TITLE", 24, Ui.Gold, semibold: true);
+            caption.style.letterSpacing = 4;
+            caption.style.marginBottom = 14;
+            box.Add(caption);
+            var row = Ui.Row().NoPick();
+            for (int i = 0; i < ev.Rounds.Count; i++)
+            {
+                if (i > 0)
+                {
+                    var link = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(i <= current ? Ui.Gold : new Color(0, 0, 0, 0.5f)).Round(3);
+                    link.Size(34, 6);
+                    row.Add(link);
+                }
+                bool done = i < current, now = i == current;
+                var step = Ui.Row().NoPick();
+                step.style.height = now ? 84 : 72;
+                step.Pad(0, 26);
+                if (now) step.Skin("seg_on", 84f / 88f);
+                else step.Skin("well", 0.72f);
+                string icon = done ? "check_circle" : now ? "play_arrow" : i == ev.Rounds.Count - 1 ? "emoji_events" : "lock";
+                var glyph = Icons.Icon(icon, now ? 38 : 32, done ? Ui.Good : now ? Color.white : Ui.Dim);
+                glyph.style.marginRight = 10;
+                glyph.style.marginBottom = now ? 8 : 0;
+                step.Add(glyph);
+                var name = now
+                    ? Ui.Title(ev.Rounds[i].Name, 32, Color.white, shadow: Ui.Hex("#8a3a00", 0.9f))
+                    : Ui.Body(ev.Rounds[i].Name, 25, done ? Ui.Ink : Ui.Dim, semibold: true);
+                name.style.whiteSpace = WhiteSpace.NoWrap;
+                name.style.marginBottom = now ? 8 : 0;
+                step.Add(name);
+                row.Add(step);
+            }
+            box.Add(row);
+            return box;
         }
 
         static string ModeName(Mode mode) => mode switch

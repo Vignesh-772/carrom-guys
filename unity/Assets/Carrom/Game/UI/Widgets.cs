@@ -179,7 +179,7 @@ namespace Carrom.Game.UI
             icon.style.left = -24;
             icon.style.top = (h - 86) / 2 - 2;
             pill.Add(icon);
-            amountLabel = Ui.Title(amount < 0 ? "–" : amount.ToString("N0"), 40, Ui.Ink);
+            amountLabel = Ui.Title(amount < 0 ? "–" : amount.ToString("N0"), 38, Ui.Ink);
             amountLabel.style.flexGrow = 1;
             amountLabel.style.marginLeft = 58;
             amountLabel.style.marginRight = 6;
