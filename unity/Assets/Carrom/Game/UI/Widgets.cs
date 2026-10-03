@@ -76,6 +76,13 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>
+        /// Another player's face (a friend, a sender): the avatar they picked, as a portrait
+        /// id Get understands, else a face chosen by their name.
+        /// </summary>
+        public static string ForPlayer(string name, string avatarId) =>
+            Avatar(avatarId) != null ? "Avatars/" + avatarId : ForComputer(name);
+
+        /// <summary>
         /// The face for a seat: a career character's own, the player's avatar for the
         /// phone's owner, and a face chosen by name for everyone else (bots, friends
         /// at a pass-and-play table, online opponents), so no two seats look alike.

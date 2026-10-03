@@ -92,10 +92,15 @@ namespace Carrom.Game.UI
             }
             row.Add(text);
             card.Add(row);
+            var buttons = Ui.Row();
+            buttons.style.marginTop = 26;
             var edit = Ui.KitButton("Edit profile", () => ProfileEdit.Show(() => Show(app)), Ui.Look.Cream, "edit", 120, 38);
-            edit.style.marginTop = 26;
-            edit.style.alignSelf = Align.FlexStart;
-            card.Add(edit);
+            buttons.Add(edit);
+            var friends = Ui.KitButton("Friends", () => FriendsScreen.Show(app, () => Show(app)), Ui.Look.Secondary, "group", 120, 38);
+            friends.name = "profile-friends";
+            friends.style.marginLeft = 20;
+            buttons.Add(friends);
+            card.Add(buttons);
             if (level != null)
             {
                 var xpRow = Ui.Row().NoPick();

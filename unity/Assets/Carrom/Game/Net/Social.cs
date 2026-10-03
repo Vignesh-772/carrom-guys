@@ -179,7 +179,7 @@ namespace Carrom.Game.Net
         /// </summary>
         public async Awaitable<bool> SendRequest(string publicId)
         {
-            var body = new JObject { ["public_id"] = (publicId ?? "").Trim() };
+            var body = new JObject { ["public_id"] = (publicId ?? "").Trim().ToUpperInvariant() };
             var answer = await _call("POST", "/friends/requests", body);
             return Lenient.Bool(answer?["friends"]) ?? false;
         }
