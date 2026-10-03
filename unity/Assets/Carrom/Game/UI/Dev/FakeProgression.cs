@@ -32,11 +32,12 @@ namespace Carrom.Game.UI.Dev
         public event Action Changed;
         public event Action<Grant> Granted;
 
+        // The Journey's own chapters and stage names (journey.json on the Journey branch).
         static readonly string[][] StageNames =
         {
-            new[] { "First Pot", "Straight In", "Corner Cut", "Harbour Steps", "Two at Once", "The Rebound", "Queen's Guard", "Fish Market", "Thin Edge", "Long Pot", "Clean Sweep", "Lighthouse" },
-            new[] { "Sea Breeze", "Soft Touch", "Double Kiss", "Sand Castle", "Back Cushion", "Split Pair", "Cover Up", "Marina Lights", "Cut Back", "Three Ways", "Tide Turn", "Promenade" },
-            new[] { "Temple Gate", "Steady Hand", "Bank Shot", "Courtyard", "Twin Cuts", "Pillar Run", "Queen's Way", "Lamp Post", "Short Angle", "Full Board", "Last Light", "Meenakshi" },
+            new[] { "First Pot", "Blacks Only", "Off the Cushion", "Cover the Queen", "Kite Over the Wall", "Filter Coffee", "Jasmine String", "Kolam Line", "Tamarind Shade", "Water Tank", "Marina Breeze", "Terrace Champion" },
+            new[] { "Chawl Corridor", "Cutting Chai", "Dabba Run", "Local Train", "Monsoon Drip", "Dhobi Lines", "Vada Pav Corner", "Ganpati Lane", "Balcony Gossip", "Gully Cricket", "Marine Drive", "Mill Siren" },
+            new[] { "Para Adda", "Hooghly Bank", "Tram Lines", "Rosogolla Rebound", "College Street", "Rainy Afternoon", "Howrah Bridge", "Club Room", "Phuchka Stall", "Football Derby", "Durga Puja", "Victoria Memorial" },
         };
 
         static readonly string[] Goals =
@@ -54,8 +55,8 @@ namespace Carrom.Game.UI.Dev
             UpdateLevel();
 
             // Journey: chapter 1 done, chapter 2 under way, chapter 3 locked.
-            string[] chapterNames = { "Chennai Terrace", "Marina Breeze", "Madurai Courtyard" };
-            string[] boards = { "board.chennai", "board.marina", "board.madurai" };
+            string[] chapterNames = { "Chennai Terrace", "Mumbai Chawl", "Kolkata Para Club" };
+            string[] boards = { "board.chennai", "board.mumbai", "board.kolkata" };
             int[][] stars = { new[] { 3, 3, 2, 3, 3, 2, 3, 1, 3, 2, 3, 3 }, new[] { 3, 2, 3, 3, 2, 3, 1 }, new int[0] };
             var checkpoints = (JObject)table?["journey"]?["checkpoints"];
             for (int c = 0; c < 3; c++)
@@ -66,15 +67,25 @@ namespace Carrom.Game.UI.Dev
                     int earned = s < stars[c].Length ? stars[c][s] : 0;
                     var status = s < stars[c].Length ? StageStatus.Cleared : (c < 2 && s == stars[c].Length ? StageStatus.Open : StageStatus.Locked);
                     bool checkpoint = (s + 1) % 4 == 0;
+                    // Star thresholds from journey.json when it ships; until then made-up ones,
+                    // declared to JourneyData so the stage intro and the HUD read the same numbers.
+                    string id = $"{c + 1}-{s + 1}";
+                    var tiers = JourneyData.Thresholds(id);
+                    if (tiers == null)
+                    {
+                        int shots = 3 + s / 3, par = 2 + s / 4;
+                        tiers = new[] { par, Math.Min(shots, par + 1), shots };
+                        JourneyData.StandIn(id, tiers);
+                    }
                     chapter.Stages.Add(new StageInfo
                     {
-                        Id = $"{c + 1}-{s + 1}",
+                        Id = id,
                         Chapter = c + 1,
                         Number = s + 1,
                         Name = StageNames[c][s],
                         Goal = Goals[(s + c * 3) % Goals.Length],
-                        Shots = 3 + s / 3,
-                        Par = 2 + s / 4,
+                        Shots = tiers[2],
+                        Par = tiers[0],
                         Stars = earned,
                         Status = status,
                         IsCheckpoint = checkpoint,

@@ -85,7 +85,7 @@ namespace Carrom.Game.UI
                 var rank = Ui.Row().NoPick();
                 rank.style.marginTop = -4;
                 rank.Add(Widgets.Tag(level.Rank, Ui.AccentDark, Color.white, 28));
-                var lv = Ui.Body($"Level {level.Level}", 30, Ui.Muted, semibold: true);
+                var lv = Ui.Body($"Level {level.Level}", 34, Ui.Muted, semibold: true);
                 lv.style.marginLeft = 14;
                 rank.Add(lv);
                 text.Add(rank);
@@ -100,7 +100,7 @@ namespace Carrom.Game.UI
                 var bar = Widgets.Bar(level.Fraction, "blue", 44, out _);
                 bar.style.flexGrow = 1;
                 bar.style.marginLeft = 14;
-                var xp = Ui.Body($"{level.XpIntoLevel:N0} / {level.XpForNext:N0} XP", 26, Color.white, semibold: true);
+                var xp = Ui.Body($"{level.XpIntoLevel:N0} / {level.XpForNext:N0} XP", 28, Color.white, semibold: true);
                 xp.style.position = Position.Absolute;
                 xp.style.left = xp.style.right = 0;
                 xp.style.top = 4;
@@ -108,7 +108,7 @@ namespace Carrom.Game.UI
                 bar.Add(xp);
                 xpRow.Add(bar);
                 card.Add(xpRow);
-                var next = Ui.Body($"{Math.Max(0, level.XpForNext - level.XpIntoLevel):N0} XP to level {level.Level + 1}", 26, Ui.Dim, semibold: true);
+                var next = Ui.Body($"{Math.Max(0, level.XpForNext - level.XpIntoLevel):N0} XP to level {level.Level + 1}", 30, Ui.Dim, semibold: true);
                 next.style.marginTop = 10;
                 card.Add(next);
             }
@@ -130,10 +130,10 @@ namespace Carrom.Game.UI
             text.style.flexGrow = 1;
             text.style.flexShrink = 1;
             var head = Ui.Row().NoPick();
-            head.Add(CareerWidgets.Caps("Online ranked", 24, Ui.Gold));
+            head.Add(CareerWidgets.Caps("Online ranked", 28, Ui.Gold));
             if (ranked.Provisional)
             {
-                var p = Widgets.Tag("Placement", Ui.Hex("#1f6fd6"), Color.white, 22);
+                var p = Widgets.Tag("Placement", Ui.Hex("#1f6fd6"), Color.white, 28);
                 p.style.marginLeft = 12;
                 head.Add(p);
             }
@@ -144,7 +144,7 @@ namespace Carrom.Game.UI
             var rating = Ui.Row().NoPick();
             rating.style.alignItems = Align.FlexEnd;
             rating.Add(Ui.Title(ranked.Rating.ToString("N0"), 48, Ui.Ink, TextAnchor.LowerLeft));
-            var pts = Ui.Body("points", 26, Ui.Muted, semibold: true);
+            var pts = Ui.Body("points", 30, Ui.Muted, semibold: true);
             pts.style.marginLeft = 10;
             pts.style.marginBottom = 10;
             rating.Add(pts);
@@ -156,11 +156,11 @@ namespace Carrom.Game.UI
                 var bar = Widgets.Bar(f, "gold", 30, out _);
                 bar.style.marginTop = 8;
                 text.Add(bar);
-                var to = Ui.Body($"{Math.Max(0, ranked.NextDivisionAt - ranked.Rating):N0} to {Divisions.NameAt(ranked.NextDivisionAt)}", 24, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+                var to = Ui.Body($"{Math.Max(0, ranked.NextDivisionAt - ranked.Rating):N0} to {Divisions.NameAt(ranked.NextDivisionAt)}", 30, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
                 to.style.marginTop = 8;
                 text.Add(to);
             }
-            else text.Add(Ui.Body("Top division", 26, Ui.Gold, semibold: true, align: TextAnchor.MiddleLeft));
+            else text.Add(Ui.Body("Top division", 30, Ui.Gold, semibold: true, align: TextAnchor.MiddleLeft));
             row.Add(text);
             card.Add(row);
             return card;
@@ -196,45 +196,51 @@ namespace Carrom.Game.UI
 
         static VisualElement Stat(string icon, string value, string label)
         {
-            var cell = Ui.Column().NoPick();
+            var cell = new Kit.Surface("card");
             cell.style.width = new Length(31.8f, LengthUnit.Percent);
-            cell.style.height = 210;
-            cell.style.marginBottom = 22;
-            cell.style.alignItems = Align.Center;
-            cell.style.justifyContent = Justify.Center;
-            cell.Skin("well");
-            cell.Add(Ui.Icon(icon, 46, Ui.Gold));
-            cell.Add(Ui.Title(value, 56, Ui.Ink));
-            var l = CareerWidgets.Caps(label, 20, Ui.Muted, TextAnchor.MiddleCenter);
-            l.style.marginTop = -4;
+            cell.style.height = 236;
+            cell.style.marginBottom = 24;
+            cell.Content.style.alignItems = Align.Center;
+            cell.Content.style.justifyContent = Justify.Center;
+            var disc = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(new Color(0, 0, 0, 0.3f)).Round(34);
+            disc.Size(68, 68);
+            disc.style.alignItems = Align.Center;
+            disc.style.justifyContent = Justify.Center;
+            disc.Add(Ui.Icon(icon, 44, Ui.Gold));
+            cell.Add(disc);
+            cell.Add(Ui.Title(value, 58, Ui.Ink));
+            var l = CareerWidgets.Caps(label, 28, Ui.Muted, TextAnchor.MiddleCenter);
+            l.style.marginTop = -8;
             cell.Add(l);
             return cell;
         }
 
         // ---- the trophy cabinet ------------------------------------------------------------------
 
+        const int PerShelf = 3;
+        public const string Engraving = "engraving";
+
         static VisualElement Cabinet(ICareer career)
         {
-            var cabinet = new Kit.Surface("panel") { name = "profile-cabinet" };
-            cabinet.style.paddingTop = 30;
-            cabinet.style.paddingBottom = 34;
-            cabinet.style.paddingLeft = cabinet.style.paddingRight = 30;
+            var cabinet = new Kit.Surface("cabinet_back") { name = "profile-cabinet" };
+            cabinet.style.paddingTop = 40;
+            cabinet.style.paddingBottom = 44;
+            cabinet.style.paddingLeft = cabinet.style.paddingRight = 40;
             var trophies = career.Trophies.OrderByDescending(t => t.Championship).ThenBy(t => t.WonAtUtc).ToList();
-            const int perShelf = 4;
-            int shelves = Math.Max(1, (trophies.Count + perShelf - 1) / perShelf);
+            // Two shelves at least, so the empty places say how much is still to win.
+            int shelves = Math.Max(2, (trophies.Count + PerShelf - 1) / PerShelf);
             for (int s = 0; s < shelves; s++)
             {
-                // Trophies stand on the plank; each name is on a plaque along its front edge.
                 var row = Ui.Row().NoPick();
                 row.style.alignItems = Align.FlexEnd;
                 row.style.justifyContent = Justify.SpaceAround;
-                row.style.height = 230;
+                row.style.height = 250;
                 var names = Ui.Row().NoPick();
                 names.style.alignItems = Align.FlexStart;
                 names.style.justifyContent = Justify.SpaceAround;
-                for (int k = 0; k < perShelf; k++)
+                for (int k = 0; k < PerShelf; k++)
                 {
-                    int i = s * perShelf + k;
+                    int i = s * PerShelf + k;
                     var t = i < trophies.Count ? trophies[i] : null;
                     row.Add(t != null ? TrophySlot(t) : EmptySlot());
                     names.Add(Plaque(t?.Name));
@@ -242,72 +248,81 @@ namespace Carrom.Game.UI
                 cabinet.Add(row);
                 var plank = new VisualElement { pickingMode = PickingMode.Ignore };
                 plank.style.height = 54;
-                plank.style.marginLeft = plank.style.marginRight = -14;
-                plank.style.marginTop = -12;
+                plank.style.marginLeft = plank.style.marginRight = -22;
+                plank.style.marginTop = -14;
                 plank.Skin("shelf", 0.85f);
                 cabinet.Add(plank);
-                names.style.marginTop = -26;
-                names.style.marginBottom = s < shelves - 1 ? 26 : 0;
+                names.style.marginTop = -30;
+                names.style.marginBottom = s < shelves - 1 ? 34 : 0;
                 cabinet.Add(names);
             }
             if (trophies.Count == 0)
             {
-                var hint = Ui.Body("Win a tournament to put your first trophy here.", 28, Ui.Muted);
+                var hint = Ui.Body("Win a tournament to put your first trophy here.", 32, Ui.Muted);
                 hint.style.marginTop = 22;
                 cabinet.Add(hint);
             }
             return cabinet;
         }
 
+        static VisualElement Spot()
+        {
+            var g = Widgets.Glow(300, Ui.Hex("#ffe9b0", 0.32f));
+            g.style.position = Position.Absolute;
+            g.style.left = new Length(50, LengthUnit.Percent);
+            g.style.marginLeft = -150;
+            g.style.top = -40;
+            return g;
+        }
+
         static VisualElement TrophySlot(Trophy t)
         {
             var slot = Ui.Column().NoPick();
-            slot.style.width = 210;
+            slot.style.width = 280;
             slot.style.alignItems = Align.Center;
             slot.style.justifyContent = Justify.FlexEnd;
+            slot.Add(Spot());
             if (t.Championship)
             {
-                var g = Widgets.Glow(300, Ui.Hex("#ffd257", 0.55f));
-                g.style.position = Position.Absolute;
-                g.style.bottom = -60;
-                g.style.left = -45;
-                slot.Add(g);
-                var crown = Ui.Icon("crown", 46, Ui.Gold);
+                var crown = Ui.Icon("crown", 50, Ui.Gold);
                 crown.style.marginBottom = -6;
                 slot.Add(crown);
             }
-            slot.Add(Kit.ImageWidth("trophy_gold", t.Championship ? 150 : 124));
+            slot.Add(Kit.ImageWidth(CareerMap.TrophySprite(t.TierId, t.Championship), t.Championship ? 170 : 150));
             return slot;
         }
 
         static VisualElement EmptySlot()
         {
             var slot = Ui.Column().NoPick();
-            slot.style.width = 210;
+            slot.style.width = 280;
             slot.style.alignItems = Align.Center;
             slot.style.justifyContent = Justify.FlexEnd;
-            var t = Kit.ImageWidth("trophy_empty", 124);
-            t.style.opacity = 0.4f;
+            var t = Kit.ImageWidth("trophy_empty", 150);
+            t.style.opacity = 0.45f;
             slot.Add(t);
             return slot;
         }
 
-        /// <summary>A small brass plate with a trophy's name, fixed to the shelf's front.</summary>
+        /// <summary>A brass plate with the trophy's name engraved on one line, set smaller for a long name.</summary>
         static VisualElement Plaque(string name)
         {
             var cell = Ui.Column().NoPick();
-            cell.style.width = 210;
+            cell.style.width = 280;
             cell.style.alignItems = Align.Center;
             if (string.IsNullOrEmpty(name)) return cell;
-            var plate = Ui.Body(name, 19, Ui.Hex("#3a1d0a"), semibold: true).Bg(Ui.Hex("#e9b85a")).Round(8);
-            plate.style.paddingLeft = plate.style.paddingRight = 10;
-            plate.style.paddingTop = 2;
-            plate.style.paddingBottom = 3;
-            plate.style.maxWidth = 200;
-            plate.style.borderBottomWidth = 3;
-            plate.style.borderBottomColor = Ui.Hex("#8a5a1c");
-            plate.style.borderTopWidth = 2;
-            plate.style.borderTopColor = Ui.Hex("#fff2c0");
+            var plate = Ui.Row().NoPick();
+            plate.Size(268, 64);
+            plate.style.justifyContent = Justify.Center;
+            plate.Skin("plaque", 0.8f);
+            float size = Mathf.Clamp(206f / (name.Length * 0.6f), 17, 28);
+            var text = Ui.Body(name, size, Ui.Hex("#3a1d0a"), semibold: true);
+            // Engraved to fit the plate, the one text allowed under the menus' type floor.
+            text.name = Engraving;
+            text.style.whiteSpace = WhiteSpace.NoWrap;
+            text.style.marginBottom = 4;
+            text.style.textShadow = new TextShadow { offset = new Vector2(0, 1.5f), color = Ui.Hex("#fff3c0", 0.8f) };
+            plate.Add(text);
             cell.Add(plate);
             return cell;
         }
@@ -336,41 +351,93 @@ namespace Carrom.Game.UI
             }) { text = "" };
             CareerMap.ResetButton(cell);
             cell.style.width = new Length(25, LengthUnit.Percent);
-            cell.style.height = 330;
+            // Every cell reserves the progress row, so the grid's rows line up whether or not it shows.
+            cell.style.height = 380;
             cell.style.alignItems = Align.Center;
             cell.style.paddingTop = 8;
             Tween.Pressable(cell, 0.94f);
             var medal = BadgeArt.Medal(b, 150, b.Earned);
-            if (!b.Earned) medal.style.opacity = 0.75f;
+            if (!b.Earned) medal.style.opacity = 0.8f;
             cell.Add(medal);
-            var name = Ui.Body(b.Name ?? "", 23, b.Earned ? Ui.Ink : Ui.Dim, semibold: true);
-            name.style.marginTop = 64;
-            name.style.height = 64;
+            var name = Ui.Body(b.Name ?? "", 28, b.Earned ? Ui.Ink : Ui.Dim, semibold: true);
+            name.style.marginTop = 66;
+            name.style.height = 76;
             name.style.unityTextAlign = TextAnchor.UpperCenter;
             name.style.paddingLeft = name.style.paddingRight = 4;
             cell.Add(name);
+            var progress = Ui.Column().NoPick();
+            progress.style.height = 64;
+            progress.style.alignItems = Align.Center;
             if (!b.Earned && b.Target > 1)
             {
-                var bar = Widgets.Bar(b.Progress / (float)b.Target, "gold", 22, out _);
-                bar.style.width = 150;
-                bar.style.marginTop = 2;
-                cell.Add(bar);
-                var n = Ui.Body($"{b.Progress} / {b.Target}", 20, Ui.Dim, semibold: true);
-                n.style.marginTop = 2;
-                cell.Add(n);
+                var bar = Widgets.Bar(b.Progress / (float)b.Target, "gold", 24, out _);
+                bar.style.width = 160;
+                progress.Add(bar);
+                var n = Ui.Body($"{b.Progress} / {b.Target}", 28, Ui.Dim, semibold: true);
+                progress.Add(n);
             }
+            cell.Add(progress);
             return cell;
+        }
+
+        /// <summary>What a badge pays when earned, where the table says (a division's reward); null otherwise.</summary>
+        public static Reward BadgeReward(Badge b)
+        {
+            var division = BadgeArt.Division(b);
+            if (division == null) return null;
+            var asset = Resources.Load<TextAsset>("Carrom/Data/progression");
+            try
+            {
+                var r = asset == null ? null : JObject.Parse(asset.text)["ranked"]?["division_reward"]?[division];
+                if (r == null) return null;
+                var reward = new Reward { Coins = (long?)r["coins"] ?? 0 };
+                foreach (var i in (JArray)r["items"] ?? new JArray()) reward.Items.Add((string)i);
+                return reward.IsEmpty ? null : reward;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Where a badge is earned: the career, online play, training or a game against the computer.</summary>
+        static Action GoFor(Badge b)
+        {
+            var app = App.Instance;
+            if (app == null) return null;
+            return b.Group switch
+            {
+                "career" => () => app.Open(App.OpenCareer, "Career"),
+                "online" => () => app.Open(App.OpenOnline, "Online play"),
+                "training" => () => app.Open(App.OpenJourney, "Training"),
+                _ => () => app.ShowSetup(vsComputer: true),
+            };
         }
 
         public static void BadgeDetail(Badge b)
         {
-            var box = PopupPanel.Build("BADGE", out var content, b.Earned ? "gold" : "grey", 860);
-            var medal = BadgeArt.Medal(b, 260, b.Earned);
-            medal.style.alignSelf = Align.Center;
-            medal.style.marginBottom = 84;
-            content.Add(medal);
+            var box = PopupPanel.Build("BADGE", out var content, b.Earned ? "gold" : "blue", 860);
+            // The goal in colour, locked: something to chase rather than a grey disc.
+            var art = new VisualElement { pickingMode = PickingMode.Ignore };
+            art.Size(260, 260);
+            art.style.alignSelf = Align.Center;
+            art.style.marginBottom = 84;
+            var glow = Widgets.Glow(420, Ui.Hex(b.Earned ? "#ffd257" : "#9fd8ff", 0.45f));
+            glow.style.position = Position.Absolute;
+            glow.style.left = glow.style.top = -80;
+            art.Add(glow);
+            art.Add(BadgeArt.Medal(b, 260, b.Earned, colour: true));
+            if (!b.Earned)
+            {
+                var l = Kit.ImageWidth("lock_badge", 96);
+                l.style.position = Position.Absolute;
+                l.style.right = -6;
+                l.style.bottom = -4;
+                art.Add(l);
+            }
+            content.Add(art);
             content.Add(Ui.Title(b.Name ?? "", 60, b.Earned ? Ui.Gold : Ui.Ink));
-            var text = Ui.Body(b.Text ?? "", 32, Ui.Muted);
+            var text = Ui.Body(b.Text ?? "", 34, Ui.Muted);
             text.style.marginTop = 4;
             content.Add(text);
             var status = Ui.Row().NoPick();
@@ -378,28 +445,55 @@ namespace Carrom.Game.UI
             status.style.marginTop = 26;
             if (b.Earned)
             {
-                status.Add(Ui.Icon("check_circle", 40, Ui.Good));
-                var l = Ui.Body("Earned", 30, Ui.Good, semibold: true);
+                status.Add(Ui.Icon("check_circle", 44, Ui.Good));
+                var l = Ui.Body("Earned", 34, Ui.Good, semibold: true);
                 l.style.marginLeft = 8;
                 status.Add(l);
             }
             else if (b.Target > 1)
             {
-                var bar = Widgets.Bar(b.Progress / (float)b.Target, "gold", 34, out _);
-                bar.style.width = 460;
-                var n = Ui.Body($"{b.Progress} / {b.Target}", 22, Color.white, semibold: true);
+                var bar = Widgets.Bar(b.Progress / (float)b.Target, "gold", 40, out _);
+                bar.style.width = 480;
+                var n = Ui.Body($"{b.Progress} / {b.Target}", 28, Color.white, semibold: true);
                 n.style.position = Position.Absolute;
                 n.style.left = n.style.right = 0;
                 n.style.top = 2;
+                n.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
                 bar.Add(n);
                 status.Add(bar);
             }
-            else status.Add(CareerWidgets.Caps("Not yet earned", 24, Ui.Dim));
+            else status.Add(CareerWidgets.Caps("Not yet earned", 28, Ui.Dim));
             content.Add(status);
+            var reward = BadgeReward(b);
+            if (reward != null)
+            {
+                var pays = Ui.Row().NoPick();
+                pays.style.justifyContent = Justify.Center;
+                pays.style.marginTop = 22;
+                pays.Add(CareerWidgets.Caps(b.Earned ? "Paid" : "Pays", 28, Ui.Gold));
+                var chips = CareerWidgets.RewardChips(reward, 30);
+                chips.style.marginLeft = 12;
+                pays.Add(chips);
+                content.Add(pays);
+            }
             Action close = null;
-            var ok = Ui.KitButton("OK", () => close?.Invoke(), Ui.Look.Primary, null, 130, 46);
-            ok.style.marginTop = 34;
-            content.Add(ok);
+            if (b.Earned)
+            {
+                var ok = Ui.KitButton("NICE!", () => close?.Invoke(), Ui.Look.Claim, "check", 130, 46);
+                ok.style.marginTop = 34;
+                content.Add(ok);
+            }
+            else
+            {
+                var go = GoFor(b);
+                var button = Ui.KitButton("GO FOR IT", () =>
+                {
+                    close?.Invoke();
+                    go?.Invoke();
+                }, Ui.Look.Primary, "arrow_forward", 140, 48);
+                button.style.marginTop = 34;
+                content.Add(button);
+            }
             close = PopupPanel.Open(box);
         }
 
@@ -438,7 +532,7 @@ namespace Carrom.Game.UI
         {
             var cell = new Kit.Surface(owned ? "card" : "card");
             cell.style.width = new Length(31.8f, LengthUnit.Percent);
-            cell.style.height = 300;
+            cell.style.height = 340;
             cell.style.marginBottom = 22;
             cell.style.paddingTop = 18;
             cell.style.paddingBottom = 26;
@@ -446,15 +540,15 @@ namespace Carrom.Game.UI
             var art = Items.Art(id, 130);
             if (!owned) art.style.opacity = 0.45f;
             cell.Add(art);
-            var name = Ui.Body(Items.Name(id), 23, owned ? Ui.Ink : Ui.Dim, semibold: true);
-            name.style.height = 62;
+            var name = Ui.Body(Items.Name(id), 28, owned ? Ui.Ink : Ui.Dim, semibold: true);
+            name.style.height = 76;
             name.style.marginTop = 4;
             name.style.paddingLeft = name.style.paddingRight = 10;
             name.style.unityTextAlign = TextAnchor.UpperCenter;
             cell.Add(name);
             var how2 = Ui.Row().NoPick();
-            how2.Add(Ui.Icon(owned ? "check_circle" : "lock", 26, owned ? Ui.Good : Ui.Dim));
-            var h = Ui.Body(how, 19, owned ? Ui.Good : Ui.Dim, semibold: true);
+            how2.Add(Ui.Icon(owned ? "check_circle" : "lock", 30, owned ? Ui.Good : Ui.Dim));
+            var h = Ui.Body(how, 28, owned ? Ui.Good : Ui.Dim, semibold: true);
             h.style.marginLeft = 4;
             how2.Add(h);
             cell.Add(how2);

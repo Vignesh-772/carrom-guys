@@ -167,13 +167,26 @@ namespace Carrom.Game.UI
 
         static readonly Mode[] Modes = { Mode.Freestyle, Mode.Classic, Mode.DiscPool };
 
-        /// <summary>The online lobby: ranked standing, game choice, quick match and private rooms.</summary>
+        /// <summary>The online lobby: ranked standing, game choice, quick match, private rooms and the divisions.</summary>
         public static VisualElement Lobby(LobbyView v)
         {
             var view = Page.Build("ONLINE", v.Back);
             var body = view.Body;
             Mode mode = v.Mode;
             int players = v.Players;
+
+            // Who is playing, as a chip under the header.
+            var who = Ui.Row().NoPick().Bg(new Color(0, 0, 0, 0.35f)).Round(46);
+            who.style.alignSelf = Align.Center;
+            who.style.marginBottom = 24;
+            who.style.paddingLeft = 8;
+            who.style.paddingRight = 30;
+            who.style.height = 92;
+            who.Add(Widgets.Portrait(Portraits.Player, 76, "gold"));
+            var playing = Ui.Body($"Playing as {v.PlayerName}", 32, Ui.Ink, semibold: true);
+            playing.style.marginLeft = 14;
+            who.Add(playing);
+            body.Add(who);
 
             // Ranked standing.
             var hero = new Kit.Surface("panel");
@@ -188,7 +201,7 @@ namespace Carrom.Game.UI
             text.style.marginLeft = 36;
             text.style.flexGrow = 1;
             text.style.flexShrink = 1;
-            text.Add(CareerWidgets.Caps("Ranked", 24, Ui.Gold));
+            text.Add(CareerWidgets.Caps("Ranked", 28, Ui.Gold));
             if (ranked != null)
             {
                 var name = Ui.Title(ranked.DivisionName ?? Divisions.Name(ranked.Division), 74, ProfileScreen.DivisionColour(ranked.Division), TextAnchor.MiddleLeft);
@@ -196,8 +209,8 @@ namespace Carrom.Game.UI
                 text.Add(name);
                 var pts = Ui.Row().NoPick();
                 pts.style.alignItems = Align.FlexEnd;
-                pts.Add(Ui.Title(ranked.Rating.ToString("N0"), 46, Ui.Ink, TextAnchor.LowerLeft));
-                var p = Ui.Body("points", 26, Ui.Muted, semibold: true);
+                pts.Add(Ui.Title(ranked.Rating.ToString("N0"), 48, Ui.Ink, TextAnchor.LowerLeft));
+                var p = Ui.Body("points", 30, Ui.Muted, semibold: true);
                 p.style.marginLeft = 10;
                 p.style.marginBottom = 9;
                 pts.Add(p);
@@ -205,10 +218,10 @@ namespace Carrom.Game.UI
                 if (ranked.NextDivisionAt > 0)
                 {
                     int from = Divisions.From(ranked.Division);
-                    var bar = Widgets.Bar(ranked.NextDivisionAt > from ? (ranked.Rating - from) / (float)(ranked.NextDivisionAt - from) : 1, "gold", 28, out _);
+                    var bar = Widgets.Bar(ranked.NextDivisionAt > from ? (ranked.Rating - from) / (float)(ranked.NextDivisionAt - from) : 1, "gold", 30, out _);
                     bar.style.marginTop = 8;
                     text.Add(bar);
-                    var to = Ui.Body($"{Math.Max(0, ranked.NextDivisionAt - ranked.Rating):N0} to {Divisions.NameAt(ranked.NextDivisionAt)}", 24, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+                    var to = Ui.Body($"{Math.Max(0, ranked.NextDivisionAt - ranked.Rating):N0} to {Divisions.NameAt(ranked.NextDivisionAt)}", 30, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
                     to.style.marginTop = 6;
                     text.Add(to);
                 }
@@ -216,28 +229,20 @@ namespace Carrom.Game.UI
             else
             {
                 text.Add(Ui.Title("Unranked", 64, Ui.Ink, TextAnchor.MiddleLeft));
-                text.Add(Ui.Body("Win quick matches to climb from Bronze to Champion.", 26, Ui.Muted, align: TextAnchor.MiddleLeft));
+                text.Add(Ui.Body("Win quick matches to climb from Bronze to Champion.", 30, Ui.Muted, align: TextAnchor.MiddleLeft));
             }
             row.Add(text);
             hero.Add(row);
-            var who = Ui.Row().NoPick();
-            who.style.marginTop = 26;
-            who.style.justifyContent = Justify.Center;
-            who.Add(Widgets.Portrait(Portraits.Player, 64, "gold"));
-            var playing = Ui.Body($"Playing as {v.PlayerName}", 28, Ui.Muted, semibold: true);
-            playing.style.marginLeft = 14;
-            who.Add(playing);
-            hero.Add(who);
             body.Add(hero);
 
             body.Add(Page.Section("GAME", "sports_esports"));
-            var describe = Ui.Body(Screens.Describe(mode), 28, Ui.Muted);
-            describe.style.minHeight = 84;
+            var describe = Ui.Body(Ui.NoOrphan(Screens.Describe(mode)), 30, Ui.Muted);
+            describe.style.minHeight = 90;
             describe.style.marginTop = 14;
             body.Add(Ui.Segmented(new[] { "Freestyle", "Classic", "Disc Pool" }, Math.Max(0, Array.IndexOf(Modes, mode)), i =>
             {
                 mode = Modes[i];
-                describe.text = Screens.Describe(mode);
+                describe.text = Ui.NoOrphan(Screens.Describe(mode));
                 v.Changed?.Invoke(mode, players);
             }));
             body.Add(describe);
@@ -253,7 +258,7 @@ namespace Carrom.Game.UI
             quick.style.marginTop = 44;
             body.Add(quick);
             Tween.Pulse(quick, 0.025f, 1400);
-            var note = Ui.Body("Ranked: a win climbs, a loss slips.", 26, Ui.Dim, semibold: true);
+            var note = Ui.Body("Ranked: a win climbs, a loss slips.", 30, Ui.Muted, semibold: true);
             note.style.marginTop = 10;
             body.Add(note);
 
@@ -263,11 +268,11 @@ namespace Carrom.Game.UI
             friends.style.paddingBottom = 36;
             friends.style.paddingLeft = friends.style.paddingRight = 32;
             var buttons = Ui.Row();
-            var create = Ui.KitButton("Create room", v.CreateRoom, Ui.Look.Secondary, "add", 136, 40);
+            var create = Ui.KitButton("Create room", v.CreateRoom, Ui.Look.Secondary, "add", 136, 42);
             create.style.flexGrow = 1;
             create.style.flexBasis = 0;
             buttons.Add(create);
-            var join = Ui.KitButton("Join room", v.JoinRoom, Ui.Look.Cream, "group", 136, 40);
+            var join = Ui.KitButton("Join room", v.JoinRoom, Ui.Look.Cream, "group", 136, 42);
             join.style.flexGrow = 1;
             join.style.flexBasis = 0;
             join.style.marginLeft = 22;
@@ -276,55 +281,266 @@ namespace Carrom.Game.UI
             var cost = Ui.Row().NoPick();
             cost.style.marginTop = 22;
             cost.style.justifyContent = Justify.Center;
-            cost.Add(Kit.ImageWidth("icon_card", 54));
-            var cl = Ui.Body("A private room costs 1 room card, charged when the game starts.", 25, Ui.Muted, align: TextAnchor.MiddleLeft);
+            cost.Add(Kit.ImageWidth("icon_card", 58));
+            var cl = Ui.Body(Ui.NoOrphan("A private room costs 1 room card, charged when the game starts."), 30, Ui.Muted, align: TextAnchor.MiddleLeft);
             cl.style.marginLeft = 12;
             cl.style.flexShrink = 1;
             cost.Add(cl);
             friends.Add(cost);
             body.Add(friends);
+
+            body.Add(Page.Section("DIVISIONS", "military_tech"));
+            body.Add(DivisionStrip(ranked));
             Page.Enter(view);
             return view.Screen;
         }
 
-        /// <summary>Looking for an opponent: a turning striker, the game being looked for, Cancel.</summary>
-        public static VisualElement Searching(Mode mode, int players, Action cancel)
+        /// <summary>The ladder of divisions, Bronze to Champion: the ones reached in colour, yours lit.</summary>
+        static VisualElement DivisionStrip(RankedInfo ranked)
         {
+            var strip = new Kit.Surface("card");
+            strip.style.paddingTop = 30;
+            strip.style.paddingBottom = 30;
+            strip.style.paddingLeft = strip.style.paddingRight = 14;
+            strip.Content.style.flexDirection = FlexDirection.Row;
+            strip.Content.style.justifyContent = Justify.SpaceAround;
+            string[] ids = { "bronze", "silver", "gold", "platinum", "diamond", "champion" };
+            int mine = ranked != null ? Array.IndexOf(ids, ranked.Division) : -1;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var cell = Ui.Column().NoPick();
+                cell.style.alignItems = Align.Center;
+                cell.style.width = 160;
+                var art = new VisualElement { pickingMode = PickingMode.Ignore };
+                art.Size(130, 150);
+                art.style.alignItems = Align.Center;
+                art.style.justifyContent = Justify.Center;
+                if (i == mine)
+                {
+                    var g = Widgets.Glow(240, Ui.Hex("#ffd257", 0.6f));
+                    g.style.position = Position.Absolute;
+                    g.style.left = -55;
+                    g.style.top = -45;
+                    art.Add(g);
+                    Tween.Pulse(g, 0.1f, 1300);
+                }
+                var badge = Widgets.DivisionBadge(ids[i], i == mine ? 118 : 96);
+                if (i > mine) badge.Skin("div_" + ids[i], 96f / Kit.About("div_" + ids[i]).ShapeWidth, Ui.Hex("#7a706a"));
+                art.Add(badge);
+                cell.Add(art);
+                var name = Ui.Body(Divisions.Name(ids[i]), 28, i == mine ? Ui.Gold : i < mine ? Ui.Ink : Ui.Dim, semibold: true);
+                name.style.whiteSpace = WhiteSpace.NoWrap;
+                cell.Add(name);
+                var from = Ui.Body($"{Divisions.From(ids[i]):N0}+", 28, Ui.Dim, semibold: true);
+                from.style.marginTop = -6;
+                cell.Add(from);
+                strip.Add(cell);
+            }
+            return strip;
+        }
+
+        /// <summary>Who is searching: shown on the left of the versus card.</summary>
+        public sealed class SearchMe
+        {
+            public string Name;
+            public int Level;
+            public RankedInfo Ranked;
+        }
+
+        static readonly string[] Tips =
+        {
+            "Pocket the queen, then cover her with one of your own coins on the very next strike.",
+            "A thin cut sends a coin along the cushion and into the corner pocket.",
+            "Pocketing the striker is a foul. A little less power often wins the board.",
+            "Slide the striker along your baseline to find the cleanest angle before you aim.",
+            "Coins resting on a cushion are easy pots for whoever strikes next. Clear them early.",
+            "In Classic you play your own colour: sinking your opponent's coin helps them.",
+        };
+
+        /// <summary>
+        /// Looking for an opponent: you on the left, a face that keeps changing on the right until
+        /// someone is found, the time spent looking, a tip, and Cancel at the bottom.
+        /// </summary>
+        public static VisualElement Searching(Mode mode, int players, Action cancel, SearchMe me = null)
+        {
+            me ??= new SearchMe { Name = Settings.PlayerName, Level = Progress.Service?.Level?.Level ?? 1, Ranked = CareerMode.Service?.Ranked };
             var view = Page.Build("QUICK MATCH", cancel, null, null, scroll: false);
             var body = view.Body;
-            body.style.justifyContent = Justify.Center;
-            body.style.paddingBottom = Page.HeaderHeight;
-            var card = new Kit.Surface("panel");
-            card.style.paddingTop = 60;
-            card.style.paddingBottom = 50;
-            card.style.paddingLeft = card.style.paddingRight = 50;
-            card.Content.style.alignItems = Align.Center;
-            var spin = new VisualElement { pickingMode = PickingMode.Ignore };
-            spin.Size(300, 300);
-            spin.style.alignItems = Align.Center;
-            spin.style.justifyContent = Justify.Center;
-            var glow = Widgets.Glow(420, Ui.Hex("#3a9cf2", 0.6f));
-            glow.style.position = Position.Absolute;
-            glow.style.left = glow.style.top = -60;
-            spin.Add(glow);
-            Tween.Pulse(glow, 0.12f, 1200);
-            var striker = Kit.ImageWidth("striker", 230);
-            spin.Add(striker);
+            body.style.paddingTop = 30;
+            body.style.paddingBottom = 40;
+            body.style.alignItems = Align.Stretch;
+
+            var mode2 = Ui.Row().NoPick();
+            mode2.style.justifyContent = Justify.Center;
+            mode2.Add(Widgets.Tag($"{ModeName(mode)} · {players} players", new Color(0, 0, 0, 0.4f), Ui.Ink, 30));
+            var rankedTag = Widgets.Tag("RANKED", Ui.Hex("#c98a2a"), Color.white, 28);
+            rankedTag.style.marginLeft = 12;
+            mode2.Add(rankedTag);
+            body.Add(mode2);
+
+            // You against whoever the server finds.
+            // The versus, the clock and a tip sit centred between the header and Cancel.
+            body.Add(Ui.Space(0).Grow());
+            var stage = Ui.Row().NoPick();
+            stage.style.marginTop = 0;
+            stage.style.justifyContent = Justify.SpaceBetween;
+            stage.style.alignItems = Align.Center;
+            var rays = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("rays"), Ui.Hex("#ffcf5a", 0.28f));
+            rays.Size(900, 900);
+            rays.style.position = Position.Absolute;
+            rays.style.left = new Length(50, LengthUnit.Percent);
+            rays.style.marginLeft = -450;
+            rays.style.top = -190;
+            stage.Add(rays);
+            Tween.Spin(rays, 10);
+            stage.Add(PlayerCard(me));
+            var vs = Ui.Title("VS", 120, Ui.Gold, shadow: Ui.Hex("#5e2503"));
+            vs.style.unityTextOutlineWidth = 3;
+            vs.style.unityTextOutlineColor = Ui.Hex("#5e2503");
+            Tween.Pulse(vs, 0.06f, 900);
+            stage.Add(vs);
+            stage.Add(OpponentSlot(me));
+            body.Add(stage);
+
+            // The loader: a turning striker and the time spent looking.
+            var loader = Ui.Row().NoPick();
+            loader.style.marginTop = 80;
+            loader.style.justifyContent = Justify.Center;
+            var striker = Kit.ImageWidth("striker", 120);
             Tween.Spin(striker, 200);
-            card.Add(spin);
-            card.Add(Ui.Title("Finding a player…", 60, Ui.Ink));
-            var what = Ui.Body($"{ModeName(mode)} · {players} players", 30, Ui.Gold, semibold: true);
-            card.Add(what);
-            var describe = Ui.Body(Screens.Describe(mode), 26, Ui.Muted);
-            describe.style.marginTop = 14;
-            card.Add(describe);
-            var c = Ui.KitButton("Cancel", cancel, Ui.Look.Cream, "close", 130, 42);
-            c.style.marginTop = 40;
-            c.style.minWidth = 360;
-            card.Add(c);
-            body.Add(card);
-            Tween.PopIn(card, 60);
+            loader.Add(striker);
+            var timing = Ui.Column().NoPick();
+            timing.style.marginLeft = 26;
+            long started = (long)(Time.realtimeSinceStartupAsDouble * 1000);
+            var clock = CareerWidgets.Ticking(() =>
+            {
+                long s2 = ((long)(Time.realtimeSinceStartupAsDouble * 1000) - started) / 1000;
+                return $"{s2 / 60}:{s2 % 60:D2}";
+            }, 64, Ui.Ink, title: true);
+            clock.style.unityTextAlign = TextAnchor.MiddleLeft;
+            timing.Add(clock);
+            var near = me.Ranked != null ? $"Matching players near {me.Ranked.Rating:N0} points" : "Finding a player for you";
+            var nearLabel = Ui.Body(near, 32, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+            nearLabel.style.marginTop = -8;
+            timing.Add(nearLabel);
+            loader.Add(timing);
+            body.Add(loader);
+
+            // A tip, changing every few seconds.
+            var tip = new Kit.Surface("card_cream");
+            tip.style.marginTop = 70;
+            tip.style.paddingTop = 28;
+            tip.style.paddingBottom = 36;
+            tip.style.paddingLeft = tip.style.paddingRight = 34;
+            tip.Content.style.flexDirection = FlexDirection.Row;
+            tip.Content.style.alignItems = Align.Center;
+            var bulb = new VisualElement { pickingMode = PickingMode.Ignore };
+            bulb.Size(92, 92);
+            bulb.style.alignItems = Align.Center;
+            bulb.style.justifyContent = Justify.Center;
+            bulb.Skin("disc_primary", 92f / 120f);
+            var bi = Ui.Icon("lightbulb", 54, Color.white);
+            bi.style.marginBottom = 8;
+            bulb.Add(bi);
+            tip.Add(bulb);
+            var tipText = Ui.Column().NoPick();
+            tipText.style.marginLeft = 24;
+            tipText.style.flexShrink = 1;
+            tipText.Add(CareerWidgets.Caps("Tip", 28, Ui.AccentDark));
+            int tipIndex = (int)(started / 1000 % Tips.Length);
+            var tipLine = Ui.Body(Ui.NoOrphan(Tips[tipIndex]), 32, Ui.Brown, align: TextAnchor.UpperLeft);
+            tipLine.style.minHeight = 96;
+            tipText.Add(tipLine);
+            tip.Add(tipText);
+            body.Add(tip);
+            tipLine.schedule.Execute(() =>
+            {
+                tipIndex = (tipIndex + 1) % Tips.Length;
+                Tween.Fade(tipLine, 1, 0, 180, Ease.OutQuad, done: () =>
+                {
+                    tipLine.text = Ui.NoOrphan(Tips[tipIndex]);
+                    Tween.Fade(tipLine, 0, 1, 220, Ease.OutQuad);
+                });
+            }).Every(5000).StartingIn(5000);
+
+            body.Add(Ui.Space(0).Grow());
+            var c = Ui.KitButton("CANCEL", cancel, Ui.Look.Cream, "close", 140, 46);
+            body.Add(c);
+            Tween.PopIn(stage, 60);
             return view.Screen;
+        }
+
+        static VisualElement PlayerCard(SearchMe me)
+        {
+            var card = new Kit.Surface("panel");
+            card.style.width = 400;
+            card.style.paddingTop = 34;
+            card.style.paddingBottom = 34;
+            card.Content.style.alignItems = Align.Center;
+            var face = new VisualElement { pickingMode = PickingMode.Ignore };
+            face.Size(220, 220);
+            face.Add(Widgets.Portrait(Portraits.Player, 220, "gold"));
+            var star = Widgets.LevelBadge(Math.Max(1, me.Level), 92);
+            star.style.position = Position.Absolute;
+            star.style.right = -14;
+            star.style.bottom = -10;
+            face.Add(star);
+            card.Add(face);
+            var name = Ui.Title(me.Name ?? "You", 46, Ui.Ink);
+            name.style.marginTop = 10;
+            name.style.whiteSpace = WhiteSpace.NoWrap;
+            name.style.overflow = Overflow.Hidden;
+            name.style.textOverflow = TextOverflow.Ellipsis;
+            name.style.maxWidth = 340;
+            card.Add(name);
+            var div = Ui.Row().NoPick();
+            div.style.marginTop = 4;
+            if (me.Ranked != null)
+            {
+                div.Add(Widgets.DivisionBadge(me.Ranked.Division, 56));
+                var r = Ui.Body($"{me.Ranked.Rating:N0}", 32, Ui.Gold, semibold: true);
+                r.style.marginLeft = 10;
+                div.Add(r);
+            }
+            else div.Add(Ui.Body("Unranked", 32, Ui.Muted, semibold: true));
+            card.Add(div);
+            Tween.Move(card, new Vector2(-420, 0), Vector2.zero, 420, Ease.OutBack, 80);
+            return card;
+        }
+
+        /// <summary>The opponent's place: faces shuffle through it while the search runs.</summary>
+        static VisualElement OpponentSlot(SearchMe me)
+        {
+            var card = new Kit.Surface("card");
+            card.style.width = 400;
+            card.style.paddingTop = 34;
+            card.style.paddingBottom = 34;
+            card.Content.style.alignItems = Align.Center;
+            var face = Widgets.Portrait(Portraits.ForComputer("a"), 220, "silver");
+            face.style.opacity = 0.85f;
+            card.Add(face);
+            string[] faces = { "arul", "prakash", "nisha", "gopi", "divya", "imran", "lakshmi", "farhan" };
+            int k = 0;
+            face.schedule.Execute(() =>
+            {
+                k = (k + 1) % faces.Length;
+                Widgets.SetPortrait(face, faces[k]);
+                Tween.Scale(face, 0.94f, 1f, 120, Ease.OutQuad);
+            }).Every(160);
+            var searching = Ui.Title("Searching", 46, Ui.Ink);
+            searching.style.marginTop = 10;
+            card.Add(searching);
+            int dots = 0;
+            searching.schedule.Execute(() =>
+            {
+                dots = (dots + 1) % 4;
+                searching.text = "Searching" + new string('.', dots);
+            }).Every(400);
+            var near = Ui.Body(me.Ranked != null ? $"Near {me.Ranked.Rating:N0}" : "Any level", 32, Ui.Muted, semibold: true);
+            near.style.marginTop = 4;
+            card.Add(near);
+            Tween.Move(card, new Vector2(420, 0), Vector2.zero, 420, Ease.OutBack, 80);
+            return card;
         }
 
         static string ModeName(Mode m) => m switch
@@ -337,11 +553,17 @@ namespace Carrom.Game.UI
         static async Awaitable QuickMatch(App app)
         {
             var lobby = _pump.Lobby;
+            var me = new SearchMe
+            {
+                Name = Session.Shared.User?.Name ?? Settings.PlayerName,
+                Level = Progress.Service?.Level?.Level ?? 1,
+                Ranked = CareerMode.Service?.Ranked,
+            };
             app.Ui.Show(Searching(_mode, _players, () =>
             {
                 lobby.Cancel();
                 ShowLobby(app);
-            }));
+            }, me));
             if (!await lobby.QuickMatch(_mode, _players)) ShowLobby(app);
         }
 
@@ -434,7 +656,7 @@ namespace Carrom.Game.UI
             card.style.paddingBottom = 44;
             card.style.paddingLeft = card.style.paddingRight = 40;
             card.Content.style.alignItems = Align.Center;
-            card.Add(CareerWidgets.Caps("Room code", 26, Ui.Gold, TextAnchor.MiddleCenter));
+            card.Add(CareerWidgets.Caps("Room code", 30, Ui.Gold, TextAnchor.MiddleCenter));
             var codeBox = Ui.Row().NoPick();
             codeBox.style.marginTop = 14;
             codeBox.Pad(10, 50);
@@ -443,23 +665,33 @@ namespace Carrom.Game.UI
             c.style.letterSpacing = 16;
             codeBox.Add(c);
             card.Add(codeBox);
-            var copy = Ui.KitButton("Copy code", () =>
+            var share = Ui.Row();
+            share.style.marginTop = 28;
+            share.style.alignSelf = Align.Stretch;
+            // Friends join from WhatsApp more than anywhere: Share opens the phone's share sheet.
+            var invite = Ui.KitButton("Share invite", () => ShareInvite(code), Ui.Look.Claim, "share", 130, 42);
+            invite.style.flexGrow = 1.3f;
+            invite.style.flexBasis = 0;
+            share.Add(invite);
+            var copy = Ui.KitButton("Copy", () =>
             {
                 GUIUtility.systemCopyBuffer = code ?? "";
                 App.Instance?.Ui.Toast("Code copied");
-            }, Ui.Look.Cream, "content_copy", 110, 34);
-            copy.style.marginTop = 24;
-            copy.style.minWidth = 340;
-            card.Add(copy);
-            var hint = Ui.Body("Share it with friends. The room starts when the host taps Start.", 26, Ui.Muted);
-            hint.style.marginTop = 16;
+            }, Ui.Look.Cream, "content_copy", 130, 40);
+            copy.style.flexGrow = 1;
+            copy.style.flexBasis = 0;
+            copy.style.marginLeft = 20;
+            share.Add(copy);
+            card.Add(share);
+            var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. The game starts when the host taps Start."), 30, Ui.Muted);
+            hint.style.marginTop = 18;
             card.Add(hint);
             body.Add(card);
 
             body.Add(Page.Section("PLAYERS", "groups"));
             foreach (var (name, host) in seats)
             {
-                var row = new Kit.Surface(name == null ? "card" : "card");
+                var row = new Kit.Surface("card");
                 row.style.marginBottom = 18;
                 row.style.paddingTop = 20;
                 row.style.paddingBottom = 26;
@@ -477,7 +709,7 @@ namespace Carrom.Game.UI
                     if (host)
                     {
                         row.Add(Ui.Icon("crown", 48, Ui.Gold));
-                        var h = CareerWidgets.Caps("Host", 24, Ui.Gold);
+                        var h = CareerWidgets.Caps("Host", 28, Ui.Gold);
                         h.style.marginLeft = 6;
                         row.Add(h);
                     }
@@ -491,31 +723,72 @@ namespace Carrom.Game.UI
                     empty.style.justifyContent = Justify.Center;
                     empty.Add(Ui.Icon("person_add", 56, Ui.Dim));
                     row.Add(empty);
-                    var w = Ui.Body("Waiting for a player…", 32, Ui.Dim, semibold: true, align: TextAnchor.MiddleLeft);
+                    var w = Ui.Body("Waiting for a player…", 34, Ui.Dim, semibold: true, align: TextAnchor.MiddleLeft);
                     w.style.marginLeft = 24;
                     row.Add(w);
                     Tween.Pulse(empty, 0.06f, 1200);
                 }
                 body.Add(row);
             }
+            body.Add(Ui.Space(240));
 
-            var buttons = Ui.Row();
-            buttons.style.marginTop = 30;
-            var leaveButton = Ui.KitButton("Leave", leave, Ui.Look.Danger, "logout", 140, 42);
+            // Leave and Start stay at the bottom of the screen, over a fade.
+            var dock = Ui.Row();
+            dock.AddToClassList(UiRoot.ChromeClass);
+            dock.style.position = Position.Absolute;
+            dock.style.left = dock.style.right = dock.style.bottom = 0;
+            dock.style.height = 250;
+            dock.style.alignItems = Align.FlexEnd;
+            dock.style.paddingLeft = dock.style.paddingRight = 40;
+            dock.style.paddingBottom = 44;
+            dock.pickingMode = PickingMode.Ignore;
+            var fade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_up"));
+            fade.style.position = Position.Absolute;
+            fade.style.left = fade.style.right = fade.style.top = fade.style.bottom = 0;
+            dock.Add(fade);
+            var leaveButton = Ui.KitButton("Leave", leave, Ui.Look.Danger, "logout", 150, 44);
             leaveButton.style.flexGrow = 1;
             leaveButton.style.flexBasis = 0;
-            buttons.Add(leaveButton);
+            dock.Add(leaveButton);
             if (isHost)
             {
-                var go = Ui.KitButton("START", start, Ui.Look.Primary, "play_arrow", 140, 50);
+                var go = Ui.KitButton("START", start, Ui.Look.Primary, "play_arrow", 150, 54);
                 go.style.flexGrow = 1.5f;
                 go.style.flexBasis = 0;
                 go.style.marginLeft = 22;
-                buttons.Add(go);
+                dock.Add(go);
+                Tween.Pulse(go, 0.025f, 1300);
             }
-            body.Add(buttons);
+            view.Screen.Add(dock);
             Page.Enter(view);
             return view.Screen;
+        }
+
+        /// <summary>The phone's share sheet with the room code (on a computer, the invite is copied instead).</summary>
+        static void ShareInvite(string code)
+        {
+            string text = $"Join my Carrom Guys room! Open the game, tap Online, then Join room, and enter {code}.";
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var intentClass = new AndroidJavaClass("android.content.Intent");
+                using var intent = new AndroidJavaObject("android.content.Intent");
+                intent.Call<AndroidJavaObject>("setAction", intentClass.GetStatic<string>("ACTION_SEND")).Dispose();
+                intent.Call<AndroidJavaObject>("setType", "text/plain").Dispose();
+                intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_TEXT"), text).Dispose();
+                using var chooser = intentClass.CallStatic<AndroidJavaObject>("createChooser", intent, "Invite a friend");
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                activity.Call("startActivity", chooser);
+                return;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[carrom] share sheet failed: " + e.Message);
+            }
+#endif
+            GUIUtility.systemCopyBuffer = text;
+            App.Instance?.Ui.Toast("Invite copied");
         }
 
         public static async Awaitable OpenAccount(App app)
@@ -532,7 +805,7 @@ namespace Carrom.Game.UI
                 var id = Ui.Body($"Player ID {user.PublicId}" + (user.Guest ? " · guest" : ""), 28, Ui.Gold, semibold: true);
                 content.Add(id);
             }
-            var note = Ui.Body("Guest accounts live on this phone. Linking Google (coming soon) keeps your coins and items on a new phone.", 26, Ui.Muted);
+            var note = Ui.Body("Guest accounts live on this phone. Linking Google (coming soon) keeps your coins and items on a new phone.", 30, Ui.Muted);
             note.style.marginTop = 18;
             content.Add(note);
             Action close = null;

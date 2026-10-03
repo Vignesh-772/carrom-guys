@@ -27,7 +27,9 @@ namespace Carrom.Game.UI
 
             // Event and round above everything.
             string where = ev.Kind == CareerEventKind.Match ? ev.Venue : ev.Name;
-            var eventLine = CareerWidgets.Caps(where ?? "", 30, Ui.Gold, TextAnchor.MiddleCenter);
+            var eventLine = CareerWidgets.Caps(where ?? "", 32, Ui.Gold, TextAnchor.MiddleCenter);
+            eventLine.style.marginTop = 24;
+            eventLine.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
             box.Add(eventLine);
             var roundRibbon = Widgets.Ribbon(round.Name.ToUpperInvariant(), ev.Kind == CareerEventKind.Championship ? "gold" : "red", 640, 52);
             roundRibbon.style.marginTop = 6;
@@ -50,6 +52,13 @@ namespace Carrom.Game.UI
             panel.style.paddingTop = 96;
             panel.style.paddingBottom = 50;
             panel.style.paddingLeft = panel.style.paddingRight = 54;
+            // The style's colour across the top of the card, under the face.
+            var band = new VisualElement { pickingMode = PickingMode.Ignore };
+            band.style.position = Position.Absolute;
+            band.style.left = band.style.right = band.style.top = 17;
+            band.style.height = 268;
+            band.Skin("band_light", 1f, PlayStyles.Colour(c.Style));
+            panel.hierarchy.Insert(1, band);
             box.Add(panel);
 
             var portrait = Widgets.Portrait(c.Id, 440, "gold");
@@ -58,18 +67,19 @@ namespace Carrom.Game.UI
             portrait.style.left = (1000 - 440) / 2f;
             box.Add(portrait);
 
-            var name = Ui.Title(c.Name, c.Name.Length > 18 ? 64 : 78, Ui.Ink);
+            var name = Ui.Title(c.Name, c.Name.Length > 18 ? 64 : 78, Ui.Ink, shadow: Ui.Hex("#000000", 0.45f));
             panel.Add(name);
-            var title = Ui.Body(c.Title ?? "", 34, Ui.Gold, semibold: true);
+            var title = Ui.Body(c.Title ?? "", 36, Color.white, semibold: true);
             title.style.marginTop = -6;
+            title.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.45f) };
             panel.Add(title);
             if (!string.IsNullOrEmpty(c.Home))
             {
                 var home = Ui.Row().NoPick();
                 home.style.justifyContent = Justify.Center;
-                home.style.marginTop = 6;
-                home.Add(Ui.Icon("location_on", 34, Ui.Muted));
-                var h = Ui.Body(c.Home, 30, Ui.Muted, semibold: true);
+                home.style.marginTop = 30;
+                home.Add(Ui.Icon("location_on", 36, Ui.Gold));
+                var h = Ui.Body(c.Home, 32, Ui.Muted, semibold: true);
                 h.style.marginLeft = 6;
                 home.Add(h);
                 panel.Add(home);
@@ -82,11 +92,11 @@ namespace Carrom.Game.UI
             var styleCol = Ui.Column().NoPick();
             styleCol.style.flexGrow = 1;
             styleCol.style.flexBasis = 0;
-            styleCol.Add(CareerWidgets.Caps("Style", 24, Ui.Dim));
+            styleCol.Add(CareerWidgets.Caps("Style", 28, Ui.Dim));
             var chip = PlayStyles.Chip(c.Style, 32);
             chip.style.marginTop = 12;
             styleCol.Add(chip);
-            var explain = Ui.Body(PlayStyles.Explain(c.Style), 28, Ui.Muted, align: TextAnchor.UpperLeft);
+            var explain = Ui.Body(PlayStyles.Explain(c.Style), 32, Ui.Muted, align: TextAnchor.UpperLeft);
             explain.style.marginTop = 12;
             styleCol.Add(explain);
             facts.Add(styleCol);
@@ -94,7 +104,7 @@ namespace Carrom.Game.UI
             strengthCol.style.flexGrow = 1;
             strengthCol.style.flexBasis = 0;
             strengthCol.style.marginLeft = 30;
-            strengthCol.Add(CareerWidgets.Caps("Strength", 24, Ui.Dim));
+            strengthCol.Add(CareerWidgets.Caps("Strength", 28, Ui.Dim));
             var number = Ui.Row().NoPick();
             number.style.alignItems = Align.FlexEnd;
             number.Add(Ui.Title(strength.ToString(), 76, Ui.Gold, TextAnchor.LowerLeft));
@@ -109,7 +119,9 @@ namespace Carrom.Game.UI
             facts.Add(strengthCol);
             panel.Add(facts);
 
-            if (!string.IsNullOrEmpty(c.Bio))
+            // Circuit players have no story of their own: their line says how they play instead.
+            string bioText = IsCircuit(c) ? PlayStyles.Bio(c.Style) : c.Bio;
+            if (!string.IsNullOrEmpty(bioText))
             {
                 var bio = Ui.Row().NoPick();
                 bio.style.alignItems = Align.FlexStart;
@@ -119,7 +131,7 @@ namespace Carrom.Game.UI
                 var quote = Ui.Icon("format_quote", 52, Ui.Hex("#ffd257", 0.6f));
                 quote.style.marginRight = 14;
                 bio.Add(quote);
-                var text = Ui.Body(c.Bio, 31, Ui.Ink, align: TextAnchor.UpperLeft);
+                var text = Ui.Body(bioText, 34, Ui.Ink, align: TextAnchor.UpperLeft);
                 text.style.flexShrink = 1;
                 text.style.flexGrow = 1;
                 bio.Add(text);
@@ -129,8 +141,8 @@ namespace Carrom.Game.UI
             var tags = Ui.Row().NoPick();
             tags.style.justifyContent = Justify.Center;
             tags.style.marginTop = 26;
-            tags.Add(Widgets.Tag(round.Boards > 1 ? $"Best of {round.Boards} boards" : "Single board", new Color(0, 0, 0, 0.35f), Ui.Muted, 26));
-            var rules = Widgets.Tag(ev.Mode == "freestyle" ? "Freestyle rules" : "Classic rules", new Color(0, 0, 0, 0.35f), Ui.Muted, 26);
+            tags.Add(Widgets.Tag(round.Boards > 1 ? $"Best of {round.Boards} boards" : "Single board", new Color(0, 0, 0, 0.35f), Ui.Muted, 28));
+            var rules = Widgets.Tag(ev.Mode == "freestyle" ? "Freestyle rules" : "Classic rules", new Color(0, 0, 0, 0.35f), Ui.Muted, 28);
             rules.style.marginLeft = 12;
             tags.Add(rules);
             panel.Add(tags);
@@ -169,6 +181,9 @@ namespace Carrom.Game.UI
             Tween.Fade(buttons, 0, 1, 220, Ease.OutQuad, 520);
             Tween.Pulse(go, 0.03f, 1300);
         }
+
+        /// <summary>A circuit player (a bracket filler named for their town), not one of the cast.</summary>
+        static bool IsCircuit(Character c) => c?.Title != null && c.Title.IndexOf("circuit", StringComparison.OrdinalIgnoreCase) >= 0;
 
         static Color WithAlpha(Color c, float a)
         {

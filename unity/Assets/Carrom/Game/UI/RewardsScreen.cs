@@ -90,7 +90,7 @@ namespace Carrom.Game.UI
             ribbon.style.left = new Length(50, LengthUnit.Percent);
             ribbon.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
             card.hierarchy.Add(ribbon);
-            var sub = Ui.Body("Come back each day. Miss one and it simply waits for you.", 26, Ui.Muted);
+            var sub = Ui.Body(Ui.NoOrphan("Come back each day. Miss one and it simply waits for you."), 30, Ui.Muted);
             sub.style.marginBottom = 26;
             card.Add(sub);
 
@@ -125,45 +125,56 @@ namespace Carrom.Game.UI
                 wait.Skin("well");
                 wait.Pad(20, 40);
                 wait.Add(Ui.Icon("schedule", 40, Ui.Gold));
-                var t = CareerWidgets.Ticking(() => "Next reward in " + CareerWidgets.Countdown(daily.NextAtUtc - DateTime.UtcNow), 32, Ui.Ink);
+                var t = CareerWidgets.Ticking(() => "Next reward in " + CareerWidgets.Countdown(daily.NextAtUtc - DateTime.UtcNow), 34, Ui.Ink);
                 t.style.marginLeft = 12;
                 wait.Add(t);
                 card.Add(wait);
             }
-            var streak = Ui.Body($"{daily.TotalClaimed} days collected so far", 24, Ui.Dim, semibold: true);
+            var streak = Ui.Body($"{daily.TotalClaimed} days collected so far", 30, Ui.Dim, semibold: true);
             streak.style.marginTop = 16;
             card.Add(streak);
             return card;
         }
 
-        /// <summary>One day: 0 claimed, 1 today, 2 later.</summary>
+        /// <summary>One day: 0 claimed, 1 today, 2 later. Day 7, the big one, is framed in gold.</summary>
         static VisualElement Day(int index, Reward r, int state, bool claimable, bool big)
         {
             bool now = state == 1 && claimable;
-            var cell = new Kit.Surface(now ? "tile_orange" : state == 0 ? "card" : state == 1 ? "card_cream" : "card");
+            var cell = big && !now ? new Kit.Surface("panel_gold", 0.5f)
+                : new Kit.Surface(now ? "tile_orange" : state == 0 ? "card" : state == 1 ? "card_cream" : "card");
             cell.style.flexGrow = big ? 2.08f : 1;
             cell.style.flexBasis = 0;
-            cell.style.height = 236;
+            cell.style.height = 260;
             cell.style.marginLeft = cell.style.marginRight = 7;
             cell.style.paddingTop = 14;
             cell.style.paddingBottom = 24;
             cell.Content.style.alignItems = Align.Center;
             cell.Content.style.justifyContent = Justify.SpaceBetween;
-            var ink = now ? Color.white : state == 1 ? Ui.Brown : state == 0 ? Ui.Dim : Ui.Muted;
+            var ink = now ? Color.white : state == 1 ? Ui.Brown : state == 0 ? Ui.Dim : big ? Ui.Gold : Ui.Muted;
             var label = Ui.Title($"DAY {index + 1}", 30, ink, shadow: now ? Ui.Hex("#8a3a00", 0.8f) : new Color(0, 0, 0, 0));
             cell.Add(label);
             // The main prize, with a room card tucked against it when the day has one.
             var pic = new VisualElement { pickingMode = PickingMode.Ignore };
-            pic.Size(big ? 190 : 120, big ? 120 : 96);
+            pic.Size(big ? 230 : 120, big ? 116 : 96);
             pic.style.alignItems = Align.Center;
             pic.style.justifyContent = Justify.Center;
+            if (big && state != 0)
+            {
+                var rays = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("rays"), Ui.Hex("#ffd257", 0.45f));
+                rays.Size(300, 300);
+                rays.style.position = Position.Absolute;
+                rays.style.left = -35;
+                rays.style.top = -85;
+                pic.Add(rays);
+                Tween.Spin(rays, 10);
+            }
             bool cardOnly = r.RoomCards > 0 && r.Coins == 0;
-            pic.Add(Kit.ImageWidth(big ? "chest" : cardOnly ? "icon_card" : "icon_coin", big ? 140 : 84));
+            pic.Add(Kit.ImageWidth(big ? "chest_ready" : cardOnly ? "icon_card" : "icon_coin", big ? 136 : 84));
             if (r.RoomCards > 0 && !cardOnly)
             {
-                var card = Kit.ImageWidth("icon_card", 52);
+                var card = Kit.ImageWidth("icon_card", big ? 60 : 52);
                 card.style.position = Position.Absolute;
-                card.style.right = big ? 6 : -4;
+                card.style.right = big ? 16 : -4;
                 card.style.bottom = -6;
                 card.style.rotate = new Rotate(new Angle(12));
                 pic.Add(card);
@@ -172,7 +183,7 @@ namespace Carrom.Game.UI
             cell.Add(pic);
             string amount = r.Coins > 0 ? r.Coins.ToString("N0") : r.RoomCards > 0 ? $"×{r.RoomCards}" : "";
             if (r.Coins > 0 && r.RoomCards > 0) amount += $" +{r.RoomCards}";
-            var amountLabel = Ui.Title(amount, 34, ink, shadow: now ? Ui.Hex("#8a3a00", 0.8f) : new Color(0, 0, 0, 0));
+            var amountLabel = Ui.Title(amount, big ? 38 : 34, ink, shadow: now ? Ui.Hex("#8a3a00", 0.8f) : new Color(0, 0, 0, 0));
             amountLabel.style.whiteSpace = WhiteSpace.NoWrap;
             cell.Add(amountLabel);
             if (state == 0)
@@ -195,6 +206,8 @@ namespace Carrom.Game.UI
         {
             var chest = progress.Chest;
             bool ready = chest.Banked > 0;
+            // One green button on screen at a time: while today's reward waits, the chest's is quieter.
+            bool dailyFirst = progress.Daily.ClaimableNow;
             var card = new Kit.Surface("card");
             card.style.paddingTop = 30;
             card.style.paddingBottom = 38;
@@ -205,17 +218,10 @@ namespace Carrom.Game.UI
             art.Size(250, 230);
             art.style.alignItems = Align.Center;
             art.style.justifyContent = Justify.Center;
-            if (ready)
-            {
-                var g = Widgets.Glow(360, Ui.Hex("#ffd257", 0.7f));
-                g.style.position = Position.Absolute;
-                g.style.left = -55;
-                g.style.top = -65;
-                art.Add(g);
-            }
-            var pic = Kit.ImageWidth("chest", 230);
+            // Ready: no padlock, light at the lid, and a little shake every couple of seconds.
+            var pic = Kit.ImageWidth(ready ? "chest_ready" : "chest", ready ? 250 : 220);
             art.Add(pic);
-            if (ready) Tween.Pulse(pic, 0.05f, 1200);
+            if (ready) Shake(pic);
             row.Add(art);
 
             var text = Ui.Column().NoPick();
@@ -224,8 +230,9 @@ namespace Carrom.Game.UI
             text.style.marginLeft = 24;
             text.Add(Ui.Title("Free chest", 54, Ui.Ink, TextAnchor.MiddleLeft));
             var inside = Ui.Row().NoPick();
-            inside.Add(CareerWidgets.Caps("Inside", 22, Ui.Dim));
-            var chips = CareerWidgets.RewardChips(chest.Contents, 26);
+            inside.style.flexWrap = Wrap.Wrap;
+            inside.Add(CareerWidgets.Caps("Inside", 28, Ui.Dim));
+            var chips = CareerWidgets.RewardChips(chest.Contents, 28);
             chips.style.marginLeft = 10;
             chips.style.flexShrink = 1;
             inside.Add(chips);
@@ -235,32 +242,46 @@ namespace Carrom.Game.UI
             banked.style.marginTop = 12;
             for (int i = 0; i < Math.Max(1, chest.MaxBanked); i++)
             {
-                var slot = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(i < chest.Banked ? Ui.Accent : new Color(0, 0, 0, 0.4f)).Round(10);
-                slot.Size(48, 20);
+                var slot = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(i < chest.Banked ? Ui.Accent : new Color(0, 0, 0, 0.45f)).Round(11);
+                slot.Size(52, 22);
                 slot.style.marginRight = 8;
                 banked.Add(slot);
             }
-            var bl = Ui.Body($"{chest.Banked} of {chest.MaxBanked} ready", 26, ready ? Ui.Gold : Ui.Muted, semibold: true);
+            var bl = Ui.Body($"{chest.Banked} of {chest.MaxBanked} ready", 32, ready ? Ui.Gold : Ui.Muted, semibold: true);
             bl.style.marginLeft = 4;
             banked.Add(bl);
             text.Add(banked);
             if (chest.Banked < chest.MaxBanked)
             {
-                var t = CareerWidgets.Ticking(() => "Next chest in " + CareerWidgets.Countdown(chest.NextAtUtc - DateTime.UtcNow), 26, Ui.Muted);
+                var t = CareerWidgets.Ticking(() => "Next chest in " + CareerWidgets.Countdown(chest.NextAtUtc - DateTime.UtcNow), 30, Ui.Muted);
                 t.style.unityTextAlign = TextAnchor.MiddleLeft;
                 t.style.marginTop = 8;
                 text.Add(t);
             }
             row.Add(text);
             card.Add(row);
+            var look = !ready ? Ui.Look.Disabled : dailyFirst ? Ui.Look.Cream : Ui.Look.Claim;
             var open = Ui.KitButton(ready ? "OPEN" : "NOT YET", () =>
             {
                 if (ready) progress.OpenFreeChest(g => Popups.Celebrate(g), e => app.Ui.Toast(e));
-            }, ready ? Ui.Look.Claim : Ui.Look.Disabled, ready ? "lock_open" : "hourglass_top", 140, 50);
+            }, look, ready ? "redeem" : "hourglass_top", dailyFirst ? 130 : 140, 50);
             open.style.marginTop = 24;
             card.Add(open);
-            if (ready) Tween.Pulse(open, 0.03f, 1200);
+            if (ready && !dailyFirst) Tween.Pulse(open, 0.03f, 1200);
             return card;
+        }
+
+        /// <summary>A chest that wants opening: a quick wiggle, then a rest.</summary>
+        static void Shake(VisualElement e)
+        {
+            long start = (long)(Time.realtimeSinceStartupAsDouble * 1000);
+            e.style.transformOrigin = new TransformOrigin(new Length(50, LengthUnit.Percent), new Length(85, LengthUnit.Percent));
+            e.schedule.Execute(() =>
+            {
+                float t = (((long)(Time.realtimeSinceStartupAsDouble * 1000) - start) % 2400) / 1000f;
+                float a = t < 0.5f ? Mathf.Sin(t * Mathf.PI * 8) * 6f * (1 - t * 2) : 0;
+                e.style.rotate = new Rotate(new Angle(a));
+            }).Every(16);
         }
 
         // ---- missions --------------------------------------------------------------------------------
@@ -270,11 +291,11 @@ namespace Carrom.Game.UI
             var list = Ui.Column();
             if (progress.Missions.Count == 0)
             {
-                list.Add(Ui.Body("New missions arrive at midnight UTC.", 30, Ui.Muted));
+                list.Add(Ui.Body("New missions arrive at midnight UTC.", 32, Ui.Muted));
                 return list;
             }
             foreach (var m in progress.Missions) list.Add(MissionRow(app, progress, m));
-            var reset = CareerWidgets.Ticking(() => "New missions in " + CareerWidgets.Countdown(DateTime.UtcNow.Date.AddDays(1) - DateTime.UtcNow), 26, Ui.Dim);
+            var reset = CareerWidgets.Ticking(() => "New missions in " + CareerWidgets.Countdown(DateTime.UtcNow.Date.AddDays(1) - DateTime.UtcNow), 30, Ui.Dim);
             reset.style.marginTop = 6;
             list.Add(reset);
             return list;
@@ -300,33 +321,33 @@ namespace Carrom.Game.UI
             text.style.marginRight = 18;
             var t = Ui.Body(m.Text, 34, m.Claimed ? Ui.Dim : Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft);
             text.Add(t);
-            var bar = Widgets.Bar(m.Target > 0 ? m.Progress / (float)m.Target : 1, m.Complete ? "green" : "gold", 34, out _);
+            var bar = Widgets.Bar(m.Target > 0 ? m.Progress / (float)m.Target : 1, m.Complete ? "green" : "gold", 40, out _);
             bar.style.marginTop = 10;
-            var count = Ui.Body($"{Math.Min(m.Progress, m.Target)} / {m.Target}", 22, Color.white, semibold: true);
+            var count = Ui.Body($"{Math.Min(m.Progress, m.Target)} / {m.Target}", 28, Color.white, semibold: true);
             count.style.position = Position.Absolute;
             count.style.left = count.style.right = 0;
             count.style.top = 2;
             count.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
             bar.Add(count);
             text.Add(bar);
-            var chips = CareerWidgets.RewardChips(m.Reward, 24);
+            var chips = CareerWidgets.RewardChips(m.Reward, 28);
             chips.style.marginTop = 6;
             text.Add(chips);
             card.Add(text);
             if (ready)
             {
-                var claim = Ui.KitButton("CLAIM", () => progress.ClaimMission(m.Id, g => Popups.Celebrate(g), e => app.Ui.Toast(e)), Ui.Look.Claim, null, 112, 38);
+                var claim = Ui.KitButton("CLAIM", () => progress.ClaimMission(m.Id, g => Popups.Celebrate(g), e => app.Ui.Toast(e)), Ui.Look.Claim, null, 120, 40);
                 claim.style.minWidth = 190;
                 card.Add(claim);
                 Tween.Pulse(claim, 0.04f, 1100);
             }
             else if (m.Claimed)
             {
-                card.Add(CareerWidgets.Caps("Done", 24, Ui.Good));
+                card.Add(CareerWidgets.Caps("Done", 28, Ui.Good));
             }
             else
             {
-                var go = Ui.KitButton("GO", () => Go(app, m.Id), Ui.Look.Cream, null, 104, 36);
+                var go = Ui.KitButton("GO", () => Go(app, m.Id), Ui.Look.Cream, "arrow_forward", 120, 40);
                 go.style.minWidth = 150;
                 card.Add(go);
             }

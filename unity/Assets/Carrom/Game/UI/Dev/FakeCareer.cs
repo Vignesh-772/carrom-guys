@@ -38,6 +38,9 @@ namespace Carrom.Game.UI.Dev
         public IReadOnlyList<Badge> Badges => _badges;
         public RankedInfo Ranked => _ranked;
 
+        /// <summary>Every beat story.json holds (tests walk them all).</summary>
+        public IEnumerable<string> BeatIds => _story.Keys;
+
         public event Action Changed;
 
         static readonly HashSet<string> WonTitles = new HashSet<string> { "d1", "d2", "d4" };

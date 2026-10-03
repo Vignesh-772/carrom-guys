@@ -26,10 +26,18 @@ namespace Carrom.Game.UI
 
         static readonly string[] ChapterTiles = { "teal", "blue", "orange", "purple", "red", "green" };
 
-        const float RowHeight = 210, NodeSize = 150;
+        const float RowHeight = 260, NodeSize = 150;
 
-        // An S-curve across the column: the road swings right, back through the middle, left, and home.
-        static readonly float[] Lane = { 0.5f, 0.71f, 0.8f, 0.71f, 0.5f, 0.29f, 0.2f, 0.29f, 0.5f, 0.71f, 0.8f, 0.71f };
+        // An S-curve across the whole column: the road swings right, back through the middle, left, and home.
+        static readonly float[] Lane = { 0.5f, 0.74f, 0.85f, 0.74f, 0.5f, 0.26f, 0.15f, 0.26f, 0.5f, 0.74f, 0.85f, 0.74f };
+
+        // Scenery beside the road, on the side it leaves empty, a different set per chapter.
+        static readonly string[][] Props =
+        {
+            new[] { "prop_palm", "prop_boat", "prop_palm" },
+            new[] { "prop_lamp", "prop_palm", "prop_lamp" },
+            new[] { "prop_lamp", "prop_boat", "prop_palm" },
+        };
 
         public static void Show(App app)
         {
@@ -119,7 +127,7 @@ namespace Carrom.Game.UI
             text.style.flexGrow = 1;
             text.style.flexShrink = 1;
             text.style.marginLeft = 24;
-            text.Add(CareerWidgets.Caps("The Journey", 24, Ui.Gold));
+            text.Add(CareerWidgets.Caps("The Journey", 28, Ui.Gold));
             var line = Ui.Row().NoPick();
             line.Add(Kit.ImageWidth("star_on", 54));
             var n = Ui.Title($"{stars} / {total}", 60, Ui.Ink, TextAnchor.MiddleLeft);
@@ -129,7 +137,7 @@ namespace Carrom.Game.UI
             var bar = Widgets.Bar(total > 0 ? stars / (float)total : 0, "gold", 30, out _);
             bar.style.marginTop = 6;
             text.Add(bar);
-            var hint = Ui.Body("Three stars: inside the strike par, no fouls.", 24, Ui.Muted, align: TextAnchor.MiddleLeft);
+            var hint = Ui.Body("Three stars: inside the strike par, no fouls.", 30, Ui.Muted, align: TextAnchor.MiddleLeft);
             hint.style.marginTop = 10;
             text.Add(hint);
             row.Add(text);
@@ -149,7 +157,8 @@ namespace Carrom.Game.UI
             var row = Ui.Row().NoPick();
             var board = new VisualElement { pickingMode = PickingMode.Ignore };
             board.Size(170, 170);
-            board.Add(Kit.ImageWidth("mini_board", 170));
+            // The chapter's own board, painted from its theme.
+            board.Add(Kit.ImageWidth(Items.Thumbnail(chapter.Board) ?? "board_classic", 170));
             if (!chapter.Unlocked)
             {
                 board.style.opacity = 0.6f;
@@ -165,13 +174,13 @@ namespace Carrom.Game.UI
             text.style.flexGrow = 1;
             text.style.flexShrink = 1;
             var ink = chapter.Unlocked ? Color.white : Ui.Muted;
-            text.Add(CareerWidgets.Caps($"Chapter {chapter.Number}", 24, chapter.Unlocked ? new Color(1, 1, 1, 0.85f) : Ui.Dim));
+            text.Add(CareerWidgets.Caps($"Chapter {chapter.Number}", 28, chapter.Unlocked ? new Color(1, 1, 1, 0.9f) : Ui.Dim));
             var name = Ui.Title(chapter.Name, 56, ink, TextAnchor.MiddleLeft, Ui.Hex("#000000", 0.3f));
             name.style.marginTop = -6;
             text.Add(name);
             var boardLine = Ui.Row().NoPick();
             boardLine.Add(Ui.Icon("palette", 30, ink));
-            var bl = Ui.Body($"{Items.Name(chapter.Board)} board", 26, ink, semibold: true);
+            var bl = Ui.Body($"{Items.Name(chapter.Board)} board", 30, ink, semibold: true);
             bl.style.marginLeft = 8;
             boardLine.Add(bl);
             text.Add(boardLine);
@@ -184,7 +193,7 @@ namespace Carrom.Game.UI
             head.Add(row);
             if (!chapter.Unlocked)
             {
-                var note = Ui.Body($"Clear chapter {chapter.Number - 1} to unlock", 26, Ui.Dim, semibold: true);
+                var note = Ui.Body($"Clear chapter {chapter.Number - 1} to unlock", 30, Ui.Dim, semibold: true);
                 note.style.marginTop = 14;
                 head.Add(note);
             }
@@ -217,13 +226,27 @@ namespace Carrom.Game.UI
                 if (isCurrent) current = node;
                 if (stage.IsCheckpoint)
                 {
+                    // On the road's inner side, well clear of the node and its name.
                     var chest = Chest(app, stage);
                     chest.style.position = Position.Absolute;
-                    chest.style.top = 30 + i * RowHeight - 10;
-                    float side = lane >= 0.5f ? lane + 0.2f : lane - 0.2f;
-                    chest.style.left = new Length(Mathf.Clamp(side, 0.1f, 0.9f) * 100f, LengthUnit.Percent);
+                    chest.style.top = 30 + i * RowHeight - 20;
+                    float side = lane >= 0.5f ? lane - 0.34f : lane + 0.34f;
+                    chest.style.left = new Length(Mathf.Clamp(side, 0.12f, 0.88f) * 100f, LengthUnit.Percent);
                     chest.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
                     road.Add(chest);
+                }
+                else if (i % 4 == 1)
+                {
+                    var set = Props[(chapter.Number - 1) % Props.Length];
+                    string name = set[(i / 4) % set.Length];
+                    var prop = Kit.ImageWidth(name, name == "prop_boat" ? 230 : 190);
+                    prop.style.position = Position.Absolute;
+                    prop.style.top = 30 + i * RowHeight - 50;
+                    float side = lane >= 0.5f ? 0.16f : 0.84f;
+                    prop.style.left = new Length(side * 100f, LengthUnit.Percent);
+                    prop.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
+                    prop.style.opacity = chapter.Unlocked ? 0.95f : 0.5f;
+                    road.Insert(1, prop);
                 }
             }
             road.RegisterCallback<GeometryChangedEvent>(_ =>
@@ -285,10 +308,11 @@ namespace Carrom.Game.UI
             if (current)
             {
                 Tween.Pulse(disc, 0.05f, 1000);
-                var marker = Widgets.Portrait(Portraits.Player, 88, "gold");
+                // The player's face stands right above the node, a row clear of the stage before.
+                var marker = Widgets.Portrait(Portraits.Player, 96, "gold");
                 marker.style.position = Position.Absolute;
-                marker.style.top = -84;
-                marker.style.left = (230 - 88) / 2f;
+                marker.style.top = -88;
+                marker.style.left = (230 - 96) / 2f;
                 node.Add(marker);
                 Bob(marker);
             }
@@ -301,7 +325,7 @@ namespace Carrom.Game.UI
             }
             else if (current)
             {
-                var tag = Widgets.Tag(stage.Name ?? "Play", Ui.AccentDark, Color.white, 24);
+                var tag = Widgets.Tag(stage.Name ?? "Play", Ui.AccentDark, Color.white, 28);
                 tag.style.marginTop = -6;
                 node.Add(tag);
             }
@@ -349,19 +373,19 @@ namespace Carrom.Game.UI
             if (claimable)
             {
                 Tween.Pulse(art, 0.06f, 900);
-                var tag = Widgets.Tag("CLAIM", Ui.Hex("#2f9c22"), Color.white, 26);
+                var tag = Widgets.Tag("CLAIM", Ui.Hex("#2f9c22"), Color.white, 28);
                 tag.style.marginTop = -10;
                 b.Add(tag);
             }
             else if (claimed)
             {
-                var tag = Widgets.Tag("Opened", new Color(0, 0, 0, 0.45f), Ui.Muted, 22);
+                var tag = Widgets.Tag("Opened", new Color(0, 0, 0, 0.55f), Ui.Muted, 28);
                 tag.style.marginTop = -6;
                 b.Add(tag);
             }
             else
             {
-                var tag = Widgets.Tag($"Stage {stage.Number}", new Color(0, 0, 0, 0.45f), Ui.Gold, 22);
+                var tag = Widgets.Tag($"Stage {stage.Number}", new Color(0, 0, 0, 0.55f), Ui.Gold, 28);
                 tag.style.marginTop = -6;
                 b.Add(tag);
             }
@@ -375,7 +399,7 @@ namespace Carrom.Game.UI
             art.style.alignSelf = Align.Center;
             content.Add(art);
             var line = stage.CheckpointClaimed ? "Already opened. Well played." : $"Clear stage {stage.Id} to open it.";
-            var t = Ui.Body(line, 32, Ui.Muted, semibold: true);
+            var t = Ui.Body(line, 34, Ui.Muted, semibold: true);
             t.style.marginTop = 12;
             content.Add(t);
             var chips = CareerWidgets.RewardChips(stage.CheckpointReward, 30);
@@ -383,7 +407,7 @@ namespace Carrom.Game.UI
             chips.style.marginTop = 18;
             content.Add(chips);
             Action close = null;
-            var ok = Ui.KitButton("OK", () => close?.Invoke(), Ui.Look.Primary, null, 130, 46);
+            var ok = Ui.KitButton("OK", () => close?.Invoke(), Ui.Look.Claim, "check", 130, 46);
             ok.style.marginTop = 30;
             content.Add(ok);
             close = PopupPanel.Open(box);
@@ -428,7 +452,7 @@ namespace Carrom.Game.UI
             {
                 var best = Ui.Row().NoPick();
                 best.style.justifyContent = Justify.Center;
-                best.Add(CareerWidgets.Caps("Best", 22, Ui.Dim));
+                best.Add(CareerWidgets.Caps("Best", 28, Ui.Dim));
                 var s = Widgets.Stars(stage.Stars, 3, 40, 2);
                 s.style.marginLeft = 8;
                 best.Add(s);
@@ -446,15 +470,15 @@ namespace Carrom.Game.UI
             var gt = Ui.Column().NoPick();
             gt.style.marginLeft = 24;
             gt.style.flexShrink = 1;
-            gt.Add(CareerWidgets.Caps("Goal", 22, Ui.BrownMuted));
+            gt.Add(CareerWidgets.Caps("Goal", 28, Ui.BrownMuted));
             var brief = Ui.Title(stage.Goal ?? "", 44, Ui.Brown, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.6f));
             gt.Add(brief);
             g.Add(gt);
             goal.Add(g);
             content.Add(goal);
 
-            // Strikes and the star tiers.
-            var thresholds = JourneyData.Thresholds(stage.Id) ?? new[] { stage.Par, -1, stage.Shots };
+            // Strikes and the star tiers: the same thresholds the stage's HUD shows.
+            var thresholds = JourneyData.For(stage);
             var strikes = Ui.Row().NoPick();
             strikes.style.marginTop = 30;
             strikes.style.justifyContent = Justify.Center;
@@ -470,16 +494,17 @@ namespace Carrom.Game.UI
             tiers.Pad(18, 30);
             for (int i = 0; i < 3; i++)
             {
-                int limit = thresholds.Length > i ? thresholds[i] : -1;
-                if (limit <= 0) continue;
+                int limit = thresholds[i];
                 int stars = 3 - i;
                 var row = Ui.Row().NoPick();
-                row.style.height = 76;
+                row.style.height = 80;
                 var s = Widgets.Stars(stars, 3, 46, 2);
                 s.style.width = 170;
                 row.Add(s);
-                string what = stars == 3 ? $"in {limit} {(limit == 1 ? "strike" : "strikes")} or fewer, no fouls" : $"in {limit} {(limit == 1 ? "strike" : "strikes")} or fewer";
-                var l = Ui.Body(what, 30, Ui.Ink, semibold: stars == 3, align: TextAnchor.MiddleLeft);
+                string what = limit <= 0 ? "between the two"
+                    : stars == 3 ? $"in {limit} {(limit == 1 ? "strike" : "strikes")} or fewer, no fouls"
+                    : $"in {limit} {(limit == 1 ? "strike" : "strikes")} or fewer";
+                var l = Ui.Body(what, 32, Ui.Ink, semibold: stars == 3, align: TextAnchor.MiddleLeft);
                 l.style.marginLeft = 20;
                 l.style.flexShrink = 1;
                 row.Add(l);
@@ -493,11 +518,11 @@ namespace Carrom.Game.UI
                 cp.style.marginTop = 20;
                 cp.style.justifyContent = Justify.Center;
                 cp.Add(Kit.ImageWidth("chest", 70));
-                var cl = CareerWidgets.Caps("Checkpoint", 22, Ui.Gold);
+                var cl = CareerWidgets.Caps("Checkpoint", 28, Ui.Gold);
                 cl.style.marginLeft = 10;
                 cl.style.marginRight = 10;
                 cp.Add(cl);
-                cp.Add(CareerWidgets.RewardChips(stage.CheckpointReward, 26));
+                cp.Add(CareerWidgets.RewardChips(stage.CheckpointReward, 28));
                 content.Add(cp);
             }
 
@@ -515,10 +540,14 @@ namespace Carrom.Game.UI
         }
     }
 
-    /// <summary>Star thresholds [s3, s2, s1] from journey.json, when the Journey data ships.</summary>
+    /// <summary>
+    /// Star thresholds [s3, s2, s1] (most strikes for 3, 2 and 1 stars) from journey.json, the
+    /// file the stage's own session reads too, so the intro and the HUD always agree.
+    /// </summary>
     public static class JourneyData
     {
         static Dictionary<string, int[]> _stars;
+        static readonly Dictionary<string, int[]> Stand = new Dictionary<string, int[]>();
 
         public static int[] Thresholds(string stageId)
         {
@@ -541,7 +570,18 @@ namespace Carrom.Game.UI
                     }
                 }
             }
-            return stageId != null && _stars.TryGetValue(stageId, out var t) ? t : null;
+            if (stageId == null) return null;
+            if (_stars.TryGetValue(stageId, out var t)) return t;
+            return Stand.TryGetValue(stageId, out t) ? t : null;
         }
+
+        /// <summary>Thresholds a stand-in service declares for a stage the data does not have (the dev services).</summary>
+        public static void StandIn(string stageId, int[] stars)
+        {
+            if (stageId != null && stars != null && stars.Length == 3) Stand[stageId] = stars;
+        }
+
+        /// <summary>All three tiers for a stage: the data's, else par and the strike limit with 2★ unknown (0).</summary>
+        public static int[] For(StageInfo stage) => Thresholds(stage?.Id) ?? new[] { stage?.Par ?? 0, 0, stage?.Shots ?? 0 };
     }
 }
