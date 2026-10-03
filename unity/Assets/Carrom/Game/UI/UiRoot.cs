@@ -2,6 +2,7 @@
 // that feeds the board's aim input, and an overlay for screens and sheets.
 // Anything not covered by a screen lets touches fall through to the board.
 using System;
+using System.Collections.Generic;
 using Carrom.Game.Play;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,6 +17,10 @@ namespace Carrom.Game.UI
         /// <summary>The panel, so tests can render the UI into a texture.</summary>
         public PanelSettings Panel => _doc != null ? _doc.panelSettings : null;
         public VisualElement Overlay => _overlay;
+        /// <summary>The document root: the whole panel, ignoring the safe-area padding.</summary>
+        public VisualElement Root => _root;
+        /// <summary>Set on elements that run their own entrance (Show and Push then leave them alone).</summary>
+        public const string NoEntrance = "carrom-own-entrance";
         public AimInput Aim { get; set; }
         public event Action BackPressed;
 
@@ -43,8 +48,10 @@ namespace Carrom.Game.UI
             // the panel; with no theme the root has no size, and every screen
             // collapses into a strip at the top. Size it ourselves.
             _root.Fill();
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font != null) _root.style.unityFontDefinition = FontDefinition.FromFont(font);
+            // The body face for anything that does not choose one (Fonts falls back to
+            // LegacyRuntime if the file is missing, so text never goes invisible).
+            _root.style.unityFontDefinition = Fonts.Body;
+            _root.style.color = Ui.Ink;
 
             _touch = new VisualElement().Fill();
             _touch.pickingMode = PickingMode.Position;
@@ -101,33 +108,190 @@ namespace Carrom.Game.UI
             return new Vector2(panel.x / w * Screen.width, Screen.height - panel.y / h * Screen.height);
         }
 
-        /// <summary>Replace whatever screen is showing.</summary>
+        /// <summary>Replace whatever screen is showing; the new one fades and rises in.</summary>
         public void Show(VisualElement screen)
         {
             _overlay.Clear();
-            if (screen != null) _overlay.Add(screen);
+            if (screen == null) return;
+            _overlay.Add(screen);
+            if (!screen.ClassListContains(NoEntrance))
+            {
+                if (screen.ClassListContains(Ui.SheetClass)) Tween.SlideUp(screen);
+                else Tween.ScreenIn(screen);
+            }
         }
 
-        /// <summary>Add a sheet above the current screen; returns a function that removes it.</summary>
+        /// <summary>
+        /// Swap a screen for a fresh copy of itself in place (a redraw after a claim), keeping
+        /// whatever popups sit above it. Falls back to Show when the old screen is gone.
+        /// </summary>
+        public void Replace(VisualElement old, VisualElement fresh)
+        {
+            if (old == null || old.parent != _overlay)
+            {
+                Show(fresh);
+                return;
+            }
+            int index = _overlay.IndexOf(old);
+            _overlay.Insert(index, fresh);
+            old.RemoveFromHierarchy();
+            // A page redrawn under an open popup keeps its chrome out of the way too.
+            if (_covering > 0) HideChrome(fresh, 0);
+        }
+
+        // ---- chrome under popups ------------------------------------------------------------------
+
+        /// <summary>
+        /// Marks a page's own furniture (header, top bar, navigation, docked buttons): it steps
+        /// aside while a popup or sheet is open, so only the popup's action is on screen.
+        /// </summary>
+        public const string ChromeClass = "carrom-chrome";
+        int _covering;
+        readonly List<VisualElement> _hiddenChrome = new List<VisualElement>();
+
+        /// <summary>Fade out every chrome element under <paramref name="root"/>.</summary>
+        void HideChrome(VisualElement root, int ms)
+        {
+            root.Query(className: ChromeClass).ForEach(e =>
+            {
+                if (_hiddenChrome.Contains(e)) return;
+                _hiddenChrome.Add(e);
+                if (ms > 0) Tween.Fade(e, 1, 0, ms, Ease.OutQuad, done: () => { if (_hiddenChrome.Contains(e)) e.style.visibility = Visibility.Hidden; });
+                else
+                {
+                    e.style.opacity = 0;
+                    e.style.visibility = Visibility.Hidden;
+                }
+            });
+        }
+
+        void RestoreChrome()
+        {
+            foreach (var e in _hiddenChrome)
+            {
+                Tween.Stop(e, "opacity");
+                e.style.visibility = StyleKeyword.Null;
+                if (e.panel != null) Tween.Fade(e, 0, 1, 160, Ease.OutQuad);
+                else e.style.opacity = 1;
+            }
+            _hiddenChrome.Clear();
+        }
+
+        /// <summary>Hide the chrome inside a page drawn behind a sheet (setup, settings).</summary>
+        public static void HideChromeIn(VisualElement page)
+        {
+            page?.Query(className: ChromeClass).ForEach(e => e.style.visibility = Visibility.Hidden);
+        }
+
+        /// <summary>
+        /// Add a sheet or popup above the current screen, over a dimming scrim; returns a
+        /// function that removes it. Sheets slide up, anything else pops in (0.85 → 1, 180 ms).
+        /// </summary>
         public Action Push(VisualElement sheet)
         {
             var scrim = new VisualElement().Fill().Bg(Ui.Scrim);
+            scrim.style.justifyContent = Justify.Center;
+            scrim.style.alignItems = Align.Center;
             scrim.Add(sheet);
+            HideChrome(_overlay, 160);
+            _covering++;
             _overlay.Add(scrim);
-            return () => scrim.RemoveFromHierarchy();
+            Tween.Fade(scrim, 0, 1, 160);
+            if (!sheet.ClassListContains(NoEntrance))
+            {
+                if (sheet.ClassListContains(Ui.SheetClass)) Tween.SlideUp(sheet);
+                else Tween.PopIn(sheet);
+            }
+            bool closed = false;
+            void Uncover()
+            {
+                if (closed) return;
+                closed = true;
+                _covering = Math.Max(0, _covering - 1);
+                if (_covering == 0) RestoreChrome();
+            }
+            // A screen change can take the popup without its close: the chrome count still drops.
+            scrim.RegisterCallback<DetachFromPanelEvent>(_ => Uncover());
+            return () =>
+            {
+                if (closed) return;
+                Uncover();
+                scrim.pickingMode = PickingMode.Ignore;
+                Tween.Fade(scrim, 1, 0, 140, done: () => scrim.RemoveFromHierarchy());
+            };
         }
 
-        /// <summary>A transient message in the middle of the screen.</summary>
+        /// <summary>
+        /// A transient message: a gold-rimmed chip with an icon medallion. In the menus it sits
+        /// a little above the middle; during a match it drops in at the top, in the HUD's own
+        /// band, so it never covers the board.
+        /// </summary>
         public void Toast(string text, float seconds = 1.8f)
         {
-            var box = Ui.Text(text, 46, Ui.Ink, bold: true).Bg(new Color(0, 0, 0, 0.62f)).Pad(28).Round(36);
-            box.style.position = Position.Absolute;
-            box.style.alignSelf = Align.Center;
-            box.style.top = new Length(38, LengthUnit.Percent);
-            box.style.left = new Length(10, LengthUnit.Percent);
-            box.style.right = new Length(10, LengthUnit.Percent);
-            _overlay.Add(box);
-            box.schedule.Execute(() => box.RemoveFromHierarchy()).StartingIn((long)(seconds * 1000));
+            bool inMatch = Hud != null && Hud.Screen != null && Hud.Screen.panel != null;
+            // During play the toast stands in for the match's title plate, exactly over it.
+            var plate = inMatch ? Hud.Screen.Q(Hud.PlateName) : null;
+            var holder = new VisualElement { pickingMode = PickingMode.Ignore };
+            holder.style.position = Position.Absolute;
+            holder.style.left = holder.style.right = 0;
+            holder.style.alignItems = Align.Center;
+            if (plate != null && plate.layout.height > 0)
+            {
+                var at = _overlay.WorldToLocal(plate.worldBound.center);
+                holder.style.top = at.y - 55;
+                holder.style.height = 110;
+                holder.style.justifyContent = Justify.Center;
+                Tween.Fade(plate, plate.resolvedStyle.opacity, 0, 120, Ease.OutQuad);
+                holder.RegisterCallback<DetachFromPanelEvent>(_ => Tween.Fade(plate, plate.resolvedStyle.opacity, 1, 160, Ease.OutQuad));
+            }
+            else if (inMatch) holder.style.top = 26;
+            else holder.style.top = new Length(38, LengthUnit.Percent);
+
+            var box = Ui.Row().NoPick();
+            box.Skin("toast");
+            box.style.maxWidth = 900;
+            box.style.minHeight = 110;
+            box.style.paddingLeft = 22;
+            box.style.paddingRight = 48;
+            box.style.paddingTop = box.style.paddingBottom = 14;
+            var medal = new VisualElement { pickingMode = PickingMode.Ignore };
+            medal.Size(82, 82);
+            medal.style.alignItems = Align.Center;
+            medal.style.justifyContent = Justify.Center;
+            // Good news on a green disc with a star, trouble on red, anything else on the primary gold.
+            string icon = ToastIcon(text);
+            string disc = icon == "star" ? "disc_claim" : icon == "error" ? "disc_danger" : "disc_primary";
+            medal.Skin(disc, 82f / 120f);
+            var glyph = Ui.Icon(icon, 46, Color.white);
+            glyph.style.marginBottom = 6;
+            glyph.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = icon == "star" ? Ui.Hex("#1c6614", 0.9f) : icon == "error" ? Ui.Hex("#80140b", 0.9f) : Ui.Hex("#8a3a00", 0.9f) };
+            medal.Add(glyph);
+            box.Add(medal);
+            var label = Ui.Title(text, 44, Ui.Ink, TextAnchor.MiddleLeft);
+            label.style.marginLeft = 22;
+            label.style.flexShrink = 1;
+            box.Add(label);
+            holder.Add(box);
+            _overlay.Add(holder);
+            if (inMatch) Tween.Move(box, new Vector2(0, -60), Vector2.zero, 280, Ease.OutBack);
+            else Tween.PopIn(box);
+            holder.schedule.Execute(() => Tween.Fade(holder, 1, 0, 200, done: () => holder.RemoveFromHierarchy()))
+                .StartingIn((long)(seconds * 1000));
+        }
+
+        /// <summary>An icon for a toast, from what it says.</summary>
+        public static string ToastIcon(string text)
+        {
+            string t = (text ?? "").ToLowerInvariant();
+            if (t.Contains("queen")) return "crown";
+            if (t.Contains("nice") || t.Contains("great") || t.Contains("again!") || t.Contains("shoot again") || t.Contains("well played") || t.Contains("perfect")) return "star";
+            if (t.Contains("foul") || t.Contains("fail") || t.Contains("couldn't") || t.Contains("error") || t.Contains("no ad")) return "error";
+            if (t.Contains("copied")) return "content_copy";
+            if (t.Contains("unlock") || t.Contains("win ") || t.Contains("clear")) return "lock";
+            if (t.Contains("coin") || t.Contains("reward") || t.Contains("collected")) return "redeem";
+            if (t.Contains("turn") || t.Contains("thinking")) return "schedule";
+            if (t.Contains("soon")) return "hourglass_top";
+            return "info";
         }
     }
 }

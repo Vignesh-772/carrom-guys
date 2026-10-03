@@ -1,10 +1,15 @@
 // Online play from the menus: sign in (guest first, age bracket asked once,
 // as ChessMate does), then quick match or a private room by code. A match
 // that starts hands over to the ordinary table via App.StartSession.
+// The lobby, the search and the room are drawn by Lobby()/Searching()/Room()
+// from plain data, so their look can be rendered without a server.
 using System;
+using System.Collections.Generic;
 using Carrom.Core;
 using Carrom.Game.Net;
+using Carrom.Game.Progression;
 using Carrom.Game.Services;
+using Carrom.Game.UI.Dev;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -63,22 +68,31 @@ namespace Carrom.Game.UI
         static async Awaitable<string> AskAgeBracket(App app)
         {
             var done = new AwaitableCompletionSource<string>();
-            var sheet = Ui.Sheet();
+            var box = PopupPanel.Build("WELCOME", out var content, "blue", 900);
+            content.Add(Ui.Title("How old are you?", 56, Ui.Ink));
+            var why = Ui.Body("We ask once, to keep online play right for your age.", 30, Ui.Muted);
+            why.style.marginTop = 4;
+            why.style.marginBottom = 26;
+            content.Add(why);
             Action close = null;
-            void Pick(string b) { close(); done.TrySetResult(b); }
-            sheet.Add(Ui.Text("How old are you?", 56, bold: true));
-            sheet.Add(Ui.Text("We only ask once, to keep online play right for your age.", 32, Ui.Muted));
-            sheet.Add(Ui.Button("Under 13", () => Pick("under_13"), primary: false));
-            sheet.Add(Ui.Button("13 to 17", () => Pick("under_18"), primary: false));
-            sheet.Add(Ui.Button("18 or older", () => Pick("adult")));
-            sheet.Add(Ui.Button("Cancel", () => Pick(null), primary: false));
-            close = app.Ui.Push(sheet);
+            void Pick(string b)
+            {
+                done.TrySetResult(b);
+                close?.Invoke();
+            }
+            foreach (var (label, value, look) in new[] { ("Under 13", "under_13", Ui.Look.Cream), ("13 to 17", "under_18", Ui.Look.Cream), ("18 or older", "adult", Ui.Look.Primary) })
+            {
+                var b = Ui.KitButton(label, () => Pick(value), look, null, 130, 44);
+                b.style.marginTop = 16;
+                content.Add(b);
+            }
+            close = PopupPanel.Open(box, tapOutsideCloses: false, onClose: () => done.TrySetResult(null));
             return await done.Awaitable;
         }
 
         public static async Awaitable Open(App app)
         {
-            app.Ui.Show(Ui.Column(Ui.Text("Connecting…", 48)).Grow());
+            app.Ui.Show(ShopScreen.Loading("ONLINE", "Connecting…", app.GoHome));
             if (!await SignIn(app))
             {
                 app.GoHome();
@@ -121,56 +135,487 @@ namespace Carrom.Game.UI
         {
             var lobby = _pump?.Lobby;
             if (lobby == null) return;
-            var sheet = Ui.Sheet();
-            void Render()
+            DevServices.Ensure();
+            app.Ui.Show(Lobby(new LobbyView
             {
-                sheet.Clear();
-                sheet.Add(Ui.Text("Play Online", 60, bold: true));
-                var user = Session.Shared.User;
-                if (user != null) sheet.Add(Ui.Text($"Playing as {user.Name}", 32, Ui.Muted));
-                sheet.Add(Ui.Row(
-                    Ui.Chip("Freestyle", _mode == Mode.Freestyle, () => { _mode = Mode.Freestyle; Render(); }),
-                    Ui.Chip("Classic", _mode == Mode.Classic, () => { _mode = Mode.Classic; Render(); }),
-                    Ui.Chip("Disc Pool", _mode == Mode.DiscPool, () => { _mode = Mode.DiscPool; Render(); })));
-                sheet.Add(Ui.Row(
-                    Ui.Chip("2 players", _players == 2, () => { _players = 2; Render(); }),
-                    Ui.Chip("4 players", _players == 4, () => { _players = 4; Render(); })));
-                sheet.Add(Ui.Button("Quick match", () => _ = QuickMatch(app)));
-                sheet.Add(Ui.Row(
-                    Ui.Button("Create room", () => _ = CreateRoom(app), primary: false).Grow(),
-                    Ui.Button("Join room", () => AskCode(app), primary: false).Grow()));
-                sheet.Add(Ui.Text("A private room costs 1 room card, charged when the game starts.", 28, Ui.Muted));
-                sheet.Add(Ui.Button("Back", () => Leave(app), primary: false));
-            }
-            Render();
-            app.Ui.Show(sheet);
+                PlayerName = Session.Shared.User?.Name ?? Settings.PlayerName,
+                Ranked = CareerMode.Service?.Ranked,
+                Mode = _mode,
+                Players = _players,
+                Changed = (m, p) =>
+                {
+                    _mode = m;
+                    _players = p;
+                },
+                QuickMatch = () => _ = QuickMatch(app),
+                CreateRoom = () => _ = CreateRoom(app),
+                JoinRoom = () => AskCode(app),
+                Back = () => Leave(app),
+            }));
         }
+
+        /// <summary>What the lobby shows and what its buttons do.</summary>
+        public sealed class LobbyView
+        {
+            public string PlayerName;
+            public RankedInfo Ranked;
+            public Mode Mode;
+            public int Players;
+            public Action<Mode, int> Changed;
+            public Action QuickMatch, CreateRoom, JoinRoom, Back;
+        }
+
+        static readonly Mode[] Modes = { Mode.Freestyle, Mode.Classic, Mode.DiscPool };
+
+        /// <summary>The online lobby: ranked standing, game choice, quick match, private rooms and the divisions.</summary>
+        public static VisualElement Lobby(LobbyView v)
+        {
+            var view = Page.Build("ONLINE", v.Back);
+            var body = view.Body;
+            Mode mode = v.Mode;
+            int players = v.Players;
+
+            // Who is playing, as a chip under the header.
+            var who = Ui.Row().NoPick().Bg(new Color(0, 0, 0, 0.35f)).Round(46);
+            who.style.alignSelf = Align.Center;
+            who.style.marginBottom = 24;
+            who.style.paddingLeft = 8;
+            who.style.paddingRight = 30;
+            who.style.height = 92;
+            who.Add(Widgets.Portrait(Portraits.Player, 76, "gold"));
+            var playing = Ui.Body($"Playing as {v.PlayerName}", 32, Ui.Ink, semibold: true);
+            playing.style.marginLeft = 14;
+            who.Add(playing);
+            body.Add(who);
+
+            // Ranked standing.
+            var hero = new Kit.Surface("panel");
+            hero.style.paddingTop = 36;
+            hero.style.paddingBottom = 40;
+            hero.style.paddingLeft = 34;
+            hero.style.paddingRight = 40;
+            var row = Ui.Row().NoPick();
+            var ranked = v.Ranked;
+            row.Add(Widgets.DivisionBadge(ranked?.Division ?? "silver", 210));
+            var text = Ui.Column().NoPick();
+            text.style.marginLeft = 36;
+            text.style.flexGrow = 1;
+            text.style.flexShrink = 1;
+            text.Add(CareerWidgets.Caps("Ranked", 28, Ui.Gold));
+            if (ranked != null)
+            {
+                var name = Ui.Title(ranked.DivisionName ?? Divisions.Name(ranked.Division), 74, ProfileScreen.DivisionColour(ranked.Division), TextAnchor.MiddleLeft);
+                name.style.marginTop = -8;
+                text.Add(name);
+                var pts = Ui.Row().NoPick();
+                pts.style.alignItems = Align.FlexEnd;
+                pts.Add(Ui.Title(ranked.Rating.ToString("N0"), 48, Ui.Ink, TextAnchor.LowerLeft));
+                var p = Ui.Body("points", 30, Ui.Muted, semibold: true);
+                p.style.marginLeft = 10;
+                p.style.marginBottom = 9;
+                pts.Add(p);
+                text.Add(pts);
+                if (ranked.NextDivisionAt > 0)
+                {
+                    int from = Divisions.From(ranked.Division);
+                    var bar = Widgets.Bar(ranked.NextDivisionAt > from ? (ranked.Rating - from) / (float)(ranked.NextDivisionAt - from) : 1, "gold", 30, out _);
+                    bar.style.marginTop = 8;
+                    text.Add(bar);
+                    var to = Ui.Body($"{Math.Max(0, ranked.NextDivisionAt - ranked.Rating):N0} to {Divisions.NameAt(ranked.NextDivisionAt)}", 30, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+                    to.style.marginTop = 6;
+                    text.Add(to);
+                }
+            }
+            else
+            {
+                text.Add(Ui.Title("Unranked", 64, Ui.Ink, TextAnchor.MiddleLeft));
+                text.Add(Ui.Body("Win quick matches to climb from Bronze to Champion.", 30, Ui.Muted, align: TextAnchor.MiddleLeft));
+            }
+            row.Add(text);
+            hero.Add(row);
+            body.Add(hero);
+
+            body.Add(Page.Section("GAME", "sports_esports"));
+            var describe = Ui.Body(Ui.NoOrphan(Screens.Describe(mode)), 30, Ui.Muted);
+            describe.style.minHeight = 90;
+            describe.style.marginTop = 14;
+            body.Add(Ui.Segmented(new[] { "Freestyle", "Classic", "Disc Pool" }, Math.Max(0, Array.IndexOf(Modes, mode)), i =>
+            {
+                mode = Modes[i];
+                describe.text = Ui.NoOrphan(Screens.Describe(mode));
+                v.Changed?.Invoke(mode, players);
+            }));
+            body.Add(describe);
+            var seats = Ui.Segmented(new[] { "2 Players", "4 Players" }, players == 4 ? 1 : 0, i =>
+            {
+                players = i == 0 ? 2 : 4;
+                v.Changed?.Invoke(mode, players);
+            });
+            seats.style.marginTop = 12;
+            body.Add(seats);
+
+            var quick = Ui.KitButton("QUICK MATCH", v.QuickMatch, Ui.Look.Primary, "bolt", 176, 64);
+            quick.style.marginTop = 44;
+            body.Add(quick);
+            Tween.Pulse(quick, 0.025f, 1400);
+            var note = Ui.Body("Ranked: a win climbs, a loss slips.", 30, Ui.Muted, semibold: true);
+            note.style.marginTop = 10;
+            body.Add(note);
+
+            body.Add(Page.Section("PLAY WITH FRIENDS", "groups"));
+            var friends = new Kit.Surface("card");
+            friends.style.paddingTop = 30;
+            friends.style.paddingBottom = 36;
+            friends.style.paddingLeft = friends.style.paddingRight = 32;
+            var buttons = Ui.Row();
+            var create = Ui.KitButton("Create room", v.CreateRoom, Ui.Look.Secondary, "add", 136, 42);
+            create.style.flexGrow = 1;
+            create.style.flexBasis = 0;
+            buttons.Add(create);
+            var join = Ui.KitButton("Join room", v.JoinRoom, Ui.Look.Cream, "group", 136, 42);
+            join.style.flexGrow = 1;
+            join.style.flexBasis = 0;
+            join.style.marginLeft = 22;
+            buttons.Add(join);
+            friends.Add(buttons);
+            var cost = Ui.Row().NoPick();
+            cost.style.marginTop = 22;
+            cost.style.justifyContent = Justify.Center;
+            cost.Add(Kit.ImageWidth("icon_card", 58));
+            var cl = Ui.Body(Ui.NoOrphan("A private room costs 1 room card, charged when the game starts."), 30, Ui.Muted, align: TextAnchor.MiddleLeft);
+            cl.style.marginLeft = 12;
+            cl.style.flexShrink = 1;
+            cost.Add(cl);
+            friends.Add(cost);
+            body.Add(friends);
+
+            body.Add(Page.Section("DIVISIONS", "military_tech"));
+            body.Add(DivisionStrip(ranked));
+            Page.Enter(view);
+            return view.Screen;
+        }
+
+        /// <summary>The ladder of divisions, Bronze to Champion: the ones reached in colour, yours lit.</summary>
+        static VisualElement DivisionStrip(RankedInfo ranked)
+        {
+            var strip = new Kit.Surface("card");
+            strip.style.paddingTop = 30;
+            strip.style.paddingBottom = 30;
+            strip.style.paddingLeft = strip.style.paddingRight = 14;
+            strip.Content.style.flexDirection = FlexDirection.Row;
+            strip.Content.style.justifyContent = Justify.SpaceAround;
+            string[] ids = { "bronze", "silver", "gold", "platinum", "diamond", "champion" };
+            int mine = ranked != null ? Array.IndexOf(ids, ranked.Division) : -1;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var cell = Ui.Column().NoPick();
+                cell.style.alignItems = Align.Center;
+                cell.style.width = 160;
+                var art = new VisualElement { pickingMode = PickingMode.Ignore };
+                art.Size(130, 150);
+                art.style.alignItems = Align.Center;
+                art.style.justifyContent = Justify.Center;
+                if (i == mine)
+                {
+                    var g = Widgets.Glow(240, Ui.Hex("#ffd257", 0.6f));
+                    g.style.position = Position.Absolute;
+                    g.style.left = -55;
+                    g.style.top = -45;
+                    art.Add(g);
+                    Tween.Pulse(g, 0.1f, 1300);
+                }
+                // Divisions above the player's are struck in grey: the one locked look.
+                string sprite = "div_" + ids[i] + (i > mine && Kit.Has("div_" + ids[i] + "_off") ? "_off" : "");
+                var badge = Kit.ImageWidth(sprite, i == mine ? 118 : 96);
+                art.Add(badge);
+                cell.Add(art);
+                var name = Ui.Body(Divisions.Name(ids[i]), 28, i == mine ? Ui.Gold : i < mine ? Ui.Ink : Ui.Dim, semibold: true);
+                name.style.whiteSpace = WhiteSpace.NoWrap;
+                cell.Add(name);
+                var from = Ui.Body($"{Divisions.From(ids[i]):N0}+", 28, Ui.Dim, semibold: true);
+                from.style.marginTop = -6;
+                cell.Add(from);
+                strip.Add(cell);
+            }
+            return strip;
+        }
+
+        /// <summary>Who is searching: shown on the left of the versus card.</summary>
+        public sealed class SearchMe
+        {
+            public string Name;
+            public int Level;
+            public RankedInfo Ranked;
+        }
+
+        static readonly string[] Tips =
+        {
+            "Pocket the queen, then cover her with one of your own coins on the very next strike.",
+            "A thin cut sends a coin along the cushion and into the corner pocket.",
+            "Pocketing the striker is a foul. A little less power often wins the board.",
+            "Slide the striker along your baseline to find the cleanest angle before you aim.",
+            "Coins resting on a cushion are easy pots for whoever strikes next. Clear them early.",
+            "In Classic you play your own colour: sinking your opponent's coin helps them.",
+        };
+
+        /// <summary>
+        /// Looking for an opponent: you on the left, a face that keeps changing on the right until
+        /// someone is found, the time spent looking, a tip, and Cancel at the bottom.
+        /// </summary>
+        public static VisualElement Searching(Mode mode, int players, Action cancel, SearchMe me = null)
+        {
+            me ??= new SearchMe { Name = Settings.PlayerName, Level = Progress.Service?.Level?.Level ?? 1, Ranked = CareerMode.Service?.Ranked };
+            var view = Page.Build("QUICK MATCH", cancel, null, null, scroll: false);
+            var body = view.Body;
+            body.style.paddingTop = 30;
+            body.style.paddingBottom = 40;
+            body.style.alignItems = Align.Stretch;
+
+            var mode2 = Ui.Row().NoPick();
+            mode2.style.justifyContent = Justify.Center;
+            mode2.Add(Widgets.Tag($"{ModeName(mode)} · {players} players", new Color(0, 0, 0, 0.4f), Ui.Ink, 30));
+            var rankedTag = Widgets.Tag("RANKED", Ui.Hex("#c98a2a"), Color.white, 28);
+            rankedTag.style.marginLeft = 12;
+            mode2.Add(rankedTag);
+            body.Add(mode2);
+
+            // You against whoever the server finds, high on the screen; the clock and a tip
+            // right under it, and the room left over goes above Cancel.
+            var stage = Ui.Row().NoPick();
+            stage.style.marginTop = 150;
+            stage.style.justifyContent = Justify.SpaceBetween;
+            stage.style.alignItems = Align.Center;
+            var rays = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("rays"), Ui.Hex("#ffcf5a", 0.28f));
+            rays.Size(900, 900);
+            rays.style.position = Position.Absolute;
+            rays.style.left = new Length(50, LengthUnit.Percent);
+            rays.style.marginLeft = -450;
+            rays.style.top = -190;
+            stage.Add(rays);
+            Tween.Spin(rays, 10);
+            stage.Add(PlayerCard(me));
+            var vs = Ui.Title("VS", 120, Ui.Gold, shadow: Ui.Hex("#5e2503"));
+            vs.style.unityTextOutlineWidth = 3;
+            vs.style.unityTextOutlineColor = Ui.Hex("#5e2503");
+            Tween.Pulse(vs, 0.06f, 900);
+            stage.Add(vs);
+            stage.Add(OpponentSlot(me));
+            body.Add(stage);
+
+            // The loader: a turning striker and the time spent looking.
+            var loader = Ui.Row().NoPick();
+            loader.style.marginTop = 70;
+            loader.style.justifyContent = Justify.Center;
+            var striker = Kit.ImageWidth("striker", 120);
+            Tween.Spin(striker, 200);
+            loader.Add(striker);
+            var timing = Ui.Column().NoPick();
+            timing.style.marginLeft = 26;
+            long started = (long)(Time.realtimeSinceStartupAsDouble * 1000);
+            var clock = CareerWidgets.Ticking(() =>
+            {
+                long s2 = ((long)(Time.realtimeSinceStartupAsDouble * 1000) - started) / 1000;
+                return $"{s2 / 60}:{s2 % 60:D2}";
+            }, 64, Ui.Ink, title: true);
+            clock.style.unityTextAlign = TextAnchor.MiddleLeft;
+            timing.Add(clock);
+            var near = me.Ranked != null ? $"Matching players near {me.Ranked.Rating:N0} points" : "Finding a player for you";
+            var nearLabel = Ui.Body(near, 32, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+            nearLabel.style.marginTop = -8;
+            timing.Add(nearLabel);
+            loader.Add(timing);
+            body.Add(loader);
+
+            // A tip, changing every few seconds.
+            var tip = new Kit.Surface("card_cream");
+            tip.style.marginTop = 56;
+            tip.style.paddingTop = 28;
+            tip.style.paddingBottom = 36;
+            tip.style.paddingLeft = tip.style.paddingRight = 34;
+            tip.Content.style.flexDirection = FlexDirection.Row;
+            tip.Content.style.alignItems = Align.Center;
+            var bulb = new VisualElement { pickingMode = PickingMode.Ignore };
+            bulb.Size(92, 92);
+            bulb.style.alignItems = Align.Center;
+            bulb.style.justifyContent = Justify.Center;
+            bulb.Skin("disc_primary", 92f / 120f);
+            var bi = Ui.Icon("lightbulb", 54, Color.white);
+            bi.style.marginBottom = 8;
+            bulb.Add(bi);
+            tip.Add(bulb);
+            var tipText = Ui.Column().NoPick();
+            tipText.style.marginLeft = 24;
+            tipText.style.flexShrink = 1;
+            tipText.Add(CareerWidgets.Caps("Tip", 28, Ui.AccentDark));
+            int tipIndex = (int)(started / 1000 % Tips.Length);
+            var tipLine = Ui.Body(Ui.NoOrphan(Tips[tipIndex]), 32, Ui.Brown, align: TextAnchor.UpperLeft);
+            tipLine.style.minHeight = 96;
+            tipText.Add(tipLine);
+            tip.Add(tipText);
+            body.Add(tip);
+            tipLine.schedule.Execute(() =>
+            {
+                tipIndex = (tipIndex + 1) % Tips.Length;
+                Tween.Fade(tipLine, 1, 0, 180, Ease.OutQuad, done: () =>
+                {
+                    tipLine.text = Ui.NoOrphan(Tips[tipIndex]);
+                    Tween.Fade(tipLine, 0, 1, 220, Ease.OutQuad);
+                });
+            }).Every(5000).StartingIn(5000);
+
+            body.Add(Ui.Space(0).Grow());
+            var c = Ui.KitButton("CANCEL", cancel, Ui.Look.Cream, "close", 140, 46);
+            body.Add(c);
+            Tween.PopIn(stage, 60);
+            return view.Screen;
+        }
+
+        static VisualElement PlayerCard(SearchMe me)
+        {
+            var card = new Kit.Surface("panel");
+            card.style.width = 400;
+            card.style.paddingTop = 34;
+            card.style.paddingBottom = 34;
+            card.Content.style.alignItems = Align.Center;
+            var face = new VisualElement { pickingMode = PickingMode.Ignore };
+            face.Size(220, 220);
+            face.Add(Widgets.Portrait(Portraits.Player, 220, "gold"));
+            var star = Widgets.LevelBadge(Math.Max(1, me.Level), 92);
+            star.style.position = Position.Absolute;
+            star.style.right = -14;
+            star.style.bottom = -10;
+            face.Add(star);
+            card.Add(face);
+            var name = Ui.Title(me.Name ?? "You", 46, Ui.Ink);
+            name.style.marginTop = 10;
+            name.style.whiteSpace = WhiteSpace.NoWrap;
+            name.style.overflow = Overflow.Hidden;
+            name.style.textOverflow = TextOverflow.Ellipsis;
+            name.style.maxWidth = 340;
+            card.Add(name);
+            var div = Ui.Row().NoPick();
+            div.style.marginTop = 4;
+            if (me.Ranked != null)
+            {
+                div.Add(Widgets.DivisionBadge(me.Ranked.Division, 56));
+                var r = Ui.Body($"{me.Ranked.Rating:N0}", 32, Ui.Gold, semibold: true);
+                r.style.marginLeft = 10;
+                div.Add(r);
+            }
+            else div.Add(Ui.Body("Unranked", 32, Ui.Muted, semibold: true));
+            card.Add(div);
+            Tween.Move(card, new Vector2(-420, 0), Vector2.zero, 420, Ease.OutBack, 80);
+            return card;
+        }
+
+        /// <summary>
+        /// The opponent's place: a reel of faces spinning in a round window, blurred at its edges,
+        /// with a ring pulsing round it, until the server finds someone.
+        /// </summary>
+        static VisualElement OpponentSlot(SearchMe me)
+        {
+            var card = new Kit.Surface("card");
+            card.style.width = 400;
+            card.style.paddingTop = 34;
+            card.style.paddingBottom = 34;
+            card.Content.style.alignItems = Align.Center;
+            const float size = 220;
+            var slot = new VisualElement { pickingMode = PickingMode.Ignore };
+            slot.Size(size, size);
+            var ring = Widgets.Glow(size * 1.6f, Ui.Hex("#9fd8ff", 0.7f));
+            ring.style.position = Position.Absolute;
+            ring.style.left = ring.style.top = -size * 0.3f;
+            slot.Add(ring);
+            Tween.Pulse(ring, 0.12f, 900);
+            // A reel: each face drops in from above and on out below, quickly, like a slot machine
+            // still spinning (no clipping mask, so it draws the same on every device).
+            string[] faces = { "arul", "prakash", "nisha", "gopi", "divya", "imran", "lakshmi", "farhan" };
+            var face = Widgets.Portrait(faces[0], size, "silver");
+            var image = face.Q("portrait-image");
+            slot.Add(face);
+            int k = 0;
+            long start = (long)(Time.realtimeSinceStartupAsDouble * 1000);
+            const int tick = 130;
+            image.schedule.Execute(() =>
+            {
+                long t = (long)(Time.realtimeSinceStartupAsDouble * 1000) - start;
+                int step = (int)(t / tick);
+                if (step != k)
+                {
+                    k = step;
+                    Widgets.SetPortrait(face, faces[k % faces.Length]);
+                }
+                float u = (t % tick) / (float)tick;
+                image.style.translate = new Translate(0, Mathf.Lerp(-12, 12, u));
+                image.style.opacity = 1 - Mathf.Abs(u - 0.5f) * 1.6f;
+            }).Every(16);
+            card.Add(slot);
+            var searching = Ui.Title("Searching", 46, Ui.Ink);
+            searching.style.marginTop = 10;
+            // A fixed width for the longest form ("Searching..."), so the dots never wrap or shift it.
+            searching.style.width = 300;
+            searching.style.whiteSpace = WhiteSpace.NoWrap;
+            searching.style.unityTextAlign = TextAnchor.MiddleLeft;
+            searching.style.paddingLeft = 46;
+            card.Add(searching);
+            int dots = 0;
+            searching.schedule.Execute(() =>
+            {
+                dots = (dots + 1) % 4;
+                searching.text = "Searching" + new string('.', dots);
+            }).Every(400);
+            var who = Ui.Body(me.Ranked != null ? "A player like you" : "Any level", 30, Ui.Muted, semibold: true);
+            who.style.marginTop = 4;
+            card.Add(who);
+            Tween.Move(card, new Vector2(420, 0), Vector2.zero, 420, Ease.OutBack, 80);
+            return card;
+        }
+
+        static string ModeName(Mode m) => m switch
+        {
+            Mode.Freestyle => "Freestyle",
+            Mode.Classic => "Classic",
+            _ => "Disc Pool",
+        };
 
         static async Awaitable QuickMatch(App app)
         {
             var lobby = _pump.Lobby;
-            var sheet = Ui.Sheet();
-            sheet.Add(Ui.Text("Finding a player…", 52, bold: true));
-            sheet.Add(Ui.Text(Screens.Describe(_mode), 30, Ui.Muted));
-            sheet.Add(Ui.Button("Cancel", () => { lobby.Cancel(); ShowLobby(app); }, primary: false));
-            app.Ui.Show(sheet);
+            var me = new SearchMe
+            {
+                Name = Session.Shared.User?.Name ?? Settings.PlayerName,
+                Level = Progress.Service?.Level?.Level ?? 1,
+                Ranked = CareerMode.Service?.Ranked,
+            };
+            app.Ui.Show(Searching(_mode, _players, () =>
+            {
+                lobby.Cancel();
+                ShowLobby(app);
+            }, me));
             if (!await lobby.QuickMatch(_mode, _players)) ShowLobby(app);
         }
 
         static void OfferComputer(App app)
         {
-            var sheet = Ui.Sheet();
+            var box = PopupPanel.Build("NOBODY'S AROUND", out var content, "blue", 900);
+            var art = Kit.ImageWidth("art_break", 240);
+            art.style.alignSelf = Align.Center;
+            content.Add(art);
+            content.Add(Ui.Body("Play the computer while you wait?", 34, Ui.Ink, semibold: true));
             Action close = null;
-            sheet.Add(Ui.Text("Nobody's around right now", 48, bold: true));
-            sheet.Add(Ui.Button("Play the computer", () =>
+            var play = Ui.KitButton("Play the computer", () =>
             {
-                close();
+                close?.Invoke();
                 _pump?.Lobby.Cancel();
                 var choice = new Screens.SetupChoice { Mode = _mode, Players = 2 };
                 app.StartSession(new Play.LocalSession(new GameConfig(_mode, 2), Screens.Seats(choice, vsComputer: true)));
-            }));
-            sheet.Add(Ui.Button("Keep waiting", () => close(), primary: false));
-            close = app.Ui.Push(sheet);
+            }, Ui.Look.Primary, "smart_toy", 140, 46);
+            play.style.marginTop = 30;
+            content.Add(play);
+            var wait = Ui.KitButton("Keep waiting", () => close?.Invoke(), Ui.Look.Cream, "hourglass_top", 130, 42);
+            wait.style.marginTop = 16;
+            content.Add(wait);
+            close = PopupPanel.Open(box, tapOutsideCloses: false);
         }
 
         static async Awaitable CreateRoom(App app)
@@ -181,28 +626,35 @@ namespace Carrom.Game.UI
 
         static void AskCode(App app)
         {
-            var sheet = Ui.Sheet();
-            Action close = null;
-            sheet.Add(Ui.Text("Room code", 52, bold: true));
+            var box = PopupPanel.Build("JOIN A ROOM", out var content, "blue", 900);
+            content.Add(Ui.Body("Type the code your friend shared.", 32, Ui.Muted));
             var field = new TextField { maxLength = 8 };
-            field.style.fontSize = 64;
+            field.style.marginTop = 26;
+            field.style.marginLeft = field.style.marginRight = 0;
+            field.style.fontSize = 76;
+            field.style.unityFontDefinition = Fonts.Title;
             var input = field.Q(className: TextField.inputUssClassName);
             if (input != null)
             {
-                input.style.backgroundColor = new Color(0, 0, 0, 0.35f);
-                input.style.color = Ui.Ink;
+                input.style.backgroundColor = Color.clear;
+                input.style.color = Ui.Gold;
                 input.style.unityTextAlign = TextAnchor.MiddleCenter;
-                input.Round(24).Pad(20);
+                input.style.height = 150;
+                input.style.borderLeftWidth = input.style.borderRightWidth = input.style.borderTopWidth = input.style.borderBottomWidth = 0;
+                input.style.letterSpacing = 18;
+                input.Skin("well");
             }
-            sheet.Add(field);
-            sheet.Add(Ui.Button("Join", () =>
+            content.Add(field);
+            Action close = null;
+            var join = Ui.KitButton("JOIN", () =>
             {
                 string code = field.value.Trim().ToUpperInvariant();
-                close();
+                close?.Invoke();
                 _ = Join(app, code);
-            }));
-            sheet.Add(Ui.Button("Cancel", () => close(), primary: false));
-            close = app.Ui.Push(sheet);
+            }, Ui.Look.Primary, "arrow_forward", 140, 50);
+            join.style.marginTop = 34;
+            content.Add(join);
+            close = PopupPanel.Open(box);
         }
 
         static async Awaitable Join(App app, string code)
@@ -212,49 +664,247 @@ namespace Carrom.Game.UI
 
         static void ShowRoom(App app, OnlineLobby lobby)
         {
-            var sheet = Ui.Sheet();
-            sheet.Add(Ui.Text("Room", 40, Ui.Muted));
-            sheet.Add(Ui.Text(lobby.RoomCode ?? "…", 110, Ui.Accent, bold: true));
-            sheet.Add(Ui.Text("Share this code with friends", 30, Ui.Muted));
+            var seats = new List<(string name, bool host)>();
             var room = lobby.Room;
             if (room != null)
-            {
                 foreach (var seat in room.Seats)
-                    sheet.Add(Ui.Text(seat.Player == null ? "Waiting for a player…" : seat.Player.Name + (seat.Seat == room.Host ? "  (host)" : ""),
-                        38, seat.Player == null ? Ui.Muted : Ui.Ink));
+                    seats.Add((seat.Player?.Name, seat.Seat == room.Host));
+            app.Ui.Show(Room(lobby.RoomCode, seats, lobby.IsHost,
+                () => { if (!lobby.StartRoom()) app.Ui.Toast("Waiting for everyone to join"); },
+                () => { _ = lobby.LeaveRoom(); ShowLobby(app); }));
+        }
+
+        /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
+        public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave)
+        {
+            var view = Page.Build("PRIVATE ROOM", leave);
+            var body = view.Body;
+            var card = new Kit.Surface("panel");
+            card.style.paddingTop = 40;
+            card.style.paddingBottom = 44;
+            card.style.paddingLeft = card.style.paddingRight = 40;
+            card.Content.style.alignItems = Align.Center;
+            card.Add(CareerWidgets.Caps("Room code", 30, Ui.Gold, TextAnchor.MiddleCenter));
+            var codeBox = Ui.Row().NoPick();
+            codeBox.style.marginTop = 14;
+            codeBox.Pad(10, 50);
+            codeBox.Skin("well");
+            var c = Ui.Title(code ?? "…", 120, Ui.Gold);
+            c.style.letterSpacing = 16;
+            codeBox.Add(c);
+            card.Add(codeBox);
+            var share = Ui.Row();
+            share.style.marginTop = 28;
+            share.style.alignSelf = Align.Stretch;
+            // Friends join from WhatsApp more than anywhere: Share opens the phone's share sheet.
+            var invite = Ui.KitButton("Share invite", () => ShareInvite(code), Ui.Look.Claim, "share", 130, 42);
+            invite.style.flexGrow = 1.3f;
+            invite.style.flexBasis = 0;
+            share.Add(invite);
+            var copy = Ui.KitButton("Copy", () =>
+            {
+                GUIUtility.systemCopyBuffer = code ?? "";
+                App.Instance?.Ui.Toast("Code copied");
+            }, Ui.Look.Cream, "content_copy", 130, 40);
+            copy.style.flexGrow = 1;
+            copy.style.flexBasis = 0;
+            copy.style.marginLeft = 20;
+            share.Add(copy);
+            card.Add(share);
+            var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. The game starts when the host taps Start."), 30, Ui.Muted);
+            hint.style.marginTop = 18;
+            card.Add(hint);
+            body.Add(card);
+
+            body.Add(Page.Section("PLAYERS", "groups"));
+            body.Add(Table(seats));
+            body.Add(Ui.Space(260));
+
+            // Leave and Start stay at the bottom of the screen, over a fade.
+            var dock = Ui.Row();
+            dock.AddToClassList(UiRoot.ChromeClass);
+            dock.style.position = Position.Absolute;
+            dock.style.left = dock.style.right = dock.style.bottom = 0;
+            dock.style.height = 250;
+            dock.style.alignItems = Align.FlexEnd;
+            dock.style.paddingLeft = dock.style.paddingRight = 40;
+            dock.style.paddingBottom = 44;
+            dock.pickingMode = PickingMode.Ignore;
+            var fade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_up"));
+            fade.style.position = Position.Absolute;
+            fade.style.left = fade.style.right = fade.style.top = fade.style.bottom = 0;
+            dock.Add(fade);
+            // Leaving is quiet: a cream button with a red door, so Start is the only loud one.
+            var leaveButton = Ui.KitButton("Leave", leave, Ui.Look.Cream, "logout", 150, 44);
+            leaveButton.Query<Label>().First().style.color = Ui.Hex("#c7261b");
+            leaveButton.style.flexGrow = 1;
+            leaveButton.style.flexBasis = 0;
+            dock.Add(leaveButton);
+            if (isHost)
+            {
+                var go = Ui.KitButton("START", start, Ui.Look.Primary, "play_arrow", 150, 54);
+                go.style.flexGrow = 1.5f;
+                go.style.flexBasis = 0;
+                go.style.marginLeft = 22;
+                dock.Add(go);
+                Tween.Pulse(go, 0.025f, 1300);
             }
-            if (lobby.IsHost) sheet.Add(Ui.Button("Start game", () => { if (!lobby.StartRoom()) app.Ui.Toast("Waiting for everyone to join"); }));
-            sheet.Add(Ui.Button("Leave room", () => { _ = lobby.LeaveRoom(); ShowLobby(app); }, primary: false));
-            app.Ui.Show(sheet);
+            view.Screen.Add(dock);
+            Page.Enter(view);
+            return view.Screen;
+        }
+
+        /// <summary>
+        /// The room as a table: the board in the middle and a seat on each side it is played
+        /// from (you at the bottom, then round the board), each taken by a face or waiting.
+        /// </summary>
+        static VisualElement Table(IReadOnlyList<(string name, bool host)> seats)
+        {
+            var table = new VisualElement { name = "room-table", pickingMode = PickingMode.Ignore };
+            table.style.height = 900;
+            table.style.marginTop = 10;
+            var felt = Widgets.Glow(900, Ui.Hex("#ffcf6a", 0.18f));
+            felt.style.position = Position.Absolute;
+            felt.style.left = new Length(50, LengthUnit.Percent);
+            felt.style.marginLeft = -450;
+            felt.style.top = 0;
+            table.Add(felt);
+            var board = Kit.ImageWidth(Items.Thumbnail("board.classic") ?? "board_classic", 380);
+            board.style.position = Position.Absolute;
+            board.style.left = new Length(50, LengthUnit.Percent);
+            board.style.marginLeft = -190;
+            board.style.top = 260;
+            table.Add(board);
+            // Bottom, then round the board as the turns go: right, top, left. Two players face each other.
+            var spots = seats.Count <= 2
+                ? new[] { new Vector2(0.5f, 0.86f), new Vector2(0.5f, 0.11f) }
+                : new[] { new Vector2(0.5f, 0.86f), new Vector2(0.86f, 0.5f), new Vector2(0.5f, 0.11f), new Vector2(0.14f, 0.5f) };
+            for (int i = 0; i < seats.Count && i < spots.Length; i++)
+            {
+                var (name, host) = seats[i];
+                var seat = Ui.Column().NoPick();
+                seat.name = "room-seat";
+                seat.style.position = Position.Absolute;
+                seat.style.width = 260;
+                seat.style.alignItems = Align.Center;
+                seat.style.left = new Length(spots[i].x * 100f, LengthUnit.Percent);
+                seat.style.top = new Length(spots[i].y * 100f, LengthUnit.Percent);
+                seat.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent));
+                if (name != null)
+                {
+                    bool me = name == Settings.PlayerName || name == Session.Shared.User?.Name;
+                    var face = new VisualElement { pickingMode = PickingMode.Ignore };
+                    face.Size(150, 150);
+                    face.Add(Widgets.Portrait(me ? Portraits.Player : Portraits.ForComputer(name), 150, host ? "gold" : "wood"));
+                    if (host)
+                    {
+                        var crown = Ui.Icon("crown", 56, Ui.Gold);
+                        crown.style.position = Position.Absolute;
+                        crown.style.top = -44;
+                        crown.style.left = 47;
+                        crown.style.textShadow = new TextShadow { offset = new Vector2(0, 3), color = Ui.Hex("#5e2503") };
+                        face.Add(crown);
+                    }
+                    seat.Add(face);
+                    var n = Ui.Title(name, 40, Ui.Ink);
+                    n.style.marginTop = 4;
+                    n.style.whiteSpace = WhiteSpace.NoWrap;
+                    seat.Add(n);
+                    seat.Add(CareerWidgets.Caps(host ? "Host" : me ? "You" : "Ready", 28, host ? Ui.Gold : Ui.Good, TextAnchor.MiddleCenter));
+                }
+                else
+                {
+                    var empty = new VisualElement { pickingMode = PickingMode.Ignore };
+                    empty.Size(150, 150);
+                    empty.Skin("ring_track", 150f / 248f);
+                    empty.style.alignItems = Align.Center;
+                    empty.style.justifyContent = Justify.Center;
+                    empty.Add(Ui.Icon("person_add", 70, Ui.Dim));
+                    seat.Add(empty);
+                    var w = Ui.Body("Waiting…", 32, Ui.Dim, semibold: true);
+                    w.style.marginTop = 8;
+                    seat.Add(w);
+                    Tween.Pulse(empty, 0.06f, 1200);
+                }
+                table.Add(seat);
+            }
+            return table;
+        }
+
+        /// <summary>The phone's share sheet with the room code (on a computer, the invite is copied instead).</summary>
+        static void ShareInvite(string code)
+        {
+            string text = $"Join my Carrom Guys room! Open the game, tap Online, then Join room, and enter {code}.";
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var intentClass = new AndroidJavaClass("android.content.Intent");
+                using var intent = new AndroidJavaObject("android.content.Intent");
+                intent.Call<AndroidJavaObject>("setAction", intentClass.GetStatic<string>("ACTION_SEND")).Dispose();
+                intent.Call<AndroidJavaObject>("setType", "text/plain").Dispose();
+                intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_TEXT"), text).Dispose();
+                using var chooser = intentClass.CallStatic<AndroidJavaObject>("createChooser", intent, "Invite a friend");
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                activity.Call("startActivity", chooser);
+                return;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[carrom] share sheet failed: " + e.Message);
+            }
+#endif
+            GUIUtility.systemCopyBuffer = text;
+            App.Instance?.Ui.Toast("Invite copied");
         }
 
         public static async Awaitable OpenAccount(App app)
         {
             if (!await SignIn(app)) return;
-            var sheet = Ui.Sheet();
-            Action close = null;
             var user = Session.Shared.User;
-            sheet.Add(Ui.Text("Account", 56, bold: true));
-            sheet.Add(Ui.Text(user == null ? "Not signed in" : $"{user.Name} · player ID {user.PublicId}" + (user.Guest ? " · guest" : ""), 32, Ui.Muted));
-            sheet.Add(Ui.Text("Guest accounts live on this phone. Linking Google (coming soon) keeps your coins and items on a new phone.", 28, Ui.Muted));
-            sheet.Add(Ui.Button("Delete account", () =>
+            var box = PopupPanel.Build("ACCOUNT", out var content, "blue", 900);
+            var face = Widgets.Portrait(Portraits.Player, 180, "gold");
+            face.style.alignSelf = Align.Center;
+            content.Add(face);
+            content.Add(Ui.Title(user?.Name ?? "Not signed in", 56, Ui.Ink));
+            if (user != null)
             {
-                close();
+                var id = Ui.Body($"Player ID {user.PublicId}" + (user.Guest ? " · guest" : ""), 28, Ui.Gold, semibold: true);
+                content.Add(id);
+            }
+            var note = Ui.Body("Guest accounts live on this phone. Linking Google (coming soon) keeps your coins and items on a new phone.", 30, Ui.Muted);
+            note.style.marginTop = 18;
+            content.Add(note);
+            Action close = null;
+            var buttons = Ui.Row();
+            buttons.style.marginTop = 34;
+            var delete = Ui.KitButton("Delete", () =>
+            {
+                close?.Invoke();
                 ConfirmDelete(app);
-            }, primary: false));
-            sheet.Add(Ui.Button("Done", () => close()));
-            close = app.Ui.Push(sheet);
+            }, Ui.Look.Danger, "block", 130, 40);
+            delete.style.flexGrow = 1;
+            delete.style.flexBasis = 0;
+            buttons.Add(delete);
+            var done = Ui.KitButton("Done", () => close?.Invoke(), Ui.Look.Primary, "check", 130, 44);
+            done.style.flexGrow = 1.4f;
+            done.style.flexBasis = 0;
+            done.style.marginLeft = 20;
+            buttons.Add(done);
+            content.Add(buttons);
+            close = PopupPanel.Open(box);
         }
 
         static void ConfirmDelete(App app)
         {
-            var sheet = Ui.Sheet();
+            var box = PopupPanel.Build("DELETE ACCOUNT?", out var content, "red", 900);
+            content.Add(Ui.Body("Your coins, room cards, items and game history are erased after 24 hours. Signing in again before then cancels it.", 30, Ui.Ink));
             Action close = null;
-            sheet.Add(Ui.Text("Delete your account?", 52, bold: true));
-            sheet.Add(Ui.Text("Your coins, room cards, items and game history are erased after 24 hours. Signing in again before then cancels it.", 30, Ui.Muted));
-            sheet.Add(Ui.Button("Delete", async () =>
+            var buttons = Ui.Row();
+            buttons.style.marginTop = 36;
+            var delete = Ui.KitButton("Delete", async () =>
             {
-                close();
+                close?.Invoke();
                 try
                 {
                     await Session.Shared.DeleteAccount();
@@ -265,9 +915,17 @@ namespace Carrom.Game.UI
                 {
                     app.Ui.Toast(Friendly.Error(e));
                 }
-            }));
-            sheet.Add(Ui.Button("Keep my account", () => close(), primary: false));
-            close = app.Ui.Push(sheet);
+            }, Ui.Look.Danger, "block", 130, 40);
+            delete.style.flexGrow = 1;
+            delete.style.flexBasis = 0;
+            buttons.Add(delete);
+            var keep = Ui.KitButton("Keep it", () => close?.Invoke(), Ui.Look.Primary, "check", 130, 44);
+            keep.style.flexGrow = 1.4f;
+            keep.style.flexBasis = 0;
+            keep.style.marginLeft = 20;
+            buttons.Add(keep);
+            content.Add(buttons);
+            close = PopupPanel.Open(box);
         }
     }
 }
