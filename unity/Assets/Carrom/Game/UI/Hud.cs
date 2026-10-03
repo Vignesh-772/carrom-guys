@@ -355,7 +355,10 @@ namespace Carrom.Game.UI
             var score = Ui.Column().NoPick();
             score.style.alignItems = Align.Center;
             score.style.minWidth = 92;
+            // The name gives way (it ellipsises); the score never wraps onto a second line.
+            score.style.flexShrink = 0;
             sp.Score = Ui.Title("0", 66, Ui.Gold);
+            sp.Score.style.whiteSpace = WhiteSpace.NoWrap;
             sp.Score.style.marginBottom = -14;
             score.Add(sp.Score);
             var subRow = Ui.Row().NoPick();
@@ -401,6 +404,8 @@ namespace Carrom.Game.UI
             sp.Chip.style.display = DisplayStyle.None;
             row.Add(sp.Chip);
             sp.Score = Ui.Title("0", 48, Ui.Gold);
+            sp.Score.style.whiteSpace = WhiteSpace.NoWrap;
+            sp.Score.style.flexShrink = 0;
             row.Add(sp.Score);
             sp.ScoreSub = Ui.Body("", 20, Ui.Dim, semibold: true);
             sp.ScoreSub.style.marginLeft = 4;
