@@ -180,7 +180,8 @@ namespace Carrom.Play.Tests
             var target = BoardView.ToWorld(Layout.HexToBoard(1, 0));
             var dir = (target - striker).normalized;
             app.Match.Aim.PointerDown(cam.WorldToScreenPoint(striker - dir * 0.06f));
-            app.Match.Aim.PointerMove(cam.WorldToScreenPoint(striker - dir * 0.075f));
+            // Pulled back about 60% of the way, so the power ring shows its gradient past yellow.
+            app.Match.Aim.PointerMove(cam.WorldToScreenPoint(striker - dir * 0.12f));
             yield return Wait(0.5f);
             yield return Save("02-aiming.png");
             app.GoHome();

@@ -18,7 +18,7 @@ mkdir -p "$ART/Wood" "$ART/Env" "$SRC"
 get() { curl -sSfL -A "$UA" -o "$2" "$1"; echo "  $2"; }
 
 echo "== Poly Haven wood maps (CC0, 2K)"
-for id in white_maple_veneer dark_wood wood_table_worn; do
+for id in white_maple_veneer; do
   for map in diff nor_gl rough; do
     get "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/$id/${id}_${map}_2k.jpg" "$ART/Wood/${id}_${map}_2k.jpg"
   done

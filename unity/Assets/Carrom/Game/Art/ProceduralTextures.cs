@@ -201,8 +201,8 @@ namespace Carrom.Game.Art
         {
             int n = px.Size;
             var data = px.Data;
-            // The bevel is about a millimetre wide at any texture size: a pixel or so on a phone.
-            int k = Math.Max(1, (int)Math.Round(n * 1.0f / SurfaceMm));
+            // The bevel is about 1.5 mm wide at any texture size: two pixels on a phone.
+            int k = Math.Max(1, (int)Math.Round(n * 1.5f / SurfaceMm));
             int seam = Math.Max(1, (int)Math.Round(n * 0.6f / SurfaceMm));
             const float lx = -0.7071f, ly = 0.7071f;
             var src = (byte[])mask.Clone();
@@ -227,12 +227,12 @@ namespace Carrom.Game.Art
                     }
                     float gx = (M(x + k, y) - M(x - k, y)) / 510f, gy = (M(x, y + k) - M(x, y - k)) / 510f;
                     // The mask rises into the metal; a bevel faces the light where it rises away from it.
-                    float bevel = Mathf.Clamp(-(gx * lx + gy * ly) * 2.6f, -1f, 1f);
+                    float bevel = Mathf.Clamp(-(gx * lx + gy * ly) * 2.2f, -1f, 1f);
                     float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                     // Toward the upper left, along the light (+1 at the top-left corner).
                     float across = v - u;
                     float sheen = (float)Math.Exp(-Math.Pow((across - 0.16f) / 0.14f, 2)) + 0.6f * (float)Math.Exp(-Math.Pow((across + 0.38f) / 0.05f, 2));
-                    float t = 0.42f + 0.14f * Smooth(-0.9f, 0.9f, across) + 0.36f * sheen + 0.4f * bevel;
+                    float t = 0.34f + 0.24f * Smooth(-0.9f, 0.9f, across) + 0.42f * sheen + 0.48f * bevel;
                     ref Color32 c = ref data[i];
                     var metal = MetalTone(c, t);
                     float a = m / 255f;
@@ -1304,17 +1304,18 @@ namespace Carrom.Game.Art
         /// A ribbon's sprite, for a LineRenderer stretched along its length (u
         /// runs tail to head, v across): soft across its width, fading out
         /// toward the tail (unless <paramref name="along"/> is false: a glow
-        /// beside a line, even along its length). A round glow here lit only
-        /// the middle of the ribbon.
+        /// beside a line, even along its length); <paramref name="flat"/> above 2
+        /// flattens its middle. A round glow here lit only the middle of the ribbon.
         /// </summary>
-        public static Pixels Ribbon(int size, float sharpness = 5f, bool along = true)
+        public static Pixels Ribbon(int size, float sharpness = 5f, bool along = true, float flat = 2f)
         {
             var px = new Pixels(size);
             bool fades = along;
             px.Fill((u, v) =>
             {
-                float d = v * 2 - 1;
-                float across = (float)Math.Exp(-d * d * sharpness) * Smooth(1f, 0.9f, Math.Abs(d));
+                float d = Math.Abs(v * 2 - 1);
+                // flat 2 is a gaussian; higher keeps the middle even and the edge soft but short.
+                float across = (float)Math.Exp(-Math.Pow(d, flat) * sharpness) * Smooth(1f, 0.9f, d);
                 float tail = fades ? (float)Math.Pow(u, 1.4) : 1f;
                 return new Color32(255, 255, 255, B(255 * across * tail));
             });

@@ -115,7 +115,9 @@ namespace Carrom.Game.Effects
             _dust = Texture("FxDust", ProceduralTextures.Dust(128, 5));
             _sparkle = Texture("FxSparkle", ProceduralTextures.Sparkle(128));
             _flake = Texture("FxFlake", ProceduralTextures.SoftSquare(32, 0.12f, 255, 255));
-            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 3.2f));
+            // Even across its middle with a short soft edge: a gaussian's long thin edge,
+            // the colour laid thinly over maple, read as a grey fringe.
+            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 4.5f, flat: 3.2f));
             _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 11f));
             _thread = Texture("FxThread", ProceduralTextures.Ribbon(64, 5f));
 
