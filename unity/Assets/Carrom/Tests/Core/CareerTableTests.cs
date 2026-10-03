@@ -149,7 +149,7 @@ namespace Carrom.Core.Tests
         [Test]
         public void LookupsFindCharactersEventsAndBeats()
         {
-            Assert.That(C.FindCharacter("harbour_raja").Style, Is.EqualTo(CareerTable.Style.Trickster));
+            Assert.That(C.FindCharacter("ice_kuppan").Style, Is.EqualTo(CareerTable.Style.Trickster));
             Assert.That(C.FindCharacter("nobody"), Is.Null);
             var boss = C.FindEvent("street-6");
             Assert.That(boss.Boss, Is.True, "street-6 is the Street boss");

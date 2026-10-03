@@ -12,7 +12,7 @@
           "id": "street-1",
           "name": "Morning board",
           "venue": "Kasimedu tea shop",
-          "opponent": "tea_shop_mani",
+          "opponent": "tea_stall_sekar",
           "mode": "freestyle",
           "strength": 1
         },
@@ -45,15 +45,15 @@
           "id": "street-5",
           "name": "A hundred tricks",
           "venue": "Perambur club",
-          "opponent": "babu_bhai",
+          "opponent": "jameel_bhai",
           "mode": "classic",
           "strength": 3
         },
         {
           "id": "street-6",
-          "name": "King of the harbour",
-          "venue": "Kasimedu harbour shed",
-          "opponent": "harbour_raja",
+          "name": "King of the wharf",
+          "venue": "Kasimedu ice wharf",
+          "opponent": "ice_kuppan",
           "mode": "classic",
           "strength": 3,
           "boss": true,
@@ -231,7 +231,7 @@
             },
             {
               "round": "Final",
-              "opponent": "babu_bhai",
+              "opponent": "jameel_bhai",
               "strength": 5
             }
           ]
@@ -364,7 +364,7 @@
             },
             {
               "round": "Semi-final",
-              "opponent": "keerthi",
+              "opponent": "kavya",
               "strength": 6
             },
             {
@@ -428,7 +428,7 @@
           "rounds": [
             {
               "round": "Quarter-final",
-              "opponent": "keerthi",
+              "opponent": "kavya",
               "strength": 6
             },
             {
@@ -484,7 +484,7 @@
             },
             {
               "round": "Final",
-              "opponent": "keerthi",
+              "opponent": "kavya",
               "strength": 8
             }
           ]

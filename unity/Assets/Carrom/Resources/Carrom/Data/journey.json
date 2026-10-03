@@ -1659,7 +1659,7 @@
         },
         {
           "id": "6-12",
-          "name": "Velu Anna's Board",
+          "name": "Seba Master's Board",
           "brief": "Score 90: white 20, black 10, covered queen 50",
           "pieces": [
             { "kind": "queen", "x": 30834, "y": 21808 },

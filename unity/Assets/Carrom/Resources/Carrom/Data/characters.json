@@ -4,13 +4,13 @@
   "characters": [
     {
       "id": "mentor",
-      "name": "Velu Anna",
+      "name": "Seba Master",
       "title": "Your coach",
       "home": "Kasimedu",
       "style": "steady",
       "strength": 9,
-      "portrait_seed": "velu-anna",
-      "bio": "Played for the state once. Now keeps a board behind the fish market and an eye on kids with good hands."
+      "portrait_seed": "seba-master",
+      "bio": "Restores old boards in a shed by the harbour. Lost a state final thirty years ago and won't speak of it. Makes you repeat one shot fifty times."
     },
     {
       "id": "rival",
@@ -23,14 +23,14 @@
       "bio": "Grew up on the same street. Took the academy scholarship you didn't get."
     },
     {
-      "id": "tea_shop_mani",
-      "name": "Tea-shop Mani",
+      "id": "tea_stall_sekar",
+      "name": "Tea-stall Sekar",
       "title": "Street regular",
       "home": "Kasimedu",
       "style": "steady",
       "strength": 1,
-      "portrait_seed": "tea-shop-mani",
-      "bio": "Plays between pouring teas. Never in a hurry."
+      "portrait_seed": "tea-stall-sekar",
+      "bio": "Runs the tea stall at Kasimedu and calls every game like a radio commentator. Your first opponent, and your loudest fan."
     },
     {
       "id": "auto_kumar",
@@ -53,24 +53,24 @@
       "bio": "Runs the festival board. Leaves you nothing."
     },
     {
-      "id": "harbour_raja",
-      "name": "Harbour Raja",
+      "id": "ice_kuppan",
+      "name": "\"Ice\" Kuppan",
       "title": "King of the harbour board",
-      "home": "Kasimedu",
+      "home": "Kasimedu ice wharf",
       "style": "trickster",
       "strength": 3,
-      "portrait_seed": "harbour-raja",
-      "bio": "Has not lost on his own board in eleven years."
+      "portrait_seed": "ice-kuppan",
+      "bio": "Plays on a fish crate at the ice wharf at five in the morning and has never lost before sunrise. Every hard shot is a rebound."
     },
     {
-      "id": "babu_bhai",
-      "name": "Babu Bhai",
+      "id": "jameel_bhai",
+      "name": "Jameel Bhai",
       "title": "Veteran",
       "home": "Perambur",
       "style": "trickster",
       "strength": 4,
-      "portrait_seed": "babu-bhai",
-      "bio": "Knows a hundred rebound shots and will show you none of them."
+      "portrait_seed": "jameel-bhai",
+      "bio": "A jewellery polisher from Washermanpet who talks without pause and parks coins in the pocket mouths."
     },
     {
       "id": "kumaran",
@@ -293,13 +293,13 @@
       "bio": "A regular on the Thanjavur circuit."
     },
     {
-      "id": "keerthi",
-      "name": "Keerthi",
+      "id": "kavya",
+      "name": "Kavya",
       "title": "Circuit player",
       "home": "Erode",
       "style": "trickster",
       "strength": 5,
-      "portrait_seed": "keerthi",
+      "portrait_seed": "kavya",
       "bio": "A regular on the Erode circuit."
     },
     {

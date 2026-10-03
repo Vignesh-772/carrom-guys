@@ -861,12 +861,12 @@ mod tests {
     fn editing_story_text_needs_no_code_change() {
         let edited = edited(
             none,
-            |v| v["characters"][0]["name"] = "Velu Thatha".into(),
+            |v| v["characters"][0]["name"] = "Seba Thatha".into(),
             |v| v["beats"]["intro"][0]["text"] = "A new first line.".into(),
         )
         .unwrap();
         assert_eq!(edited.story("intro")[0].text, "A new first line.");
-        assert_eq!(edited.character("mentor").unwrap().name, "Velu Thatha");
+        assert_eq!(edited.character("mentor").unwrap().name, "Seba Thatha");
     }
 
     #[test]
@@ -1089,7 +1089,7 @@ mod tests {
     #[test]
     fn lookups_find_characters_events_and_beats() {
         assert_eq!(
-            c().character("harbour_raja").unwrap().style,
+            c().character("ice_kuppan").unwrap().style,
             Some(Style::Trickster)
         );
         assert!(c().character("nobody").is_none());

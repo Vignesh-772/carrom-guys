@@ -139,9 +139,9 @@
   "badges": [
     {
       "id": "street_king",
-      "name": "Harbour King",
+      "name": "King of the Wharf",
       "group": "career",
-      "text": "Beat Harbour Raja",
+      "text": "Beat Ice Kuppan",
       "event": "career.street"
     },
     {

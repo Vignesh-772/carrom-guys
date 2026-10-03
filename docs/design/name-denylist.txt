@@ -1,0 +1,51 @@
+# Names the story data must never use. One per line, matched case-insensitively
+# as whole words (a phrase matches as consecutive words). Checked against every
+# string in career.json, characters.json, story.json, journey.json and
+# progression.json by core-rs/tests/story_names.rs.
+#
+# Why: the career is inspired by North Chennai carrom culture, and a Tamil film
+# set there. Nothing may come from the film (title, characters, plot) or from
+# real people and federations. See docs/research/career.md and docs/design/career.md.
+
+# The film
+Vada Chennai
+Vadachennai
+Anbu
+Rajan
+Chandra
+Padma
+Guna
+Thambi
+Senthil
+Velu
+Maari
+Pazhani
+Muthu
+Mani
+Kannan
+Raju
+Siva
+
+# Real carrom players
+Ilavazhagi
+Irudayam
+Maria Irudayam
+Khazima
+Kazhima
+Keerthana
+Bangaru Babu
+Dilli Babu
+Rashmi Kumari
+Prashant More
+Yogesh Pardeshi
+Riyaz Akbar Ali
+
+# Federations and their events
+AICF
+ICF
+TNCA
+All India Carrom Federation
+International Carrom Federation
+CM Trophy
+Federation Cup
+Carrom World Cup

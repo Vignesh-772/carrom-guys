@@ -23,7 +23,7 @@
     "street.start": [
       {
         "speaker": "mentor",
-        "text": "Six boards between here and the harbour shed. Win them all and Harbour Raja will have to play you."
+        "text": "Six boards between here and the ice wharf. Win them all and Ice Kuppan will have to play you."
       }
     ],
     "rival.street": [
@@ -42,13 +42,13 @@
     ],
     "street.boss.before": [
       {
-        "speaker": "harbour_raja",
+        "speaker": "ice_kuppan",
         "text": "Eleven years nobody has beaten me on this board. Sit down, kid. Tea's on me when you lose."
       }
     ],
     "street.boss.after": [
       {
-        "speaker": "harbour_raja",
+        "speaker": "ice_kuppan",
         "text": "...Who taught you that rebound?"
       },
       {
@@ -143,7 +143,7 @@
     "national.start": [
       {
         "speaker": "mentor",
-        "text": "Mumbai, Delhi, Kolkata... the whole country plays now. Win five, and Vikram Desai has to face a boy from the harbour."
+        "text": "Mumbai, Delhi, Kolkata... the whole country plays now. Win five, and Vikram Desai has to face someone from the harbour."
       }
     ],
     "rival.national": [

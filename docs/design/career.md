@@ -93,10 +93,11 @@ The aggressive player still fouls far more often than `steady`, on 2.3–6.9% of
 
 | Id | Name | Role | Style |
 |---|---|---|---|
-| `mentor` | Velu Anna | Retired state player, runs a board behind the fish market | — |
-| `rival` | Sathya | Your childhood rival, now at a rich academy, met at every tier | steady |
-| `harbour_raja` | Harbour Raja | Street boss, a tea-shop hustler who never loses at home | trickster |
-| `babu_bhai` | Babu Bhai | Veteran with a hundred tricks | trickster |
+| `mentor` | Sebastian "Seba" Master | Restores old boards in a harbour shed; lost a state final thirty years ago | — |
+| `rival` | Sathya | Your childhood rival, now at a paid academy, met at every tier | steady |
+| `tea_stall_sekar` | Tea-stall Sekar | First opponent, then the commentator of your matches | steady |
+| `ice_kuppan` | "Ice" Kuppan | Street boss; plays on a fish crate at the ice wharf and never loses before sunrise | trickster |
+| `jameel_bhai` | Jameel Bhai | Veteran with a hundred tricks | trickster |
 | `kumaran` | Kumaran | 15-year-old prodigy, fearless | aggressive |
 | `stanley` | Stanley "Steady" Joseph | District champion, flawless cuts | steady |
 | `revathi` | Revathi Krishnan | District finalist, ice-cold defence | defensive |
@@ -105,6 +106,8 @@ The aggressive player still fouls far more often than `steady`, on 2.3–6.9% of
 | `vikram` | Vikram Desai | National champion from Mumbai | aggressive |
 | `anjali` | Anjali Rao | National dark horse | trickster |
 
+- **Names are original and checked.** `docs/design/name-denylist.txt` lists names the story must never use: the film's title and cast, real carrom players, and federation marks. A core test fails if any name or line in the story data contains one. An earlier cast reused three of the film's names and was renamed; see `docs/research/career.md`.
+- **The story stays away from the film's plot devices:** no prison tournament, gang war, smuggling or real mills. The store listing never mentions the film.
 - **Circuit players fill the other bracket slots:** 8 per tier, named for their home towns, strength 3, 5 and 7 by tier. Named characters take the final in some tournaments, so the rival and the next tier's names turn up before their championship.
 - **Portraits are CC0 generated avatars** (DiceBear "lorelei" or "notionists" styles, CC0 1.0), rendered at build time from each character's seed. They are replaced by commissioned art later if wanted.
 

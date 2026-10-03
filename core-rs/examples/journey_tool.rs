@@ -1902,7 +1902,7 @@ fn plans() -> Vec<ChapterPlan> {
                 slot("Chinese Nets", guarded(Black, 3, 3, White, 3)),
                 slot("Coconut Harvest", queen_clear(2)),
                 slot("Vallam Kali", double(4, 1)),
-                slot("Velu Anna's Board", score(3, 2, true, 90)),
+                slot("Seba Master's Board", score(3, 2, true, 90)),
             ],
         },
     ]
