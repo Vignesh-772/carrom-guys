@@ -45,7 +45,6 @@ namespace Carrom.Game.Art
             var px = new Pixels(size);
             var n = new Noise(77);
             var light = PaintLight(48f);
-            var half = (light + new Vector3(0, 0, 1)).normalized;
             float flat = light.z;
             var baseColour = Grade.Linear(theme.Rail);
             var bead = Grade.Linear(theme.Bead);
@@ -70,10 +69,15 @@ namespace Carrom.Game.Art
                 float lambert = Mathf.Max(0f, Vector3.Dot(normal, light)) / flat;
                 lambertOut = lambert;
                 float shade = 0.34f + 0.66f * lambert;
-                float nh = Mathf.Max(0f, Vector3.Dot(normal, half));
+                // The highlight from the light as this rail's cross-section sees it: from the
+                // diagonal, a rail rounded only across its width never mirrored it at all.
+                float lo = light.x * o.x + light.y * o.y;
+                var seen = new Vector3(o.x * lo, o.y * lo, light.z).normalized;
+                var railHalf = (seen + new Vector3(0, 0, 1)).normalized;
+                float nh = Mathf.Max(0f, Vector3.Dot(normal, railHalf));
                 // A soft sheen over the slope that faces the light and a crisp stripe on it,
                 // both in the warmed lacquer colour, not a wash over the crown.
-                float spec = Clamp01(0.32f * Mathf.Pow(nh, 14f) + 0.6f * Mathf.Pow(nh, 150f));
+                float spec = Clamp01(0.22f * Mathf.Pow(nh, 12f) + 0.5f * Mathf.Pow(nh, 120f));
                 float edge = Mathf.Min(t - outlineT - beadT, 1f - outlineT - t);
                 float ao = 0.84f + 0.16f * Smooth(0f, 0.1f, edge);
                 float across = t * FrameShape.RailWidth;

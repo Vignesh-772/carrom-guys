@@ -712,7 +712,10 @@ namespace Carrom.Game.Play
         static readonly Color GuideWhite = Grade.Hex(0xFFFFFF), DeflectGold = Grade.Hex(0xFFD23C), HaloGold = Grade.Hex(0xFAD411),
             HaloRed = Grade.Hex(0xFF3B30), Ink = Grade.Hex(0x1A0E06);
 
-        const float PowerInner = 1.42f, PowerOuter = 1.72f;
+        /// <summary>The power gauge's dark track, and the gradient arc set inside it so the track frames it (striker radii).</summary>
+        const float TrackInner = 1.46f, TrackOuter = 1.84f, PowerInner = 1.52f, PowerOuter = 1.78f;
+        /// <summary>The turn halo while a pull shows the power gauge: dimmed, so the gauge reads on its own.</summary>
+        const float HaloWhilePulling = 0.35f;
         /// <summary>Above the coins (7.5 mm), so the coin's path is never hidden by the pack.</summary>
         const float AimLift = 0.0082f;
         const int TailDots = 9;
@@ -769,7 +772,7 @@ namespace Carrom.Game.Play
             // Power: a dark translucent track round the striker and a gradient arc that
             // grows round both sides from the pull, green through yellow to red.
             _trackMat = Materials.Overlay(null, Color.white);
-            _powerTrack = Spawn("PowerTrack", ProceduralMeshes.Ring(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, 96), _trackMat, root, Vector3.zero, shadows: false);
+            _powerTrack = Spawn("PowerTrack", ProceduralMeshes.Ring(StrikerRadius * TrackInner, StrikerRadius * TrackOuter, 96), _trackMat, root, Vector3.zero, shadows: false);
             _powerMat = Materials.Overlay(null, Color.white);
             _power = Spawn("Power", ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, 0.02f), _powerMat, root, Vector3.zero, shadows: false);
             _powerMesh = _power.GetComponent<MeshFilter>();
@@ -793,7 +796,7 @@ namespace Carrom.Game.Play
             Materials.SetTint(_arrowMat, Grade.Paint(DeflectGold));
             Materials.SetTint(_ghostMat, Grade.Paint(new Color(1f, 1f, 1f, 0.95f)));
             Materials.SetTint(_ghostFillMat, Grade.Paint(new Color(1f, 1f, 1f, 0.2f)));
-            Materials.SetTint(_trackMat, Grade.Paint(new Color(0f, 0f, 0f, 0.38f)));
+            Materials.SetTint(_trackMat, Grade.Paint(new Color(0.05f, 0.03f, 0.02f, 0.55f)));
             var gradient = ProceduralTextures.PowerGradient(64, Grade.Active, out _powerScale).ToTexture("PowerGradient");
             gradient.wrapMode = TextureWrapMode.Clamp;
             Materials.SetMaps(_powerMat, gradient, null, null);
@@ -854,6 +857,7 @@ namespace Carrom.Game.Play
             float age = Time.time - _haloSince;
             float breath = 0.85f + 0.15f * Mathf.Cos(age * Mathf.PI * 2f / BreathSeconds);
             float a = Mathf.Clamp01(age / 0.2f) * (_haloValid ? breath : 1f);
+            if (_power.gameObject.activeSelf) a *= HaloWhilePulling;
             var c = _haloValid ? HaloGold : HaloRed;
             Materials.SetTint(_haloMat, Grade.Paint(new Color(c.r, c.g, c.b, a)));
             float swell = _haloValid ? 1f + 0.035f * (breath - 0.85f) / 0.15f : 1f;

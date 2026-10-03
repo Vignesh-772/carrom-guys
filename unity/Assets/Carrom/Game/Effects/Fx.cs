@@ -218,8 +218,8 @@ namespace Carrom.Game.Effects
                     scale = 0.95f;
                     break;
                 default:
-                    edge = Grade.Hex(0xFFE9A8);
-                    deep = Grade.Hex(0xFFA62E);
+                    edge = Grade.Hex(0xFFDE80);
+                    deep = Grade.Hex(0xFF9E26);
                     flash = Grade.Hex(0xFFF4D6);
                     sparks = 12;
                     scale = 1f;

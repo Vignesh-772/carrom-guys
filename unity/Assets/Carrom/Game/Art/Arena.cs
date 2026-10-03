@@ -1,7 +1,8 @@
 // The arena the board floats in, as the leading games stage it: a lamp's
 // glow in the theme's colour centred just above the board's top edge,
-// falling to a dark edge, a soft vignette toward the screen's corners, and
-// under the board a real drop shadow that fades out over about 90 px.
+// falling to a dark edge, a soft vignette toward the screen's corners, a
+// trace of fine noise, and under the board a real drop shadow that fades
+// out over about 90 px.
 //
 // Painted in display colours and turned into scene colours by Grade, into a
 // half-float texture: a smooth gradient in 8 bits banded into rings across a
@@ -69,7 +70,12 @@ namespace Carrom.Game.Art
                 for (int x = 0; x < Width; x++)
                 {
                     float px = Left + (x + 0.5f) / Width * (Right - Left);
-                    var s = Grade.Scene(At(theme, new Vector2(px, py)), graded);
+                    // A trace of fine noise (about a level of 8-bit colour) breaks up the
+                    // bands a slow dark gradient makes where nothing dithers it (Low).
+                    var c = At(theme, new Vector2(px, py));
+                    float grain = (Hash(x, y) - 0.5f) * (1.6f / 255f);
+                    c = new Color(c.r + grain, c.g + grain, c.b + grain, 1f);
+                    var s = Grade.Scene(c, graded);
                     int i = (y * Width + x) * 4;
                     data[i] = s.x;
                     data[i + 1] = s.y;
@@ -78,6 +84,19 @@ namespace Carrom.Game.Art
                 }
             }
             return data;
+        }
+
+        /// <summary>A repeatable value in [0, 1) for texel (x, y).</summary>
+        static float Hash(int x, int y)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 73856093) ^ (uint)(y * 19349663);
+                h ^= h >> 13;
+                h *= 0x5bd1e995;
+                h ^= h >> 15;
+                return (h & 0xFFFFFF) / 16777216f;
+            }
         }
 
         /// <summary>The camera's clear colour for screens wider than the arena: its darkest edge, as a material colour.</summary>
