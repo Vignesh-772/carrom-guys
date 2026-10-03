@@ -54,7 +54,7 @@ namespace Carrom.Game.UI
             who.style.marginLeft = 30;
             who.style.flexGrow = 1;
             who.style.flexShrink = 1;
-            who.style.minWidth = 150;
+            who.style.minWidth = 130;
             who.pickingMode = PickingMode.Ignore;
             var name = Ui.Body(Settings.PlayerName, 36, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft);
             name.style.whiteSpace = WhiteSpace.NoWrap;
@@ -84,22 +84,23 @@ namespace Carrom.Game.UI
             void Shop() => app?.Open(App.OpenShop, "The shop");
             var coins = Widgets.CurrencyPill("coin", WalletView.Coins, Shop, out var coinLabel, 256);
             coins.name = Fx.CoinTarget;
-            coins.style.marginLeft = 34;
+            coins.style.marginLeft = 24;
             bar.Add(coins);
             var cards = Widgets.CurrencyPill("card", WalletView.RoomCards, Shop, out var cardLabel, 150);
-            cards.style.marginLeft = 50;
+            cards.style.marginLeft = 40;
             bar.Add(cards);
 
             // Rewards has no tab of its own: its gift says how many things are waiting.
-            var gift = Ui.IconButton("redeem", () => app?.Open(App.OpenRewards, "Rewards"), "primary", 92);
-            gift.style.marginLeft = 18;
+            var gift = Ui.IconButton("redeem", () => app?.Open(App.OpenRewards, "Rewards"), "primary", 84);
+            gift.style.marginLeft = 12;
             int waiting = Waiting(progress);
             if (waiting > 0) gift.Add(Count(waiting));
             bar.Add(gift);
+            bar.Add(Bell(app));
             if (settings != null)
             {
                 var gear = Ui.IconButton("settings", settings, "wood", 84);
-                gear.style.marginLeft = 8;
+                gear.style.marginLeft = 12;
                 bar.Add(gear);
             }
 
@@ -136,6 +137,37 @@ namespace Carrom.Game.UI
                 bar.RegisterCallback<DetachFromPanelEvent>(_ => progress.Changed -= changed);
             }
             return bar;
+        }
+
+        public const string BellName = "inbox-bell";
+
+        /// <summary>
+        /// The inbox bell, with the unread count from the last ask. Showing home asks again
+        /// when a minute has passed, and so does every minute home stays up.
+        /// </summary>
+        static VisualElement Bell(App app)
+        {
+            var bell = Ui.IconButton("notifications", () => { if (app != null) InboxScreen.Show(app); }, "wood", 84);
+            bell.name = BellName;
+            bell.style.marginLeft = 12;
+            VisualElement count = null;
+            void Show(int unread)
+            {
+                count?.RemoveFromHierarchy();
+                count = unread > 0 ? Count(unread) : null;
+                if (count != null) bell.Add(count);
+            }
+            Show(Net.Social.LastUnread);
+            Action<int> changed = Show;
+            bell.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                Net.Social.UnreadChanged += changed;
+                Show(Net.Social.LastUnread);
+                InboxScreen.PollIfDue();
+            });
+            bell.RegisterCallback<DetachFromPanelEvent>(_ => Net.Social.UnreadChanged -= changed);
+            bell.schedule.Execute(InboxScreen.PollIfDue).Every((long)(Net.Social.PollSeconds * 1000)).StartingIn((long)(Net.Social.PollSeconds * 1000));
+            return bell;
         }
 
         /// <summary>Things on the Rewards screen ready to collect: today's reward, banked chests, finished missions.</summary>
