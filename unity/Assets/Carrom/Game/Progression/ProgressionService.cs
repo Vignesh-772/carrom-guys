@@ -4,10 +4,19 @@
 // Offline, a finished game, a won Journey stage or a career win is queued
 // (with its local_id) and projected on top of the last snapshot with the same
 // tables the server uses (ProgressionTable, CareerTable): XP and level,
-// missions, stars. Online, the queue is sent in order, each answer's Progress
-// replaces the snapshot, and the server's grants are what Granted raises. A
-// projection never pays coins or raises a grant, so nothing shown offline can
-// be taken back except provisional XP and stars the server then refuses.
+// missions, stars. A report carries no date, so the server applies its
+// missions and computer cap on the day it arrives; the projection counts every
+// queued report against today for the same reason. Online, the queue is sent
+// in order, each answer's Progress replaces the snapshot, and the server's
+// grants are what Granted raises. A projection never pays coins or raises a
+// grant, so nothing shown offline can be taken back except provisional XP and
+// stars the server then refuses.
+//
+// A report leaves the queue only when the server takes it (an answer with its
+// Progress) or refuses it with one of the contract's refusals. Anything else,
+// from a lost connection to a route an older server lacks, keeps the whole
+// queue in order for the next try: a report dropped by mistake is play the
+// player has lost for good.
 //
 // Claims (daily, chest, missions, checkpoints) need the server and fail with
 // a friendly line offline. Everything runs on the main thread; server work is
@@ -45,6 +54,9 @@ namespace Carrom.Game.Progression
         bool _flushQueued;
         bool _refreshQueued;
         bool _disposed;
+
+        /// <summary>Faults on the phone itself (not an answer) before a report is set aside, so one cannot stall the rest for ever.</summary>
+        public const int MaxFaults = 3;
 
         public event Action Changed;
         public event Action<Grant> Granted;
@@ -202,7 +214,7 @@ namespace Carrom.Game.Progression
             _store.Queue.Add(item);
             _store.Save();
             Recompute();
-            Changed?.Invoke();
+            RaiseChanged();
             ScheduleFlush();
         }
 
@@ -224,7 +236,7 @@ namespace Carrom.Game.Progression
                     }
                     catch (ApiException e)
                     {
-                        Offline = Retryable(e);
+                        Offline = Transient(e);
                         if (!e.IsNetwork && !e.IsUnauthorized) Debug.LogWarning($"[progress] GET /progress failed: {e}");
                     }
                     catch (Exception e)
@@ -235,8 +247,21 @@ namespace Carrom.Game.Progression
                 }
                 // Even offline: a new UTC day brings new missions.
                 Recompute();
-                Changed?.Invoke();
+                RaiseChanged();
             });
+        }
+
+        /// <summary>
+        /// A session was made or refreshed. The service's own requests refresh the
+        /// token too, mid-request, and that request then goes on with the new one:
+        /// so a sign-in while work is under way asks for nothing more, and one at
+        /// rest syncs only when something is waiting (a queue, a failed try, no
+        /// snapshot yet).
+        /// </summary>
+        public void OnSignedIn()
+        {
+            if (_disposed || _pumping) return;
+            if (Offline || _store.Queue.Count > 0 || !HasServerSnapshot) Refresh();
         }
 
         void ScheduleFlush()
@@ -281,13 +306,12 @@ namespace Carrom.Game.Progression
         }
 
         /// <summary>
-        /// Sends the queue in order. A connection or session failure stops it with
-        /// everything kept (and returns false); a refusal (4xx) drops that report,
-        /// which the server will never accept, and moves on.
+        /// Sends the queue in order, adopting each answer's snapshot. Only the
+        /// contract's refusals drop a report; any other failure stops here with the
+        /// queue kept, in order, and returns false.
         /// </summary>
         async Awaitable<bool> FlushQueue()
         {
-            bool adoptedEach = true;
             while (_store.Queue.Count > 0 && !_disposed)
             {
                 var item = _store.Queue[0];
@@ -296,45 +320,63 @@ namespace Carrom.Game.Progression
                 {
                     answer = await Send(item);
                 }
-                catch (ApiException e) when (Retryable(e))
+                catch (ApiException e) when (Refused(item, e))
                 {
-                    Offline = true;
-                    return false;
-                }
-                catch (Exception e) when (!(e is ApiException))
-                {
-                    // Not an answer at all (a request torn down mid-flight): keep the report for the next try.
-                    Debug.LogWarning($"[progress] sending {item.Type} {item.LocalId} failed: {e.Message}");
-                    Offline = true;
-                    return false;
-                }
-                catch (ApiException e)
-                {
-                    Debug.LogWarning($"[progress] the server refused {item.Type} {item.LocalId} ({e.Code}: {e.Message}); dropping it");
+                    Debug.LogWarning($"[progress] the server refused {item.Type} {item.LocalId} ({e.Status} {e.Code}: {e.Message}); dropping it");
                     _store.Queue.Remove(item);
                     _store.Save();
                     Recompute();
-                    Changed?.Invoke();
+                    RaiseChanged();
                     continue;
                 }
-                Offline = false;
-                _store.Queue.Remove(item);
-                if (answer.Progress != null)
+                catch (ApiException e)
                 {
-                    Adopt(answer.Progress);
+                    Offline = Transient(e);
+                    if (!Offline)
+                        Debug.LogWarning($"[progress] the server could not take {item.Type} {item.LocalId} ({e.Status} {e.Code}: {e.Message}); keeping it for the next try");
+                    return false;
                 }
-                else
+                catch (OperationCanceledException)
                 {
-                    adoptedEach = false;
+                    // The request was torn down (the app is closing): nothing was answered.
+                    Offline = true;
+                    return false;
+                }
+                catch (Exception e)
+                {
+                    // A fault on the phone, not an answer. It may well happen every time, so it
+                    // is counted, and a report that keeps faulting is set aside for the rest.
+                    Debug.LogException(e);
+                    Offline = false;
+                    item.Faults++;
+                    if (item.Faults >= MaxFaults)
+                    {
+                        Debug.LogError($"[progress] {item.Type} {item.LocalId} failed {item.Faults} times on the phone; setting it aside");
+                        _store.Queue.Remove(item);
+                        _store.Save();
+                        Recompute();
+                        RaiseChanged();
+                        continue;
+                    }
                     _store.Save();
-                    Recompute();
+                    return false;
                 }
+
+                Offline = false;
+                if (answer.Progress == null)
+                {
+                    // Every answer the contract describes carries the new Progress. Without it there
+                    // is nothing to replace the projection with, so the report stays and goes again;
+                    // its local_id keeps the server from counting it twice.
+                    Debug.LogWarning($"[progress] the answer to {item.Type} {item.LocalId} has no progress; keeping it for the next try");
+                    return false;
+                }
+                _store.Queue.Remove(item);
+                Adopt(answer.Progress);
                 RaiseGrants(answer.Grants);
-                Changed?.Invoke();
+                RaiseChanged();
             }
-            // An answer without a snapshot left its report's effect out of the view.
-            if (!adoptedEach && !_disposed) Refresh();
-            return true;
+            return !_disposed;
         }
 
         Awaitable<ProgressAnswer> Send(QueuedReport item) => item.Type switch
@@ -344,10 +386,38 @@ namespace Carrom.Game.Progression
             _ => _api.VerifyStage(item.StageId, item.Shots),
         };
 
-        /// <summary>Worth trying again later: no connection, no session, an outdated build, or the server's own trouble.</summary>
-        static bool Retryable(ApiException e) =>
+        /// <summary>No connection or session, an outdated build, or the server's own trouble: worth trying again later.</summary>
+        static bool Transient(ApiException e) =>
             e.IsNetwork || e.Status == 401 || e.Status == 403 || e.Status == 408 || e.Status == 426 || e.Status == 429 || e.Status >= 500
             || e.Code == ErrorCodes.SignedOut || e.Code == ErrorCodes.Maintenance || e.Code == ErrorCodes.FeatureDisabled;
+
+        /// <summary>
+        /// The refusals docs/api.md gives for the report, which the server will give
+        /// every time: 409 locked (career), 404 no_such_stage and 422 not_won or
+        /// bad_shot (Journey), or a 400 with the server's own error body. A bare
+        /// status (http_404 from a route this server does not have yet, a proxy's
+        /// page) or a code the contract does not name is not a refusal.
+        /// </summary>
+        public static bool Refused(QueuedReport item, ApiException e)
+        {
+            if (Transient(e)) return false;
+            if (e.Status == 400 && FromServer(e)) return true;
+            switch (item.Type)
+            {
+                case ReportType.Career:
+                    return e.Status == 409 && e.Code == "locked";
+                case ReportType.Stage:
+                    return (e.Status == 404 && e.Code == "no_such_stage")
+                           || (e.Status == 422 && (e.Code == "not_won" || e.Code == "bad_shot"));
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>The error came in the server's own {error, message} body, not as a bare status.</summary>
+        static bool FromServer(ApiException e) =>
+            !string.IsNullOrEmpty(e.Code) && e.Code != ErrorCodes.Unknown && e.Code != "bad_response"
+            && !e.Code.StartsWith("http_", StringComparison.Ordinal);
 
         /// <summary>Takes the server's snapshot as the truth (and saves it); the view is recomputed from it.</summary>
         void Adopt(JObject progress)
@@ -357,6 +427,19 @@ namespace Carrom.Game.Progression
             _store.SyncedAtUtc = _now();
             _store.Save();
             Recompute();
+        }
+
+        /// <summary>A screen that throws while redrawing must not stop the queue it was told about.</summary>
+        void RaiseChanged()
+        {
+            try
+            {
+                Changed?.Invoke();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
         }
 
         /// <summary>Raises the server's grants, one by one; a listener that throws does not stop the rest.</summary>
@@ -404,7 +487,7 @@ namespace Carrom.Game.Progression
                 catch (Exception e)
                 {
                     var api = e as ApiException;
-                    if (api != null && Retryable(api)) Offline = true;
+                    if (api != null && Transient(api)) Offline = true;
                     if (api == null) Debug.LogException(e);
                     failed?.Invoke(api != null ? ClaimError(source, api) : "Something went wrong. Try again.");
                     return;
@@ -413,7 +496,7 @@ namespace Carrom.Game.Progression
                 Adopt(answer.Progress);
                 var grants = answer.Grants.Select(ToGrant).ToList();
                 RaiseGrants(answer.Grants, grants);
-                Changed?.Invoke();
+                RaiseChanged();
                 done?.Invoke(grants.FirstOrDefault(g => g.Source == source) ?? grants.FirstOrDefault()
                              ?? new Grant { Source = source, Title = "Claimed" });
             });
@@ -452,16 +535,17 @@ namespace Carrom.Game.Progression
                 if (g.Rating != null)
                 {
                     var ranked = progress["ranked"] as JObject ?? new JObject();
+                    int games = (Lenient.Int(ranked["games"]) ?? 0) + 1;
                     ranked["rating"] = g.Rating.After;
                     if (g.Rating.Division != null) ranked["division"] = g.Rating.Division;
-                    ranked["games"] = ((int?)ranked["games"] ?? 0) + 1;
-                    ranked["provisional"] = ((int?)ranked["games"] ?? 0) < Table.PlacementGames;
+                    ranked["games"] = games;
+                    ranked["provisional"] = games < Table.PlacementGames;
                     progress["ranked"] = ranked;
                 }
                 long xp = g.Grants?.Sum(x => Math.Max(0, x.Xp)) ?? 0;
                 if (xp > 0)
                 {
-                    long total = ((long?)progress["level"]?["xp_total"] ?? 0) + xp;
+                    long total = (Lenient.Long((progress["level"] as JObject)?["xp_total"]) ?? 0) + xp;
                     // The level fields no longer describe the total; the table recomputes them until the refresh lands.
                     progress["level"] = new JObject { ["xp_total"] = total };
                 }
@@ -469,7 +553,7 @@ namespace Carrom.Game.Progression
                 Recompute();
             }
             RaiseGrants(g.Grants ?? new List<WireGrant>());
-            Changed?.Invoke();
+            RaiseChanged();
             Refresh();
         }
 
@@ -507,12 +591,19 @@ namespace Carrom.Game.Progression
             }
         }
 
-        /// <summary>The server's snapshot with every queued report applied in order, as the server will apply them.</summary>
+        /// <summary>
+        /// The server's snapshot with every queued report applied in order, as the
+        /// server will apply them when they reach it: today, whatever day each was
+        /// played, since a report carries no date. So the day's computer cap is
+        /// shared by every queued game, and every queued game and star counts
+        /// toward today's missions.
+        /// </summary>
         ProgressSnapshot Project()
         {
             var v = ProgressSnapshot.From(_store.ServerProgress, Table);
             long today = Today;
-            long snapshotDay = v.MissionDay;
+            // The snapshot's own day's computer XP, for the cap; a later day starts from none.
+            long computerXp = v.MissionDay == today ? v.Counter("computer_xp_today") : 0;
             if (v.MissionDay != today)
             {
                 v.MissionDay = today;
@@ -521,9 +612,6 @@ namespace Carrom.Game.Progression
                     .ToList();
             }
 
-            // The day's computer XP so far, for the daily cap: the snapshot knows its own day's.
-            var computerXp = new Dictionary<long, long>();
-            if (snapshotDay >= 0) computerXp[snapshotDay] = v.Counter("computer_xp_today");
             var career = new CareerProgress(v.CareerWon);
 
             foreach (var item in _store.Queue)
@@ -536,7 +624,6 @@ namespace Carrom.Game.Progression
                         bool computer = g.Kind == "computer";
                         int pieces = GameReportBody.Clamp(g.Pieces, GameReportBody.MaxPieces);
                         int queens = GameReportBody.Clamp(g.Queens, GameReportBody.MaxQueens);
-                        computerXp.TryGetValue(item.Day, out long already);
                         long xp = Table.GameXpFor(new ProgressionTable.GameXpInput
                         {
                             Kind = computer ? ProgressionTable.GameKind.Computer : ProgressionTable.GameKind.PassAndPlay,
@@ -544,21 +631,21 @@ namespace Carrom.Game.Progression
                             OwnPieces = pieces,
                             Queens = queens,
                             Shots = GameReportBody.Clamp(g.Shots, GameReportBody.MaxShots),
-                            ComputerXpToday = already,
+                            ComputerXpToday = computerXp,
                         }).Total;
-                        if (computer) computerXp[item.Day] = already + xp;
+                        if (computer) computerXp += xp;
                         v.AddXp(xp);
                         v.AddCounter("games", 1);
                         v.AddCounter("wins", g.Won ? 1 : 0);
                         v.AddCounter("pieces", pieces);
                         v.AddCounter("queens", queens);
-                        if (item.Day == v.MissionDay)
-                        {
-                            AdvanceMissions(v, "games", 1);
-                            AdvanceMissions(v, "wins", g.Won ? 1 : 0);
-                            AdvanceMissions(v, "pieces", pieces);
-                            AdvanceMissions(v, "queens", queens);
-                        }
+                        v.AddCounter("cushion_pots", GameReportBody.Clamp(g.CushionPots, GameReportBody.MaxShots));
+                        v.AddCounter("multi_pots", GameReportBody.Clamp(g.MultiPots, GameReportBody.MaxShots));
+                        v.AddCounter("clean_sweeps", g.CleanSweep ? 1 : 0);
+                        AdvanceMissions(v, "games", 1);
+                        AdvanceMissions(v, "wins", g.Won ? 1 : 0);
+                        AdvanceMissions(v, "pieces", pieces);
+                        AdvanceMissions(v, "queens", queens);
                         break;
                     }
                     case ReportType.Stage:
@@ -567,7 +654,7 @@ namespace Carrom.Game.Progression
                         if (item.Stars <= had) break;
                         for (int star = had + 1; star <= item.Stars; star++) v.AddXp(Table.StageStarReward(star).Xp);
                         v.Stars[item.StageId] = item.Stars;
-                        if (item.Day == v.MissionDay) AdvanceMissions(v, "stars", item.Stars - had);
+                        AdvanceMissions(v, "stars", item.Stars - had);
                         break;
                     }
                     case ReportType.Career:

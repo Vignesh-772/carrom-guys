@@ -10,22 +10,29 @@ using UnityEngine;
 
 namespace Carrom.Game.Progression
 {
-    static class ProgressionBoot
+    public static class ProgressionBoot
     {
         static ProgressionService _progress;
         static CareerService _career;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Install()
+        static void InstallAtStart() => Install(ProgressApi.Shared, Application.persistentDataPath);
+
+        /// <summary>
+        /// Installs services that keep their files in <paramref name="directory"/> and
+        /// talk to the server through <paramref name="api"/>, in place of any before.
+        /// The play-mode tests hand in a scratch directory and a server that is never
+        /// reached, so nothing they play touches the developer's progress or account.
+        /// </summary>
+        public static void Install(ProgressApi api, string directory)
         {
             // An editor without domain reloads keeps statics between plays: let go of the last ones.
             Uninstall();
             try
             {
                 var data = GameData.FromResources();
-                string dir = Application.persistentDataPath;
-                _progress = new ProgressionService(data, ProgressApi.Shared, dir);
-                _career = new CareerService(_progress, dir);
+                _progress = new ProgressionService(data, api, directory);
+                _career = new CareerService(_progress, directory);
             }
             catch (Exception e)
             {
@@ -54,6 +61,6 @@ namespace Carrom.Game.Progression
 
         static void OnSettled(Carrom.Core.ServerMsg.GameOver g) => _progress?.OnGameOver(g);
 
-        static void OnSignedIn(UserInfo user) => _progress?.Refresh();
+        static void OnSignedIn(UserInfo user) => _progress?.OnSignedIn();
     }
 }

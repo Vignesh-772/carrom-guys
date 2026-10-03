@@ -36,8 +36,12 @@ namespace Carrom.Progress.Tests
         public JObject Progress = Snapshot(level: 7, xpTotal: 2310);
         /// <summary>Grants the next mutating answers carry, by path.</summary>
         public readonly Dictionary<string, List<JObject>> GrantsFor = new Dictionary<string, List<JObject>>();
-        /// <summary>Refusals by path: an ApiException to throw instead of answering.</summary>
-        public readonly Dictionary<string, ApiException> Refuse = new Dictionary<string, ApiException>();
+        /// <summary>Failures by path: an ApiException (or any exception) to throw instead of answering.</summary>
+        public readonly Dictionary<string, Exception> Refuse = new Dictionary<string, Exception>();
+        /// <summary>Answers by path in place of the usual one; the function may return null (an empty 2xx).</summary>
+        public readonly Dictionary<string, Func<JToken>> AnswerWith = new Dictionary<string, Func<JToken>>();
+        /// <summary>Runs as each request reaches the server, before it is answered.</summary>
+        public Action<Request> OnRequest;
 
         public ProgressApi Api => new ProgressApi(Call);
 
@@ -48,7 +52,9 @@ namespace Carrom.Progress.Tests
             Attempts.Add(request);
             if (!Online) throw new ApiException(0, ErrorCodes.Network, "offline");
             Requests.Add(request);
+            OnRequest?.Invoke(request);
             if (Refuse.TryGetValue(path, out var refusal)) throw refusal;
+            if (AnswerWith.TryGetValue(path, out var custom)) return custom();
             if (method == "GET" && path == "/progress") return Progress.DeepClone();
             var answer = new JObject
             {
@@ -62,6 +68,8 @@ namespace Carrom.Progress.Tests
 #pragma warning restore CS1998
 
         public IEnumerable<string> Paths => Requests.Select(r => r.Path);
+
+        public int Count(string path) => Requests.Count(r => r.Path == path);
 
         public static JObject Grant(string source, string title, long coins = 0, long xp = 0) => new JObject
         {
