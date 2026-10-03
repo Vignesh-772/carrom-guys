@@ -96,6 +96,8 @@ namespace Carrom.Game.Net
         public int CushionPots;
         public int MultiPots;
         public bool CleanSweep;
+        /// <summary>The player fouled during the game; without it the server cannot count a clean win.</summary>
+        public bool Fouled;
         public int Shots;
         public int ComputerLevel;
 
@@ -119,6 +121,7 @@ namespace Carrom.Game.Net
             ["cushion_pots"] = CreditedCushionPots,
             ["multi_pots"] = CreditedMultiPots,
             ["clean_sweep"] = CreditedCleanSweep,
+            ["fouled"] = Fouled,
             ["shots"] = CreditedShots,
             ["computer_level"] = ComputerLevel,
         };
@@ -137,6 +140,7 @@ namespace Carrom.Game.Net
                 CushionPots = Lenient.Int(o["cushion_pots"]) ?? 0,
                 MultiPots = Lenient.Int(o["multi_pots"]) ?? 0,
                 CleanSweep = Lenient.Bool(o["clean_sweep"]) ?? false,
+                Fouled = Lenient.Bool(o["fouled"]) ?? false,
                 Shots = Lenient.Int(o["shots"]) ?? 0,
                 ComputerLevel = Lenient.Int(o["computer_level"]) ?? 0,
             };

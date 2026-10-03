@@ -121,6 +121,13 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
   - XP by `game_xp`, the counters, missions and the online badges.
   - **Quick match is ranked:** Glicko-2 from 1000 (reusing the chess rating code), with the division and its one-time `division_reward` and badge on promotion. Private rooms are unrated.
   - `game_over` gains `rating: {before, after, division}` for ranked games, and `grants: [Grant]`.
+- **Quits and void games:** a player who leaves before their 3rd strike has quit. They earn and count nothing, their streak ends, and in quick match the loss is rated. A game ended by a forfeit in which every loser quit is void: its winners get no win coins (`rewards.coins` is 0), XP, counters, missions, badges or rating. Pass and play is recorded and earns and counts nothing.
+- **Report limits:** `cushion_pots` ≤ `pieces`, `multi_pots` ≤ `pieces / 2`, and `clean_sweep` counts only in a win. An optional `fouled` says the player fouled; without it, a win does not count as clean.
+- **Divisions:** each division's reward and badge are paid once, the first time a ranked game ends at or above it. A new player is shown as Silver; Silver's reward and badge come with their first ranked game that ends at 1000 or more.
+- **Extra errors:** `404 no_such_event`, `400 bad_local_id`, `400 bad_kind`, `400/415/422 bad_request` for a body that can't be read. `422 not_won` reasons include `incomplete`, `forbidden` and `out_of_shots`. `needs` is `"{n} {tier} titles"` or the event to win first (e.g. `"street-6"`).
+- **Ledger keys** carry the account: `levelup:{user}:{L}`, `stage:{user}:{id}:star{n}`, `mission:{user}:{day}:{id}`, `match:{user}:{match_id}` or `match:{user}:report:{local_id}`.
+- **The `match` grant** repeats the win coins already in `rewards.coins`: show one or the other, never both added.
+- **The shop** never sells cosmetics that progression awards.
 - **Level-ups** are applied wherever XP is, with ledger key `levelup:{L}` and a `level_up` grant.
 - **Badges** are granted wherever their event is seen, once each (`badge:{id}`). Grants are idempotent through the ledger, so a retried request never pays twice.
 

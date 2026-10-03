@@ -20,6 +20,15 @@ namespace Carrom.Game.Play
         void ShowResult(GameOverInfo info, IMatchSession session);
     }
 
+    /// <summary>What the player on this device did in the current match, for the progression report.</summary>
+    public sealed class MatchTally
+    {
+        public bool Fouled;
+        public int MultiPots;
+        public int CushionPots;
+        public bool OpponentScored;
+    }
+
     public sealed class MatchController : MonoBehaviour
     {
         BoardView _board;
@@ -40,6 +49,7 @@ namespace Carrom.Game.Play
             set => _rig.TopDown = value;
         }
         public IMatchSession Session => _session;
+        public MatchTally Tally { get; private set; } = new MatchTally();
 
         public void Init(BoardView board, CameraRig rig, SoundBank sound, IMatchHud hud)
         {
@@ -58,6 +68,7 @@ namespace Carrom.Game.Play
         {
             End();
             _session = session;
+            Tally = new MatchTally();
             _session.ShotResolved += r => Enqueue(() => Animate(r));
             _session.TurnStarted += (p, ms) => Enqueue(() => OnTurn(p, ms));
             _session.AimChanged += (p, a) => { if (!_animating) ShowRemoteAim(p, a); };
@@ -165,6 +176,7 @@ namespace Carrom.Game.Play
                 return;
             }
             _animating = true;
+            Count(r, rec);
             bool agrees = r.RulesFree || StateHash.Of(rec.After) == StateHash.Of(r.After);
             if (!agrees) Debug.LogWarning($"Replay of shot {r.Before.ShotNumber} disagreed with the authority; showing the authority's result.");
             StartCoroutine(_player.Play(rec, 1f, this, isBreak: r.Before.ShotNumber == 0, onDone: () =>
@@ -174,6 +186,47 @@ namespace Carrom.Game.Play
                 AnnounceOutcome(r);
                 _animating = false;
             }));
+        }
+
+        /// <summary>
+        /// Badges and missions need more than the final state: fouls, multi-pots, cushion
+        /// pots and whether the opponent ever scored. Only the viewer's own match counts
+        /// (pass-and-play has no viewer and reports nothing of this).
+        /// </summary>
+        void Count(ResolvedShot r, ShotPlayer.Recording rec)
+        {
+            int me = _session.Viewer;
+            if (me < 0 || r.RulesFree) return;
+            var before = r.Before;
+            var o = r.Outcome;
+            if (before.TeamOf(r.Player) != before.TeamOf(me) || before.Config.Mode == Mode.Freestyle && r.Player != me)
+            {
+                if (!o.Foul && o.Pocketed.Exists(id => id != Layout.Striker)) Tally.OpponentScored = true;
+                return;
+            }
+            if (r.Player != me) return;
+            if (o.Foul) Tally.Fouled = true;
+            int own = 0;
+            foreach (var id in o.Pocketed)
+            {
+                if (id == Layout.Striker || id == Layout.Queen) continue;
+                var kind = Layout.KindOf(id);
+                bool mine = before.Config.Mode == Mode.Freestyle || (before.TeamOf(me) == 0 ? kind == Kind.White : kind == Kind.Black);
+                if (mine) own++;
+            }
+            if (o.Foul) return;
+            if (own >= 2) Tally.MultiPots++;
+            if (own >= 1 && StrikerMetCushionFirst(rec.Sim)) Tally.CushionPots++;
+        }
+
+        static bool StrikerMetCushionFirst(SimResult sim)
+        {
+            foreach (var e in sim.Events)
+            {
+                if (e.Kind == EventKind.Cushion && e.A == Layout.Striker) return true;
+                if (e.Kind == EventKind.Hit && (e.A == Layout.Striker || e.B == Layout.Striker)) return false;
+            }
+            return false;
         }
 
         void AnnounceOutcome(ResolvedShot r)

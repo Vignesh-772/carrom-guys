@@ -154,6 +154,10 @@ namespace Carrom.Game.Progression
                 Queens = report.QueensCovered,
                 Shots = report.ShotsTaken,
                 ComputerLevel = report.Kind == "computer" ? report.ComputerLevel : 0,
+                CushionPots = report.CushionPots,
+                MultiPots = report.MultiPots,
+                CleanSweep = report.CleanSweep,
+                Fouled = report.Fouled,
             };
             Enqueue(item);
         }

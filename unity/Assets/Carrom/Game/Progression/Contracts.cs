@@ -139,6 +139,12 @@ namespace Carrom.Game.Progression
         public int ShotsTaken;
         public bool Fouled;
         public int ComputerLevel;
+        /// <summary>Strikes that met a cushion before any piece and pocketed one of the player's coins.</summary>
+        public int CushionPots;
+        /// <summary>Strikes that pocketed two or more of the player's coins.</summary>
+        public int MultiPots;
+        /// <summary>Won without the opponent pocketing a coin.</summary>
+        public bool CleanSweep;
     }
 
     /// <summary>A completed Journey stage: the exact inputs, so the server can replay and verify them.</summary>

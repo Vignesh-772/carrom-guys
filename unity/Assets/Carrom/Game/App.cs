@@ -87,6 +87,7 @@ namespace Carrom.Game
             int me = session.Viewer >= 0 ? session.Viewer : -1;
             bool online = session.Seats.Length > 0 && Array.Exists(session.Seats, s => s.Kind == SeatKind.Remote);
             bool computer = Array.Exists(session.Seats, s => s.Kind == SeatKind.Computer);
+            var tally = Instance != null ? Instance.Match.Tally : new MatchTally();
             int level = 0;
             foreach (var s in session.Seats) if (s.Kind == SeatKind.Computer) level = Math.Max(level, s.Level);
             var state = session.State;
@@ -101,15 +102,19 @@ namespace Carrom.Game
                 // Colour games credit nobody: count the player's own colour off the board.
                 pocketed = state.OwnPocketed(state.TeamOf(me));
             }
+            bool won = me >= 0 && info.Winners != null && Array.IndexOf(info.Winners, me) >= 0;
             progress.ReportGame(new Progression.GameReport
             {
                 Kind = online ? "online" : computer ? "computer" : "pass_and_play",
-                Won = me >= 0 && info.Winners != null && Array.IndexOf(info.Winners, me) >= 0,
+                Won = won,
                 PiecesPocketed = pocketed,
                 QueensCovered = me >= 0 && state.Queen.State == Carrom.Core.QueenState.Covered && state.OwnerOf(me) == state.Queen.By ? 1 : 0,
                 ShotsTaken = (int)state.ShotNumber,
-                Fouled = false,
+                Fouled = tally.Fouled,
                 ComputerLevel = level,
+                CushionPots = tally.CushionPots,
+                MultiPots = tally.MultiPots,
+                CleanSweep = won && !tally.OpponentScored,
             });
         }
 

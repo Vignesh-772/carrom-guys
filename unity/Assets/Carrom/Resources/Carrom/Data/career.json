@@ -140,7 +140,8 @@
             {
               "round": "Final",
               "opponent": "rival",
-              "strength": 4
+              "strength": 4,
+              "beat_before": "rival.district"
             }
           ]
         },
@@ -393,7 +394,8 @@
             {
               "round": "Final",
               "opponent": "rival",
-              "strength": 7
+              "strength": 7,
+              "beat_before": "rival.state"
             }
           ]
         },
@@ -600,7 +602,8 @@
             {
               "round": "Final",
               "opponent": "rival",
-              "strength": 8
+              "strength": 8,
+              "beat_before": "rival.national"
             }
           ]
         },
