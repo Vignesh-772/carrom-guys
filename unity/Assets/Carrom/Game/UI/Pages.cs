@@ -20,6 +20,7 @@ namespace Carrom.Game.UI
     {
         const float Threshold = 14f;
         readonly VisualElement _content;
+        readonly FlingTracker _fling = new FlingTracker();
         float _offset, _velocity;
         int _pointer = -1;
         bool _dragging, _swallowClick;
@@ -81,6 +82,7 @@ namespace Carrom.Game.UI
             _startY = _lastY = e.position.y;
             _startOffset = _offset;
             _lastMoveAt = Now;
+            _fling.Reset(e.position.y, _lastMoveAt);
             // A button under the finger takes the pointer as this event reaches it, and from
             // then on the pointer's events go to that button alone. Find it once it has.
             schedule.Execute(Follow);
@@ -128,9 +130,8 @@ namespace Carrom.Game.UI
             if (target < 0) target *= 0.45f;
             else if (target > max) target = max + (target - max) * 0.45f;
             double now = Now;
-            float dt = (float)Math.Max(0.001, now - _lastMoveAt);
-            float v = -(e.position.y - _lastY) / dt;
-            _velocity = Mathf.Lerp(_velocity, v, 0.6f);
+            _fling.Add(e.position.y, now);
+            _velocity = _fling.Velocity;
             _lastY = e.position.y;
             _lastMoveAt = now;
             Apply(target);
@@ -255,6 +256,43 @@ namespace Carrom.Game.UI
     }
 
     /// <summary>
+    /// The speed of a drag, for the fling when the finger lifts. A phone reports several
+    /// touch moves per frame, all stamped with nearly the same time; measured between two of
+    /// them, a 20 px step read as 20,000 px/s and a quick flick threw the list to its end
+    /// (the "fast scroll jumps to the top" bug). Speed is measured over at least a frame's
+    /// worth of movement, and capped.
+    /// </summary>
+    public sealed class FlingTracker
+    {
+        /// <summary>The fastest fling, in panel pixels per second (about two screens a second).</summary>
+        public const float MaxSpeed = 5000f;
+        const double Window = 1.0 / 60;
+        float _y, _sampleY;
+        double _sampleAt;
+
+        public float Velocity { get; private set; }
+
+        public void Reset(float y, double at)
+        {
+            _y = _sampleY = y;
+            _sampleAt = at;
+            Velocity = 0;
+        }
+
+        /// <summary>A finger position at a time (seconds). Positive velocity scrolls the content up.</summary>
+        public void Add(float y, double at)
+        {
+            _y = y;
+            double elapsed = at - _sampleAt;
+            if (elapsed < Window) return;
+            float v = -(_y - _sampleY) / (float)elapsed;
+            Velocity = Mathf.Clamp(Mathf.Lerp(Velocity, v, 0.6f), -MaxSpeed, MaxSpeed);
+            _sampleY = _y;
+            _sampleAt = at;
+        }
+    }
+
+    /// <summary>
     /// A row that scrolls sideways by dragging: a shelf of shop items. Inside a DragScroll,
     /// a drag that starts mostly sideways belongs to the row and one that starts mostly up or
     /// down belongs to the page. Like DragScroll, it takes the pointer from a card once the
@@ -264,6 +302,7 @@ namespace Carrom.Game.UI
     {
         const float Threshold = 14f;
         readonly VisualElement _content;
+        readonly FlingTracker _fling = new FlingTracker();
         float _offset, _velocity;
         int _pointer = -1;
         bool _dragging, _swallowClick;
@@ -325,6 +364,7 @@ namespace Carrom.Game.UI
             _startY = e.position.y;
             _startOffset = _offset;
             _lastMoveAt = Now;
+            _fling.Reset(e.position.x, _lastMoveAt);
             schedule.Execute(Follow);
         }
 
@@ -372,8 +412,8 @@ namespace Carrom.Game.UI
             if (target < 0) target *= 0.45f;
             else if (target > max) target = max + (target - max) * 0.45f;
             double now = Now;
-            float dt = (float)Math.Max(0.001, now - _lastMoveAt);
-            _velocity = Mathf.Lerp(_velocity, -(e.position.x - _lastX) / dt, 0.6f);
+            _fling.Add(e.position.x, now);
+            _velocity = _fling.Velocity;
             _lastX = e.position.x;
             _lastMoveAt = now;
             Apply(target);

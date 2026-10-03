@@ -63,27 +63,13 @@ namespace Carrom.Game.UI
             return seats;
         }
 
-        public static VisualElement SettingsScreen(Action back, Action onQualityChanged, Action account = null)
+        /// <summary>
+        /// The settings sheet alone, for UiRoot.Push over whatever screen is showing. It used to
+        /// be a whole screen that rebuilt the lobby behind it (and the lobby again on close),
+        /// which re-rendered home every time the gear was tapped.
+        /// </summary>
+        public static VisualElement SettingsSheet(Action back, Action onQualityChanged, Action account = null)
         {
-            var screen = new VisualElement().Grow();
-            screen.AddToClassList(UiRoot.NoEntrance);
-            var behind = LobbyBehind();
-            if (behind != null)
-            {
-                behind.pickingMode = PickingMode.Ignore;
-                behind.SetEnabled(false);
-                UiRoot.HideChromeIn(behind);
-                screen.Add(behind);
-            }
-            else screen.Add(HomeScreen.Backdrop());
-            var scrim = new VisualElement().Fill().Bg(Ui.Scrim);
-            scrim.RegisterCallback<ClickEvent>(e =>
-            {
-                if (e.target == scrim) back();
-            });
-            screen.Add(scrim);
-            Tween.Fade(scrim, 0, 1, 200);
-
             var sheet = Ui.Sheet();
             sheet.style.paddingTop = 110;
             var ribbon = Widgets.Ribbon("SETTINGS", "blue", 700, 60);
@@ -164,9 +150,7 @@ namespace Carrom.Game.UI
                 dev.style.display = DisplayStyle.Flex;
             });
             sheet.Add(version);
-            screen.Add(sheet);
-            Tween.SlideUp(sheet, 1400);
-            return screen;
+            return sheet;
         }
 
         /// <summary>A settings row that goes somewhere: icon, label, an optional value, and a chevron.</summary>
