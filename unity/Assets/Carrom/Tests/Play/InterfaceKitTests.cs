@@ -52,6 +52,7 @@ namespace Carrom.Play.Tests
                 "play_arrow", "replay", "check", "crown", "smart_toy", "groups", "public", "chevron_left", "chevron_right",
                 "volume_up", "vibration", "my_location", "swap_horiz", "visibility", "logout", "style",
                 "target", "redeem", "check_circle", "lock", "emoji_events",
+                "notifications", "person_add", "group", "content_copy", "wifi_off", "sync", "schedule", "arrow_forward", "block",
             };
             foreach (var name in used) Assert.That(Icons.Get(name), Is.Not.Empty, $"icon '{name}' must be baked into CarromIcons (tools/make_icon_font.py)");
             Assert.That(Resources.Load<Font>("Carrom/UI/Fonts/CarromIcons"), Is.Not.Null, "the icon font ships in Resources");
@@ -337,6 +338,165 @@ namespace Carrom.Play.Tests
             Assert.That(handedTo, Is.EqualTo("d2"), "Make host hands the room to that member");
         }
 
+        static Button ButtonLabelled(VisualElement root, string text) =>
+            root.Query<Button>().ToList().FirstOrDefault(b => b.Query<Label>().ToList().Any(l => l.text.ToUpperInvariant() == text));
+
+        static void Press(Button b)
+        {
+            using (var e = NavigationSubmitEvent.GetPooled())
+            {
+                e.target = b;
+                b.SendEvent(e);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheFriendsPageShowsYourCodeYourRequestsAndEveryFriendWithTheirPresence()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            Carrom.Game.Net.FriendRequest accepted = null, declined = null;
+            var view = FriendsView(app, FakeFriends());
+            view.Accept = r => accepted = r;
+            view.Decline = r => declined = r;
+            app.Ui.Show(FriendsScreen.Build(view));
+            for (int i = 0; i < 3; i++) yield return null;
+            var overlay = app.Ui.Overlay;
+            Assert.That(overlay.Q<Label>(FriendsScreen.CodeName)?.text, Is.EqualTo("K7Q2MX"), "your own code is on the page, to read out or share");
+            Assert.That(ButtonLabelled(overlay, "COPY"), Is.Not.Null, "the code can be copied");
+            Assert.That(ButtonLabelled(overlay, "ADD FRIEND"), Is.Not.Null, "a friend is added by their code");
+            var labels = overlay.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(labels, Does.Contain("REQUESTS · 1"), "requests waiting on you have their own section, with the count");
+            Assert.That(labels, Does.Contain("FRIENDS · 3"), "the friends section counts every friend");
+            Assert.That(labels, Does.Contain("SENT"), "requests you sent are listed as waiting");
+            var rows = overlay.Query(FriendsScreen.FriendRowName).ToList();
+            Assert.That(rows.Count, Is.EqualTo(3), "a row for every friend");
+            var order = rows.Select(r => r.Query<Label>().ToList().First(l => !string.IsNullOrEmpty(l.text)).text).ToList();
+            Assert.That(order, Is.EqualTo(new[] { "Arjun", "Divya", "Gopi" }), "friends in a game first, then online, then the rest");
+            foreach (var r in rows) Assert.That(r.Q(FriendsScreen.PresenceName), Is.Not.Null, "every friend wears a presence dot");
+            foreach (var presence in new[] { "In a game", "Online", "Offline" })
+                Assert.That(labels, Does.Contain(presence), $"and says in words whether they are about ({presence})");
+            Assert.That(overlay.Query(FriendsScreen.RequestRowName).ToList().Count, Is.EqualTo(1), "one row per incoming request");
+            Press(ButtonLabelled(overlay, "ACCEPT"));
+            Press(ButtonLabelled(overlay, "DECLINE"));
+            yield return null;
+            Assert.That(accepted?.Id, Is.EqualTo("41"), "Accept answers that request");
+            Assert.That(declined?.Id, Is.EqualTo("41"), "Decline answers that request");
+
+            app.Ui.Show(FriendsScreen.Build(FriendsView(app, null)));
+            for (int i = 0; i < 3; i++) yield return null;
+            labels = app.Ui.Overlay.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(labels, Does.Contain("Connect to see your friends"), "offline the page says so rather than showing no friends");
+            Assert.That(labels.Any(l => l.StartsWith("FRIENDS ·")), Is.False, "and lists nothing it does not know");
+            Assert.That(ButtonLabelled(app.Ui.Overlay, "CONNECT"), Is.Not.Null, "with a way to connect");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator ARoomInviteInTheInboxHasAJoinButtonThatJoinsByItsCode()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            app.GoHome();
+            yield return null;
+            var inbox = Carrom.Game.Net.Inbox.From(Newtonsoft.Json.Linq.JToken.Parse(@"{""unread"": 1, ""notifications"": [
+                {""id"": 7, ""kind"": ""friend_accepted"", ""title"": ""Divya accepted your request"", ""body"": """", ""data"": {}, ""read"": true, ""created_at"": ""2026-10-01T10:00:00Z""},
+                {""id"": 9, ""kind"": ""room_invite"", ""title"": ""Arjun invited you to a room"", ""body"": ""Freestyle, 2 players"", ""data"": {""room_id"": ""r-1"", ""code"": ""K7Q2""}, ""read"": false, ""created_at"": ""2026-10-03T09:00:00Z""}
+            ]}"));
+            Assert.That(inbox.Notifications.Select(n => n.Kind), Is.EqualTo(new[] { "room_invite", "friend_accepted" }), "the inbox lists the newest first");
+            string joined = null;
+            InboxScreen.Popup(inbox, new InboxScreen.Actions { Join = code => joined = code, Friends = () => { } });
+            for (int i = 0; i < 3; i++) yield return null;
+            var overlay = app.Ui.Overlay;
+            var joins = overlay.Query<Button>(InboxScreen.JoinName).ToList();
+            Assert.That(joins.Count, Is.EqualTo(1), "only the room invite offers Join");
+            var titles = overlay.Query<Label>(InboxScreen.TitleName).ToList();
+            Assert.That(titles.Count, Is.EqualTo(2), "a line for each notification");
+            Assert.That(titles[0].ClassListContains(InboxScreen.UnreadClass), Is.True, "the unread invite is marked unread");
+            Assert.That(titles[0].resolvedStyle.unityFontDefinition.Equals(Fonts.Bold), Is.True, "and set in bold");
+            Assert.That(titles[1].resolvedStyle.unityFontDefinition.Equals(Fonts.Bold), Is.False, "a read line is not");
+            Press(joins[0]);
+            yield return null;
+            Assert.That(joined, Is.EqualTo("K7Q2"), "Join joins the room by the code the invite carries");
+            app.GoHome();
+        }
+
+#pragma warning disable CS1998 // The fake server answers at once.
+        static async Awaitable<Newtonsoft.Json.Linq.JToken> Answer(string json) => json == null ? null : Newtonsoft.Json.Linq.JToken.Parse(json);
+#pragma warning restore CS1998
+
+        [Test]
+        public void SocialAnswersAreReadLenientlyAndARequestThatMeetsTheirsMakesFriendsAtOnce()
+        {
+            var list = Carrom.Game.Net.FriendList.From(Newtonsoft.Json.Linq.JToken.Parse(@"{
+                ""friends"": [{""public_id"": ""A7M3QR"", ""name"": ""Arjun"", ""avatar"": null, ""online"": ""yes"", ""playing"": true}, 42],
+                ""requests_in"": [{""id"": 41, ""public_id"": ""N5PQ2W"", ""name"": ""Nisha"", ""created_at"": ""2026-10-02T08:30:00Z""}],
+                ""requests_out"": ""not a list""}"));
+            Assert.That(list.Friends.Count, Is.EqualTo(1), "an entry that is not a friend is skipped, not fatal");
+            Assert.That(list.Friends[0].Online, Is.False, "a field of the wrong shape reads as missing");
+            Assert.That(list.Friends[0].Playing, Is.True);
+            Assert.That(list.Friends[0].Avatar, Is.Null, "no avatar: the page picks a face by name");
+            Assert.That(list.RequestsIn[0].Id, Is.EqualTo("41"), "a numeric id is kept as text, to hand back as it came");
+            Assert.That(list.RequestsIn[0].CreatedAt.Day, Is.EqualTo(2));
+            Assert.That(list.RequestsOut, Is.Empty, "a list of the wrong shape reads as empty");
+
+            string sent = null;
+            string reply = @"{""friends"": true}";
+            var social = new Carrom.Game.Net.Social((method, path, body) =>
+            {
+                sent = $"{method} {path} {body?["public_id"]}";
+                return Answer(reply);
+            });
+            Assert.That(social.SendRequest(" n5pq2w ").GetAwaiter().GetResult(), Is.True, "their earlier request accepted: friends at once");
+            Assert.That(sent, Is.EqualTo("POST /friends/requests N5PQ2W"), "the code is sent trimmed and in capitals, as codes are printed");
+            reply = @"{""id"": 77}";
+            Assert.That(social.SendRequest("F3KR8Z").GetAwaiter().GetResult(), Is.False, "a new request waits for them");
+        }
+
+        [Test]
+        public void EveryFriendRequestRefusalIsToldInItsOwnPlainWords()
+        {
+            string[] codes = { "no_such_player", "cannot_befriend_self", "already_friends", "already_requested", "too_many_friends", "too_many_requests", "social_locked" };
+            var texts = codes.Select(c => Carrom.Game.Net.Social.RequestError(c)).ToList();
+            Assert.That(texts.Distinct().Count(), Is.EqualTo(codes.Length), "each refusal says something different");
+            for (int i = 0; i < codes.Length; i++)
+            {
+                Assert.That(texts[i], Does.Not.Contain("_"), $"{codes[i]} is told in words, not as its code");
+                Assert.That(texts[i], Is.Not.EqualTo(Carrom.Game.Net.Friendly.Error("internal")), $"{codes[i]} is not the catch-all");
+            }
+        }
+
+        [Test]
+        public void TheInboxIsAskedAtMostOnceAMinuteAndOpeningItClearsTheBell()
+        {
+            var calls = new List<string>();
+            var social = new Carrom.Game.Net.Social((method, path, body) =>
+            {
+                calls.Add(method + " " + path);
+                return Answer(path == "/notifications" ? @"{""unread"": 3, ""notifications"": []}" : null);
+            });
+            int seen = -1;
+            System.Action<int> changed = n => seen = n;
+            Carrom.Game.Net.Social.UnreadChanged += changed;
+            try
+            {
+                social.Notifications().GetAwaiter().GetResult();
+                Assert.That(seen, Is.EqualTo(3), "the unread count reaches the bell");
+                double at = Carrom.Game.Net.Social.LastPolledAt;
+                Assert.That(Carrom.Game.Net.Social.PollDue(at + 59), Is.False, "the bell never asks more often than once a minute");
+                Assert.That(Carrom.Game.Net.Social.PollDue(at + 60), Is.True, "a minute on, it may ask again");
+                social.MarkAllRead().GetAwaiter().GetResult();
+                Assert.That(calls, Does.Contain("POST /notifications/read"), "opening the inbox marks it read on the server");
+                Assert.That(seen, Is.EqualTo(0), "and clears the bell's count");
+            }
+            finally
+            {
+                Carrom.Game.Net.Social.UnreadChanged -= changed;
+            }
+        }
+
         [Test]
         public void TheDeviceFingerprintIsAStableHashNeverTheRawIdentifier()
         {
@@ -604,8 +764,35 @@ namespace Carrom.Play.Tests
             yield return ("shop", app => app.Ui.Show(ShopScreen.Build(me, catalog, new ShopScreen.Actions { Back = app.GoHome }, prices)));
             yield return ("online lobby", app => app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView { PlayerName = "Arjun", Ranked = career.Ranked, Mode = Mode.Classic, Players = 2, Back = app.GoHome })));
             yield return ("search", app => app.Ui.Show(OnlineScreens.Searching(Mode.Classic, 2, app.GoHome)));
-            yield return ("room", app => app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { ("Arjun", true), (null, false) }, true, () => { }, app.GoHome)));
+            yield return ("room", app => app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { ("Arjun", true), (null, false) }, true, () => { }, app.GoHome,
+                null, null, null, () => { })));
+            yield return ("friends", app => app.Ui.Show(FriendsScreen.Build(FriendsView(app, FakeFriends()))));
+            yield return ("friends offline", app => app.Ui.Show(FriendsScreen.Build(FriendsView(app, null))));
         }
+
+        static Carrom.Game.Net.FriendList FakeFriends() => new Carrom.Game.Net.FriendList
+        {
+            Friends =
+            {
+                new Carrom.Game.Net.Friend { PublicId = "G4H8TT", Name = "Gopi" },
+                new Carrom.Game.Net.Friend { PublicId = "D2XK9P", Name = "Divya", Avatar = "avatar_07", Online = true },
+                new Carrom.Game.Net.Friend { PublicId = "A7M3QR", Name = "Arjun", Online = true, Playing = true },
+            },
+            RequestsIn = { new Carrom.Game.Net.FriendRequest { Id = "41", PublicId = "N5PQ2W", Name = "Nisha", Avatar = "avatar_03" } },
+            RequestsOut = { new Carrom.Game.Net.FriendRequest { Id = "42", PublicId = "F3KR8Z", Name = "Farhan" } },
+        };
+
+        static FriendsScreen.View FriendsView(App app, Carrom.Game.Net.FriendList list) => new FriendsScreen.View
+        {
+            MyCode = "K7Q2MX",
+            List = list,
+            Back = app.GoHome,
+            Connect = () => { },
+            AddFriend = () => { },
+            Accept = _ => { },
+            Decline = _ => { },
+            Remove = _ => { },
+        };
 
         static IEnumerator WithMenus(System.Func<App, FakeCareer, IEnumerator> body)
         {
