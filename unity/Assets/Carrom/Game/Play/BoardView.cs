@@ -287,8 +287,10 @@ namespace Carrom.Game.Play
             PaintArena(theme);
             PaintFrame(theme);
             if (Fx != null) Fx.SetArena(theme.Glow);
-            // Brass is polished on the rims: they catch the rail lights as a fine ring.
-            Trim(_rim, theme.Rim, theme.BrassRim, 0.62f, 0.6f);
+            // The lip round each hole: brass, polished, on the brass themes; elsewhere a
+            // turned wood a shade lighter than the hole, so the black hole never runs
+            // into a black rim.
+            Trim(_rim, theme.BrassRim ? theme.Rim : (Color32)Color.Lerp(theme.Rim, theme.Bead, 0.4f), theme.BrassRim, 0.35f, 0.6f);
 
             var mapleNormal = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_nor_gl_2k");
             var mapleGloss = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_rough_2k");

@@ -906,9 +906,12 @@ namespace Carrom.Game.Art
                 // (it mirrors the sky), the lower half and its lip darker (the coin's own
                 // thickness). The pieces turn with the view, so this stays up the screen.
                 float toward = (x * PaintedLight.x + y * PaintedLight.y);
-                float split = dark ? 0.1f : 0.09f;
+                // Light faces sit high on the tonemapper's shoulder, which flattens them: they
+                // need the stronger split to show one on screen (about 10%).
+                bool light = kind == Kind.White;
+                float split = dark ? 0.1f : light ? 0.18f : 0.09f;
                 float lip = Smooth(0.84f, 0.97f, r) * Clamp01(-toward / Math.Max(0.2f, r));
-                c = Shade(c, (1f + split * toward) * (1f - (dark ? 0.1f : 0.12f) * lip));
+                c = Shade(c, (1f + split * toward) * (1f - (light ? 0.22f : dark ? 0.1f : 0.12f) * lip));
             }
 
             // Every feature of a coin is a smooth function of the radius: no supersampling needed.

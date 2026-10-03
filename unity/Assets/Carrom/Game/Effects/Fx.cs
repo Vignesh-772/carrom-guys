@@ -122,8 +122,9 @@ namespace Carrom.Game.Effects
             // the colour laid thinly over maple, read as a grey fringe.
             // Even across its middle with a short soft edge: a long soft edge laid the
             // colour thinly over maple, and blue thinly over yellow is grey.
-            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 1.2f, flat: 9f));
-            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 7f, flat: 2.6f));
+            // Even along their length (the line's own gradient and taper end them).
+            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 1.6f, along: false, flat: 5f));
+            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 7f, along: false, flat: 2.6f));
             _thread = Texture("FxThread", ProceduralTextures.Ribbon(64, 5f));
             _ghostRing = Texture("FxGhostRing", ProceduralTextures.CrispRing(128, 0.9f, 0.1f));
 
@@ -231,8 +232,9 @@ namespace Carrom.Game.Effects
                     scale = 0.95f;
                     break;
                 default:
-                    edge = Grade.Hex(0xFFDE80);
-                    deep = Grade.Hex(0xFF9E26);
+                    // A saturated gold edge: a pale one vanished over maple.
+                    edge = Grade.Hex(0xFFC845);
+                    deep = Grade.Hex(0xFF9420);
                     flash = Grade.Hex(0xFFF4D6);
                     sparks = 12;
                     scale = 1f;
@@ -277,7 +279,7 @@ namespace Carrom.Game.Effects
                 var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
                 float speed = UnityEngine.Random.Range(0.65f, 1.2f) * Mathf.Sqrt(scale);
                 var s = Spawn(false, _spark, over + Vector3.up * 0.0012f + dir * mouth * 0.3f, dir * speed, 3f,
-                    UnityEngine.Random.Range(0.0058f, 0.0074f) * Mathf.Sqrt(scale), 0.0034f, UnityEngine.Random.Range(0.32f, 0.45f), Hot(i % 3 == 0 ? flash : edge, boost), 1.1f);
+                    UnityEngine.Random.Range(0.0068f, 0.0086f) * Mathf.Sqrt(scale), 0.0038f, UnityEngine.Random.Range(0.32f, 0.45f), Hot(i % 3 == 0 ? flash : edge, boost), 1.1f);
                 s.Accel = down;
                 s.Stretch = UnityEngine.Random.Range(5f, 7f);
                 s.Colour1 = Hot(deep, boost);
@@ -800,7 +802,10 @@ namespace Carrom.Game.Effects
                 return;
             }
             points.Reverse();
-            float strength = Mathf.Clamp01((peak - TrailSpeed) / 2f) * Mathf.Clamp01(fade);
+            // Speed sets how long and wide it is, not how see-through: a half-transparent
+            // blue over yellow maple was lavender.
+            float strength = Mathf.Clamp01((peak - TrailSpeed) / 2f);
+            float alpha = Mathf.Clamp01((peak - TrailSpeed) / 0.4f) * Mathf.Clamp01(fade);
             _trailGlow.positionCount = _trailCore.positionCount = points.Count;
             for (int i = 0; i < points.Count; i++)
             {
@@ -811,21 +816,21 @@ namespace Carrom.Game.Effects
             // nothing: the taper, not a fade, carries it out, so its colour stays clear
             // to the tip instead of thinning to grey over the maple.
             float r = Play.BoardView.StrikerRadius;
-            _trailGlow.widthMultiplier = r * 1.9f;
-            _trailCore.widthMultiplier = r * 1.1f;
+            _trailGlow.widthMultiplier = r * 1.9f * (0.7f + 0.3f * strength);
+            _trailCore.widthMultiplier = r * 1.1f * (0.7f + 0.3f * strength);
             var taper = new AnimationCurve(new Keyframe(0f, 0f, 0f, 1.6f), new Keyframe(0.5f, 0.74f), new Keyframe(1f, 1f, 0.4f, 0f));
             _trailGlow.widthCurve = taper;
             _trailCore.widthCurve = taper;
             var g = new Gradient();
             g.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.85f, 0.22f), new GradientAlphaKey(1f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.3f), new GradientAlphaKey(1f, 1f) });
             _trailGlow.colorGradient = g;
             _trailCore.colorGradient = g;
             var c = _trailColour;
             var core = Color.Lerp(c, Color.white, 0.75f);
-            Materials.SetTint(_trailGlow.sharedMaterial, Grade.Paint(new Color(c.r, c.g, c.b, 0.95f * strength)));
-            Materials.SetTint(_trailCore.sharedMaterial, Grade.Paint(new Color(core.r, core.g, core.b, 0.9f * strength)));
+            Materials.SetTint(_trailGlow.sharedMaterial, Grade.Paint(new Color(c.r, c.g, c.b, 0.95f * alpha)));
+            Materials.SetTint(_trailCore.sharedMaterial, Grade.Paint(new Color(core.r, core.g, core.b, 0.72f * alpha)));
             _trailGlow.enabled = _trailCore.enabled = true;
         }
 

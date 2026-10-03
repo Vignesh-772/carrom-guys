@@ -201,9 +201,9 @@ namespace Carrom.Game.Art
             float scale = CapScale(metal, graded);
             var sun = PaintLight(48f);
             var half = (sun + new Vector3(0, 0, 1)).normalized;
-            // The window the metal mirrors: up and to the left, 45° up.
-            var window = new Vector3(-0.5f, 0.5f, 0.7071f).normalized;
-            float windowIn = Mathf.Cos(26f * Mathf.Deg2Rad), windowOut = Mathf.Cos(42f * Mathf.Deg2Rad);
+            // What the metal mirrors: a long window up and to the left of the board, from
+            // straight up the screen round to straight left, 30–50° above the table.
+            // A bar's slope that faces it shows it as one crisp bright streak.
             float halfWidth = FrameShape.RailWidth / 2f;
             const float edgeWidth = 0.0008f;
             float step = texel * 0.5f;
@@ -250,8 +250,13 @@ namespace Carrom.Game.Art
                     c *= 1f - 0.34f * horizon;
                     // The window, where the view mirrored off the metal meets it.
                     var mirrored = new Vector3(2f * normal.z * normal.x, 2f * normal.z * normal.y, 2f * normal.z * normal.z - 1f);
-                    float win = Smooth(windowOut, windowIn, Vector3.Dot(mirrored, window));
-                    c = Mix(c, Mix(light, shine, 0.55f), 0.7f * win);
+                    float elevation = Mathf.Asin(Mathf.Clamp(mirrored.z, -1f, 1f)) * Mathf.Rad2Deg;
+                    float azimuth = Mathf.Atan2(mirrored.y, mirrored.x) * Mathf.Rad2Deg;
+                    if (azimuth < -90f) azimuth += 360f;
+                    float win = Smooth(27f, 34f, elevation) * Smooth(55f, 47f, elevation) * Smooth(62f, 88f, azimuth) * Smooth(208f, 182f, azimuth);
+                    // Polished: the crown mirrors the room, a little darker than the shoulders' colour.
+                    c *= Mathf.Lerp(1f, 0.9f, Smooth(0.55f, 1f, k));
+                    c = Mix(c, shine, 0.85f * win);
                     float spec = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(normal, half)), 160f);
                     c = Mix(c, shine, 0.95f * spec);
                     c = Mix(c, edge, Smooth(edgeWidth + texel, edgeWidth - texel, inside)) * lamp;
