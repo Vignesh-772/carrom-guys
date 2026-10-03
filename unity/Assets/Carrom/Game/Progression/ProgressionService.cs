@@ -595,8 +595,8 @@ namespace Carrom.Game.Progression
         /// The server's snapshot with every queued report applied in order, as the
         /// server will apply them when they reach it: today, whatever day each was
         /// played, since a report carries no date. So the day's computer cap is
-        /// shared by every queued game, and every queued game and star counts
-        /// toward today's missions.
+        /// shared by every queued game, and every queued computer game and star
+        /// counts toward today's missions. Pass and play counts nothing.
         /// </summary>
         ProgressSnapshot Project()
         {
@@ -621,27 +621,30 @@ namespace Carrom.Game.Progression
                     case ReportType.Game:
                     {
                         var g = item.Game;
-                        bool computer = g.Kind == "computer";
-                        int pieces = GameReportBody.Clamp(g.Pieces, GameReportBody.MaxPieces);
-                        int queens = GameReportBody.Clamp(g.Queens, GameReportBody.MaxQueens);
+                        // The server records pass and play and credits nothing for it, not even a
+                        // game played: one person can play both sides, and every counter feeds a
+                        // mission or a badge.
+                        if (g.Kind != "computer") break;
+                        int pieces = g.CreditedPieces;
+                        int queens = g.CreditedQueens;
                         long xp = Table.GameXpFor(new ProgressionTable.GameXpInput
                         {
-                            Kind = computer ? ProgressionTable.GameKind.Computer : ProgressionTable.GameKind.PassAndPlay,
+                            Kind = ProgressionTable.GameKind.Computer,
                             Won = g.Won,
                             OwnPieces = pieces,
                             Queens = queens,
-                            Shots = GameReportBody.Clamp(g.Shots, GameReportBody.MaxShots),
+                            Shots = g.CreditedShots,
                             ComputerXpToday = computerXp,
                         }).Total;
-                        if (computer) computerXp += xp;
+                        computerXp += xp;
                         v.AddXp(xp);
                         v.AddCounter("games", 1);
                         v.AddCounter("wins", g.Won ? 1 : 0);
                         v.AddCounter("pieces", pieces);
                         v.AddCounter("queens", queens);
-                        v.AddCounter("cushion_pots", GameReportBody.Clamp(g.CushionPots, GameReportBody.MaxShots));
-                        v.AddCounter("multi_pots", GameReportBody.Clamp(g.MultiPots, GameReportBody.MaxShots));
-                        v.AddCounter("clean_sweeps", g.CleanSweep ? 1 : 0);
+                        v.AddCounter("cushion_pots", g.CreditedCushionPots);
+                        v.AddCounter("multi_pots", g.CreditedMultiPots);
+                        v.AddCounter("clean_sweeps", g.CreditedCleanSweep ? 1 : 0);
                         AdvanceMissions(v, "games", 1);
                         AdvanceMissions(v, "wins", g.Won ? 1 : 0);
                         AdvanceMissions(v, "pieces", pieces);

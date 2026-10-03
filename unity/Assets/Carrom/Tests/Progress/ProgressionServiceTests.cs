@@ -77,10 +77,10 @@ namespace Carrom.Progress.Tests
             Assert.That(p.Level.XpForNext, Is.EqualTo(level.XpForNext), "XP for the next level follows the table's curve");
             Assert.That(p.Level.Rank, Is.EqualTo(t.RankFor(level.Level).Name), "the rank is the table's band for the level");
 
-            p.ReportGame(new GameReport { Kind = "pass_and_play", Won = false, ShotsTaken = 40 });
+            p.ReportGame(new GameReport { Kind = "pass_and_play", Won = true, ShotsTaken = 40 });
             Assert.That(p.View.XpTotal, Is.EqualTo(expected), "pass and play earns no XP");
-            Assert.That(p.Stats.Games, Is.EqualTo(5), "every reported game counts as a game played");
-            Assert.That(p.Stats.Wins, Is.EqualTo(4), "only wins count as wins");
+            Assert.That(p.Stats.Games, Is.EqualTo(4), "only computer games count as games played: the server counts no pass and play");
+            Assert.That(p.Stats.Wins, Is.EqualTo(4), "a pass-and-play win is not a win the server counts");
 
             p.ReportGame(new GameReport { Kind = "online", Won = true });
             Assert.That(p.Pending.Count, Is.EqualTo(5), "online games are settled by the server and never reported from the phone");
@@ -271,6 +271,41 @@ namespace Carrom.Progress.Tests
             Assert.That((int)body["queens"], Is.EqualTo(1), "queens are clamped to 1");
             Assert.That((int)body["shots"], Is.EqualTo(500), "shots are clamped to 500");
             Assert.That((int)body["computer_level"], Is.EqualTo(6), "the computer's strength is reported");
+        }
+
+        [Test]
+        public void AReportClaimsNoMoreOfEachCountThanTheServerCredits()
+        {
+            var wild = new GameReportBody
+            {
+                LocalId = "wild", Kind = "computer", Won = false, Pieces = 5, Queens = 2, CushionPots = 9, MultiPots = 4, CleanSweep = true, Shots = 30,
+            };
+            var body = wild.ToJson();
+            Assert.That((int)body["cushion_pots"], Is.EqualTo(5), "cushion pots are clamped to the pieces, as the server clamps them");
+            Assert.That((int)body["multi_pots"], Is.EqualTo(2), "a multi-pot takes two pieces, so five pieces hold two");
+            Assert.That((bool)body["clean_sweep"], Is.False, "only a won game is a clean sweep");
+            Assert.That((int)body["queens"], Is.EqualTo(1), "one queen a game");
+            Assert.That(new[] { wild.CreditedCushionPots, wild.CreditedMultiPots, wild.CreditedQueens }, Is.EqualTo(new[] { 5, 2, 1 }),
+                "the projection credits what is sent");
+        }
+
+        [Test]
+        public void PassAndPlayIsReportedButShowsNothingTheServerDoesNotCredit()
+        {
+            var server = new FakeServer { Online = false };
+            var p = Service(server);
+            var before = p.View;
+            var missions = p.Missions.Select(m => m.Progress).ToList();
+            p.ReportGame(new GameReport { Kind = "pass_and_play", Won = true, PiecesPocketed = 9, QueensCovered = 1, ShotsTaken = 30 });
+            Assert.That(p.Pending.Count, Is.EqualTo(1), "the game is still reported, so the server can record it");
+            foreach (var n in new[] { "games", "wins", "pieces", "queens" })
+                Assert.That(p.View.Counter(n), Is.EqualTo(before.Counter(n)), $"pass and play adds nothing to {n}: the server counts none of it");
+            Assert.That(p.Missions.Select(m => m.Progress), Is.EqualTo(missions), "pass and play moves no mission");
+            Assert.That(p.View.XpTotal, Is.EqualTo(before.XpTotal), "and earns no XP");
+
+            server.Online = true;
+            p.Refresh();
+            Assert.That((string)server.Requests[0].Body["kind"], Is.EqualTo("pass_and_play"), "it reaches the server as pass and play");
         }
 
         [Test]

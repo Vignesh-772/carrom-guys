@@ -306,6 +306,22 @@ static class Progress
         var moved = Shapes.Counters.Where(n => Counter(latest, n) != Counter(mark, n)).ToList();
         check(a.Grants.Count == 0 && moved.Count == 0, $"pass and play earns and counts nothing ({a.Grants.Count} grants{Shapes.Report(moved)})");
 
+        // More than one game holds: what ToJson sends must be what the server credits.
+        var wild = new GameReportBody
+        {
+            LocalId = ProgressStore.NewLocalId(), Kind = "computer", Won = false, Pieces = 5, Queens = 2, CushionPots = 9, MultiPots = 4,
+            CleanSweep = true, Shots = 30,
+        };
+        mark = latest;
+        a = await api.ReportGame(wild);
+        Answered("POST /games/report (counts past one game's worth)", a);
+        var sent = wild.ToJson();
+        string[] clamped = { "pieces", "queens", "cushion_pots", "multi_pots" };
+        var off = clamped.Where(n => Counter(latest, n) - Counter(mark, n) != (int)sent[n])
+            .Select(n => $"{n}: sent {sent[n]}, credited {Counter(latest, n) - Counter(mark, n)}").ToList();
+        if (Counter(latest, "clean_sweeps") - Counter(mark, "clean_sweeps") != ((bool)sent["clean_sweep"] ? 1 : 0)) off.Add($"clean_sweep: sent {sent["clean_sweep"]}");
+        check(off.Count == 0, $"GameReportBody clamps as the server does (sent {sent.ToString(Newtonsoft.Json.Formatting.None)})" + Shapes.Report(off));
+
         var odd = new GameReportBody { LocalId = ProgressStore.NewLocalId(), Kind = "online", Won = true };
         var e = await Refusal(() => api.ReportGame(odd));
         check(e?.Status == 400 && e.Code == "bad_kind" && ProgressionService.Refused(Item(ReportType.Game), e),

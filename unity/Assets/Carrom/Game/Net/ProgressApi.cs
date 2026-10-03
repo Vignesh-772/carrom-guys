@@ -74,9 +74,11 @@ namespace Carrom.Game.Net
     }
 
     /// <summary>
-    /// POST /games/report: one offline game. The server clamps the counts
-    /// (pieces ≤ 19, queens ≤ 1, shots ≤ 500); they are clamped here too, so a
-    /// projection on the phone matches what the server will credit.
+    /// POST /games/report: one offline game. The server clamps the counts to one
+    /// game's worth (pieces ≤ 19, queens ≤ 1, shots ≤ 500, cushion pots no more
+    /// than the pieces, a multi-pot two pieces each, a clean sweep only in a won
+    /// game); they are clamped here the same way, so a projection on the phone
+    /// matches what the server will credit.
     /// </summary>
     public sealed class GameReportBody
     {
@@ -99,17 +101,25 @@ namespace Carrom.Game.Net
 
         public static int Clamp(int v, int max) => v < 0 ? 0 : v > max ? max : v;
 
+        // What the server credits of each count.
+        public int CreditedPieces => Clamp(Pieces, MaxPieces);
+        public int CreditedQueens => Clamp(Queens, MaxQueens);
+        public int CreditedCushionPots => Clamp(CushionPots, CreditedPieces);
+        public int CreditedMultiPots => Clamp(MultiPots, CreditedPieces / 2);
+        public bool CreditedCleanSweep => CleanSweep && Won;
+        public int CreditedShots => Clamp(Shots, MaxShots);
+
         public JObject ToJson() => new JObject
         {
             ["local_id"] = LocalId,
             ["kind"] = Kind,
             ["won"] = Won,
-            ["pieces"] = Clamp(Pieces, MaxPieces),
-            ["queens"] = Clamp(Queens, MaxQueens),
-            ["cushion_pots"] = Clamp(CushionPots, MaxShots),
-            ["multi_pots"] = Clamp(MultiPots, MaxShots),
-            ["clean_sweep"] = CleanSweep,
-            ["shots"] = Clamp(Shots, MaxShots),
+            ["pieces"] = CreditedPieces,
+            ["queens"] = CreditedQueens,
+            ["cushion_pots"] = CreditedCushionPots,
+            ["multi_pots"] = CreditedMultiPots,
+            ["clean_sweep"] = CreditedCleanSweep,
+            ["shots"] = CreditedShots,
             ["computer_level"] = ComputerLevel,
         };
 
