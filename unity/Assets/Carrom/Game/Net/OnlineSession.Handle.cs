@@ -149,6 +149,14 @@ namespace Carrom.Game.Net
             if (IsOver) return;
             IsOver = true;
             _pending = null;
+            try
+            {
+                Settled?.Invoke(g);
+            }
+            catch (Exception e)
+            {
+                NetLog.Warn($"game_over listener failed: {e.Message}");
+            }
             Ended?.Invoke(new GameOverInfo
             {
                 Winners = g.Winners.ToArray(),
