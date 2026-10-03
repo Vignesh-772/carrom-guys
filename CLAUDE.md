@@ -116,6 +116,9 @@ changing architecture; each ADR says what would make us reverse it.
   remote. Commit only the files your change touches.
 - Before a PR: `tool/check.sh` (Rust core, C# twin vs corpus, compile of all
   Unity scripts). With a Unity licence also `tool/unity.sh test`.
+- `tool/check.sh` does not compile `Tests/Play` (no NUnit/TestTools in the
+  harness). After merging branches, run `tool/unity.sh test`: two branches
+  once each added a `JourneyData` and only the play tests saw the clash.
 - New behaviour ships with tests that state the rule they protect in the
   name, with a failure message. Any non-obvious constraint you hit goes here.
 - Comments explain why, not what.
