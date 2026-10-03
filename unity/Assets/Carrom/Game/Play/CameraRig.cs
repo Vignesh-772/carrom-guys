@@ -136,8 +136,8 @@ namespace Carrom.Game.Play
         {
             float w = Mathf.Max(1, Camera.pixelWidth), h = Mathf.Max(1, Camera.pixelHeight);
             var f = Fit(w, h, FieldOfView, BoardSpan);
-            // The frame's top is a couple of centimetres above the surface; frame it, not the felt.
-            float d = f.Distance + 0.016f;
+            // Frame the board at its caps' top, a centimetre above the surface, not at the felt.
+            float d = f.Distance + BoardView.FrameTop;
             Camera.transform.SetPositionAndRotation(new Vector3(0, d, 0) + ShakeOffset(), Quaternion.Euler(90f, Yaw, 0f));
             // Tight clip planes: depth precision, and the main light's shadow map covers
             // only this slab (URP clamps the shadow distance to the far plane).

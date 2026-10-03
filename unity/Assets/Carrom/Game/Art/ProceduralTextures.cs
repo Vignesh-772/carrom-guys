@@ -20,7 +20,7 @@ namespace Carrom.Game.Art
         public Pixels Albedo, Normal, Gloss;
     }
 
-    public static class ProceduralTextures
+    public static partial class ProceduralTextures
     {
         /// <summary>The playing surface is 740 mm square.</summary>
         const float SurfaceMm = 740f;
@@ -189,17 +189,21 @@ namespace Carrom.Game.Art
         }
 
         /// <summary>
-        /// Turn painted markings into inlaid metal: each shape's edge facing the
-        /// key light (the upper left) is bevelled bright, the far edge dark, a
-        /// dark seam is cut round it in the wood, and the metal brightens toward
-        /// the light across the board, as polished gold mirrors a window.
+        /// Turn painted markings into inlaid polished metal. Each shape gets a
+        /// bevel along its edges, bright on the side facing the key light (the
+        /// upper left) and dark on the far side; across the board runs a broad
+        /// sheen band and a thin second one, as polished gold mirrors a window;
+        /// and a dark seam is cut round it in the wood. The painted colour is
+        /// the metal's mid tone: the shading spans dark gold to a near-white
+        /// glint, so it reads as metal, not as yellow paint.
         /// </summary>
         static void Inlay(Pixels px, byte[] mask)
         {
             int n = px.Size;
             var data = px.Data;
-            // The bevel is about half a millimetre wide at any texture size.
-            int k = Math.Max(1, (int)Math.Round(n * 0.8f / SurfaceMm));
+            // The bevel is about a millimetre wide at any texture size: a pixel or so on a phone.
+            int k = Math.Max(1, (int)Math.Round(n * 1.0f / SurfaceMm));
+            int seam = Math.Max(1, (int)Math.Round(n * 0.6f / SurfaceMm));
             const float lx = -0.7071f, ly = 0.7071f;
             var src = (byte[])mask.Clone();
             int M(int x, int y) => src[Math.Max(0, Math.Min(n - 1, y)) * n + Math.Max(0, Math.Min(n - 1, x))];
@@ -211,11 +215,11 @@ namespace Carrom.Game.Art
                     int m = src[i];
                     if (m == 0)
                     {
-                        // The seam: wood just outside an inlay is cut a little darker.
-                        int near = Math.Max(Math.Max(M(x - k, y), M(x + k, y)), Math.Max(M(x, y - k), M(x, y + k)));
+                        // The seam: wood just outside an inlay is cut darker.
+                        int near = Math.Max(Math.Max(M(x - seam, y), M(x + seam, y)), Math.Max(M(x, y - seam), M(x, y + seam)));
                         if (near > 0)
                         {
-                            float d = 1f - 0.45f * near / 255f;
+                            float d = 1f - 0.5f * near / 255f;
                             ref Color32 w = ref data[i];
                             w = new Color32(B(w.r * d), B(w.g * d), B(w.b * d), 255);
                         }
@@ -223,29 +227,32 @@ namespace Carrom.Game.Art
                     }
                     float gx = (M(x + k, y) - M(x - k, y)) / 510f, gy = (M(x, y + k) - M(x, y - k)) / 510f;
                     // The mask rises into the metal; a bevel faces the light where it rises away from it.
-                    float shade = -(gx * lx + gy * ly) * 2f;
+                    float bevel = Mathf.Clamp(-(gx * lx + gy * ly) * 2.6f, -1f, 1f);
                     float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
-                    float sweep = 0.86f + 0.26f * Smooth(-0.7f, 0.7f, v - u) + 0.18f * (float)Math.Exp(-Math.Pow((u - v + 0.15f) / 0.18f, 2));
+                    // Toward the upper left, along the light (+1 at the top-left corner).
+                    float across = v - u;
+                    float sheen = (float)Math.Exp(-Math.Pow((across - 0.16f) / 0.14f, 2)) + 0.6f * (float)Math.Exp(-Math.Pow((across + 0.38f) / 0.05f, 2));
+                    float t = 0.42f + 0.14f * Smooth(-0.9f, 0.9f, across) + 0.36f * sheen + 0.4f * bevel;
                     ref Color32 c = ref data[i];
+                    var metal = MetalTone(c, t);
                     float a = m / 255f;
-                    float r = c.r * sweep, g = c.g * sweep, b = c.b * sweep;
-                    if (shade > 0)
-                    {
-                        float t = Math.Min(1f, shade) * 0.95f;
-                        r += (255 - r) * t;
-                        g += (250 - g) * t;
-                        b += (225 - b) * t;
-                    }
-                    else
-                    {
-                        float t = 1f + Math.Max(-1f, shade) * 0.7f;
-                        r *= t;
-                        g *= t;
-                        b *= t;
-                    }
-                    c = new Color32(B(c.r + (r - c.r) * a), B(c.g + (g - c.g) * a), B(c.b + (b - c.b) * a), 255);
+                    c = new Color32(B(c.r + (metal.r - c.r) * a), B(c.g + (metal.g - c.g) * a), B(c.b + (metal.b - c.b) * a), 255);
                 }
             }
+        }
+
+        /// <summary>A painted gold at tone <paramref name="t"/> (0 dark, about 0.5 itself, 1 a near-white glint).</summary>
+        static Color MetalTone(Color32 painted, float t)
+        {
+            Color p = painted;
+            var dark = new Color(p.r * 0.42f, p.g * 0.36f, p.b * 0.3f);
+            var high = new Color(Math.Min(1f, p.r * 1.12f), Math.Min(1f, p.g * 1.14f), Math.Min(1f, p.b * 1.25f));
+            var glint = new Color(1f, 0.97f, 0.86f);
+            Color c;
+            if (t < 0.5f) c = Lerp(dark, p, Smooth(0f, 0.5f, t));
+            else if (t < 0.8f) c = Lerp(p, high, Smooth(0.5f, 0.8f, t));
+            else c = Lerp(high, glint, Smooth(0.8f, 1.15f, t));
+            return new Color(c.r * 255f, c.g * 255f, c.b * 255f);
         }
 
         /// <summary>
@@ -1296,17 +1303,20 @@ namespace Carrom.Game.Art
         /// <summary>
         /// A ribbon's sprite, for a LineRenderer stretched along its length (u
         /// runs tail to head, v across): soft across its width, fading out
-        /// toward the tail. A round glow here lit only the middle of the ribbon.
+        /// toward the tail (unless <paramref name="along"/> is false: a glow
+        /// beside a line, even along its length). A round glow here lit only
+        /// the middle of the ribbon.
         /// </summary>
-        public static Pixels Ribbon(int size, float sharpness = 5f)
+        public static Pixels Ribbon(int size, float sharpness = 5f, bool along = true)
         {
             var px = new Pixels(size);
+            bool fades = along;
             px.Fill((u, v) =>
             {
                 float d = v * 2 - 1;
                 float across = (float)Math.Exp(-d * d * sharpness) * Smooth(1f, 0.9f, Math.Abs(d));
-                float along = (float)Math.Pow(u, 1.4);
-                return new Color32(255, 255, 255, B(255 * across * along));
+                float tail = fades ? (float)Math.Pow(u, 1.4) : 1f;
+                return new Color32(255, 255, 255, B(255 * across * tail));
             });
             return px;
         }

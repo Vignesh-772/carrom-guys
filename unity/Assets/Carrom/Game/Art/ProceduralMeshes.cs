@@ -1,5 +1,5 @@
-// Board, frame, coins and pockets, built from the physics dimensions so the
-// hole you see is the hole a coin falls through. World units are metres,
+// Board, frame, coins, pockets and the aim gauge, built from the physics
+// dimensions so the hole you see is the hole a coin falls through. World units are metres,
 // the surface is at y = 0, board +y maps to world +z.
 using System;
 using System.Collections.Generic;
@@ -50,6 +50,14 @@ namespace Carrom.Game.Art
                 var want = N[a] + N[b] + N[c] + N[d];
                 if (Vector3.Dot(face, want) >= 0) Quad(a, b, c, d, sub);
                 else Quad(a, d, c, b, sub);
+            }
+
+            /// <summary>A triangle wound so it faces up the vertex normals.</summary>
+            public void FacingTri(int a, int b, int c, int sub = 0)
+            {
+                var face = Vector3.Cross(V[b] - V[a], V[c] - V[a]);
+                if (Vector3.Dot(face, N[a]) >= 0) Tri(a, b, c, sub);
+                else Tri(a, c, b, sub);
             }
 
             public Mesh Build(string name, bool recalcNormals = false)
@@ -117,117 +125,48 @@ namespace Carrom.Game.Art
         }
 
         /// <summary>
-        /// The frame's cross-section, (outward from the inner edge, height),
-        /// from the foot of the cushion over the rounded top to the foot of the
-        /// outer wall. The first <paramref name="bandEnd"/> segments are the
-        /// dark inner band: the cushion face and the inner round-over.
+        /// The four rails, each a straight run of the frame between its corner
+        /// caps (whose ends it stops under), in one mesh: an inner face at the
+        /// cushion, a flat top at <see cref="FrameShape.RailHeight"/> and an
+        /// outer face. The look is painted (ProceduralTextures.Rail), so UV v
+        /// runs across the rail (0 at the cushion, 1 outside) inside the band
+        /// of the texture for the screen side the rail is on,
+        /// <paramref name="bandOfSide"/>[side] for world sides bottom (−z),
+        /// right (+x), top (+z), left (−x); u runs along it in tiles of
+        /// <paramref name="tile"/> metres, centred.
         /// </summary>
-        public static Vector2[] FrameProfile(float width, float bottom, out int bandEnd)
+        public static Mesh Rails(int[] bandOfSide, float tile)
         {
-            var p = new List<Vector2>();
-            // The crown is high enough (it leans up to about 26°) for each rail to
-            // mirror a light 30° off vertical as a stripe along its length.
-            const float wall = 0.0085f, inner = 0.0045f, crown = 0.0095f, outer = 0.0065f;
-            p.Add(new Vector2(0, 0));
-            p.Add(new Vector2(0, wall));
-            // Inner round-over: a quarter circle up onto the top.
-            for (int i = 1; i <= 5; i++)
+            var b = new Builder();
+            float half = FrameShape.SurfaceHalf, width = FrameShape.RailWidth, top = FrameShape.RailHeight;
+            float reach = FrameShape.OuterHalf - FrameShape.RailEnd;
+            // (outward from the cushion, height, across in the texture)
+            var profile = new[]
             {
-                float a = Mathf.PI - i * (Mathf.PI / 2) / 5;
-                p.Add(new Vector2(inner + inner * Mathf.Cos(a), wall + inner * Mathf.Sin(a)));
-            }
-            bandEnd = p.Count - 1;
-            // The top: a gentle crown from the band to the outer round-over.
-            float top = wall + inner;
-            float x0 = inner, x1 = width - outer;
-            for (int i = 1; i <= 12; i++)
-            {
-                float t = i / 12f;
-                p.Add(new Vector2(Mathf.Lerp(x0, x1, t), top + crown * Mathf.Sin(t * Mathf.PI) * (1 - 0.35f * t)));
-            }
-            // Outer round-over and wall.
-            for (int i = 1; i <= 6; i++)
-            {
-                float a = Mathf.PI / 2 - i * (Mathf.PI / 2) / 6;
-                p.Add(new Vector2(x1 + outer * Mathf.Cos(a), top - outer + outer * Mathf.Sin(a)));
-            }
-            p.Add(new Vector2(width, bottom));
-            return p.ToArray();
-        }
-
-        /// <summary>
-        /// The frame: <paramref name="profile"/> swept round the square and
-        /// mitred at the corners, as a joiner makes it. Smooth normals across
-        /// the profile; UVs in metres over <paramref name="metresPerUv"/>, with
-        /// u along each rail all the way to its mitre, so the grain runs along
-        /// every rail and the corners are joints between two rails, not
-        /// separate blocks. Submesh 0 is the inner band, 1 the rails.
-        /// </summary>
-        public static Mesh Frame(float innerHalf, Vector2[] profile, int bandEnd, float metresPerUv)
-        {
-            var b = new Builder(2);
-            int count = profile.Length;
-            // Profile normals: (outward, up), averaged from the neighbouring segments.
-            var normals = new Vector2[count];
-            var arc = new float[count];
-            for (int k = 0; k < count; k++)
-            {
-                Vector2 n = Vector2.zero;
-                if (k > 0) n += SegmentNormal(profile[k - 1], profile[k]);
-                if (k < count - 1) n += SegmentNormal(profile[k], profile[k + 1]);
-                normals[k] = n.normalized;
-                arc[k] = k == 0 ? 0 : arc[k - 1] + Vector2.Distance(profile[k - 1], profile[k]);
-            }
-            var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) };
+                new Vector3(0f, -0.002f, 0f), new Vector3(0f, top, 0f), new Vector3(width, top, 1f), new Vector3(width, -0.03f, 1f),
+            };
+            var outwards = new[] { new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(-1, 0, 0) };
             for (int side = 0; side < 4; side++)
             {
-                Vector2 c0 = corners[side], c1 = corners[(side + 1) % 4];
-                var along2 = (c1 - c0).normalized;
-                var outward2 = new Vector2(along2.y, -along2.x);
-                var along = new Vector3(along2.x, 0, along2.y);
-                var outward = new Vector3(outward2.x, 0, outward2.y);
-                // Each rail takes a different stretch of the texture, as separate boards would,
-                // from the scan's calmer bands: its edge band is a mass of dark streaks.
-                float uOffset = side * 0.37f;
-                float vOffset = RailBands[side];
+                var outward = outwards[side];
+                var along = new Vector3(outward.z, 0, -outward.x);
+                // Inside the band, a hair in from its edges: mip levels still blend outline into outline.
+                float v0 = (bandOfSide[side] + 0.004f) / 4f, v1 = (bandOfSide[side] + 0.996f) / 4f;
                 int prevA = -1, prevB = -1;
-                for (int k = 0; k < count; k++)
+                for (int k = 0; k < profile.Length; k++)
                 {
-                    var p = profile[k];
-                    float reach = innerHalf + p.x;
-                    var n = outward * normals[k].x + Vector3.up * normals[k].y;
-                    var mid = outward * reach + Vector3.up * p.y;
-                    // Mitre to mitre: the rail's ends lie on the board's diagonals.
-                    var a = mid - along * reach;
-                    var bb = mid + along * reach;
-                    float v = arc[k] / metresPerUv + vOffset;
-                    int ia = b.Add(a, n, new Vector2(Vector3.Dot(a, along) / metresPerUv + uOffset, v));
-                    int ib = b.Add(bb, n, new Vector2(Vector3.Dot(bb, along) / metresPerUv + uOffset, v));
-                    if (k > 0) b.FacingQuad(prevA, prevB, ib, ia, k <= bandEnd ? 0 : 1);
+                    var q = profile[k];
+                    var mid = outward * (half + q.x) + Vector3.up * q.y;
+                    float v = Mathf.Lerp(v0, v1, q.z);
+                    var n = k == 0 ? -outward : k == profile.Length - 1 ? outward : Vector3.up;
+                    int ia = b.Add(mid - along * reach, n, new Vector2(-reach / tile + 0.5f, v));
+                    int ib = b.Add(mid + along * reach, n, new Vector2(reach / tile + 0.5f, v));
+                    if (k > 0) b.FacingQuad(prevA, prevB, ib, ia);
                     prevA = ia;
                     prevB = ib;
                 }
             }
-            return b.Build("BoardFrame");
-        }
-
-        /// <summary>Where across the wood scan each rail is cut from (bottom, right, top, left), in UV metres: the dark_wood scan's evenest bands.</summary>
-        static readonly float[] RailBands = { 0.75f, 0.65f, 0.8f, 0.6f };
-
-        /// <summary>Where a corner inlay sits on the frame: the crown of the profile, on the mitre. (outward reach, height)</summary>
-        public static Vector2 Crown(Vector2[] profile)
-        {
-            var best = profile[0];
-            foreach (var p in profile)
-                if (p.y > best.y) best = p;
-            return best;
-        }
-
-        /// <summary>The profile runs from the cushion foot up, over and down the outside, so this faces out of the wood.</summary>
-        static Vector2 SegmentNormal(Vector2 a, Vector2 b)
-        {
-            var t = (b - a).normalized;
-            return new Vector2(-t.y, t.x);
+            return b.Build("Rails");
         }
 
         /// <summary>
@@ -391,56 +330,6 @@ namespace Carrom.Game.Art
             return b.Build("Arrowhead");
         }
 
-        /// <summary>A length of plank in the table top: where its centre is (x, z), its size, and where on the wood scan it was cut.</summary>
-        public struct PlankPiece
-        {
-            public Vector2 Centre;
-            public float Width, Length;
-            /// <summary>Where on the scan (in tiles) the piece starts; the scan's grain runs along u, laid along the plank (z).</summary>
-            public Vector2 Uv0;
-            /// <summary>The piece is turned end for end.</summary>
-            public bool Flip;
-        }
-
-        /// <summary>
-        /// Lengths of plank for the table top, in one mesh: each a flat top
-        /// with a narrow eased edge down each long side (the lamp catches the
-        /// side facing it and the other falls dark, so the joints read as cut,
-        /// not drawn). Tops at y = 0; UVs in tiles of the wood scan of
-        /// <paramref name="tileMetres"/>.
-        /// </summary>
-        public static Mesh Planks(IList<PlankPiece> pieces, float edge, float drop, float tileMetres)
-        {
-            var b = new Builder();
-            foreach (var piece in pieces)
-            {
-                float h = piece.Width / 2, l = piece.Length / 2;
-                // Across the plank: (x, y, lean of the normal toward +x in degrees).
-                var across = new[]
-                {
-                    new Vector3(-h, -drop, -55f), new Vector3(-h + edge * 0.45f, -drop * 0.35f, -38f), new Vector3(-h + edge, 0f, -3f),
-                    new Vector3(h - edge, 0f, 3f), new Vector3(h - edge * 0.45f, -drop * 0.35f, 38f), new Vector3(h, -drop, 55f),
-                };
-                float sign = piece.Flip ? -1f : 1f;
-                var rows = new int[2][];
-                for (int end = 0; end < 2; end++)
-                {
-                    float z = end == 0 ? -l : l;
-                    rows[end] = new int[across.Length];
-                    for (int k = 0; k < across.Length; k++)
-                    {
-                        var a = across[k];
-                        float lean = a.z * Mathf.Deg2Rad;
-                        var uv = new Vector2(piece.Uv0.x + sign * (z + l) / tileMetres, piece.Uv0.y + (a.x + h) / tileMetres);
-                        rows[end][k] = b.Add(new Vector3(piece.Centre.x + a.x, a.y, piece.Centre.y + z), new Vector3(Mathf.Sin(lean), Mathf.Cos(lean), 0f), uv);
-                    }
-                }
-                for (int k = 0; k < across.Length - 1; k++)
-                    b.FacingQuad(rows[0][k], rows[1][k], rows[1][k + 1], rows[0][k + 1]);
-            }
-            return b.Build("Planks");
-        }
-
         /// <summary>A flat quad on the XZ plane, centred, for shadows, rings and the table.</summary>
         public static Mesh FlatQuad(float size, float uvRepeat = 1)
         {
@@ -468,6 +357,53 @@ namespace Carrom.Game.Art
                 if (i > 0) b.Quad(vi - 2, vi, vo, vo - 2);
             }
             return b.Build("Ring");
+        }
+
+        /// <summary>
+        /// A gauge's fill: an arc of the ring between <paramref name="inner"/>
+        /// and <paramref name="outer"/>, centred on +x and reaching
+        /// <paramref name="sweep"/> (0–1 of a half turn) round each way, with
+        /// round ends. UV u runs from 0 at the middle to <paramref name="sweep"/>
+        /// at both tips (the gradient's position), v across.
+        /// </summary>
+        public static Mesh GaugeArc(float inner, float outer, float sweep, int segments = 48)
+        {
+            var b = new Builder();
+            sweep = Mathf.Clamp01(sweep);
+            float reach = sweep * Mathf.PI;
+            float mid = (inner + outer) / 2f, cap = (outer - inner) / 2f;
+            int steps = Math.Max(2, (int)(segments * sweep));
+            int prevIn = -1, prevOut = -1;
+            for (int i = 0; i <= steps; i++)
+            {
+                float a = -reach + 2f * reach * i / steps;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                float u = Mathf.Abs(a) / Mathf.PI;
+                int vi = b.Add(d * inner, Vector3.up, new Vector2(u, 0));
+                int vo = b.Add(d * outer, Vector3.up, new Vector2(u, 1));
+                if (i > 0) b.FacingQuad(prevIn, vi, vo, prevOut);
+                prevIn = vi;
+                prevOut = vo;
+            }
+            // Round ends: half discs past each tip.
+            foreach (float end in new[] { -reach, reach })
+            {
+                var d = new Vector3(Mathf.Cos(end), 0, Mathf.Sin(end));
+                var tangent = new Vector3(-d.z, 0, d.x) * Mathf.Sign(end);
+                var centre = d * mid;
+                int c = b.Add(centre, Vector3.up, new Vector2(sweep, 0.5f));
+                const int fan = 10;
+                int prev = -1;
+                for (int j = 0; j <= fan; j++)
+                {
+                    float t = Mathf.PI * j / fan;
+                    var p = centre + (-d * Mathf.Cos(t) + tangent * Mathf.Sin(t)) * cap;
+                    int v = b.Add(p, Vector3.up, new Vector2(sweep, 0.5f));
+                    if (j > 0) b.FacingTri(c, prev, v);
+                    prev = v;
+                }
+            }
+            return b.Build("GaugeArc");
         }
     }
 }

@@ -1,29 +1,22 @@
 // The table's lighting: a warm key light about 55° up with soft shadows, a
-// weak shadowless fill from the opposite side (so the far rails keep their
-// grain instead of falling to black), a lamp straight over the board, a warm
-// trilight ambient, and a CC0 interior HDRI (Poly Haven wooden_lounge) as
-// the reflection the lacquer and acrylic mirror. Owned by the art side,
-// called once by App.
+// weak shadowless fill from the opposite side, a warm trilight ambient, and
+// a CC0 interior HDRI (Poly Haven wooden_lounge) as the reflection the
+// lacquer and acrylic mirror. Owned by the art side, called once by App.
 //
-// The lamp lights only the table, by rendering layers: the camera looks
-// straight down past it, so on the board's lacquer a light over the board
-// reflects as a white blot over the centre design. On the table it makes
-// the pool of light the board sits in, and a soft sheen on the lacquered
-// planks round the board.
+// There is no lamp over the board any more: the arena's glow is painted
+// (Art/Arena), and a light over the board reflected in its lacquer as a
+// white blot on the centre design.
 //
 // The glint lights only the pieces, from the key light's side but steeper:
 // on a piece's pillowed top it lays the small highlight on the upper-left
 // shoulder that makes a coin read as a glossy puck. Straight overhead it put
 // a white blob on the middle of every striker, over its printed design.
 //
-// Two rail lights light only the frame (and the pocket rims), one from the
-// top of the screen and one from the left, each square to a pair of rails.
-// The key light comes in across the corner, and a lacquered rail, rounded
-// only across its width, cannot mirror a light from the diagonal: the rails
-// stayed matte. Square on, each rail mirrors one of them as a stripe along
-// its crown (on the outer slope of the top and left rails, the inner slope
-// of the bottom and right ones, as one window to the upper left would) and
-// a fine bright line on the round-over at an edge.
+// Two rail lights, one from the top of the screen and one from the left,
+// light the pocket rims' turned bead so it reads as a ring at any size. The
+// rails themselves are painted now (ProceduralTextures.Rail): lit, a 26 px
+// rail mirrored these lights as a chrome-white stripe. They are warm and
+// low, so the bead glints like lacquer, never like chrome.
 //
 // The key light turns with the view: in pass-and-play the camera snaps to
 // the next player's side, and shadows that suddenly fell the other way
@@ -41,7 +34,7 @@ namespace Carrom.Game.Art
         const float KeyBearing = 140f;
         public const string Environment = "Carrom/Art/Env/wooden_lounge_1k";
 
-        static Light _key, _fill, _lamp, _glint, _railTop, _railLeft;
+        static Light _key, _fill, _glint, _railTop, _railLeft;
         static float _viewYaw;
 
         /// <summary>The view's yaw in degrees (as CameraRig sets it): which way is up the screen.</summary>
@@ -56,11 +49,9 @@ namespace Carrom.Game.Art
         /// <summary>Where the key light comes from (unit, world), for effects that shade themselves.</summary>
         public static Vector3 KeyDirection => _key != null ? -_key.transform.forward : Quaternion.Euler(KeyElevation, KeyBearing + _viewYaw, 0f) * Vector3.back;
 
-        /// <summary>Rendering layer of the table top: the lamp lights it.</summary>
-        public const uint TableLayer = 1u << 1;
         /// <summary>Rendering layer of the coins and the striker: the glint lights them.</summary>
         public const uint PieceLayer = 1u << 2;
-        /// <summary>Rendering layer of the rails and the pocket rims: the rail lights light them.</summary>
+        /// <summary>Rendering layer of the pocket rims: the rail lights light them.</summary>
         public const uint FrameLayer = 1u << 3;
 
         /// <summary>How far from straight down the rail lights come in: each rail's crown mirrors them where it leans half that.</summary>
@@ -70,7 +61,7 @@ namespace Carrom.Game.Art
         /// The lights limited to some rendering layers, with their layers: the
         /// rendering setup (which can reach URP's light data) applies them.
         /// </summary>
-        public static (Light light, uint layers)[] Layered => new[] { (_lamp, TableLayer), (_glint, PieceLayer), (_railTop, FrameLayer), (_railLeft, FrameLayer) };
+        public static (Light light, uint layers)[] Layered => new[] { (_glint, PieceLayer), (_railTop, FrameLayer), (_railLeft, FrameLayer) };
 
         /// <summary>Where shadows fall, in world XZ, for the current view (unit length).</summary>
         public static Vector2 ShadowDirection
@@ -98,17 +89,6 @@ namespace Carrom.Game.Art
             _fill.type = LightType.Directional;
             _fill.color = new Color(0.86f, 0.9f, 1f);
             _fill.shadows = LightShadows.None;
-
-            // Straight over the board: on the table, full round the frame and fading
-            // toward the screen's edges.
-            _lamp = new GameObject("Lamp").AddComponent<Light>();
-            _lamp.type = LightType.Spot;
-            _lamp.range = 5f;
-            _lamp.spotAngle = 110f;
-            _lamp.innerSpotAngle = 45f;
-            _lamp.color = new Color(1f, 0.86f, 0.66f);
-            _lamp.shadows = LightShadows.None;
-            _lamp.renderingLayerMask = (int)TableLayer;
 
             // From the key light's side, steeper: the pieces' highlights only.
             _glint = new GameObject("Glint").AddComponent<Light>();
@@ -148,12 +128,10 @@ namespace Carrom.Game.Art
                 _key.color = low ? new Color(1f, 0.95f, 0.88f) : new Color(1f, 0.92f, 0.8f);
             }
             if (_fill != null) _fill.intensity = 0.2f * k;
-            if (_lamp != null) _lamp.intensity = 2.9f * (low ? 0.42f : 1f);
             if (_glint != null) _glint.intensity = 0.55f * k;
-            // Mostly seen as their reflection: their light on the wood itself is a
-            // few percent of the key's. Low has no tonemapper to roll the stripe off.
-            if (_railTop != null) _railTop.intensity = 0.17f * (low ? 0.75f : 1f);
-            if (_railLeft != null) _railLeft.intensity = 0.15f * (low ? 0.75f : 1f);
+            // Seen as a glint on the rims' bead: low and warm, so it reads as lacquer.
+            if (_railTop != null) _railTop.intensity = 0.09f * (low ? 0.75f : 1f);
+            if (_railLeft != null) _railLeft.intensity = 0.08f * (low ? 0.75f : 1f);
             RenderSettings.ambientSkyColor = new Color(0.5f, 0.46f, 0.42f) * k;
             RenderSettings.ambientEquatorColor = new Color(0.4f, 0.33f, 0.27f) * k;
             RenderSettings.ambientGroundColor = new Color(0.16f, 0.12f, 0.09f) * k;
@@ -171,7 +149,6 @@ namespace Carrom.Game.Art
         {
             if (_key != null) _key.transform.rotation = Quaternion.Euler(KeyElevation, KeyBearing + _viewYaw, 0f);
             if (_fill != null) _fill.transform.rotation = Quaternion.Euler(38f, KeyBearing + 180f + _viewYaw, 0f);
-            if (_lamp != null) _lamp.transform.SetPositionAndRotation(new Vector3(0f, 2.2f, 0f), Quaternion.Euler(90f, _viewYaw, 0f));
             if (_glint != null) _glint.transform.rotation = Quaternion.Euler(62f, KeyBearing + _viewYaw, 0f);
             // From the top of the screen and from its left, square to the rails.
             if (_railTop != null) _railTop.transform.rotation = Quaternion.Euler(90f - RailLightTilt, 180f + _viewYaw, 0f);
@@ -182,7 +159,7 @@ namespace Carrom.Game.Art
         {
             var l = new GameObject(name).AddComponent<Light>();
             l.type = LightType.Directional;
-            l.color = new Color(1f, 0.95f, 0.86f);
+            l.color = new Color(1f, 0.78f, 0.52f);
             l.shadows = LightShadows.None;
             l.renderingLayerMask = (int)FrameLayer;
             return l;

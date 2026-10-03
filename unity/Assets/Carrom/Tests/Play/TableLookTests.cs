@@ -1,7 +1,8 @@
-// The rules the table's look depends on: the framing contract, cosmetics
-// that always resolve to a look, markings painted where the physics says
-// they are, themes that look like themselves, light kept off the lacquer,
-// and effects that clean up after themselves.
+// The rules the table's look depends on: the framing contract, a thin rail
+// that leaves the surface and pieces big, cosmetics that always resolve to a
+// look, markings painted where the physics says they are, themes that are
+// arenas of their own, light kept off the lacquer, and effects that clean up
+// after themselves.
 using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -231,37 +232,113 @@ namespace Carrom.Play.Tests
                 Assert.That(Skins.Coins(t.CoinSet).Id, Is.EqualTo(t.CoinSet), $"{id}: its coin set {t.CoinSet} exists");
             }
             var ebony = BoardThemes.Get("board.ebony");
-            Assert.That(ebony.BrassRim && ebony.BrassBand && ebony.CornerInlay, Is.True, "Ebony Gold has its gold: brass rims, bead and corner bosses");
+            Assert.That(ebony.BrassRim && ebony.InlayMarkings && ebony.Cap == Metal.Gold, Is.True, "Ebony Gold has its gold: brass rims, inlaid gold markings and gold caps");
         }
 
         static int Distance(Color32 a, Color32 b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
 
         [Test]
-        public void TheFrameStainBringsTheScanToTheThemesColour()
+        public void TheRailIsAThinFrameAbout2Point5PercentOfTheBoardAndThePlayingSurfaceIsParams()
         {
-            var mean = new Vector3(0.1151f, 0.0256f, 0.0094f);
-            var target = new Color32(0x7A, 0x3E, 0x26, 255);
-            var tint = BoardView.Stain(target, mean).linear;
-            var got = new Color(mean.x * tint.r, mean.y * tint.g, mean.z * tint.b).gamma;
-            var want = (Color)target;
-            Assert.That(Mathf.Abs(got.r - want.r) + Mathf.Abs(got.g - want.g) + Mathf.Abs(got.b - want.b), Is.LessThan(0.01f),
-                $"the stained scan averages the theme's frame colour (got {got}, want {want})");
+            float outer = 2f * FrameShape.OuterHalf;
+            Assert.That(FrameShape.RailWidth / outer, Is.InRange(0.02f, 0.03f),
+                "the rail is about 2.5% of the board's outer width, as the leading games draw it: an ICF-thick frame (9%) shrank the surface and pieces on a phone");
+            Assert.That(FrameShape.SurfaceHalf, Is.EqualTo(BoardView.Half).Within(1e-6f), "the frame is decoration: the surface inside it is Params' board");
+            Assert.That(CameraRig.BoardSpan, Is.EqualTo(outer).Within(1e-6f), "the camera frames the board's outer edge");
+            Assert.That(FrameShape.CapLength / outer, Is.InRange(0.08f, 0.12f), "the corner caps run about 10% along each side");
         }
 
         [Test]
-        public void TheTableTopNeverShowsTheSameStretchOfWoodTwice()
+        public void OnTheReferencePhoneCoinsAndTheStrikerReadAsPiecesNotDots()
         {
-            // The old table was a 0.55 m burl tile: the same swirl repeated every 640 px.
-            foreach (var (w, h) in new[] { (1080f, 2400f), (1080f, 1920f), (1536f, 2048f) })
+            var f = CameraRig.Fit(1080, 2400, CameraRig.FieldOfView, Span);
+            float perMetre = f.BoardPixels / Span;
+            float coin = 2f * BoardView.CoinRadius * perMetre, striker = 2f * BoardView.StrikerRadius * perMetre;
+            // 31.8 mm of a 779 mm board drawn 1048 px wide: 42.8 px (with the old 7.3% frame, 37.7 px).
+            Assert.That(coin, Is.GreaterThan(42.5f), $"a coin is {coin:F1} px across at 1080 wide");
+            Assert.That(striker, Is.GreaterThan(55f), $"the striker is {striker:F1} px across at 1080 wide");
+        }
+
+        [Test]
+        public void TheArenaReachesPastEveryScreensEdges()
+        {
+            foreach (var (w, h) in new[] { (1080f, 2400f), (1080f, 1920f), (1080f, 2640f), (1536f, 2048f) })
             {
                 var f = CameraRig.Fit(w, h, CameraRig.FieldOfView, Span);
-                float depth = f.Distance + 0.016f - BoardView.TableLevel;
+                // Seen from the camera, the arena lies a little further off than the board.
+                float depth = f.Distance + BoardView.FrameTop - BoardView.TableLevel;
                 float tall = 2f * depth * Mathf.Tan(CameraRig.FieldOfView * Mathf.Deg2Rad / 2f);
                 float wide = tall * w / h;
-                Assert.That(Mathf.Max(tall, wide), Is.LessThan(BoardView.TableTileMetres),
-                    $"{w}×{h}: the table in view ({wide:F2} × {tall:F2} m) is smaller than one tile of its wood, so no grain repeats on screen");
-                Assert.That(Mathf.Max(tall, wide) / 2f, Is.LessThan(BoardView.TableReach), $"{w}×{h}: the planks reach past the screen's edges");
+                float centre = (f.CentreFromTopPixels / h - 0.5f) * tall;
+                Assert.That(Arena.Right, Is.GreaterThan(wide / 2f), $"{w}×{h}: the arena reaches the screen's sides");
+                Assert.That(Arena.Top, Is.GreaterThan(tall / 2f + centre), $"{w}×{h}: the arena reaches the screen's top");
+                Assert.That(-Arena.Bottom, Is.GreaterThan(tall / 2f - centre), $"{w}×{h}: the arena reaches the screen's bottom");
             }
+        }
+
+        [Test]
+        public void EachThemeIsItsOwnArenaAGlowFallingToADarkEdge()
+        {
+            var seen = new List<BoardTheme>();
+            foreach (var theme in BoardThemes.All)
+            {
+                var glow = Arena.At(theme, Arena.GlowCentre);
+                var edge = Arena.At(theme, new Vector2(0.5f, -1.0f));
+                float lg = Luma(glow), le = Luma(edge);
+                Assert.That(le, Is.LessThan(lg * 0.6f), $"{theme.Id}: the arena falls from its lamp's glow ({glow}) to a dark edge ({edge}), at least 40% darker");
+                var under = Arena.At(theme, new Vector2(0f, -FrameShape.OuterHalf - 0.01f));
+                var beside = Arena.At(theme, new Vector2(0f, -FrameShape.OuterHalf - 0.15f));
+                Assert.That(Luma(under), Is.LessThan(Luma(beside)), $"{theme.Id}: the board casts a drop shadow on the arena just below it");
+                foreach (var other in seen)
+                    Assert.That(Distance(theme.Glow, other.Glow) + Distance(theme.Rail, other.Rail), Is.GreaterThan(40),
+                        $"{theme.Id} and {other.Id} are different arenas: their glow and rail are not the same");
+                seen.Add(theme);
+            }
+        }
+
+        static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+
+        [Test]
+        public void TheRailIsWarmLacquerNeverAChromeWhiteStripe()
+        {
+            foreach (var theme in BoardThemes.All)
+            {
+                var rail = ProceduralTextures.Rail(256, theme, graded: false);
+                var lum = new List<float>();
+                foreach (var c in rail.Data)
+                {
+                    float l = Luma(c);
+                    lum.Add(l);
+                    // The brightest lacquer is the theme's colour warmed, never a white highlight.
+                    if (l > 0.55f)
+                        Assert.That(Mathf.Max(c.r, Mathf.Max(c.g, c.b)) - Mathf.Min(c.r, Mathf.Min(c.g, c.b)), Is.GreaterThan(30),
+                            $"{theme.Id}: a bright rail texel ({c}) keeps its colour: a chrome-white stripe read as plastic");
+                }
+                lum.Sort();
+                Assert.That(lum[lum.Count - 1], Is.LessThan(0.9f), $"{theme.Id}: no rail texel is near white");
+            }
+            var classic = ProceduralTextures.Rail(256, BoardThemes.Get("board.classic"), graded: false);
+            var mid = classic.Data[(256 / 8) * 256 + 128];
+            Assert.That(mid.r, Is.InRange(0x30, 0x70), $"the classic rail is a deep walnut, not mahogany (middle texel {mid})");
+            Assert.That(mid.r - mid.b, Is.GreaterThan(12), $"and warm, not neutral (middle texel {mid})");
+        }
+
+        [Test]
+        public void TheCornerCapsAreBevelledMetalNotFlatPaint()
+        {
+            var caps = ProceduralTextures.CornerCaps(256, Metal.Gold, graded: false);
+            float lo = 1f, hi = 0f;
+            int covered = 0;
+            foreach (var c in caps.Data)
+            {
+                if (c.a < 250) continue;
+                covered++;
+                float l = Luma(c);
+                lo = Mathf.Min(lo, l);
+                hi = Mathf.Max(hi, l);
+            }
+            Assert.That(covered, Is.GreaterThan(256 * 256 / 20), "the four caps cover their corners");
+            Assert.That(hi - lo, Is.GreaterThan(0.35f), $"a cap shades from its dark edge to its lit bevel (luma {lo:F2}–{hi:F2}): flat yellow read as plastic");
         }
 
         [Test]
@@ -275,33 +352,14 @@ namespace Carrom.Play.Tests
             {
                 var c = Skins.TrailColour(skin);
                 float apart = Mathf.Abs(c.r - maple.r) + Mathf.Abs(c.g - maple.g) + Mathf.Abs(c.b - maple.b);
-                Assert.That(apart, Is.GreaterThan(0.25f), $"{skin.Id}: its ribbon ({c}) differs from the maple it is drawn over");
+                Assert.That(apart, Is.GreaterThan(0.25f), $"{skin.Id}: its ribbon's hue ({c}) differs from the maple it is drawn over");
+                Color.RGBToHSV(Fx.Luminous(c), out _, out _, out float v);
+                Assert.That(v, Is.GreaterThan(0.95f), $"{skin.Id}: its ribbon is drawn bright: a navy ribbon over maple read as a dark wedge, a shadow, not a trail");
             }
-        }
-
-        [Test]
-        public void EachRailIsRoundedEnoughToMirrorARailLightAsAStripe()
-        {
-            var profile = ProceduralMeshes.FrameProfile(BoardView.FrameWidth, BoardView.TableLevel, out int bandEnd);
-            float rising = 0, falling = 0;
-            for (int k = bandEnd; k < profile.Length - 1; k++)
-            {
-                // The crown, between the round-overs at its edges.
-                if (profile[k + 1].x > BoardView.FrameWidth - 0.0065f + 1e-4f) break;
-                var d = profile[k + 1] - profile[k];
-                float lean = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
-                rising = Mathf.Max(rising, lean);
-                falling = Mathf.Max(falling, -lean);
-            }
-            // A rail mirrors a light where it leans half the light's tilt toward it: the
-            // inner slope must lean that far for one rail light, the outer for the other.
-            float need = Lighting.RailLightTilt / 2f + 1f;
-            Assert.That(rising, Is.GreaterThan(need), $"the crown's inner slope leans up to {rising:F1}°: past {need}°, or that rail reads as matte");
-            Assert.That(falling, Is.GreaterThan(need), $"the crown's outer slope leans up to {falling:F1}°: past {need}°, or that rail reads as matte");
         }
 
         [UnityTest]
-        public IEnumerator TheRailLightsAreSquareToTheRailsAndTheGlintIsOffToTheSide()
+        public IEnumerator TheRimLightsAreSquareToTheRailsAndTheGlintIsOffToTheSide()
         {
             App app = null;
             yield return BootApp(a => app = a);
@@ -325,8 +383,9 @@ namespace Carrom.Play.Tests
                 }
             }
             Assert.That(rails, Is.EqualTo(2), "a rail light from the top and one from the left");
-            Assert.That(LayersOf(app.Board.transform, "Frame") & Lighting.FrameLayer, Is.Not.EqualTo(0u), "the rails are lit by them");
-            Assert.That(LayersOf(app.Board.transform, "PocketRim") & Lighting.FrameLayer, Is.Not.EqualTo(0u), "and so are the pocket rims, so the bead reads at any size");
+            Assert.That(LayersOf(app.Board.transform, "PocketRim") & Lighting.FrameLayer, Is.Not.EqualTo(0u), "they light the pocket rims, so the bead reads at any size");
+            Assert.That(LayersOf(app.Board.transform, "Frame") & (Lighting.FrameLayer | Lighting.PieceLayer), Is.EqualTo(0u),
+                "the rails are painted, not lit by them: lit, a thin rail mirrored a light as a chrome-white stripe");
             app.GoHome();
         }
 
@@ -335,8 +394,7 @@ namespace Carrom.Play.Tests
         {
             App app = null;
             yield return BootApp(a => app = a);
-            var profile = ProceduralMeshes.FrameProfile(BoardView.FrameWidth, BoardView.TableLevel, out _);
-            float crown = ProceduralMeshes.Crown(profile).y;
+            float crown = FrameShape.Top;
             app.Board.Fx.PocketBurst(BoardView.PocketWorld(2), BurstKind.Queen);
             yield return null;
             int over = 0;
@@ -345,10 +403,10 @@ namespace Carrom.Play.Tests
                 if (t.name != "Fx" || !t.gameObject.activeSelf || t.localScale == Vector3.zero) continue;
                 // Everything but the glow down the hole, which only shows through it.
                 if (t.localPosition.y < 0) continue;
-                Assert.That(t.localPosition.y, Is.GreaterThan(crown), "every flash, ring and streak is drawn above the rails' crown");
+                Assert.That(t.localPosition.y, Is.GreaterThan(crown), "every flash, ring and spark is drawn above the rails and caps");
                 over++;
             }
-            Assert.That(over, Is.GreaterThan(10), "the queen's burst throws a flash, rings and a spray of streaks");
+            Assert.That(over, Is.GreaterThan(10), "the queen's burst throws a star, rings and a spray of sparks");
             app.GoHome();
         }
 
@@ -455,19 +513,18 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheLampLightsTheTableAndThePiecesButNeverTheLacquer()
+        public IEnumerator NoLightHangsOverTheBoardSoTheLacquerShowsNoHotspot()
         {
             App app = null;
             yield return BootApp(a => app = a);
-            var board = app.Board.transform;
-            uint lamp = Lighting.TableLayer | Lighting.PieceLayer;
-            Assert.That(LayersOf(board, "Surface") & lamp, Is.EqualTo(0u), "the board's lacquer is out of the lamp's layers: its reflection blotted out the centre design");
-            Assert.That(LayersOf(board, "Frame") & lamp, Is.EqualTo(0u), "so are the rails: the lamp glared along their inner slopes");
-            Assert.That(LayersOf(board, "Table") & Lighting.TableLayer, Is.Not.EqualTo(0u), "the table is in the lamp's pool");
+            foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                Assert.That(light.type, Is.EqualTo(LightType.Directional),
+                    $"{light.name} is a far light: a lamp over the board blew a white blot on the lacquer and the centre design");
             Assert.That(app.Board.Piece(Layout.Queen).GetComponent<MeshRenderer>().renderingLayerMask & Lighting.PieceLayer, Is.Not.EqualTo(0u), "the pieces catch the glint");
+            Assert.That(LayersOf(app.Board.transform, "Surface") & Lighting.PieceLayer, Is.EqualTo(0u), "the surface does not: the glint is for the pieces' gloss");
             foreach (var (light, layers) in Lighting.Layered)
             {
-                Assert.That(light, Is.Not.Null, "the lamp and the glint exist");
+                Assert.That(light, Is.Not.Null, "the glint and the rim lights exist");
                 Assert.That((uint)light.renderingLayerMask, Is.EqualTo(layers), $"{light.name} lights only its own layers");
             }
             app.GoHome();

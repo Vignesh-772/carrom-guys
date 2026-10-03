@@ -1,8 +1,14 @@
-// URP setup for the table camera, built in code: ACES tonemapping (Neutral
-// left the lit maple pale: it compresses and desaturates right where the
-// board sits) with its saturation pulled back, a gentle bloom on highlights,
-// a light vignette, plus the camera's shadow and post-processing switches by
-// quality tier (Low turns both off).
+// URP setup for the table camera, built in code: Neutral tonemapping with a
+// light grade (Art/Grade holds the numbers and models them, so painted
+// things can be drawn in the exact colours they must show), a bloom that
+// only deliberate glows pass, plus the camera's shadow and post-processing
+// switches by quality tier (Low turns both off). No screen vignette: the
+// arena paints its own (the same on every tier), and one over the board
+// darkened its corners and the caps away from their colours.
+//
+// Not ACES: its hue and saturation rolloff cannot show a saturated colour at
+// all (#FEE82E came out cream, the queen's red came out brick), so gold caps,
+// a gold halo and a green-to-red power gauge were impossible under it.
 //
 // Its own assembly because it needs URP's runtime types, which Carrom.Game
 // does not reference (and the dotnet compile harness cannot build). It hooks
@@ -52,9 +58,9 @@ namespace Carrom.Rendering
         }
 
         /// <summary>
-        /// The lamp lights only the table and the glint only the pieces. URP
-        /// reads a light's layers from its additional data, which Carrom.Game
-        /// cannot reach. Lighting is set up before the camera is attached.
+        /// The glint lights only the pieces and the rail lights only the pocket
+        /// rims. URP reads a light's layers from its additional data, which
+        /// Carrom.Game cannot reach. Lighting is set up before the camera is attached.
         /// </summary>
         static void LimitLamp()
         {
@@ -69,28 +75,20 @@ namespace Carrom.Rendering
             p.name = "Table";
 
             var tone = p.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.ACES);
+            tone.mode.Override(TonemappingMode.Neutral);
 
             var bloom = p.Add<Bloom>(true);
-            bloom.threshold.Override(1.15f);
-            bloom.intensity.Override(0.22f);
+            bloom.threshold.Override(Grade.BloomThreshold);
+            bloom.intensity.Override(0.3f);
             bloom.scatter.Override(0.6f);
             bloom.tint.Override(new Color(1f, 0.94f, 0.84f));
             bloom.highQualityFiltering.Override(false);
 
-            // Soft and light: it frames the board, it does not black out the table.
-            var vignette = p.Add<Vignette>(true);
-            vignette.color.Override(new Color(0.08f, 0.04f, 0.015f));
-            vignette.intensity.Override(0.17f);
-            vignette.smoothness.Override(0.6f);
-            vignette.center.Override(new Vector2(0.5f, 0.53f));
-
-            // ACES pushes warm midtones toward orange; pull the saturation back so the
-            // maple reads as honey-cream lacquer and the frame as wood, not oxblood.
+            // Grade models exactly these: change them there, not here.
             var grade = p.Add<ColorAdjustments>(true);
-            grade.postExposure.Override(0.15f);
-            grade.contrast.Override(4f);
-            grade.saturation.Override(-14f);
+            grade.postExposure.Override(Grade.PostExposure);
+            grade.contrast.Override(Grade.Contrast);
+            grade.saturation.Override(Grade.Saturation);
             return p;
         }
     }
@@ -114,6 +112,7 @@ namespace Carrom.Rendering
             data.dithering = rich;
             if (Volume != null) Volume.enabled = rich;
             Lighting.ApplyQuality(q);
+            Grade.SetActive(rich);
         }
 
         void Update()

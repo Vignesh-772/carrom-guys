@@ -155,6 +155,30 @@ namespace Carrom.Game.Art
             return m;
         }
 
+        static readonly int ZWrite = Shader.PropertyToID("_ZWrite");
+
+        /// <summary>
+        /// Unlit, for the painted parts that must show exactly their painted
+        /// colours (the arena, the rail, the caps). Opaque ones are drawn with
+        /// the opaque geometry and write depth, so the pieces' soft shadows
+        /// never lie over them. Built on the transparent template with its blend
+        /// switched off: blend and depth writes are material properties, so it
+        /// needs no shader variant the build might not have.
+        /// </summary>
+        public static Material Unlit(Texture2D texture, Color tint, bool opaque)
+        {
+            var m = Overlay(texture, tint);
+            if (!opaque) return m;
+            m.SetFloat(SrcBlend, (float)BlendMode.One);
+            m.SetFloat(DstBlend, (float)BlendMode.Zero);
+            m.SetFloat(SrcBlendAlpha, (float)BlendMode.One);
+            m.SetFloat(DstBlendAlpha, (float)BlendMode.Zero);
+            m.SetFloat(ZWrite, 1f);
+            m.SetOverrideTag("RenderType", "Opaque");
+            m.renderQueue = (int)RenderQueue.Geometry;
+            return m;
+        }
+
         /// <summary>Unlit, additive: glows, flashes and sparks. Blend state is a material property, so no extra variant.</summary>
         public static Material Additive(Texture2D texture, Color tint)
         {

@@ -1,18 +1,21 @@
 // Table effects, pure presentation (none of it touches the simulation):
-//   - a pocket burst: a white-gold flash and a ring of light that swell out
-//     of the pocket over the rails, streaks thrown out that arc down the
-//     screen, and a glow down the hole; bigger and gold for the queen, red
-//     for a foul;
+//   - a pocket burst, a crisp event: a bright ring that swells out of the
+//     pocket and fades, a short star flash, and a dozen sparks thrown out
+//     with streaks that arc down the screen; more and gold for the queen,
+//     red for a foul;
 //   - a ring of carrom powder on hard hits;
-//   - a ribbon behind a fast striker, in its skin's colour, longer and
-//     brighter the faster it goes, fading once it slows;
-//   - a trail and a pop for a coin flying to the scorer's panel;
+//   - a soft tapered ribbon behind a fast striker, in its skin's colour,
+//     longer the faster it goes, fading once it slows;
+//   - a thin tapering trail and a pop for a coin flying to the scorer's panel;
 //   - confetti for a win, falling over the whole screen from above its top.
 // All of it is pooled flat quads and a few line ribbons with generated
 // sprites, so it costs next to nothing on a phone.
 //
-// The flash is drawn above the rails, so the whole ring drapes over the
-// frame's corner instead of being cut to a quarter by it. Powder and the
+// The burst's sprites are alpha-blended "hot" sprites (ProceduralTextures:
+// a white-hot core and an edge in the tint's colour), so they read on pale
+// maple as on the dark rail; nothing soft or creamy is laid over the
+// corner. They are drawn above the rails and caps, so the ring drapes over
+// the frame's corner instead of being cut to a quarter by it. Powder and the
 // striker's ribbon lie on the board, under the pieces. Nothing but the
 // confetti outlives about half a second.
 using System;
@@ -32,13 +35,13 @@ namespace Carrom.Game.Effects
 
     public sealed class Fx : MonoBehaviour
     {
-        /// <summary>Height the burst is drawn at: over the rails' crown (about 22 mm), well under the camera's near plane.</summary>
+        /// <summary>Height the burst is drawn at: over the caps (about 10 mm), well under the camera's near plane.</summary>
         public const float BurstHeight = 0.034f;
         /// <summary>Height of what lies on the board (powder, the striker's ribbon): just above the surface, under the pieces.</summary>
         const float Surface = 0.0006f;
         const float TrailSpeed = 0.9f; // m/s before the striker leaves a ribbon
-        /// <summary>Where the flash ring's line sits in its sprite, as a fraction of the half-size.</summary>
-        const float RingAt = 0.84f;
+        /// <summary>Where the burst ring's line sits in its sprite, as a fraction of the half-size.</summary>
+        const float RingAt = 0.86f;
         /// <summary>The ribbon fades over this long once the striker slows.</summary>
         const float TrailFade = 0.15f;
         /// <summary>Screen-down pull on sparks, m/s²: they arc as they fly, as in every 2D burst.</summary>
@@ -79,7 +82,7 @@ namespace Carrom.Game.Effects
         readonly List<Sprite> _sprites = new List<Sprite>();
         readonly List<Flake> _flakes = new List<Flake>();
         Mesh _quad;
-        Texture2D _glow, _ring, _dust, _streak, _sparkle, _flake, _ribbon, _ribbonCore;
+        Texture2D _ring, _star, _spark, _dust, _sparkle, _flake, _ribbon, _ribbonCore, _thread;
         readonly List<(Vector3 at, float time)> _recentBursts = new List<(Vector3, float)>();
         Transform _striker;
         LineRenderer _trailGlow, _trailCore;
@@ -87,7 +90,7 @@ namespace Carrom.Game.Effects
         Vector3 _lastStriker, _lastStrikerBefore;
         bool _hadStriker;
         float _slowSince = -1f;
-        Color _trailColour = new Color(1f, 0.9f, 0.66f);
+        Color _trailColour = new Color(0.25f, 0.5f, 1f);
 
         sealed class Follow
         {
@@ -106,19 +109,22 @@ namespace Carrom.Game.Effects
         {
             _striker = striker;
             _quad = ProceduralMeshes.FlatQuad(1f);
-            _glow = Texture("FxGlow", ProceduralTextures.Glow(128));
-            _ring = Texture("FxRing", ProceduralTextures.FlashRing(256, RingAt));
+            _ring = Texture("FxRing", ProceduralTextures.HotRing(256, RingAt));
+            _star = Texture("FxStar", ProceduralTextures.HotStar(128));
+            _spark = Texture("FxSpark", ProceduralTextures.HotStreak(64));
             _dust = Texture("FxDust", ProceduralTextures.Dust(128, 5));
-            _streak = Texture("FxStreak", ProceduralTextures.Streak(64));
             _sparkle = Texture("FxSparkle", ProceduralTextures.Sparkle(128));
             _flake = Texture("FxFlake", ProceduralTextures.SoftSquare(32, 0.12f, 255, 255));
-            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 3.5f));
-            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 14f));
+            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 3.2f));
+            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 11f));
+            _thread = Texture("FxThread", ProceduralTextures.Ribbon(64, 5f));
 
             // The ribbon's colour is laid over the board (light added to pale maple only
-            // whitens it); its hot core is added on top.
+            // whitens it), soft-edged and tapering to nothing; a fine lighter core of the
+            // same hue runs down its middle. Neither has round caps: a cap reached past
+            // the striker's head as a dark crescent.
             _trailGlow = Ribbon("StrikerTrail", _ribbon, 0, additive: false);
-            _trailCore = Ribbon("StrikerTrailCore", _ribbonCore, 1);
+            _trailCore = Ribbon("StrikerTrailCore", _ribbonCore, 1, additive: false);
         }
 
         LineRenderer Ribbon(string name, Texture2D tex, int order, bool additive = true)
@@ -130,7 +136,7 @@ namespace Carrom.Game.Effects
             lr.sharedMaterial = additive ? Materials.Additive(tex, Color.white) : Materials.Overlay(tex, Color.white);
             lr.useWorldSpace = true;
             lr.alignment = LineAlignment.TransformZ;
-            lr.numCapVertices = 4;
+            lr.numCapVertices = 0;
             lr.numCornerVertices = 2;
             lr.textureMode = LineTextureMode.Stretch;
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -148,8 +154,22 @@ namespace Carrom.Game.Effects
             return t;
         }
 
-        /// <summary>The colour of the striker's ribbon (Skins.TrailColour: the skin's colour that stands out on the board).</summary>
-        public void SetTrailColour(Color c) => _trailColour = c;
+        /// <summary>
+        /// The colour of the striker's ribbon: Skins.TrailColour (the skin's
+        /// colour that stands out on the board), made luminous. Laid over pale
+        /// maple, a navy print read as a dark wedge, a shadow, not a trail.
+        /// </summary>
+        public void SetTrailColour(Color c) => _trailColour = Luminous(c);
+
+        /// <summary>The same hue, bright and clear: a trail is light, never a stain.</summary>
+        public static Color Luminous(Color c)
+        {
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            // Pale skins (ivory, silver, pearl) keep a whisper of their tint.
+            s = s < 0.15f ? s : Mathf.Clamp(s, 0.45f, 0.8f);
+            v = Mathf.Max(v, 0.97f);
+            return Color.HSVToRGB(h, s, v);
+        }
 
         Vector3? _launch;
 
@@ -167,34 +187,38 @@ namespace Carrom.Game.Effects
         // ------------------------------------------------------------------
         // Pocket burst.
 
-        /// <summary>A coin, the queen or the striker dropping into the pocket at <paramref name="at"/>.</summary>
+        /// <summary>
+        /// A coin, the queen or the striker dropping into the pocket at
+        /// <paramref name="at"/>: a ring swells out of the mouth and fades, a
+        /// star flashes for a sixth of a second, and sparks fly out with
+        /// streaks. Display colours: each sprite's edge shows as the colour,
+        /// its core white-hot.
+        /// </summary>
         public void PocketBurst(Vector3 at, BurstKind kind)
         {
-            // HDR colours: the bloom makes the core glow; each cools from its hot
-            // colour to the second as it fades.
-            Color hot, cool, spark;
+            Color edge, deep, flash;
             int sparks;
             float scale;
             switch (kind)
             {
                 case BurstKind.Queen:
-                    hot = new Color(2.9f, 2.0f, 0.55f, 1f);
-                    cool = new Color(1.9f, 0.65f, 0.06f, 1f);
-                    spark = new Color(3.0f, 1.9f, 0.5f, 1f);
-                    sparks = 18;
-                    scale = 1.35f;
+                    edge = Grade.Hex(0xFFD23C);
+                    deep = Grade.Hex(0xF28C00);
+                    flash = Grade.Hex(0xFFE680);
+                    sparks = 16;
+                    scale = 1.25f;
                     break;
                 case BurstKind.Foul:
-                    hot = new Color(2.4f, 0.9f, 0.5f, 1f);
-                    cool = new Color(1.4f, 0.16f, 0.06f, 1f);
-                    spark = new Color(2.4f, 0.7f, 0.35f, 1f);
-                    sparks = 8;
+                    edge = Grade.Hex(0xFF7A5C);
+                    deep = Grade.Hex(0xD8261A);
+                    flash = Grade.Hex(0xFFB09A);
+                    sparks = 10;
                     scale = 0.95f;
                     break;
                 default:
-                    hot = new Color(2.5f, 2.0f, 1.05f, 1f);
-                    cool = new Color(1.6f, 0.62f, 0.12f, 1f);
-                    spark = new Color(2.7f, 1.95f, 0.8f, 1f);
+                    edge = Grade.Hex(0xFFE9A8);
+                    deep = Grade.Hex(0xFFA62E);
+                    flash = Grade.Hex(0xFFF4D6);
                     sparks = 12;
                     scale = 1f;
                     break;
@@ -206,45 +230,48 @@ namespace Carrom.Game.Effects
                 if ((b.at - at).sqrMagnitude < 0.0004f) again = true;
             _recentBursts.Add((at, now));
 
+            float boost = ProceduralTextures.HotBoost;
             float mouth = 2f * (float)(Carrom.Core.Params.PocketCapture * Play.BoardView.MetresPerUnit);
             var over = new Vector3(at.x, BurstHeight, at.z);
             if (!again)
             {
-                // The flash: a hot core over the pocket, cooling as it swells and fades.
-                var core = Spawn(true, _glow, over, Vector3.zero, 0f, mouth * 0.9f * scale, mouth * 2.1f * scale, 0.24f, hot, 1.8f);
-                core.Colour1 = new Color(cool.r, cool.g, cool.b, 0.9f);
-                // A ring of light swelling out over the board and the frame.
-                var ring = Spawn(true, _ring, over + Vector3.up * 0.0005f, Vector3.zero, 0f, mouth / RingAt, mouth * 3.6f * scale / RingAt, 0.3f, hot * 0.8f, 1.3f);
-                ring.Colour1 = cool;
+                // The ring: out of the mouth to about two and a half times its size, thinning as it fades.
+                var ring = Spawn(false, _ring, over, Vector3.zero, 0f, mouth * 0.7f / RingAt, mouth * 2.5f * scale / RingAt, 0.34f, Hot(edge, boost), 1.6f);
+                ring.Colour1 = Hot(deep, boost);
                 if (kind == BurstKind.Queen)
                 {
-                    var late = Spawn(true, _ring, over + Vector3.up * 0.001f, Vector3.zero, 0f, mouth / RingAt, mouth * 4.6f / RingAt, 0.34f, hot * 0.6f, 1.4f);
-                    late.Colour1 = cool;
-                    late.Age = -0.08f;
+                    var late = Spawn(false, _ring, over + Vector3.up * 0.0004f, Vector3.zero, 0f, mouth * 0.6f / RingAt, mouth * 3.1f / RingAt, 0.36f, Hot(flash, boost), 1.7f);
+                    late.Colour1 = Hot(deep, boost);
+                    late.Age = -0.07f;
                 }
-                // Down the hole: a brief glow inside the mouth, seen only through it.
-                Spawn(true, _glow, new Vector3(at.x, -0.012f, at.z), Vector3.zero, 0f, mouth * 1.25f, mouth * 1.05f, 0.2f, new Color(cool.r * 0.9f, cool.g * 0.9f, cool.b * 0.9f, 1f), 2.2f);
+                // The star: a short, sharp flash over the mouth.
+                var star = Spawn(false, _star, over + Vector3.up * 0.0008f, Vector3.zero, 0f, mouth * 1.7f * scale, mouth * 2.5f * scale, 0.2f, Hot(flash, boost), 1.6f);
+                star.Colour1 = Hot(edge, boost);
+                star.Angle = kind == BurstKind.Queen ? 0f : 22.5f;
+                star.Spin = kind == BurstKind.Queen ? 60f : -40f;
             }
             else sparks = sparks / 2;
 
-            // Streaks thrown out of the mouth, mostly toward the board, stretched
-            // along their flight and pulled down the screen as they go.
-            var toCentre = new Vector3(-at.x, 0, -at.z).normalized;
+            // Sparks, all round the mouth (over the frame and the arena as over the board),
+            // stretched along their flight, slowing and pulled down the screen as they go.
             var down = -Lighting.ScreenUp * SparkGravity;
+            float turn = UnityEngine.Random.Range(0f, 360f);
             for (int i = 0; i < sparks; i++)
             {
-                float spread = i % 3 == 2 ? 3.1f : 1.45f;
-                float a = UnityEngine.Random.Range(-spread, spread);
-                var dir = Quaternion.Euler(0, a * Mathf.Rad2Deg, 0) * toCentre;
-                float speed = UnityEngine.Random.Range(0.45f, 0.9f) * Mathf.Sqrt(scale);
-                var s = Spawn(true, _streak, over + Vector3.up * 0.002f + dir * mouth * 0.35f, dir * speed, 2.2f,
-                    UnityEngine.Random.Range(0.0045f, 0.0062f) * scale, 0.0025f, UnityEngine.Random.Range(0.36f, 0.52f), spark, 1.1f);
+                float a = turn + 360f * i / sparks + UnityEngine.Random.Range(-10f, 10f);
+                var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                float speed = UnityEngine.Random.Range(0.65f, 1.2f) * Mathf.Sqrt(scale);
+                var s = Spawn(false, _spark, over + Vector3.up * 0.0012f + dir * mouth * 0.3f, dir * speed, 3f,
+                    UnityEngine.Random.Range(0.0058f, 0.0074f) * Mathf.Sqrt(scale), 0.0034f, UnityEngine.Random.Range(0.32f, 0.45f), Hot(i % 3 == 0 ? flash : edge, boost), 1.1f);
                 s.Accel = down;
-                s.Stretch = UnityEngine.Random.Range(6f, 8f);
-                s.Colour1 = cool;
+                s.Stretch = UnityEngine.Random.Range(5f, 7f);
+                s.Colour1 = Hot(deep, boost);
             }
             Burst?.Invoke(at, kind);
         }
+
+        /// <summary>The material tint for a hot sprite whose edge shows as <paramref name="display"/>.</summary>
+        static Color Hot(Color display, float boost) => Grade.Paint(display, boost);
 
         /// <summary>A small glint: a sparkle that turns and fades in a quarter second.</summary>
         public void Glint(Vector3 at)
@@ -256,41 +283,43 @@ namespace Carrom.Game.Effects
         }
 
         /// <summary>
-        /// A pop where a flying coin lands on the scorer's panel: a quick gold
-        /// flash, a ring and a few short streaks, about a third of a second.
+        /// A pop where a flying coin lands on the scorer's panel: a crisp ring,
+        /// a small star and a few short sparks, about a third of a second.
         /// <paramref name="size"/> is the coin's apparent diameter there, metres.
         /// </summary>
         public void Pop(Vector3 at, float size)
         {
-            var hot = new Color(3f, 2.5f, 1.3f, 1f);
-            var cool = new Color(1.6f, 0.8f, 0.15f, 1f);
-            var core = Spawn(true, _glow, at, Vector3.zero, 0f, size * 1.6f, size * 3.2f, 0.24f, hot, 1.5f);
-            core.Colour1 = cool;
-            var ring = Spawn(true, _ring, at + Vector3.up * 0.0005f, Vector3.zero, 0f, size * 0.8f / RingAt, size * 2.6f / RingAt, 0.28f, hot * 0.7f, 1.3f);
-            ring.Colour1 = cool;
+            float boost = ProceduralTextures.HotBoost;
+            var edge = Grade.Hex(0xFFD23C);
+            var deep = Grade.Hex(0xF28C00);
+            var ring = Spawn(false, _ring, at, Vector3.zero, 0f, size * 0.8f / RingAt, size * 2.2f / RingAt, 0.28f, Hot(edge, boost), 1.5f);
+            ring.Colour1 = Hot(deep, boost);
+            var star = Spawn(false, _star, at + Vector3.up * 0.0005f, Vector3.zero, 0f, size * 1.1f, size * 1.6f, 0.16f, Hot(Grade.Hex(0xFFF0B0), boost), 1.8f);
+            star.Angle = 22.5f;
             for (int i = 0; i < 8; i++)
             {
                 var dir = Quaternion.Euler(0, i * 45f + UnityEngine.Random.Range(-12f, 12f), 0) * Vector3.forward;
-                var s = Spawn(true, _streak, at + dir * size * 0.4f, dir * size * 9f, 4f, size * 0.12f, size * 0.06f, 0.26f, hot, 1.1f);
-                s.Stretch = 6f;
-                s.Colour1 = cool;
+                var s = Spawn(false, _spark, at + dir * size * 0.45f, dir * size * 9f, 4f, size * 0.13f, size * 0.07f, 0.26f, Hot(edge, boost), 1.2f);
+                s.Stretch = 5f;
+                s.Colour1 = Hot(deep, boost);
             }
         }
 
         /// <summary>
-        /// A short gold ribbon behind <paramref name="target"/> while it lives
-        /// (a coin flying to the panel), fading out after it is gone.
-        /// <paramref name="width"/> in metres at the head.
+        /// A thin trail of light behind <paramref name="target"/> while it lives
+        /// (a coin flying to the panel), tapering to a point, fading out after it
+        /// is gone. <paramref name="width"/> in metres at the head; the coin
+        /// covers the head, so what shows is a fine thread, not a blade.
         /// </summary>
         public void Trail(Transform target, Color colour, float width)
         {
-            var f = new Follow { Target = target, Line = Ribbon("FlightTrail", _ribbon, 2) };
+            var f = new Follow { Target = target, Line = Ribbon("FlightTrail", _thread, 2) };
             f.Line.widthMultiplier = width;
-            f.Line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.1f), new Keyframe(1f, 1f));
+            f.Line.widthCurve = new AnimationCurve(new Keyframe(0f, 0f, 0f, 0.6f), new Keyframe(0.7f, 0.45f), new Keyframe(1f, 1f));
             var g = new Gradient();
             g.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.85f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.55f, 0.6f), new GradientAlphaKey(0.95f, 1f) });
             f.Line.colorGradient = g;
             Materials.SetTint(f.Line.sharedMaterial, colour);
             _follows.Add(f);
@@ -716,22 +745,24 @@ namespace Carrom.Game.Effects
                 _trailGlow.SetPosition(i, points[i]);
                 _trailCore.SetPosition(i, points[i]);
             }
+            // The head is under the striker (its width is a little less than the
+            // striker's), so all that shows is a soft ribbon narrowing to nothing.
             float r = Play.BoardView.StrikerRadius;
-            _trailGlow.widthMultiplier = r * 3f;
-            _trailCore.widthMultiplier = r * 1f;
-            var taper = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.75f, 0.8f), new Keyframe(1f, 1f));
+            _trailGlow.widthMultiplier = r * 1.85f;
+            _trailCore.widthMultiplier = r * 0.8f;
+            var taper = new AnimationCurve(new Keyframe(0f, 0f, 0f, 0.5f), new Keyframe(0.6f, 0.62f), new Keyframe(1f, 1f, 1.2f, 0f));
             _trailGlow.widthCurve = taper;
             _trailCore.widthCurve = taper;
             var g = new Gradient();
             g.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.5f, 0.55f), new GradientAlphaKey(1f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.45f, 0.5f), new GradientAlphaKey(1f, 1f) });
             _trailGlow.colorGradient = g;
             _trailCore.colorGradient = g;
             var c = _trailColour;
-            // The colour laid over the board, a hot core of the same hue added on top.
-            Materials.SetTint(_trailGlow.sharedMaterial, new Color(c.r, c.g, c.b, 0.8f * strength));
-            Materials.SetTint(_trailCore.sharedMaterial, new Color(0.7f + c.r * 1.3f, 0.7f + c.g * 1.3f, 0.7f + c.b * 1.3f, 0.9f * strength));
+            var light = Color.Lerp(c, Color.white, 0.55f);
+            Materials.SetTint(_trailGlow.sharedMaterial, Grade.Paint(new Color(c.r, c.g, c.b, 0.74f * strength)));
+            Materials.SetTint(_trailCore.sharedMaterial, Grade.Paint(new Color(light.r, light.g, light.b, 0.75f * strength)));
             _trailGlow.enabled = _trailCore.enabled = true;
         }
 
@@ -743,7 +774,7 @@ namespace Carrom.Game.Effects
                 var f = _follows[i];
                 if (f.Target != null) f.Points.Add((f.Target.position, now));
                 else if (f.Gone < 0) f.Gone = now;
-                while (f.Points.Count > 0 && now - f.Points[0].time > 0.12f) f.Points.RemoveAt(0);
+                while (f.Points.Count > 0 && now - f.Points[0].time > 0.085f) f.Points.RemoveAt(0);
                 if (f.Gone >= 0 && (now - f.Gone > 0.15f || f.Points.Count < 2))
                 {
                     Destroy(f.Line.gameObject);

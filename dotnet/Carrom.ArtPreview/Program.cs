@@ -14,24 +14,15 @@ static class Program
         string root = FindRoot();
         string outDir = Path.Combine(root, "build", "art-preview");
         Directory.CreateDirectory(outDir);
+        if (args.Length > 0 && args[0] == "table")
+        {
+            Table.Run(root, outDir, args.Length > 1 ? args[1] : BoardThemes.Default);
+            return;
+        }
         int size = args.Length > 0 ? int.Parse(args[0]) : 1024;
         var theme = BoardThemes.Get(args.Length > 1 ? args[1] : BoardThemes.Default);
 
-        Pixels maple = null;
-        string raw = Path.Combine(root, "build", "art-src", "maple_2k.rgba");
-        if (File.Exists(raw))
-        {
-            var bytes = File.ReadAllBytes(raw);
-            int n = (int)Math.Sqrt(bytes.Length / 4);
-            var data = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                int i = ((n - 1 - y) * n + x) * 4; // raw is top-down; textures are bottom-up
-                data[y * n + x] = new Color32(bytes[i], bytes[i + 1], bytes[i + 2], 255);
-            }
-            maple = new Pixels(n, data);
-        }
+        Pixels maple = LoadMaple(root);
 
         var board = ProceduralTextures.BoardSurface(size, theme, maple);
         Png.Write(Path.Combine(outDir, $"board_{theme.Id}.png"), board);
@@ -69,7 +60,23 @@ static class Program
         Console.WriteLine($"wrote previews to {outDir}");
     }
 
-    static void Stamp(Pixels board, Pixels disc, long x, long y, long radius)
+    public static Pixels LoadMaple(string root)
+    {
+        string raw = Path.Combine(root, "build", "art-src", "maple_2k.rgba");
+        if (!File.Exists(raw)) return null;
+        var bytes = File.ReadAllBytes(raw);
+        int n = (int)Math.Sqrt(bytes.Length / 4);
+        var data = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            int i = ((n - 1 - y) * n + x) * 4; // raw is top-down; textures are bottom-up
+            data[y * n + x] = new Color32(bytes[i], bytes[i + 1], bytes[i + 2], 255);
+        }
+        return new Pixels(n, data);
+    }
+
+    public static void Stamp(Pixels board, Pixels disc, long x, long y, long radius)
     {
         double span = 2.0 * Params.BoardHalf;
         double cu = x / span + 0.5, cv = y / span + 0.5, ru = radius / span;
@@ -97,6 +104,18 @@ static class Program
 
 static class Png
 {
+    /// <summary>An RGBA image of any size, rows top-down.</summary>
+    public static void WriteRgba(string path, int w, int h, byte[] rgba)
+    {
+        var raw = new byte[h * (w * 4 + 1)];
+        for (int row = 0; row < h; row++)
+        {
+            raw[row * (w * 4 + 1)] = 0;
+            Buffer.BlockCopy(rgba, row * w * 4, raw, row * (w * 4 + 1) + 1, w * 4);
+        }
+        Encode(path, w, h, raw);
+    }
+
     public static void Write(string path, Pixels px)
     {
         int n = px.Size;
@@ -112,6 +131,11 @@ static class Png
                 raw[dst++] = c.r; raw[dst++] = c.g; raw[dst++] = c.b; raw[dst++] = c.a;
             }
         }
+        Encode(path, n, n, raw);
+    }
+
+    static void Encode(string path, int w, int h, byte[] raw)
+    {
         byte[] idat;
         using (var ms = new MemoryStream())
         {
@@ -121,7 +145,7 @@ static class Png
         using var f = File.Create(path);
         f.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
         var ihdr = new byte[13];
-        BE(ihdr, 0, n); BE(ihdr, 4, n); ihdr[8] = 8; ihdr[9] = 6;
+        BE(ihdr, 0, w); BE(ihdr, 4, h); ihdr[8] = 8; ihdr[9] = 6;
         Chunk(f, "IHDR", ihdr);
         Chunk(f, "IDAT", idat);
         Chunk(f, "IEND", Array.Empty<byte>());
