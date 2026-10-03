@@ -46,6 +46,7 @@ namespace Carrom.Game.Progression
             App.StartStage = ChallengeSession.Start;
             OnlineSession.Settled += OnSettled;
             Session.Shared.SignedIn += OnSignedIn;
+            Session.Shared.AccountChanged += OnAccountChanged;
             _progress.Refresh();
         }
 
@@ -53,6 +54,7 @@ namespace Carrom.Game.Progression
         {
             OnlineSession.Settled -= OnSettled;
             Session.Shared.SignedIn -= OnSignedIn;
+            Session.Shared.AccountChanged -= OnAccountChanged;
             _career?.Dispose();
             _progress?.Dispose();
             _career = null;
@@ -66,6 +68,13 @@ namespace Carrom.Game.Progression
             _progress?.OnSignedIn();
             // The top bar's counts and the room-card refill clock come with the wallet, which progress answers alone do not bring.
             Economy.Shared.RefreshWalletQuietly();
+        }
+
+        /// <summary>Another account took over (a switch to a Play Games profile): its progress and wallet replace the last one's.</summary>
+        static void OnAccountChanged(UserInfo user)
+        {
+            _progress?.Refresh();
+            Economy.Shared.RefreshWalletQuietly(force: true);
         }
     }
 }

@@ -24,7 +24,7 @@ namespace Carrom.Game.UI
             {
                 ("How do I get room cards?", howToGet),
                 ("Rooms are free?", "Opening a room with friends is free. A match uses one room card when it starts."),
-                ("Will I lose my progress?", "Progress is saved on our server. Sign in with Google to keep it when you change phones."),
+                ("Will I lose my progress?", "Progress is saved on our server. Sign in with Play Games to keep it when you change phones."),
                 ("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."),
             };
         }

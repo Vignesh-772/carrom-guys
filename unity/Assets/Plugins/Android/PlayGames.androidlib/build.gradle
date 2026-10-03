@@ -1,0 +1,38 @@
+// Google Play Games Services v2 for Carrom Guys, with no third-party Unity
+// plugin. Unity 6 builds every .androidlib folder as a Gradle library module
+// and adds it to unityLibrary's dependencies; a library that has its own
+// build.gradle (this one) is built from it as it stands, so the Play Games
+// dependency resolves from Google's Maven repository like any other.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'in.vickyapp.carromguys.playgames'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        // Only JNI reaches PlayGamesBridge, so R8 would strip it from a minified release.
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-games-v2:22.1.0'
+}

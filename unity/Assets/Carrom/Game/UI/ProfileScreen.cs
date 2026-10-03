@@ -101,6 +101,20 @@ namespace Carrom.Game.UI
             friends.style.marginLeft = 20;
             buttons.Add(friends);
             card.Add(buttons);
+            if (Net.PlayGamesAccount.Shared.Offer)
+            {
+                // A guest's progress lives on this phone until Play Games carries it to the next one.
+                Button playGames = null;
+                playGames = Ui.KitButton("Sign in with Play Games", async () =>
+                {
+                    await OnlineScreens.SignInWithPlayGames(app);
+                    if (playGames.panel != null) Show(app);
+                }, Ui.Look.Secondary, "sports_esports", 120, 38);
+                playGames.name = "profile-play-games";
+                playGames.style.marginTop = 20;
+                playGames.style.alignSelf = Align.FlexStart;
+                card.Add(playGames);
+            }
             if (level != null)
             {
                 var xpRow = Ui.Row().NoPick();

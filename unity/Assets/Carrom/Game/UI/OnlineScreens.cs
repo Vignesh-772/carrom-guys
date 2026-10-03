@@ -34,6 +34,9 @@ namespace Carrom.Game.UI
             App.OpenShop = _ => ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
                 LowerFirst(AppConfig.Current.RoomCards.RefillSentence()), "storefront");
             App.OpenAccount = app => _ = OpenAccount(app);
+            var playGames = PlayGamesAccount.Shared;
+            playGames.AskSwitch = AskSwitchToPlayGames;
+            playGames.Tell = text => App.Instance?.Ui.Toast(text);
         }
 
         static string LowerFirst(string s) => string.IsNullOrEmpty(s) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
@@ -99,6 +102,56 @@ namespace Carrom.Game.UI
         {
             AppConfigLoader.RefreshIfStale();
             if (await Connect(app)) ShowLobby(app);
+        }
+
+        /// <summary>
+        /// "Sign in with Play Games" from the account popup or the profile: signs in to the
+        /// game as usual (age gate and all), then to Play Games, and links the two or offers
+        /// the profile that Play Games player already has.
+        /// </summary>
+        public static async Awaitable SignInWithPlayGames(App app)
+        {
+            if (!await SignIn(app)) return;
+            await PlayGamesAccount.Shared.SignInFromButton();
+        }
+
+        /// <summary>The popup for a Play Games player that already has a profile. True switches to it.</summary>
+        static async Awaitable<bool> AskSwitchToPlayGames()
+        {
+            if (App.Instance == null) return false;
+            var done = new AwaitableCompletionSource<bool>();
+            var box = PopupPanel.Build("PLAY GAMES", out var content, "blue", 900);
+            content.Add(Ui.Title("Switch profiles?", 56, Ui.Ink));
+            var line = Ui.Body("This Play Games account already has a Carrom profile. Switch to it?", 32, Ui.Ink);
+            line.style.whiteSpace = WhiteSpace.Normal;
+            line.style.marginTop = 10;
+            content.Add(line);
+            var why = Ui.Body("The guest you're playing as now won't come with you.", 28, Ui.Muted);
+            why.style.whiteSpace = WhiteSpace.Normal;
+            why.style.marginTop = 10;
+            content.Add(why);
+            Action close = null;
+            void Pick(bool yes)
+            {
+                done.TrySetResult(yes);
+                close?.Invoke();
+            }
+            var buttons = Ui.Row();
+            buttons.style.marginTop = 34;
+            var keep = Ui.KitButton("Keep this one", () => Pick(false), Ui.Look.Cream, null, 130, 40);
+            keep.style.flexGrow = 1;
+            keep.style.flexBasis = 0;
+            buttons.Add(keep);
+            var go = Ui.KitButton("Switch", () => Pick(true), Ui.Look.Primary, "sync", 130, 44);
+            go.name = "play-games-switch";
+            go.style.flexGrow = 1;
+            go.style.flexBasis = 0;
+            go.style.marginLeft = 20;
+            buttons.Add(go);
+            content.Add(buttons);
+            close = PopupPanel.Open(box, tapOutsideCloses: false, onClose: () => done.TrySetResult(false));
+            bool switched = await done.Awaitable;
+            return switched;
         }
 
         /// <summary>
@@ -977,10 +1030,28 @@ namespace Carrom.Game.UI
                 var id = Ui.Body($"Player ID {user.PublicId}" + (user.Guest ? " · guest" : ""), 28, Ui.Gold, semibold: true);
                 content.Add(id);
             }
-            var note = Ui.Body("Guest accounts live on this phone. Linking Google (coming soon) keeps your coins and items on a new phone.", 30, Ui.Muted);
+            var playGames = PlayGamesAccount.Shared;
+            string noteText = playGames.Linked
+                ? "Signed in with Play Games. Your coins and items follow you to a new phone."
+                : user != null && !user.Guest
+                    ? "Your progress is saved on our server."
+                    : "Guest accounts live on this phone. Sign in with Play Games to keep your coins and items on a new phone.";
+            var note = Ui.Body(noteText, 30, Ui.Muted);
+            note.style.whiteSpace = WhiteSpace.Normal;
             note.style.marginTop = 18;
             content.Add(note);
             Action close = null;
+            if (playGames.Offer)
+            {
+                var signIn = Ui.KitButton("Sign in with Play Games", () =>
+                {
+                    close?.Invoke();
+                    _ = SignInWithPlayGames(app);
+                }, Ui.Look.Secondary, "sports_esports", 130, 40);
+                signIn.name = "account-play-games";
+                signIn.style.marginTop = 28;
+                content.Add(signIn);
+            }
             var buttons = Ui.Row();
             buttons.style.marginTop = 34;
             var delete = Ui.KitButton("Delete", () =>
