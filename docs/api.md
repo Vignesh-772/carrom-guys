@@ -46,6 +46,51 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 - `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}}`.
   - `user` is `{id, public_id, name, age_bracket, guest}`.
 - `DELETE /me` returns `204`. The account is deleted after a 24-hour grace period, and signing in again within that window cancels the deletion.
+- `PATCH /me` takes `{display_name?, avatar?}` and returns `{user}`, with the avatar included.
+  - Avatars are `avatar_01` to `avatar_24`.
+  - Errors: `400 bad_name` (its message gives the reason), `403 name_locked` (an under-13 account keeps the name the game gave it), `400 bad_avatar`.
+
+## Friends and the inbox
+- `GET /friends` returns:
+  - `friends: [{public_id, name, avatar, online, playing}]`
+  - `requests_in: [{id, public_id, name, avatar, created_at}]`
+  - `requests_out: [{id, public_id, name}]`
+- `POST /friends/requests {public_id}` returns `201 {id}`.
+  - **Crossing requests:** if they already asked you, this accepts their request instead and answers `200 {friends: true}`.
+  - **Limits:** 200 friends and 30 requests a day.
+  - Errors: `404 no_such_player`, `400 cannot_befriend_self`, `409 already_friends`, `409 already_requested`, `409 too_many_friends`, `429 too_many_requests`.
+  - **Under 13:** these accounts can't use friends at all (`403 social_locked`), and they look like `no_such_player` to everyone else.
+- `POST /friends/requests/{id}/accept` and `/decline` (`404 no_such_request`).
+- `DELETE /friends/{public_id}` removes the friendship for both players.
+- `POST /rooms/{id}/invite {public_id}` returns `204`, and only works for a friend (`403 not_friends`) while you are in that open room (`404 no_such_room`). It puts a `room_invite` in their inbox carrying `{room_id, code}`, and the app joins by the code.
+- `GET /notifications?limit=50` returns `{unread, notifications: [{id, kind, title, body, data, read, created_at}]}`, newest first.
+  - `kind` is one of `friend_request`, `friend_accepted` or `room_invite`.
+  - `POST /notifications/read` marks everything read (`204`).
+- `POST /push/register {token, platform?}` stores a Firebase Cloud Messaging token (`400 bad_token`). Push goes out only when the server has `CARROM_FCM_SERVICE_ACCOUNT`; the inbox works without it.
+
+## Support
+- `POST /support/reports {category, message, app_version?, device?, log?}` returns `201 {id}`.
+  - `category` is `bug`, `account`, `player` or `other`.
+  - `message` is up to 2000 characters.
+  - `log` is the game's recent log; the server keeps the newest 16 KB.
+  - Limit: 10 reports a day (`429 too_many_reports`).
+  - Errors: `400 bad_category`, `400 bad_message`.
+
+## Admin
+`GET /carrom/admin` serves the dashboard page. Every `/admin/*` call needs the header `x-admin-token: $ADMIN_TOKEN`. When the server has no `ADMIN_TOKEN`, they all answer `404 not_enabled`. Each change is written to `admin_actions`.
+
+- **Read endpoints:**
+  - `overview`
+  - `users?q=`
+  - `users/{id}`: progress, wallet, ledger, reports and `shares_device_with`
+  - `rooms`
+  - `matches` (live)
+  - `reports?status=`
+  - `actions`
+- **Change endpoints:**
+  - `POST users/{id}/grant {coins, room_cards, reason, idempotency_key}`, which goes through the ledger, so a double-submit pays once
+  - `POST rooms/{id}/close`
+  - `POST reports/{id}/close`
 
 ## Economy
 - `GET /catalog` returns `{items: [{id, kind: "striker"|"board"|"coin_set", name, price_coins}], room_card_price_coins, iap_products: [{product_id, grants: {coins, room_cards, items}}]}`.
