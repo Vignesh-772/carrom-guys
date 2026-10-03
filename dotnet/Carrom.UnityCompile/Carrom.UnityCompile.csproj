@@ -40,6 +40,8 @@
     <Reference Include="$(UnityManaged)/UnityEngine.AnimationModule.dll" Private="false" />
     <Reference Include="$(UnityManaged)/UnityEngine.SharedInternalsModule.dll" Private="false" />
     <Reference Include="$(UnityManaged)/UnityEngine.PropertiesModule.dll" Private="false" />
+    <!-- Unity compiles against every module: UnityEngine.Social lives here and clashes with a class of that name. -->
+    <Reference Include="$(UnityManaged)/UnityEngine.GameCenterModule.dll" Private="false" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

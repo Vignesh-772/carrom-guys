@@ -47,7 +47,8 @@ static class Rest
         (s, _) = await Http.Send("DELETE", "/rooms/" + room.RoomId, null, ta);
         check(s == 204, "DELETE /rooms/{id} (host) -> 204");
         (s, j) = await Http.Send("POST", "/rooms", new JObject { ["seats"] = 2, ["mode"] = "freestyle" }, tb);
-        check(s == 402 && (string)j["error"] == "no_room_cards", $"room without a card -> {s} {(string)j?["error"]} (api.md does not list it)");
+        // Opening a room is free; the card is spent when a match starts (api.md, Private rooms).
+        check(s == 200 && RoomInfo.From(j).RoomId != null, $"opening a room needs no card -> {s} {(string)j?["error"]}");
 
         (s, j) = await Http.Send("GET", "/me", null, "garbage");
         check(s == 401 && (string)j["error"] == "invalid_token", "bad bearer -> 401 invalid_token");
