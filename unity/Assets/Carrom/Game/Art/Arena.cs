@@ -44,6 +44,11 @@ namespace Carrom.Game.Art
             // A lamp: full near its centre, falling off smoothly, a little light left far out.
             float lamp = (float)Math.Exp(-d * d * 1.7f) * 0.92f + 0.08f * (float)Math.Exp(-d * 0.6f);
             var c = Color.Lerp(edge, glow, lamp);
+            // A second, fainter pool of light low on the screen, under the striker's
+            // controls: the band below the board was a flat dark field.
+            var low = new Vector2(0f, -FrameShape.OuterHalf - 0.36f);
+            float dl = (p - low).magnitude / 0.5f;
+            c = Color.Lerp(c, glow, 0.27f * (float)Math.Exp(-dl * dl * 1.6f));
             // The screen's corners, a touch darker still.
             float vx = p.x / 0.5f, vy = (p.y + 0.05f) / 1.0f;
             float vignette = Smooth(0.7f, 1.45f, (float)Math.Sqrt(vx * vx + vy * vy));

@@ -91,6 +91,9 @@ namespace Carrom.Game.Effects
         bool _hadStriker;
         float _slowSince = -1f;
         Color _trailColour = new Color(0.25f, 0.5f, 1f);
+        float _sinceGhost;
+        /// <summary>The arena's glow: confetti leaves out colours of its hue, which vanished against it.</summary>
+        Color _arena = new Color(0.65f, 0.23f, 0.18f);
 
         sealed class Follow
         {
@@ -117,17 +120,26 @@ namespace Carrom.Game.Effects
             _flake = Texture("FxFlake", ProceduralTextures.SoftSquare(32, 0.12f, 255, 255));
             // Even across its middle with a short soft edge: a gaussian's long thin edge,
             // the colour laid thinly over maple, read as a grey fringe.
-            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 4.5f, flat: 3.2f));
-            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 11f));
+            // Even across its middle with a short soft edge: a long soft edge laid the
+            // colour thinly over maple, and blue thinly over yellow is grey.
+            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 1.2f, flat: 9f));
+            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 7f, flat: 2.6f));
             _thread = Texture("FxThread", ProceduralTextures.Ribbon(64, 5f));
+            _ghostRing = Texture("FxGhostRing", ProceduralTextures.CrispRing(128, 0.9f, 0.1f));
 
-            // The ribbon's colour is laid over the board (light added to pale maple only
-            // whitens it), soft-edged and tapering to nothing; a fine lighter core of the
-            // same hue runs down its middle. Neither has round caps: a cap reached past
+            // The skin's colour at the rim, nearly solid to a short clean edge (laid on
+            // thinly, blue over yellow maple is grey, and added, it went lavender), with a
+            // near-white core of light added down its middle, and crisp outline ghosts of
+            // the striker left behind it. Neither ribbon has round caps: a cap reached past
             // the striker's head as a dark crescent.
             _trailGlow = Ribbon("StrikerTrail", _ribbon, 0, additive: false);
-            _trailCore = Ribbon("StrikerTrailCore", _ribbonCore, 1, additive: false);
+            _trailCore = Ribbon("StrikerTrailCore", _ribbonCore, 1, additive: true);
         }
+
+        Texture2D _ghostRing;
+
+        /// <summary>The arena's glow colour (the theme's), so the confetti never matches it.</summary>
+        public void SetArena(Color glow) => _arena = glow;
 
         LineRenderer Ribbon(string name, Texture2D tex, int order, bool additive = true)
         {
@@ -167,8 +179,9 @@ namespace Carrom.Game.Effects
         public static Color Luminous(Color c)
         {
             Color.RGBToHSV(c, out float h, out float s, out float v);
-            // Pale skins (ivory, silver, pearl) keep a whisper of their tint.
-            s = s < 0.15f ? s : Mathf.Clamp(s, 0.45f, 0.8f);
+            // Pale skins (ivory, silver, pearl) keep a whisper of their tint; the rest are
+            // vivid, so the colour holds over maple instead of greying.
+            s = s < 0.15f ? s : Mathf.Clamp(s, 0.7f, 0.9f);
             v = Mathf.Max(v, 0.97f);
             return Color.HSVToRGB(h, s, v);
         }
@@ -333,31 +346,59 @@ namespace Carrom.Game.Effects
         /// <summary>Powder knocked off the board where two pieces met hard (<paramref name="strength"/> 0–1): a quick ring of grains, under the pieces.</summary>
         public void Puff(Vector3 at, float strength)
         {
+            // Quick and faint: a ring of grains still there a moment later read as a stain.
             var s = Spawn(false, _dust, new Vector3(at.x, Surface + 0.0001f, at.z), Vector3.zero, 0f,
-                0.012f, 0.026f + 0.014f * strength, 0.28f, new Color(1f, 0.99f, 0.95f, 0.28f + 0.22f * strength), 2.2f);
+                0.012f, 0.026f + 0.014f * strength, 0.2f, new Color(1f, 0.99f, 0.95f, 0.18f + 0.2f * strength), 2.6f);
             s.Angle = UnityEngine.Random.Range(0f, 360f);
         }
 
         // ------------------------------------------------------------------
         // Confetti.
 
-        static readonly (Color c, bool metal, float weight)[] Palette =
+        /// <summary>Gold leaf, cream and white always; one more colour, the one furthest in hue from the arena's glow.</summary>
+        static readonly Color[] Accents =
         {
-            (new Color(1f, 0.78f, 0.26f), true, 0.34f),   // gold leaf
-            (new Color(1f, 0.55f, 0.1f), false, 0.2f),    // saffron
-            (new Color(1f, 0.95f, 0.84f), false, 0.2f),   // cream
-            (new Color(0.84f, 0.07f, 0.16f), false, 0.26f), // crimson
+            new Color(0.84f, 0.07f, 0.16f), // crimson
+            new Color(1f, 0.55f, 0.1f),     // saffron
+            new Color(0.08f, 0.68f, 0.62f), // teal
+            new Color(0.2f, 0.42f, 0.9f),   // royal blue
+            new Color(0.9f, 0.25f, 0.6f),   // rani pink
+            new Color(0.3f, 0.72f, 0.3f),   // leaf green
         };
 
-        static (Color c, bool metal) Pick()
+        (Color c, bool metal, float weight)[] Palette()
+        {
+            Color.RGBToHSV(_arena, out float ah, out _, out _);
+            Color accent = Accents[0];
+            float apart = -1f;
+            foreach (var c in Accents)
+            {
+                Color.RGBToHSV(c, out float h, out _, out _);
+                float d = Mathf.Min(Mathf.Abs(h - ah), 1f - Mathf.Abs(h - ah));
+                if (d > apart)
+                {
+                    apart = d;
+                    accent = c;
+                }
+            }
+            return new[]
+            {
+                (new Color(1f, 0.78f, 0.26f), true, 0.38f),  // gold leaf
+                (new Color(1f, 0.93f, 0.78f), false, 0.2f),  // cream
+                (new Color(1f, 0.99f, 0.97f), false, 0.16f), // white
+                (accent, false, 0.26f),
+            };
+        }
+
+        static (Color c, bool metal) Pick((Color c, bool metal, float weight)[] palette)
         {
             float r = UnityEngine.Random.value;
-            foreach (var p in Palette)
+            foreach (var p in palette)
             {
                 if (r < p.weight) return (p.c, p.metal);
                 r -= p.weight;
             }
-            return (Palette[0].c, Palette[0].metal);
+            return (palette[0].c, palette[0].metal);
         }
 
         /// <summary>
@@ -372,16 +413,19 @@ namespace Carrom.Game.Effects
             var cam = ViewCamera();
             var up = Lighting.ScreenUp;
             var right = Lighting.ScreenRight;
-            for (int i = 0; i < count + 10; i++)
+            var palette = Palette();
+            // A few broad streamers: many thin ones read as sticks.
+            const int streamers = 6;
+            for (int i = 0; i < count + streamers; i++)
             {
                 bool streamer = i >= count;
                 float height = UnityEngine.Random.Range(0.05f, 0.28f);
                 // Just above the screen's top edge, anywhere across it; some already on
                 // their way in, the rest a moment behind.
                 var at = AboveTheTop(cam, height, UnityEngine.Random.Range(-0.06f, 1.06f), UnityEngine.Random.Range(1.02f, 1.3f));
-                var (c, metal) = Pick();
-                // Streamers are gold or crimson ribbon: a cream one read as a white thread.
-                if (streamer && c.b > 0.5f) (c, metal) = (Palette[i % 2 == 0 ? 0 : 3].c, i % 2 == 0);
+                var (c, metal) = Pick(palette);
+                // Streamers are gold or the accent: a cream one read as a white thread.
+                if (streamer) (c, metal) = (palette[i % 2 == 0 ? 0 : 3].c, i % 2 == 0);
                 var f = new Flake
                 {
                     Age = -UnityEngine.Random.Range(0f, 0.7f),
@@ -391,7 +435,7 @@ namespace Carrom.Game.Effects
                     Rot = UnityEngine.Random.rotation,
                     Spin = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(220f, 520f),
                     Front = c,
-                    Back = new Color(c.r * 0.8f, c.g * 0.78f, c.b * 0.76f),
+                    Back = new Color(c.r * 0.62f, c.g * 0.6f, c.b * 0.58f),
                     Metal = metal,
                     Sway = UnityEngine.Random.Range(0.05f, 0.16f),
                     SwayRate = UnityEngine.Random.Range(2.2f, 4.4f),
@@ -399,8 +443,8 @@ namespace Carrom.Game.Effects
                 };
                 if (streamer)
                 {
-                    f.Length = UnityEngine.Random.Range(0.12f, 0.2f);
-                    f.Ribbon = StreamerLine(f, UnityEngine.Random.Range(0.0075f, 0.0095f));
+                    f.Length = UnityEngine.Random.Range(0.1f, 0.16f);
+                    f.Ribbon = StreamerLine(f, UnityEngine.Random.Range(0.013f, 0.017f));
                 }
                 else
                 {
@@ -439,7 +483,7 @@ namespace Carrom.Game.Effects
             lr.receiveShadows = false;
             // The ribbon twists: it narrows where it turns edge-on, every few centimetres.
             var twist = new AnimationCurve();
-            for (int k = 0; k <= 8; k++) twist.AddKey(k / 8f, k % 2 == 0 ? 1f : 0.3f);
+            for (int k = 0; k <= 6; k++) twist.AddKey(k / 6f, k % 2 == 0 ? 1f : 0.45f);
             lr.widthCurve = twist;
             return lr;
         }
@@ -638,7 +682,9 @@ namespace Carrom.Game.Effects
                         var p = f.Pos + back * (along * f.Length) + side * (Mathf.Sin(f.Phase + along * 3.6f - f.Age * 6f) * 0.011f * along);
                         f.Ribbon.SetPosition(k, p);
                     }
-                    var tone = f.Front * (1.05f + 0.2f * Mathf.Sin(f.Phase + f.Age * 5f));
+                    // Its two sides show in turn as it twists: one lit, one in shade.
+                    float side2 = Mathf.Sin(f.Phase + f.Age * 5f);
+                    var tone = (side2 >= 0 ? f.Front : f.Back) * (0.85f + 0.35f * Mathf.Abs(side2));
                     Materials.SetTint(f.Ribbon.sharedMaterial, new Color(tone.r, tone.g, tone.b, fade));
                     continue;
                 }
@@ -711,13 +757,27 @@ namespace Carrom.Game.Effects
                 _trailGlow.enabled = _trailCore.enabled = false;
                 return;
             }
-            // As long as the striker is fast: about 50 ms of its travel at its top speed
-            // lately (a hard shot leaves a ribbon several strikers long), measured along
-            // its path back from where it is now.
+            // As long as the striker is fast: about a tenth of a second of its travel at
+            // its top speed lately (a hard shot leaves a ribbon several strikers long),
+            // measured along its path back from where it is now.
             float peak = 0;
             foreach (var h in _history)
                 if (now - h.time < 0.12f) peak = Mathf.Max(peak, h.speed);
-            float reach = Mathf.Clamp(peak * 0.08f, 0.04f, 0.22f);
+            float reach = Mathf.Clamp(peak * 0.1f, 0.05f, 0.26f);
+            // Ghosts of the striker's outline left behind it as it flies, fading at once.
+            if (speed > TrailSpeed * 1.4f && fade >= 1f)
+            {
+                _sinceGhost += speed * dt;
+                float every = Play.BoardView.StrikerRadius * 1.6f;
+                if (_sinceGhost >= every)
+                {
+                    _sinceGhost %= every;
+                    float d = Play.BoardView.StrikerRadius * 2f / 0.9f;
+                    var ghost = Spawn(false, _ghostRing, new Vector3(pos.x, Surface + 0.0002f, pos.z), Vector3.zero, 0f, d, d * 0.94f, 0.1f,
+                        Grade.Paint(new Color(_trailColour.r, _trailColour.g, _trailColour.b, 0.9f)), 1.2f);
+                    ghost.Angle = 0f;
+                }
+            }
             var points = new List<Vector3> { head };
             float run = 0;
             for (int i = _history.Count - 1; i >= 0 && run < reach; i--)
@@ -747,24 +807,25 @@ namespace Carrom.Game.Effects
                 _trailGlow.SetPosition(i, points[i]);
                 _trailCore.SetPosition(i, points[i]);
             }
-            // The head is under the striker (its width is a little less than the
-            // striker's), so all that shows is a soft ribbon narrowing to nothing.
+            // About as wide as the striker at its head (which covers it), narrowing to
+            // nothing: the taper, not a fade, carries it out, so its colour stays clear
+            // to the tip instead of thinning to grey over the maple.
             float r = Play.BoardView.StrikerRadius;
-            _trailGlow.widthMultiplier = r * 1.85f;
-            _trailCore.widthMultiplier = r * 0.8f;
-            var taper = new AnimationCurve(new Keyframe(0f, 0f, 0f, 0.5f), new Keyframe(0.6f, 0.62f), new Keyframe(1f, 1f, 1.2f, 0f));
+            _trailGlow.widthMultiplier = r * 1.9f;
+            _trailCore.widthMultiplier = r * 1.1f;
+            var taper = new AnimationCurve(new Keyframe(0f, 0f, 0f, 1.6f), new Keyframe(0.5f, 0.74f), new Keyframe(1f, 1f, 0.4f, 0f));
             _trailGlow.widthCurve = taper;
             _trailCore.widthCurve = taper;
             var g = new Gradient();
             g.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.45f, 0.5f), new GradientAlphaKey(1f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.85f, 0.22f), new GradientAlphaKey(1f, 1f) });
             _trailGlow.colorGradient = g;
             _trailCore.colorGradient = g;
             var c = _trailColour;
-            var light = Color.Lerp(c, Color.white, 0.55f);
-            Materials.SetTint(_trailGlow.sharedMaterial, Grade.Paint(new Color(c.r, c.g, c.b, 0.74f * strength)));
-            Materials.SetTint(_trailCore.sharedMaterial, Grade.Paint(new Color(light.r, light.g, light.b, 0.75f * strength)));
+            var core = Color.Lerp(c, Color.white, 0.75f);
+            Materials.SetTint(_trailGlow.sharedMaterial, Grade.Paint(new Color(c.r, c.g, c.b, 0.95f * strength)));
+            Materials.SetTint(_trailCore.sharedMaterial, Grade.Paint(new Color(core.r, core.g, core.b, 0.9f * strength)));
             _trailGlow.enabled = _trailCore.enabled = true;
         }
 

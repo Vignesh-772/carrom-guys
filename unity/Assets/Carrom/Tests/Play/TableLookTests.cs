@@ -184,28 +184,137 @@ namespace Carrom.Play.Tests
         }
 
         [Test]
-        public void EveryThemePaintsItsOwnCentreDesignInItsOwnColours()
+        public void EveryThemePaintsItsCentreDesignInItsOwnColoursWithTheGrainShowingThrough()
         {
             const int size = 512;
+            var queen = Skins.Coins(Skins.DefaultCoins).Queen;
             foreach (var theme in BoardThemes.All)
             {
                 var px = ProceduralTextures.BoardSurface(size, theme, null);
-                int accent = 0, second = 0, total = 0;
+                // Bare wood: the band between the design (72 mm) and the inner circle (80.5 mm).
+                var wood = Median(px, size, 74f, 78.5f);
+                int tinted = 0, solid = 0, total = 0, centre = 0, queenLike = 0;
                 for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
                     float mx = ((x + 0.5f) / size - 0.5f) * 740f, my = ((y + 0.5f) / size - 0.5f) * 740f;
                     float r = Mathf.Sqrt(mx * mx + my * my);
+                    var c = px.Data[y * size + x];
+                    if (r < 10f)
+                    {
+                        centre++;
+                        if (Near(c, queen)) queenLike++;
+                    }
                     if (r < 24f || r > 72f) continue;
                     total++;
-                    var c = px.Data[y * size + x];
-                    if (Near(c, theme.Accent)) accent++;
-                    if (Near(c, theme.Accent2)) second++;
+                    foreach (var accent in new[] { theme.Accent, theme.Accent2 })
+                    {
+                        float a = Toward(c, wood, accent, out float off);
+                        if (Near(c, accent) || (off < 45f && a > 0.15f))
+                        {
+                            tinted++;
+                            if (a > 0.85f) solid++;
+                            break;
+                        }
+                    }
                 }
-                Assert.That(accent + second, Is.GreaterThan(total / 10), $"{theme.Id}: its centre design ({theme.Motif}) is painted in its accents");
-                if (theme.Motif != Motif.Rosette)
-                    Assert.That(second, Is.GreaterThan(total / 50), $"{theme.Id}: the {theme.Motif} uses the theme's second accent");
+                Assert.That(tinted, Is.GreaterThan(total / 10), $"{theme.Id}: its centre design ({theme.Motif}) is painted in its accents");
+                if (!theme.InlayMarkings)
+                    Assert.That(solid, Is.LessThan(tinted / 5),
+                        $"{theme.Id}: the design is printed thin, the grain showing through ({solid} of {tinted} texels solid): opaque, it was the loudest thing on the board");
+                Assert.That(queenLike, Is.LessThan(centre / 10),
+                    $"{theme.Id}: nothing at the centre spot is a solid disc of the queen's red ({queenLike} of {centre} texels): it read as the queen sitting there");
             }
+        }
+
+        /// <summary>How far <paramref name="c"/> lies from <paramref name="wood"/> toward <paramref name="ink"/> (0 wood, 1 ink), and how far off that line (sum of channels).</summary>
+        static float Toward(Color32 c, Color32 wood, Color32 ink, out float off)
+        {
+            var w = new Vector3(wood.r, wood.g, wood.b);
+            var d = new Vector3(ink.r, ink.g, ink.b) - w;
+            var p = new Vector3(c.r, c.g, c.b) - w;
+            float a = d.sqrMagnitude > 1f ? Vector3.Dot(p, d) / d.sqrMagnitude : 0f;
+            var rest = p - d * a;
+            off = Mathf.Abs(rest.x) + Mathf.Abs(rest.y) + Mathf.Abs(rest.z);
+            return a;
+        }
+
+        static Color32 Median(Pixels px, int size, float fromMm, float toMm)
+        {
+            var rs = new List<byte>();
+            var gs = new List<byte>();
+            var bs = new List<byte>();
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float mx = ((x + 0.5f) / size - 0.5f) * 740f, my = ((y + 0.5f) / size - 0.5f) * 740f;
+                float r = Mathf.Sqrt(mx * mx + my * my);
+                if (r < fromMm || r > toMm) continue;
+                var c = px.Data[y * size + x];
+                rs.Add(c.r);
+                gs.Add(c.g);
+                bs.Add(c.b);
+            }
+            rs.Sort();
+            gs.Sort();
+            bs.Sort();
+            return new Color32(rs[rs.Count / 2], gs[gs.Count / 2], bs[bs.Count / 2], 255);
+        }
+
+        [Test]
+        public void APocketIsASmoothGradientGreyInTheMiddleNearBlackAtTheRim()
+        {
+            const int n = 128;
+            var px = ProceduralTextures.PocketNet(n);
+            var mid = px.Data[(n / 2) * n + n / 2];
+            var rim = px.Data[(n / 2) * n + 1];
+            Assert.That(mid.r, Is.LessThanOrEqualTo(0x30), $"the middle of the hole is no lighter than #303030 (got {mid})");
+            Assert.That(rim.r, Is.LessThanOrEqualTo(0x0A), $"its rim is near black (got {rim})");
+            int last = 255;
+            for (int x = n / 2; x < n; x++)
+            {
+                int v = px.Data[(n / 2) * n + x].r;
+                Assert.That(v, Is.LessThanOrEqualTo(last + 2), $"it darkens smoothly toward the rim, with no cords or streaks (at {x}: {v} after {last})");
+                last = Mathf.Min(last, v);
+            }
+        }
+
+        [Test]
+        public void EveryCoinIsAGlossyButtonItsUpperHalfBrighterThanItsLower()
+        {
+            const int n = 128;
+            foreach (var set in Skins.CoinSets)
+            foreach (var kind in new[] { Kind.White, Kind.Black, Kind.Queen })
+            {
+                var albedo = ProceduralTextures.Coin(n, set, kind, 3).Albedo;
+                float upper = 0, lower = 0;
+                for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float fx = (x + 0.5f) / n * 2 - 1, fy = (y + 0.5f) / n * 2 - 1;
+                    if (fx * fx + fy * fy > 0.97f * 0.97f) continue;
+                    float l = Luma(albedo.Data[y * n + x]);
+                    if (fy > 0) upper += l;
+                    else lower += l;
+                }
+                Assert.That(upper / lower, Is.GreaterThan(1.06f),
+                    $"{set.Id} {kind}: the upper half (up the screen) is clearly brighter than the lower ({upper / lower:F3}): an even face read as a flat disc");
+            }
+        }
+
+        [Test]
+        public void TheShotArrowRunsRedThroughOrangeToYellowWithAGoldHead()
+        {
+            var px = ProceduralTextures.AimArrow(128, 32, graded: false, out _);
+            int n = px.Size, row = n / 4;
+            var tail = px.Data[row * n + 2];
+            var middle = px.Data[row * n + n * 42 / 100];
+            var neck = px.Data[row * n + n * 78 / 100];
+            var head = px.Data[row * n + n * 90 / 100];
+            Assert.That(tail.r > 190 && tail.g < 90, Is.True, $"the tail is red (got {tail})");
+            Assert.That(middle.r > 200 && middle.g > 80 && middle.g < 160, Is.True, $"the middle is orange (got {middle})");
+            Assert.That(neck.r > 220 && neck.g > 170, Is.True, $"it turns yellow toward the head (got {neck})");
+            Assert.That(head.r > 220 && head.g > 150 && head.g < 215 && head.b < 80, Is.True, $"the head is gold, #FBBD01 (got {head})");
         }
 
         static bool Near(Color32 a, Color32 b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 70;
@@ -339,6 +448,37 @@ namespace Carrom.Play.Tests
             }
             Assert.That(covered, Is.GreaterThan(256 * 256 / 20), "the four caps cover their corners");
             Assert.That(hi - lo, Is.GreaterThan(0.35f), $"a cap shades from its dark edge to its lit bevel (luma {lo:F2}–{hi:F2}): flat yellow read as plastic");
+        }
+
+        [Test]
+        public void GoldCapsShowAsGoldOnScreenRedAheadOfGreenAndReachingFullBrightness()
+        {
+            float scale = ProceduralTextures.CapScale(Metal.Gold, graded: true);
+            var caps = ProceduralTextures.CornerCaps(256, Metal.Gold, graded: true);
+            int greenish = 0, covered = 0;
+            float brightest = 0;
+            var quarter = new float[4];
+            var count = new int[4];
+            for (int y = 0; y < 256; y++)
+            for (int x = 0; x < 256; x++)
+            {
+                var c = caps.Data[y * 256 + x];
+                if (c.a < 250) continue;
+                covered++;
+                // What the screen shows: the texel, scaled back up by the tint, through the grade.
+                var shown = Grade.Display(Grade.Forward(Grade.Linear(c) * scale));
+                if (shown.g >= shown.r) greenish++;
+                brightest = Mathf.Max(brightest, shown.r);
+                int q = (y >= 128 ? 2 : 0) + (x >= 128 ? 1 : 0);
+                quarter[q] += Luma(shown);
+                count[q]++;
+            }
+            Assert.That(covered, Is.GreaterThan(256 * 256 / 20), "the four caps cover their corners");
+            Assert.That(greenish, Is.EqualTo(0), $"{greenish} cap pixels show green as strong as red: clipped at scene white, gold went lime");
+            Assert.That(brightest * 255f, Is.GreaterThanOrEqualTo(245f), $"the caps' glint reaches full brightness (brightest red {brightest * 255f:F0}): without headroom it stopped at 220");
+            float topLeft = quarter[2] / count[2], bottomRight = quarter[1] / count[1];
+            Assert.That(topLeft, Is.GreaterThan(bottomRight * 1.04f),
+                $"all four caps are lit from the upper left, so the top-left one is brighter than the bottom-right ({topLeft:F3} against {bottomRight:F3}): highlights mirrored with each corner read as stickers");
         }
 
         [Test]
@@ -550,6 +690,34 @@ namespace Carrom.Play.Tests
             var piece = app.Board.Piece(1);
             Assert.That(piece.gameObject.activeSelf, Is.True, "the drop gave up instead of hiding a coin that was put back");
             Assert.That(piece.localScale, Is.EqualTo(Vector3.one), "and the coin is its full size, upright");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator APocketedCoinSinksSolidAndSmallerAndThePocketBurstsAsItGoes()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            var opening = new GameState(new GameConfig(Mode.Freestyle, 2));
+            app.Board.ShowState(opening);
+            var piece = app.Board.Piece(1);
+            float burstScale = -1f;
+            void OnBurst(Vector3 at, BurstKind kind) => burstScale = piece.gameObject.activeSelf ? piece.localScale.x : 0f;
+            app.Board.Fx.Burst += OnBurst;
+            app.StartCoroutine(app.Board.Pocket(1, 0, BurstKind.Coin));
+            yield return null;
+            yield return null;
+            Assert.That(piece.gameObject.activeSelf, Is.True, "the coin is still there, sinking");
+            Assert.That(piece.localScale.x, Is.InRange(0.6f, 1f), "it shrinks into the hole rather than fading at full size");
+            float t = 0;
+            while (burstScale < 0 && t < 1f)
+            {
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            app.Board.Fx.Burst -= OnBurst;
+            Assert.That(burstScale, Is.GreaterThanOrEqualTo(0f), "the pocket bursts");
+            Assert.That(burstScale, Is.LessThan(0.8f), $"only once the hole has all but swallowed the coin (it was at {burstScale:F2} of its size)");
             app.GoHome();
         }
 

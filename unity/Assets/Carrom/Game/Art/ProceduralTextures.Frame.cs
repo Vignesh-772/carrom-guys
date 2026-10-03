@@ -155,14 +155,39 @@ namespace Carrom.Game.Art
         }
 
         /// <summary>
+        /// What the caps' texture is painted down by, for the material's tint
+        /// (<see cref="Grade.Scale"/>) to restore: their glint is brighter than
+        /// the scene white the grade shows (about 220 of 255), and painted
+        /// without headroom every channel stopped there, red level with green:
+        /// gold went lime and read as yellow plastic.
+        /// </summary>
+        public static float CapScale(Metal metal, bool graded)
+        {
+            float max = 1f;
+            foreach (Color c in new[] { metal.Light, metal.Mid, metal.Edge, CapShine(metal) })
+            {
+                var s = Grade.Scene(c, graded);
+                max = Mathf.Max(max, Mathf.Max(s.x, Mathf.Max(s.y, s.z)));
+            }
+            return max * 1.01f;
+        }
+
+        static Color32 CapShine(Metal metal) =>
+            metal.Shine.a > 0 ? metal.Shine : (Color32)Color.Lerp(metal.Light, Color.white, 0.5f);
+
+        /// <summary>
         /// The four corner caps, one per quarter of the texture, each painted
         /// for its corner of the screen (the quarter at u, v is the cap at the
-        /// screen's left/right, bottom/top) so all four are lit from the upper
-        /// left: an L of polished metal over the rails, a rounded bevel (the
-        /// slopes toward the light bright, those away from it falling to the
-        /// metal's dark edge), a soft stripe of sheen across the corner, a thin
-        /// dark edge, and a faint shadow where it sits on the rail. Alpha is
-        /// its coverage.
+        /// screen's left/right, bottom/top). Everything is lit in screen space,
+        /// from the upper left, so the four agree on where the light is: an L
+        /// of polished metal over the rails, a rounded bevel (the slopes toward
+        /// the light bright, those away from it falling to the metal's dark
+        /// edge and mirroring the dark room), a window's reflection on the
+        /// slopes that face the upper left, a glint where one faces the light
+        /// squarely, a thin dark edge, and a faint shadow where it sits on the
+        /// rail. The top-left cap is the brightest and the bottom-right the
+        /// dimmest, as on a real board under one lamp. Alpha is its coverage;
+        /// colour is divided by <see cref="CapScale"/>.
         /// </summary>
         public static Pixels CornerCaps(int size, Metal metal, bool graded)
         {
@@ -172,19 +197,25 @@ namespace Carrom.Game.Art
             var light = Grade.Linear(metal.Light);
             var mid = Grade.Linear(metal.Mid);
             var edge = Grade.Linear(metal.Edge);
-            var shine = Mix(light, Vector3.one, 0.6f);
+            var shine = Grade.Linear(CapShine(metal));
+            float scale = CapScale(metal, graded);
             var sun = PaintLight(48f);
             var half = (sun + new Vector3(0, 0, 1)).normalized;
-            float flat = sun.z;
+            // The window the metal mirrors: up and to the left, 45° up.
+            var window = new Vector3(-0.5f, 0.5f, 0.7071f).normalized;
+            float windowIn = Mathf.Cos(26f * Mathf.Deg2Rad), windowOut = Mathf.Cos(42f * Mathf.Deg2Rad);
             float halfWidth = FrameShape.RailWidth / 2f;
             const float edgeWidth = 0.0008f;
-            float diagonal = 2f * FrameShape.OuterHalf - 0.034f;
             float step = texel * 0.5f;
             for (int cy = 0; cy < 2; cy++)
             for (int cx = 0; cx < 2; cx++)
             {
                 // This cell's corner of the screen: the shape is the top-right cap mirrored.
                 float sx = cx == 0 ? -1f : 1f, sy = cy == 0 ? -1f : 1f;
+                // One lamp, over the top of the board and a little to the left (where the
+                // arena glows): the caps nearer it are a touch brighter, the bottom-right
+                // one the dimmest. A light at infinity lit all four the same.
+                float lamp = 1f - 0.04f * (sx + 1f) / 2f - 0.06f * (1f - sy) / 2f;
                 for (int y = 0; y < cell; y++)
                 for (int x = 0; x < cell; x++)
                 {
@@ -202,7 +233,7 @@ namespace Carrom.Game.Art
                         continue;
                     }
                     float inside = Mathf.Max(0f, -d);
-                    // The bevel's slope, from the shape's outward direction (mirrored back to the screen).
+                    // The bevel's slope, from the shape's outward direction, mirrored back to the screen.
                     var g = new Vector2(Cap(p + new Vector2(step, 0)) - Cap(p - new Vector2(step, 0)), Cap(p + new Vector2(0, step)) - Cap(p - new Vector2(0, step)));
                     g = g.sqrMagnitude > 1e-12f ? g.normalized : Vector2.zero;
                     g = new Vector2(g.x * sx, g.y * sy);
@@ -216,14 +247,15 @@ namespace Carrom.Game.Art
                     // Polished metal mirrors the dark room low on the slope turned from the light.
                     float away = Clamp01(-(g.x * sun.x + g.y * sun.y) / Mathf.Max(1e-4f, new Vector2(sun.x, sun.y).magnitude));
                     float horizon = (float)Math.Exp(-Math.Pow((lean - 0.6f) / 0.16f, 2)) * away;
-                    c *= 1f - 0.3f * horizon;
+                    c *= 1f - 0.34f * horizon;
+                    // The window, where the view mirrored off the metal meets it.
+                    var mirrored = new Vector3(2f * normal.z * normal.x, 2f * normal.z * normal.y, 2f * normal.z * normal.z - 1f);
+                    float win = Smooth(windowOut, windowIn, Vector3.Dot(mirrored, window));
+                    c = Mix(c, Mix(light, shine, 0.55f), 0.7f * win);
                     float spec = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(normal, half)), 160f);
-                    c = Mix(c, shine, 0.9f * spec);
-                    // A window's reflection across the corner's crown.
-                    float stripe = (float)Math.Exp(-Math.Pow((lx + ly - diagonal) / 0.0055f, 2));
-                    c = Mix(c, Mix(light, shine, 0.5f), 0.6f * stripe * Smooth(0.3f, 0.7f, k));
-                    c = Mix(c, edge, Smooth(edgeWidth + texel, edgeWidth - texel, inside));
-                    var paint = Grade.Texel(Grade.Display(c), graded);
+                    c = Mix(c, shine, 0.95f * spec);
+                    c = Mix(c, edge, Smooth(edgeWidth + texel, edgeWidth - texel, inside)) * lamp;
+                    var paint = Grade.Texel(Grade.Display(c), graded, scale);
                     float alpha = cover + (1f - cover) * shadow;
                     float k2 = alpha > 0 ? cover / alpha : 0;
                     px.Data[at] = new Color32(B(paint.r * k2), B(paint.g * k2), B(paint.b * k2), B(alpha * 255f));
@@ -408,7 +440,7 @@ namespace Carrom.Game.Art
             return px;
         }
 
-        /// <summary>A round dot with a soft edge: the guide's dotted tail.</summary>
+        /// <summary>A round white dot with a fine dark rim, so it reads on pale maple: the striker's onward path.</summary>
         public static Pixels Dot(int size)
         {
             var px = new Pixels(size);
@@ -416,8 +448,62 @@ namespace Carrom.Game.Art
             px.Fill((u, v) =>
             {
                 float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
-                return new Color32(255, 255, 255, B(255 * Smooth(0.8f + texel * 2, 0.8f - texel * 2, r)));
+                float white = Smooth(0.62f + texel * 2, 0.62f - texel * 2, r);
+                float rim = Smooth(0.9f + texel * 2, 0.9f - texel * 2, r);
+                float a = Math.Max(white, 0.45f * rim);
+                float bright = a > 0 ? white / a : 0;
+                return new Color32(B(255 * bright), B(255 * bright), B(255 * bright), B(255 * a));
             });
+            return px;
+        }
+
+        /// <summary>
+        /// The shot arrow's paint (u along it, v across): red at the tail
+        /// through orange to yellow over the shaft (u 0–0.8), a gold head
+        /// (#FBBD01) beyond, shaded across like a rounded bar with a bright
+        /// line down its middle. Display colours divided by
+        /// <paramref name="scale"/> for the material's tint to restore.
+        /// </summary>
+        public static Pixels AimArrow(int width, int height, bool graded, out float scale)
+        {
+            var stops = new[] { (0f, Grade.Hex(0xE8301C)), (0.42f, Grade.Hex(0xFF7A12)), (0.8f, Grade.Hex(0xFFD23A)), (0.801f, Grade.Hex(0xFBBD01)), (1f, Grade.Hex(0xFFCC26)) };
+            Color Along(float u)
+            {
+                for (int i = 1; i < stops.Length; i++)
+                    if (u <= stops[i].Item1)
+                        return Color.Lerp(stops[i - 1].Item2, stops[i].Item2, (u - stops[i - 1].Item1) / (stops[i].Item1 - stops[i - 1].Item1));
+                return stops[stops.Length - 1].Item2;
+            }
+            var lin = new Vector3[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                float v = (y + 0.5f) / height, across = 2f * v - 1f;
+                // A rounded bar: brighter down the middle, darker to its edges, a fine bright line.
+                float shade = 0.74f + 0.3f * (1f - across * across);
+                float line = (float)Math.Exp(-Math.Pow(across / 0.16f, 2)) * 0.45f;
+                for (int x = 0; x < width; x++)
+                {
+                    var c = Grade.Linear(Along((x + 0.5f) / width)) * shade;
+                    c = Mix(c, Vector3.one, line);
+                    lin[y * width + x] = c;
+                }
+            }
+            float max = 1f;
+            foreach (var c in lin)
+            {
+                var sc = Grade.Scene(Grade.Display(c), graded);
+                max = Mathf.Max(max, Mathf.Max(sc.x, Mathf.Max(sc.y, sc.z)));
+            }
+            scale = max;
+            var px = new Pixels(Math.Max(width, height));
+            // Square storage: rows past the arrow's height repeat its last row (clamped UVs never reach them).
+            int n = px.Size;
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                int sx = Math.Min(width - 1, x * width / n), sy = Math.Min(height - 1, y * height / n);
+                px.Data[y * n + x] = Grade.Texel(Grade.Display(lin[sy * width + sx]), graded, max);
+            }
             return px;
         }
     }

@@ -68,6 +68,8 @@ namespace Carrom.Game.Art
         public float Smoothness = 0.86f;
         /// <summary>A ring inlaid in the bead of the white and black coins (alpha 0: none).</summary>
         public Color32 Inlay;
+        /// <summary>Where the inlaid ring sits (fraction of the radius) and its half-width.</summary>
+        public float InlayAt = 0.74f, InlayWidth = 0.03f;
         /// <summary>The inlay is gold leaf: metallic in the gloss map.</summary>
         public bool InlayFoil;
     }
@@ -104,8 +106,10 @@ namespace Carrom.Game.Art
             new CoinSet
             {
                 Id = "coins.classic", Name = "Classic", Finish = CoinFinish.Lacquer,
-                White = Hex(0xF2E8D5), WhiteGroove = Hex(0xC9B796),
-                Black = Hex(0x2B2522), BlackGroove = Hex(0x8E7E6E),
+                // Ivory, not chalk: a white near 1 had nothing left to shade with.
+                White = Hex(0xF2E0C6), WhiteGroove = Hex(0xD2B590),
+                // A neutral dark, not near-black: too dark and the form disappears.
+                Black = Hex(0x3A3735), BlackGroove = Hex(0x6E6862),
                 Queen = Hex(0xC8102E), QueenRing = Hex(0xE2B54A),
             },
             new CoinSet
@@ -147,14 +151,16 @@ namespace Carrom.Game.Art
                 Black = Hex(0x123A40), BlackGroove = Hex(0x5AAEA6),
                 Queen = Hex(0xE0483A), QueenRing = Hex(0xF2C14E),
             },
-            // Ebony Gold: ivory and ebony with a gold-leaf ring in the bead.
+            // Ebony Gold: ivory and charcoal with a broad gold-leaf ring at the lip. The
+            // dark coins are charcoal, not ebony: on an ebony board, ebony coins vanished
+            // and only their rims gave them away.
             new CoinSet
             {
                 Id = "coins.gilded", Name = "Gilded", Finish = CoinFinish.Lacquer, Smoothness = 0.88f,
-                White = Hex(0xF2E8D5), WhiteGroove = Hex(0xC9B796),
-                Black = Hex(0x1C1816), BlackGroove = Hex(0x6A5A4A),
+                White = Hex(0xF2E0C6), WhiteGroove = Hex(0xD2B590),
+                Black = Hex(0x55524F), BlackGroove = Hex(0x7A746E),
                 Queen = Hex(0xB80C26), QueenRing = Hex(0xE2B54A),
-                Inlay = Hex(0xE2B54A), InlayFoil = true,
+                Inlay = Hex(0xEAC060), InlayFoil = true, InlayAt = 0.79f, InlayWidth = 0.062f,
             },
             new CoinSet
             {

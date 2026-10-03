@@ -26,7 +26,7 @@ namespace Carrom.Game.Play
         const float HitStopSeconds = 0.05f;
         const float HitStopStrength = 0.6f;
         /// <summary>Contacts harder than this kick up a puff of powder.</summary>
-        const float PuffStrength = 0.45f;
+        const float PuffStrength = 0.55f;
         float _hold;
         bool _strikerHit;
         bool _isBreak;
@@ -213,11 +213,11 @@ namespace Carrom.Game.Play
                 case EventKind.Pocketed:
                     _sound?.Play(e.A == Layout.Striker ? Sfx.Foul : e.A == Layout.Queen ? Sfx.Queen : Sfx.Pocket, 0.8f);
                     Haptics.Pulse(0.6f);
-                    if (fx != null && e.B >= 0 && e.B < 4)
-                        fx.PocketBurst(BoardView.PocketWorld(e.B),
-                            e.A == Layout.Striker ? BurstKind.Foul : e.A == Layout.Queen ? BurstKind.Queen : BurstKind.Coin);
                     dropping.Add(e.A);
-                    host.StartCoroutine(_board.Drop(e.A, e.B));
+                    // It sinks, and the pocket bursts as the lip swallows it.
+                    if (e.B >= 0 && e.B < 4)
+                        host.StartCoroutine(_board.Pocket(e.A, e.B,
+                            e.A == Layout.Striker ? BurstKind.Foul : e.A == Layout.Queen ? BurstKind.Queen : BurstKind.Coin));
                     break;
             }
         }

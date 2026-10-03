@@ -61,7 +61,11 @@ namespace Carrom.Game.Art
         /// The lights limited to some rendering layers, with their layers: the
         /// rendering setup (which can reach URP's light data) applies them.
         /// </summary>
-        public static (Light light, uint layers)[] Layered => new[] { (_glint, PieceLayer), (_railTop, FrameLayer), (_railLeft, FrameLayer) };
+        public static (Light light, uint layers)[] Layered => new[]
+        {
+            (_key, 1u | PieceLayer | FrameLayer), (_fill, 1u | FrameLayer),
+            (_glint, PieceLayer), (_railTop, FrameLayer), (_railLeft, FrameLayer),
+        };
 
         /// <summary>Where shadows fall, in world XZ, for the current view (unit length).</summary>
         public static Vector2 ShadowDirection
@@ -85,10 +89,16 @@ namespace Carrom.Game.Art
             // shadows from the brighter-looking one.
             RenderSettings.sun = _key;
 
+            _key.renderingLayerMask = (int)(1u | PieceLayer | FrameLayer);
+
+            // The fill lifts the table's shadows but leaves the pieces alone: on their
+            // glossy tops it laid a second glint at the lower right, which flattened
+            // the bright-top, dark-lip shading that makes a coin read as a button.
             _fill = new GameObject("Fill light").AddComponent<Light>();
             _fill.type = LightType.Directional;
             _fill.color = new Color(0.86f, 0.9f, 1f);
             _fill.shadows = LightShadows.None;
+            _fill.renderingLayerMask = (int)(1u | FrameLayer);
 
             // From the key light's side, steeper: the pieces' highlights only.
             _glint = new GameObject("Glint").AddComponent<Light>();

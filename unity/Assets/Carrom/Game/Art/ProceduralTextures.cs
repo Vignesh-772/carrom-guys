@@ -122,14 +122,15 @@ namespace Carrom.Game.Art
                 mb = sb / (float)count;
             }
             float contrast = (maple != null ? GrainContrast : 1f) * theme.SurfaceGrain;
+            float lift = theme.SurfaceLift;
             var lutR = new float[256];
             var lutG = new float[256];
             var lutB = new float[256];
             for (int i = 0; i < 256; i++)
             {
-                lutR[i] = Math.Max(0, mr + (i - mr) * contrast) * (theme.SurfaceTint.r / 255f);
-                lutG[i] = Math.Max(0, mg + (i - mg) * contrast) * (theme.SurfaceTint.g / 255f);
-                lutB[i] = Math.Max(0, mb + (i - mb) * contrast) * (theme.SurfaceTint.b / 255f);
+                lutR[i] = Math.Max(0, mr + (i - mr) * contrast) * (theme.SurfaceTint.r / 255f) * lift;
+                lutG[i] = Math.Max(0, mg + (i - mg) * contrast) * (theme.SurfaceTint.g / 255f) * lift;
+                lutB[i] = Math.Max(0, mb + (i - mb) * contrast) * (theme.SurfaceTint.b / 255f) * lift;
             }
             // Slow tone drift across the veneer, from a coarse noise grid.
             const int grid = 33;
@@ -341,9 +342,11 @@ namespace Carrom.Game.Art
                 px.Line(P(-half, circleR), P(half, circleR), line, ink);
                 foreach (float end in new[] { -half, half })
                 {
-                    px.Disc(P(end, 0), Mm(circleR - 0.4f), accent);
+                    // A solid accent spot, a ring of bare wood, then the outline, as the
+                    // leading games print them: a disc solid to its edge was a red mass
+                    // the size of the queen, eight times over.
+                    px.Disc(P(end, 0), Mm(circleR - 4.4f), accent);
                     px.Ring(P(end, 0), Mm(circleR), line, ink);
-                    px.Ring(P(end, 0), Mm(circleR - 4.2f), fine, new Color32(255, 240, 220, 70));
                 }
             }
 
@@ -371,27 +374,58 @@ namespace Carrom.Game.Art
                 // An open arc curling round the arrow's inner end.
                 var arcCentre = end + dir * 21f;
                 Arc(px, Uv(arcCentre.x, arcCentre.y), Mm(21f), line, ink, dir, 0.18f);
-                // A crisp printed ring round each pocket mouth, outside the turned rim.
+                // Round each pocket mouth, a soft dark ring in the wood (its depth shows
+                // through the lacquer), not a printed circle: a line round the hole read
+                // as a target.
                 float capture = (float)(Params.PocketCapture / (double)Fixed.UnitsPerMm);
-                px.Ring(Uv(pc.x, pc.y), Mm(capture + 3.4f), Mm(1.6f), ink);
+                PocketShade(px, Uv(pc.x, pc.y), Mm(capture));
             }
 
-            // Centre: the 170 mm circle, the theme's design, and the spot under the queen.
+            // Centre: the 170 mm circle, the theme's design, and the queen's spot as a
+            // ring: a solid red disc there, the queen's size and colour, read as the
+            // queen sitting on the board. Only the queen is a solid red disc.
             var centre = Uv(0, 0);
             px.Ring(centre, Mm(85f), line, ink);
             px.Ring(centre, Mm(80.5f), fine, ink);
             PaintMotif(px, theme, centre, ink, accent, fine);
-            px.Disc(centre, Mm(16f), accent);
-            px.Ring(centre, Mm(16f), line, ink);
-            px.Ring(centre, Mm(10.5f), fine, new Color32(255, 240, 220, 80));
+            px.Ring(centre, Mm(16f), Mm(1.8f), theme.InlayMarkings ? ink : new Color32(ink.r, ink.g, ink.b, 190));
+            px.Ring(centre, Mm(11f), fine, theme.InlayMarkings ? ink : new Color32(ink.r, ink.g, ink.b, 150));
+        }
+
+        /// <summary>
+        /// A soft dark ring in the wood round a pocket's mouth (radius
+        /// <paramref name="radius"/>, UV): black at about 35%, fading out over
+        /// about 15% of the radius beyond it, so the hole reads deep.
+        /// </summary>
+        static void PocketShade(Pixels px, Vector2 centre, float radius)
+        {
+            int n = px.Size;
+            float reach = radius * 0.22f;
+            int x0 = Math.Max(0, (int)((centre.x - radius - reach) * n) - 1), x1 = Math.Min(n - 1, (int)((centre.x + radius + reach) * n) + 1);
+            int y0 = Math.Max(0, (int)((centre.y - radius - reach) * n) - 1), y1 = Math.Min(n - 1, (int)((centre.y + radius + reach) * n) + 1);
+            for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
+                float d = (float)Math.Sqrt((u - centre.x) * (u - centre.x) + (v - centre.y) * (v - centre.y)) - radius;
+                if (d < -radius * 0.05f || d > reach) continue;
+                float k = 0.35f * (float)Math.Pow(1f - Smooth(0f, reach, Math.Max(0f, d)), 1.6);
+                ref Color32 c = ref px.Data[y * n + x];
+                c = new Color32(B(c.r * (1f - k)), B(c.g * (1f - k * 1.04f)), B(c.b * (1f - k * 1.08f)), 255);
+            }
         }
 
         /// <summary>The design inside the centre circle (inside 80 mm, round the queen's 16 mm spot).</summary>
         static void PaintMotif(Pixels px, BoardTheme theme, Vector2 centre, Color32 ink, Color32 accent, float fine)
         {
-            var a1 = new Color32(accent.r, accent.g, accent.b, 222);
-            var a2 = new Color32(theme.Accent2.r, theme.Accent2.g, theme.Accent2.b, 222);
-            var inkA = new Color32(ink.r, ink.g, ink.b, 236);
+            // A fine-line design with the grain showing through: printed fills at
+            // about 40%, outlines a little stronger. Opaque, saturated fills made the
+            // centre the loudest thing on the board. Inlaid metal stays solid.
+            bool inlay = theme.InlayMarkings;
+            byte fillA = inlay ? (byte)222 : (byte)104, lineA = inlay ? (byte)236 : (byte)168;
+            var a1 = new Color32(accent.r, accent.g, accent.b, fillA);
+            var a2 = new Color32(theme.Accent2.r, theme.Accent2.g, theme.Accent2.b, fillA);
+            var inkA = new Color32(ink.r, ink.g, ink.b, lineA);
             const float lw = 1.0f; // outline width, mm
             var clear = new Color32(0, 0, 0, 0);
             switch (theme.Motif)
@@ -516,10 +550,10 @@ namespace Carrom.Game.Art
                     // between them in the second colour, every point split down its axis
                     // into a light half and a dark half turning the same way, as if
                     // bevelled and lit from one side.
-                    var mainLight = new Color32(accent.r, accent.g, accent.b, 236);
-                    var mainDark = new Color32(B(accent.r * 0.6f), B(accent.g * 0.6f), B(accent.b * 0.6f), 236);
+                    var mainLight = new Color32(accent.r, accent.g, accent.b, inlay ? (byte)236 : (byte)112);
+                    var mainDark = new Color32(B(accent.r * 0.6f), B(accent.g * 0.6f), B(accent.b * 0.6f), inlay ? (byte)236 : (byte)138);
                     var secLight = a2;
-                    var secDark = new Color32(B(a2.r * 0.68f), B(a2.g * 0.68f), B(a2.b * 0.68f), 228);
+                    var secDark = new Color32(B(a2.r * 0.68f), B(a2.g * 0.68f), B(a2.b * 0.68f), inlay ? (byte)228 : (byte)124);
                     float mainPhase = (float)(Math.PI / 2), secPhase = mainPhase + (float)(Math.PI / 8);
                     Field(px, 66f, (x, y) =>
                     {
@@ -766,6 +800,9 @@ namespace Carrom.Game.Art
         /// <summary>The raised bead: inside the round-over, which starts at <see cref="ProceduralMeshes.CoinTop"/> of the radius.</summary>
         const float CoinBead = 0.74f;
 
+        /// <summary>Where the light painted into the pieces comes from (unit, on the face): the top of the screen, a little to the left.</summary>
+        static readonly Vector2 PaintedLight = new Vector2(-0.42f, 0.91f).normalized;
+
         /// <summary>A coin's face: lacquer with turned grooves, a raised bead, and the bevelled edge.</summary>
         public static PaintedMaps Coin(int size, CoinSet set, Kind kind, int seed)
         {
@@ -824,19 +861,22 @@ namespace Carrom.Game.Art
                         c = Shade(c, 1f + 0.02f * n.Fbm(x * 4, y * 4, 2));
                         break;
                 }
-                // Turned grooves: darker on light coins, lighter on dark ones (they catch the light).
+                // Turned grooves: darker on light coins, lighter on dark ones (they catch
+                // the light), but only faintly there: tan rings on a dark face read as a
+                // bullseye or a slice of wood, not a black coin.
                 float g = 0;
                 foreach (float at in CoinGrooves) g = Math.Max(g, Bump(r, at, 0.026f));
-                float grooveMix = finish == CoinFinish.Neon ? 1f : dark ? 0.9f : 0.75f;
+                float grooveMix = finish == CoinFinish.Neon ? 1f : dark ? 0.45f : 0.9f;
                 c = Lerp(c, groove, g * grooveMix);
                 gloss -= g * 0.12f;
                 // The raised bead near the edge, polished.
                 float bead = Bump(r, CoinBead, 0.045f);
-                c = Lerp(c, dark ? Lerp(body, groove, 0.45f) : Shade(body, 1.05f), bead * 0.6f);
+                c = Lerp(c, dark ? Lerp(body, groove, 0.3f) : Shade(body, 1.05f), bead * 0.6f);
                 gloss += bead * 0.06f;
                 if (!isQueen && set.Inlay.a > 0)
                 {
-                    float inlay = Smooth(0.03f, 0.018f, Math.Abs(r - CoinBead));
+                    float w = set.InlayWidth;
+                    float inlay = Smooth(w, w - 0.012f, Math.Abs(r - set.InlayAt));
                     c = Lerp(c, set.InlayFoil ? Foil(set.Inlay, x, y) : (Color)set.Inlay, inlay);
                     if (set.InlayFoil)
                     {
@@ -858,8 +898,17 @@ namespace Carrom.Game.Art
                     c = Lerp(c, foil, s * 0.9f);
                     metal = Math.Max(metal, s * 0.9f * FoilMetal);
                 }
-                // The round-over: a touch darker toward the wall, so the edge reads even unlit.
+                // The round-over: a touch darker toward the wall, so the edge reads even
+                // unlit, and less glossy, so its fine normals never sparkle.
                 if (r > 0.9f) c = Shade(c, Mathf.Lerp(1f, 0.88f, Smooth(0.9f, 1f, r)));
+                gloss *= Mathf.Lerp(1f, 0.72f, Smooth(0.86f, 0.97f, r));
+                // A glossy button, lit from the top of the screen: the upper half brighter
+                // (it mirrors the sky), the lower half and its lip darker (the coin's own
+                // thickness). The pieces turn with the view, so this stays up the screen.
+                float toward = (x * PaintedLight.x + y * PaintedLight.y);
+                float split = dark ? 0.1f : 0.09f;
+                float lip = Smooth(0.84f, 0.97f, r) * Clamp01(-toward / Math.Max(0.2f, r));
+                c = Shade(c, (1f + split * toward) * (1f - (dark ? 0.1f : 0.12f) * lip));
             }
 
             // Every feature of a coin is a smooth function of the radius: no supersampling needed.
@@ -1173,32 +1222,23 @@ namespace Carrom.Game.Art
         // Pockets, table and effect sprites.
 
         /// <summary>
-        /// The floor of a pocket, seen down the hole: deep, near-black in the
-        /// middle, a little warm light on the bag toward the walls, and three
-        /// soft cords of the net sagging across it. No mesh cells: drawn
-        /// small, a regular net read as a speaker grille.
+        /// The floor of a pocket, seen down the hole: a smooth radial gradient
+        /// from #2F2F2F in the middle to #050505 at the rim (display colours;
+        /// the grade barely moves values this dark), with a trace of noise so
+        /// it never bands. No net and no cords: drawn small, any structure read
+        /// as a drain or a speaker grille.
         /// </summary>
         public static Pixels PocketNet(int size)
         {
             var px = new Pixels(size);
-            // Cords: arcs of circles centred outside the floor, so they sag across it.
-            var cords = new[] { (cx: -0.95f, cy: 0.55f, r: 1.25f), (cx: 0.9f, cy: 0.85f, r: 1.3f), (cx: 0.35f, cy: -1.15f, r: 1.2f) };
+            var n = new Noise(19);
             px.Fill((u, v) =>
             {
                 float x = u * 2 - 1, y = v * 2 - 1;
-                float r = (float)Math.Sqrt(x * x + y * y);
-                // Deeper toward the middle: the bag's bottom gets no light.
-                float wall = (float)Math.Pow(Smooth(0.1f, 1f, r), 1.6);
-                float val = 3f + 30f * wall;
-                float cord = 0;
-                foreach (var c in cords)
-                {
-                    float d = Math.Abs((float)Math.Sqrt((x - c.cx) * (x - c.cx) + (y - c.cy) * (y - c.cy)) - c.r);
-                    cord = Math.Max(cord, (float)Math.Exp(-(d / 0.05f) * (d / 0.05f)));
-                }
-                // The cords catch a little light, most where they are highest (near the walls).
-                val += cord * (6f + 26f * wall) * Smooth(1f, 0.9f, r);
-                return new Color32(B(val * 1.0f), B(val * 0.82f), B(val * 0.66f), 255);
+                float r = Math.Min(1f, (float)Math.Sqrt(x * x + y * y));
+                float t = (float)Math.Pow(r, 1.4);
+                float val = 47f + (5f - 47f) * t + 1.2f * n.Fbm(u * 12f, v * 12f, 2);
+                return new Color32(B(val), B(val * 0.97f), B(val * 0.94f), 255);
             });
             return px;
         }

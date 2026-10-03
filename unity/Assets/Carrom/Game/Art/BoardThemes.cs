@@ -17,13 +17,18 @@ namespace Carrom.Game.Art
     /// </summary>
     public sealed class Metal
     {
-        public Color32 Light, Mid, Edge;
+        /// <summary>
+        /// Lit, shoulders, edge, and the glint where it mirrors the light. A
+        /// warm metal keeps red ahead of green in every one of them: a light
+        /// stop as green as it is red (#FEE82E) read as lime on screen.
+        /// </summary>
+        public Color32 Light, Mid, Edge, Shine;
 
-        public static readonly Metal Gold = new Metal { Light = Hex(0xFEE82E), Mid = Hex(0xF0B31B), Edge = Hex(0xA45C01) };
-        public static readonly Metal Saffron = new Metal { Light = Hex(0xFFC24A), Mid = Hex(0xF57F00), Edge = Hex(0x8A3A00) };
-        public static readonly Metal Silver = new Metal { Light = Hex(0xF4F7FB), Mid = Hex(0xAAB3C3), Edge = Hex(0x48505F) };
-        public static readonly Metal RoseGold = new Metal { Light = Hex(0xFFD6BC), Mid = Hex(0xDA8C6C), Edge = Hex(0x7A3A22) };
-        public static readonly Metal Copper = new Metal { Light = Hex(0xFFB47A), Mid = Hex(0xC8662E), Edge = Hex(0x5E2A0A) };
+        public static readonly Metal Gold = new Metal { Light = Hex(0xFFD75A), Mid = Hex(0xF0B31B), Edge = Hex(0xA45C01), Shine = Hex(0xFFF1C2) };
+        public static readonly Metal Saffron = new Metal { Light = Hex(0xFFC24A), Mid = Hex(0xF57F00), Edge = Hex(0x8A3A00), Shine = Hex(0xFFE7BC) };
+        public static readonly Metal Silver = new Metal { Light = Hex(0xF4F7FB), Mid = Hex(0xAAB3C3), Edge = Hex(0x48505F), Shine = Hex(0xFFFFFF) };
+        public static readonly Metal RoseGold = new Metal { Light = Hex(0xFFD6BC), Mid = Hex(0xDA8C6C), Edge = Hex(0x7A3A22), Shine = Hex(0xFFEEE2) };
+        public static readonly Metal Copper = new Metal { Light = Hex(0xFFB47A), Mid = Hex(0xC8662E), Edge = Hex(0x5E2A0A), Shine = Hex(0xFFE2C8) };
 
         static Color32 Hex(uint rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
     }
@@ -53,6 +58,11 @@ namespace Carrom.Game.Art
         public Color32 SurfaceTint;
         /// <summary>How strongly the veneer's figure shows (1: as on the classic board). Dark stains need more.</summary>
         public float SurfaceGrain = 1f;
+        /// <summary>
+        /// Brightens the stained veneer past what a tint alone can (the scan
+        /// is already pale): a light maple that is not also saturated needs it.
+        /// </summary>
+        public float SurfaceLift = 1f;
         /// <summary>
         /// The rail's lacquer as it shows on screen (its median: the painted
         /// shading runs lighter on the lit slope and darker at the edges).
@@ -104,11 +114,13 @@ namespace Carrom.Game.Art
         // the colour wheel so no two chapters share a hue.
         static readonly BoardTheme[] List =
         {
-            new BoardTheme { Id = "board.classic", Name = "Classic", SurfaceTint = Hex(0xFADEAA),
+            // A pale, honey maple (not mustard), walnut rail, gold caps, in the warm red hall.
+            // The baseline spots are a deep brick, so the queen is the only pure red on the board.
+            new BoardTheme { Id = "board.classic", Name = "Classic", SurfaceTint = Hex(0xFFE2CC), SurfaceLift = 1.07f,
                 Rail = Hex(0x4A2A1A), Bead = Hex(0xC08A5C), Glow = Hex(0xA73A2D), Edge = Hex(0x43120D), Shadow = Hex(0x210C09),
-                Ink = Hex(0x1E140C), Accent = Hex(0xB8141E), Rim = Hex(0x2A1A12) },
-            // A deeper yellow board with maroon markings, a kolam and temple coins, in an emerald hall.
-            new BoardTheme { Id = "board.chennai", Name = "Chennai Classic", SurfaceTint = Hex(0xF3CD86),
+                Ink = Hex(0x1E140C), Accent = Hex(0xB0261E), Rim = Hex(0x2A1A12) },
+            // A deeper (but not mustard) board with maroon markings, a kolam and temple coins, in an emerald hall.
+            new BoardTheme { Id = "board.chennai", Name = "Chennai Classic", SurfaceTint = Hex(0xF8D6C4), SurfaceLift = 1.04f,
                 Rail = Hex(0x5A1E16), Bead = Hex(0xD08A64), Glow = Hex(0x1E8C66), Edge = Hex(0x072E22), Shadow = Hex(0x031A13),
                 Ink = Hex(0x5A0E12), Accent = Hex(0xA8101A), Accent2 = Hex(0xD9A441), Motif = Motif.Kolam, Rim = Hex(0x3A1210),
                 CoinSet = "coins.temple" },

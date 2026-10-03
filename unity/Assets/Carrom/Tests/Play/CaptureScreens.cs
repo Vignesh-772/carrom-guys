@@ -113,7 +113,8 @@ namespace Carrom.Play.Tests
             app.StartSession(session);
 
             yield return WaitFor(() => session.State.ShotNumber >= 1, 30f);
-            yield return Wait(0.4f);
+            // The state moves on as the shot starts playing: wait for the table to settle.
+            yield return WaitForStill(app);
             yield return Save("03-after-break.png");
             // A coin that went in on the break has long finished its burst: wait for the next.
             burst = false;
@@ -291,15 +292,26 @@ namespace Carrom.Play.Tests
             state.Pieces[Layout.Queen] = new Piece { X = q.X, Y = q.Y, OnBoard = true };
             board.ShowState(state);
             yield return Wait(0.3f);
+            // They sink (caught halfway in), then each pocket bursts as its lip swallows
+            // the piece: caught at the flash's brightest (80 ms) and as it fades (200 ms).
+            float burstAt = -1f;
+            void OnBurst(Vector3 at, BurstKind kind)
+            {
+                if (burstAt < 0) burstAt = Time.unscaledTime;
+            }
+            board.Fx.Burst += OnBurst;
             float start = Time.unscaledTime;
-            app.StartCoroutine(board.Drop(coin, farRight));
-            app.StartCoroutine(board.Drop(Layout.Queen, farLeft));
-            board.Fx.PocketBurst(BoardView.PocketWorld(farRight), BurstKind.Coin);
-            board.Fx.PocketBurst(BoardView.PocketWorld(farLeft), BurstKind.Queen);
-            yield return WaitFor(() => Time.unscaledTime - start >= 0.08f, 1f);
+            var pieceA = board.Piece(coin);
+            app.StartCoroutine(board.Pocket(coin, farRight, BurstKind.Coin));
+            app.StartCoroutine(board.Pocket(Layout.Queen, farLeft, BurstKind.Queen));
+            yield return WaitFor(() => pieceA.localScale.x < 0.84f || burstAt >= 0, 1f);
+            yield return Save("22-pocket-sink.png", withUi: false);
+            yield return WaitFor(() => burstAt >= 0, 2f);
+            yield return WaitFor(() => Time.unscaledTime - burstAt >= 0.08f, 1f);
             yield return Save("15-burst-80ms.png", withUi: false);
-            yield return WaitFor(() => Time.unscaledTime - start >= 0.2f, 1f);
+            yield return WaitFor(() => Time.unscaledTime - burstAt >= 0.2f, 1f);
             yield return Save("16-burst-200ms.png", withUi: false);
+            board.Fx.Burst -= OnBurst;
 
             // A full-power break, caught with the striker flying (its trail) and then
             // two seconds after everything stops: nothing of the effects is left over.
@@ -350,6 +362,28 @@ namespace Carrom.Play.Tests
                     : new Piece { OnBoard = false };
             }
             return state;
+        }
+
+        /// <summary>Until no piece has moved for a third of a second (or ten seconds pass).</summary>
+        static IEnumerator WaitForStill(App app)
+        {
+            var last = new Vector3[Layout.BodyCount];
+            float still = 0, t = 0;
+            while (still < 0.35f && t < 10f)
+            {
+                bool moved = false;
+                for (int id = 0; id < Layout.BodyCount; id++)
+                {
+                    var p = app.Board.Piece(id);
+                    var at = p.gameObject.activeSelf ? p.localPosition : Vector3.down;
+                    if ((at - last[id]).sqrMagnitude > 1e-10f) moved = true;
+                    last[id] = at;
+                }
+                still = moved ? 0 : still + Time.unscaledDeltaTime;
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            yield return Wait(0.2f);
         }
 
         static IEnumerator Wait(float seconds)

@@ -41,10 +41,10 @@ namespace Carrom.Game.Play
         public const float FrameTop = FrameShape.Top;
         /// <summary>The arena, a little under the board, so the board floats over it.</summary>
         public const float TableLevel = -0.06f;
-        /// <summary>The net at the bottom of a pocket.</summary>
-        public const float PocketDepth = 0.05f;
-        /// <summary>The turned ring at a pocket's mouth: about 7 px on a 1080-wide phone. The hole inside it still clears a coin.</summary>
-        const float RimWidth = 0.0055f;
+        /// <summary>The floor of a pocket: shallow, so from above the hole is a smooth dark gradient, not a drain with walls.</summary>
+        public const float PocketDepth = 0.018f;
+        /// <summary>The lip at a pocket's mouth: about 3 px on a 1080-wide phone (a 7 px turned ring read as a target).</summary>
+        const float RimWidth = 0.0022f;
 
         public static Vector3 ToWorld(long x, long y, float height = 0) =>
             new Vector3((float)(x * MetresPerUnit), height, (float)(y * MetresPerUnit));
@@ -67,6 +67,7 @@ namespace Carrom.Game.Play
         Material _arenaMat;
         Texture2D _arenaTex;
         MaterialPropertyBlock _dim;
+        Texture2D _contactTexture;
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         float _shadowReach;
         bool _realShadows;
@@ -97,10 +98,11 @@ namespace Carrom.Game.Play
             // Flat stand-ins until the painter delivers; close to the final colours so the swap is quiet.
             _surface = Materials.Pbr(null, null, null, new Color(0.87f, 0.72f, 0.5f), 0.75f);
             _rim = Materials.Pbr(null, null, null, new Color(0.08f, 0.05f, 0.04f), 0.88f);
-            _well = Materials.Lit(null, new Color(0.07f, 0.055f, 0.045f), 0.15f);
-            // The net is painted with its own light (bright in the middle, dark under the
-            // rim) rather than lit: from straight above, a lit floor read as a shallow dish.
-            _net = Materials.Overlay(ProceduralTextures.PocketNet(256).ToTexture("PocketNet"), new Color(1.1f, 1.1f, 1.1f, 1f));
+            // The hole is painted, not lit: a smooth gradient from a dark grey in the
+            // middle to near black at the rim, as the leading games draw it. Lit walls
+            // seen down the hole read as the streaks of a drain.
+            _well = Materials.Unlit(null, Color.black, opaque: true);
+            _net = Materials.Unlit(ProceduralTextures.PocketNet(256).ToTexture("PocketFloor"), Color.white, opaque: true);
             _white = Materials.Pbr(null, null, null, new Color(0.9f, 0.85f, 0.76f), 0.75f);
             _black = Materials.Pbr(null, null, null, new Color(0.11f, 0.09f, 0.08f), 0.75f);
             _queen = Materials.Pbr(null, null, null, new Color(0.62f, 0.02f, 0.05f), 0.75f);
@@ -149,6 +151,7 @@ namespace Carrom.Game.Play
             _arena.GetComponent<MeshRenderer>().receiveShadows = false;
 
             var contact = Materials.Overlay(ProceduralTextures.ContactShadow(128, 0.58f, 236).ToTexture("ContactShadow"), Color.white);
+            _contactTexture = (Texture2D)contact.GetTexture("_BaseMap");
             var coinMesh = ProceduralMeshes.Disc(CoinRadius, CoinHeight, CoinRadius * (1f - ProceduralMeshes.CoinTop), 48, 24f);
             var strikerMesh = ProceduralMeshes.Disc(StrikerRadius, StrikerHeight, StrikerRadius * 0.12f, 64, 18f);
             var shadowMesh = ProceduralMeshes.FlatQuad(1f);
@@ -167,7 +170,7 @@ namespace Carrom.Game.Play
                     _ => _striker,
                 };
                 _pieces[id] = Spawn(kind + "_" + id, id == Layout.Striker ? strikerMesh : coinMesh, mat, root, Vector3.zero, shadows: true);
-                _pieces[id].GetComponent<MeshRenderer>().renderingLayerMask = 1u | Lighting.PieceLayer;
+                _pieces[id].GetComponent<MeshRenderer>().renderingLayerMask = Lighting.PieceLayer;
                 _shadows[id] = Spawn("Shadow_" + id, shadowMesh, contact, root, Vector3.zero, shadows: false);
             }
             ApplyShadowQuality();
@@ -250,6 +253,9 @@ namespace Carrom.Game.Play
                 float u = Vector3.Dot(outwards[side], up), r = Vector3.Dot(outwards[side], right);
                 bands[side] = u < -0.5f ? 0 : r > 0.5f ? 1 : u > 0.5f ? 2 : 3;
             }
+            // The pieces' painted light (a brighter upper half) follows the screen too.
+            foreach (var piece in _pieces)
+                if (piece != null && piece.localScale == Vector3.one) piece.localRotation = turn;
             var old = _rails.sharedMesh;
             _rails.sharedMesh = ProceduralMeshes.Rails(bands, ProceduralTextures.RailTile);
             if (old != null) Destroy(old);
@@ -280,8 +286,9 @@ namespace Carrom.Game.Play
 
             PaintArena(theme);
             PaintFrame(theme);
+            if (Fx != null) Fx.SetArena(theme.Glow);
             // Brass is polished on the rims: they catch the rail lights as a fine ring.
-            Trim(_rim, theme.Rim, theme.BrassRim, 0.88f, 0.72f);
+            Trim(_rim, theme.Rim, theme.BrassRim, 0.62f, 0.6f);
 
             var mapleNormal = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_nor_gl_2k");
             var mapleGloss = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_rough_2k");
@@ -352,11 +359,17 @@ namespace Carrom.Game.Play
             });
             var metal = theme.Cap ?? Metal.Gold;
             string capKey = $"caps:{metal.Light.r:X2}{metal.Light.g:X2}{metal.Light.b:X2}{metal.Mid.r:X2}{metal.Mid.g:X2}{metal.Mid.b:X2}:{tier}";
+            // The caps' glint is brighter than scene white: painted down, restored by the tint.
+            var capTint = Grade.Scale(ProceduralTextures.CapScale(metal, graded));
             Paint(capKey, () => () => new PaintedMaps { Albedo = ProceduralTextures.CornerCaps(512, metal, graded) }, maps =>
             {
                 if (ThemeId != theme.Id || Grade.Active != graded || maps?.Albedo == null) return;
                 maps.Albedo.wrapMode = TextureWrapMode.Clamp;
-                foreach (var m in _capMats) Materials.SetMaps(m, maps.Albedo, null, null);
+                foreach (var m in _capMats)
+                {
+                    Materials.SetMaps(m, maps.Albedo, null, null);
+                    Materials.SetTint(m, capTint);
+                }
             });
         }
 
@@ -489,12 +502,20 @@ namespace Carrom.Game.Play
             var w = ToWorld(x, y);
             p.localPosition = w;
             // A drop interrupted mid-fall leaves a tilt, a shrink and a shade.
-            p.localRotation = Quaternion.identity;
+            p.localRotation = Upright;
             p.localScale = Vector3.one;
             p.GetComponent<MeshRenderer>().SetPropertyBlock(null);
             var o = ShadowOffset;
             _shadows[id].localPosition = w + new Vector3(o.x, 0.0004f, o.y);
         }
+
+        /// <summary>
+        /// A piece at rest, turned with the view: each piece's paint has its
+        /// upper half brighter, and that has to stay up the screen whichever
+        /// seat the view is from (it also shows a striker's print upright to
+        /// whoever is playing).
+        /// </summary>
+        Quaternion Upright => Quaternion.Euler(0f, float.IsNaN(_viewYaw) ? 0f : _viewYaw, 0f);
 
         /// <summary>The contact shadow sits a little away from the key light, which turns with the view.</summary>
         Vector2 ShadowOffset => Lighting.ShadowDirection * _shadowReach;
@@ -528,7 +549,7 @@ namespace Carrom.Game.Play
         {
             var p = _pieces[id];
             if (p.gameObject.activeSelf) return;
-            p.localRotation = Quaternion.identity;
+            p.localRotation = Upright;
             p.localScale = Vector3.one;
             p.GetComponent<MeshRenderer>().SetPropertyBlock(null);
             p.gameObject.SetActive(true);
@@ -544,11 +565,34 @@ namespace Carrom.Game.Play
         /// <summary>World position of a pocket's centre at the surface.</summary>
         public static Vector3 PocketWorld(int pocket) => ToWorld(Layout.Pockets()[pocket]);
 
+        /// <summary>How long a pocketed piece takes to sink into the hole.</summary>
+        public const float SinkSeconds = 0.16f;
+        /// <summary>The burst starts as the piece is all but gone: the lip has swallowed it.</summary>
+        public const float BurstAfter = 0.11f;
+        static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness"), GlossinessId = Shader.PropertyToID("_Glossiness");
+
         /// <summary>
-        /// Let a pocketed piece fall in: from the first frame it darkens, tips
-        /// its leading edge down and shrinks a little, and it slides on toward
-        /// the corner as it drops, so the far lip of the pocket swallows it
-        /// instead of it sitting, lit, on top of the hole.
+        /// A piece goes into pocket <paramref name="pocket"/>: it sinks
+        /// (<see cref="Drop"/>) and, as the hole swallows it, the pocket bursts.
+        /// </summary>
+        public IEnumerator Pocket(int id, int pocket, BurstKind kind)
+        {
+            StartCoroutine(Drop(id, pocket));
+            float t = 0;
+            while (t < BurstAfter)
+            {
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (Fx != null) Fx.PocketBurst(PocketWorld(pocket), kind);
+        }
+
+        /// <summary>
+        /// Let a pocketed piece sink in: it stays solid, slides to the middle of
+        /// the hole, shrinks to about 0.6 of its size and darkens to the
+        /// hole's own colour, losing its gloss as it goes, so the lip swallows
+        /// it. (Faded out instead, it turned into a see-through grey ghost
+        /// hanging over the mouth: a darkened coin still mirrored the room.)
         /// </summary>
         public IEnumerator Drop(int id, int pocket)
         {
@@ -557,40 +601,28 @@ namespace Carrom.Game.Play
             var r = p.GetComponent<MeshRenderer>();
             var start = p.localPosition;
             var hole = ToWorld(Layout.Pockets()[pocket]);
-            var outward = new Vector3(hole.x, 0f, hole.z).normalized;
-            float holeR = (float)(Params.PocketCapture * MetresPerUnit) - RimWidth;
-            float radius = id == Layout.Striker ? StrikerRadius : CoinRadius;
-            // Just inside the mouth, then on under the far lip and down.
-            var mouth = hole + outward * (holeR * 0.25f) + Vector3.down * 0.006f;
-            var under = hole + outward * (holeR + radius * 0.35f) + Vector3.down * 0.02f;
-            var tipAxis = Vector3.Cross(Vector3.up, outward);
+            var down = hole + Vector3.down * 0.005f;
+            var upright = Upright;
             _shadows[id].gameObject.SetActive(false);
-            void Look(float shade, float scale, float tip)
+            for (float t = 0; t < 1; t += Time.deltaTime / SinkSeconds)
             {
-                _dim.SetColor(BaseColorId, new Color(shade, shade, shade, 1f));
-                r.SetPropertyBlock(_dim);
+                if (_placed[id] != placed) yield break;
+                // Quick off the mark, settling into the hole.
+                float e = 1f - (1f - t) * (1f - t);
+                p.localPosition = Vector3.Lerp(start, down, e);
+                float scale = Mathf.Lerp(1f, 0.6f, e);
                 p.localScale = new Vector3(scale, scale, scale);
-                p.localRotation = Quaternion.AngleAxis(tip, tipAxis);
-            }
-            Look(0.82f, 0.97f, 6f);
-            for (float t = 0; t < 1; t += Time.deltaTime / 0.09f)
-            {
-                if (_placed[id] != placed) yield break;
-                float e = t * (2f - t);
-                p.localPosition = Vector3.Lerp(start, mouth, e);
-                Look(Mathf.Lerp(0.82f, 0.4f, t), Mathf.Lerp(0.97f, 0.9f, t), Mathf.Lerp(6f, 22f, t));
-                yield return null;
-            }
-            for (float t = 0; t < 1; t += Time.deltaTime / 0.14f)
-            {
-                if (_placed[id] != placed) yield break;
-                float e = t * t;
-                p.localPosition = Vector3.Lerp(mouth, under, e);
-                Look(Mathf.Lerp(0.4f, 0.04f, t), Mathf.Lerp(0.9f, 0.8f, t), Mathf.Lerp(22f, 40f, t));
+                p.localRotation = upright;
+                float shade = Mathf.Lerp(1f, 0.06f, Mathf.Pow(e, 0.8f));
+                _dim.SetColor(BaseColorId, new Color(shade, shade * 0.98f, shade * 0.96f, 1f));
+                float gloss = Mathf.Lerp(1f, 0f, Mathf.Clamp01(t * 1.6f));
+                _dim.SetFloat(SmoothnessId, gloss);
+                _dim.SetFloat(GlossinessId, gloss);
+                r.SetPropertyBlock(_dim);
                 yield return null;
             }
             if (_placed[id] != placed) yield break;
-            p.localRotation = Quaternion.identity;
+            p.localRotation = upright;
             p.localScale = Vector3.one;
             r.SetPropertyBlock(null);
             p.gameObject.SetActive(false);
@@ -653,7 +685,7 @@ namespace Carrom.Game.Play
             var r = copy.AddComponent<MeshRenderer>();
             r.sharedMaterial = source.GetComponent<MeshRenderer>().sharedMaterial;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.renderingLayerMask = 1u | Lighting.PieceLayer;
+            r.renderingLayerMask = Lighting.PieceLayer;
             StartCoroutine(Fly(copy.transform, ToWorld(Layout.Pockets()[pocket], -0.004f), screenPoint, cam, arrived, id == Layout.Queen));
         }
 
@@ -670,7 +702,13 @@ namespace Carrom.Game.Play
             var to = transform.InverseTransformPoint(ray.origin + ray.direction * along);
             var lift = new Vector3(from.x * 0.7f, landHeight * 0.45f, from.z * 0.7f);
             float spin = UnityEngine.Random.Range(0, 2) == 0 ? -1f : 1f;
-            if (Fx != null) Fx.Trail(coin, queen ? Grade.Hex(0xFFC21A) : Grade.Hex(0xFFE7B0), CoinRadius * 0.9f);
+            // A reward's trail: warm gold, not a cream thread.
+            if (Fx != null) Fx.Trail(coin, queen ? Grade.Hex(0xFFB81A) : Grade.Hex(0xFFCC4A), CoinRadius * 0.9f);
+            // Its shadow on the table, further off and softer the higher it flies, so it
+            // reads as lifted off the board, not as paper floating over it.
+            var shadowMat = Materials.Overlay(_contactTexture, new Color(0f, 0f, 0f, 0.5f));
+            var shadow = Spawn("FlyingCoinShadow", ProceduralMeshes.FlatQuad(CoinRadius * 2.6f), shadowMat, transform, from, shadows: false);
+            var cast = Lighting.ShadowDirection;
             // Toward the key light, in the board's space: the coin's face tips toward it.
             var key = transform.InverseTransformDirection(Lighting.KeyDirection);
             float size = 1f;
@@ -695,40 +733,63 @@ namespace Carrom.Game.Play
                 float tip = Mathf.Sin(t * Mathf.PI) * 0.7f;
                 var face = Vector3.Slerp(Vector3.up, key, tip);
                 coin.localRotation = Quaternion.FromToRotation(Vector3.up, face) * Quaternion.Euler(0f, spin * 220f * e, 0f);
+                // On the table below (the board, or the arena past its edge), offset and
+                // spread by the height, fading as it goes.
+                float h = Mathf.Max(0f, at.y);
+                bool onBoard = Mathf.Abs(at.x) < FrameShape.OuterHalf && Mathf.Abs(at.z) < FrameShape.OuterHalf;
+                float floor = onBoard ? 0.0006f : TableLevel + 0.0006f;
+                float drop = h - floor;
+                shadow.localPosition = new Vector3(at.x + cast.x * drop * 0.55f, floor, at.z + cast.y * drop * 0.55f);
+                float spread = 1f + drop * 9f;
+                shadow.localScale = new Vector3(spread, 1f, spread);
+                Materials.SetTint(shadowMat, new Color(0f, 0f, 0f, 0.55f / (1f + drop * 14f) * Mathf.Clamp01((1f - t) * 4f)));
                 yield return null;
             }
+            Destroy(shadow.GetComponent<MeshFilter>().sharedMesh);
+            Destroy(shadow.gameObject);
+            Destroy(shadowMat);
             if (Fx != null) Fx.Pop(to, CoinRadius * 2f * size);
             arrived?.Invoke();
             Destroy(coin.gameObject);
         }
 
         // ------------------------------------------------------------------
-        // Aiming overlays, in the leaders' language: a clean guide with a soft
-        // glow to a ghost of the striker where it first touches, a dotted tail
-        // where it goes on, the struck coin's line in gold, a gradient power
-        // ring round the striker and a breathing gold halo under it.
+        // Aiming overlays, in the leading carrom games' language: a thick
+        // rounded arrow out of the striker, red through orange to yellow with a
+        // gold head, as long as the shot is hard; a fine guide with a soft glow
+        // on to a ghost of the striker where it first touches; the struck
+        // coin's line in gold; white dots for where the striker goes on,
+        // drawn under the pieces and stopping at the first one; a gradient
+        // power ring round the striker; and a breathing gold halo under it.
 
         /// <summary>Display colours of the overlays.</summary>
         static readonly Color GuideWhite = Grade.Hex(0xFFFFFF), DeflectGold = Grade.Hex(0xFFD23C), HaloGold = Grade.Hex(0xFAD411),
-            HaloRed = Grade.Hex(0xFF3B30), Ink = Grade.Hex(0x1A0E06);
+            HaloRed = Grade.Hex(0xFF3B30), Ink = Grade.Hex(0x1A0E06), ArrowEdge = Grade.Hex(0x3C1404);
 
-        /// <summary>The power gauge's dark track, and the gradient arc set inside it so the track frames it (striker radii).</summary>
-        const float TrackInner = 1.46f, TrackOuter = 1.84f, PowerInner = 1.52f, PowerOuter = 1.78f;
-        /// <summary>The turn halo while a pull shows the power gauge: dimmed, so the gauge reads on its own.</summary>
-        const float HaloWhilePulling = 0.35f;
-        /// <summary>Above the coins (7.5 mm), so the coin's path is never hidden by the pack.</summary>
+        /// <summary>The power gauge's dark track, and the gradient arc set inside it so the track frames it (striker radii): the arc is about 9 px wide on a phone.</summary>
+        const float TrackInner = 1.42f, TrackOuter = 1.9f, PowerInner = 1.5f, PowerOuter = 1.82f;
+        /// <summary>The turn halo while a pull shows the power gauge: gone, so the gauge reads on its own (dimmed, it muddied the track).</summary>
+        const float HaloWhilePulling = 0f;
+        /// <summary>Above the coins (7.5 mm), so the arrow and the coin's path are never hidden by the pack.</summary>
         const float AimLift = 0.0082f;
+        /// <summary>Under the coins' tops: the striker's onward dots pass under the pieces, as a path on the board.</summary>
+        const float DotLift = 0.0012f;
         const int TailDots = 9;
         /// <summary>The turn halo breathes 0.7 ↔ 1 once every 1.2 s.</summary>
         const float BreathSeconds = 1.2f;
+        /// <summary>The arrow: about a third of the striker's width (18 px on a phone), its head twice as wide.</summary>
+        static float ArrowWidth => StrikerRadius * 0.72f;
+        /// <summary>The arrow's dark edge, about 1.5 px.</summary>
+        const float ArrowOutline = 0.0011f;
 
-        Transform _halo, _ghost, _ghostFill, _arrow, _arrowShade, _power, _powerTrack;
+        Transform _halo, _ghost, _ghostFill, _arrow, _arrowShade, _power, _powerTrack, _shot, _shotEdge;
         readonly Transform[] _tail = new Transform[TailDots];
         readonly Material[] _tailMats = new Material[TailDots];
-        Material _haloMat, _ghostMat, _ghostFillMat, _arrowMat, _arrowShadeMat, _powerMat, _trackMat;
-        LineRenderer _guide, _guideGlow, _guideShade, _deflect, _deflectGlow, _deflectShade;
+        Material _haloMat, _ghostMat, _ghostFillMat, _arrowMat, _arrowShadeMat, _powerMat, _trackMat, _shotMat, _shotEdgeMat;
+        LineRenderer _guide, _guideGlow, _guideShade, _deflect, _deflectGlow, _deflectShade, _shotShade;
         MeshFilter _powerMesh;
-        float _powerScale = 1f;
+        Mesh _shotMesh, _shotEdgeMesh;
+        float _powerScale = 1f, _shotScale = 1f;
         float _lastPower = -1;
         float _haloSince;
         bool _haloValid = true;
@@ -740,9 +801,9 @@ namespace Carrom.Game.Play
 
             var soft = ProceduralTextures.SoftLine(64).ToTexture("SoftLine");
             var glow = ProceduralTextures.Ribbon(64, 4f, along: false).ToTexture("GlowLine");
-            _guideShade = Line("AimGuideShadow", soft, 0.0062f, order: 0);
-            _guideGlow = Line("AimGuideGlow", glow, 0.0125f, order: 1);
-            _guide = Line("AimGuide", soft, 0.0036f, order: 2);
+            _guideShade = Line("AimGuideShadow", soft, 0.0046f, order: 0);
+            _guideGlow = Line("AimGuideGlow", glow, 0.0105f, order: 1);
+            _guide = Line("AimGuide", soft, 0.0026f, order: 2);
             _deflectShade = Line("DeflectShadow", soft, 0.0058f, order: 0);
             _deflectGlow = Line("DeflectGlow", glow, 0.0115f, order: 1);
             _deflect = Line("Deflect", soft, 0.0032f, order: 2);
@@ -754,6 +815,16 @@ namespace Carrom.Game.Play
             _arrow = Spawn("DeflectArrow", head, _arrowMat, root, Vector3.zero, shadows: false);
             Order(_arrowShade, 0);
             Order(_arrow, 3);
+            // The shot arrow: a soft shadow, a dark edge, the gradient body.
+            _shotShade = Line("ShotArrowShadow", glow, ArrowWidth * 2.3f, order: 1);
+            _shotEdgeMat = Materials.Overlay(null, Color.white);
+            _shotEdgeMesh = new Mesh { name = "ShotArrowEdge" };
+            _shotEdge = Spawn("ShotArrowEdge", _shotEdgeMesh, _shotEdgeMat, root, Vector3.zero, shadows: false);
+            _shotMat = Materials.Overlay(null, Color.white);
+            _shotMesh = new Mesh { name = "ShotArrow" };
+            _shot = Spawn("ShotArrow", _shotMesh, _shotMat, root, Vector3.zero, shadows: false);
+            Order(_shotEdge, 4);
+            Order(_shot, 5);
             // Where the striker will be when it first touches: a ghost of it, filled and outlined.
             _ghostFillMat = Materials.Overlay(null, Color.white);
             _ghostFill = Spawn("GhostFill", ProceduralMeshes.Ring(0f, StrikerRadius * 0.93f, 72), _ghostFillMat, root, Vector3.zero, shadows: false);
@@ -762,7 +833,7 @@ namespace Carrom.Game.Play
             Order(_ghostFill, 1);
             Order(_ghost, 3);
             var dot = ProceduralTextures.Dot(64).ToTexture("Dot");
-            var dotMesh = ProceduralMeshes.FlatQuad(0.0052f);
+            var dotMesh = ProceduralMeshes.FlatQuad(0.0062f);
             for (int i = 0; i < TailDots; i++)
             {
                 _tailMats[i] = Materials.Overlay(dot, Color.white);
@@ -786,21 +857,27 @@ namespace Carrom.Game.Play
         {
             if (_guide == null) return;
             var shade = Grade.Paint(new Color(Ink.r, Ink.g, Ink.b, 0.42f));
-            Materials.SetTint(_guideShade.sharedMaterial, shade);
+            Materials.SetTint(_guideShade.sharedMaterial, Grade.Paint(new Color(Ink.r, Ink.g, Ink.b, 0.32f)));
             Materials.SetTint(_deflectShade.sharedMaterial, shade);
             Materials.SetTint(_arrowShadeMat, shade);
             Materials.SetTint(_guide.sharedMaterial, Grade.Paint(GuideWhite));
-            Materials.SetTint(_guideGlow.sharedMaterial, Grade.Paint(new Color(1f, 1f, 1f, 0.32f)));
+            Materials.SetTint(_guideGlow.sharedMaterial, Grade.Paint(new Color(1f, 1f, 1f, 0.28f)));
             Materials.SetTint(_deflect.sharedMaterial, Grade.Paint(DeflectGold));
             Materials.SetTint(_deflectGlow.sharedMaterial, Grade.Paint(new Color(DeflectGold.r, DeflectGold.g, DeflectGold.b, 0.35f)));
             Materials.SetTint(_arrowMat, Grade.Paint(DeflectGold));
             Materials.SetTint(_ghostMat, Grade.Paint(new Color(1f, 1f, 1f, 0.95f)));
             Materials.SetTint(_ghostFillMat, Grade.Paint(new Color(1f, 1f, 1f, 0.2f)));
-            Materials.SetTint(_trackMat, Grade.Paint(new Color(0.05f, 0.03f, 0.02f, 0.55f)));
+            Materials.SetTint(_trackMat, Grade.Paint(new Color(0.05f, 0.03f, 0.02f, 0.6f)));
             var gradient = ProceduralTextures.PowerGradient(64, Grade.Active, out _powerScale).ToTexture("PowerGradient");
             gradient.wrapMode = TextureWrapMode.Clamp;
             Materials.SetMaps(_powerMat, gradient, null, null);
             Materials.SetTint(_powerMat, Grade.Scale(_powerScale));
+            var arrow = ProceduralTextures.AimArrow(128, 32, Grade.Active, out _shotScale).ToTexture("ShotArrow");
+            arrow.wrapMode = TextureWrapMode.Clamp;
+            Materials.SetMaps(_shotMat, arrow, null, null);
+            Materials.SetTint(_shotMat, Grade.Scale(_shotScale));
+            Materials.SetTint(_shotEdgeMat, Grade.Paint(new Color(ArrowEdge.r, ArrowEdge.g, ArrowEdge.b, 0.92f)));
+            Materials.SetTint(_shotShade.sharedMaterial, Grade.Paint(new Color(0f, 0f, 0f, 0.3f)));
         }
 
         static void Order(Transform t, int order) => t.GetComponent<MeshRenderer>().sortingOrder = order;
@@ -870,13 +947,14 @@ namespace Carrom.Game.Play
         }
 
         /// <summary>
-        /// The aiming overlay: a clean line with a soft glow from the striker to
-        /// a ghost of it where it first touches, a dotted tail along where the
-        /// striker goes on from there (off the coin, or off the cushion), the
-        /// struck coin's likely path in gold with an arrowhead, and a power
-        /// ring round the striker filling round both sides from the pull,
-        /// green through yellow to red. <paramref name="contact"/> is the
-        /// striker's centre at that touch.
+        /// The aiming overlay: the shot arrow out of the striker, as long as the
+        /// shot is hard; a fine guide with a soft glow on to a ghost of the
+        /// striker where it first touches; white dots along where the striker
+        /// goes on from there (off the coin, or off the cushion), under the
+        /// pieces and stopping at the first; the struck coin's likely path in
+        /// gold with an arrowhead; and a power ring round the striker filling
+        /// round both sides from the pull, green through yellow to red.
+        /// <paramref name="contact"/> is the striker's centre at that touch.
         /// </summary>
         public void ShowAim(Vector3 from, Vector3 contact, Vector3? deflectTo, float power01, bool guide)
         {
@@ -886,7 +964,17 @@ namespace Carrom.Game.Play
             travel.y = 0;
             float length = travel.magnitude;
             var dir = length > 1e-6f ? travel / length : Vector3.forward;
-            bool drawLine = guide && length > StrikerRadius * 2.2f;
+
+            // The arrow: from just off the striker's edge, longer the harder the pull,
+            // never past the ghost.
+            float arrowStart = StrikerRadius * 1.12f;
+            float room = guide ? length - StrikerRadius * 2.1f - arrowStart : StrikerRadius * 7f;
+            float arrowLength = Mathf.Min(StrikerRadius * (1.5f + 4.8f * Mathf.Clamp01(power01)), Mathf.Max(StrikerRadius * 1.1f, room));
+            bool drawArrow = power01 > 0.01f;
+            ShowShotArrow(from + dir * arrowStart, dir, arrowLength, drawArrow);
+
+            float lineFrom = arrowStart + arrowLength;
+            bool drawLine = guide && length - StrikerRadius > lineFrom + StrikerRadius * 0.4f;
             _guide.gameObject.SetActive(drawLine);
             _guideGlow.gameObject.SetActive(drawLine);
             _guideShade.gameObject.SetActive(drawLine);
@@ -895,7 +983,7 @@ namespace Carrom.Game.Play
             _ghostFill.gameObject.SetActive(ghost);
             if (drawLine)
             {
-                var a = from + dir * (StrikerRadius * 1.25f) + up;
+                var a = from + dir * lineFrom + up;
                 var b = contact - dir * StrikerRadius + up;
                 SetLine(_guide, a, b);
                 SetLine(_guideGlow, a, b);
@@ -914,6 +1002,7 @@ namespace Carrom.Game.Play
             _deflectShade.gameObject.SetActive(showDeflect);
             _arrowShade.gameObject.SetActive(showDeflect);
             Vector3 onward = Vector3.zero;
+            int struck = -1;
             if (showDeflect)
             {
                 var path = deflectTo.Value - contact;
@@ -921,6 +1010,7 @@ namespace Carrom.Game.Play
                 var d = path.normalized;
                 // The struck coin's centre, one striker-and-coin reach along the line of centres.
                 var coin = contact + d * (StrikerRadius + CoinRadius);
+                struck = NearestPiece(coin, CoinRadius);
                 var tip = deflectTo.Value;
                 tip.y = 0;
                 var start = coin + d * (CoinRadius * 1.15f) + up;
@@ -946,7 +1036,7 @@ namespace Carrom.Game.Play
                 if (Mathf.Abs(contact.z) >= edge) onward.z *= -0.65f;
                 if (Mathf.Abs(contact.x) < edge && Mathf.Abs(contact.z) < edge) onward = Vector3.zero;
             }
-            ShowTail(ghost ? contact : Vector3.zero, onward, ghost);
+            ShowTail(ghost ? contact : Vector3.zero, onward, ghost, struck);
 
             bool showPower = power01 > 0.01f;
             _power.gameObject.SetActive(showPower);
@@ -965,8 +1055,110 @@ namespace Carrom.Game.Play
             _power.localRotation = Quaternion.Euler(0f, Mathf.Atan2(-back.z, back.x) * Mathf.Rad2Deg, 0f);
         }
 
-        /// <summary>The dotted tail: dots spaced along <paramref name="onward"/> from the ghost's edge, fading out.</summary>
-        void ShowTail(Vector3 contact, Vector3 onward, bool show)
+        /// <summary>The shot arrow from <paramref name="tail"/> along <paramref name="dir"/>, <paramref name="length"/> to its tip.</summary>
+        void ShowShotArrow(Vector3 tail, Vector3 dir, float length, bool show)
+        {
+            _shot.gameObject.SetActive(show);
+            _shotEdge.gameObject.SetActive(show);
+            _shotShade.gameObject.SetActive(show);
+            if (!show) return;
+            float w = ArrowWidth;
+            ArrowMesh(_shotMesh, length, w, false);
+            ArrowMesh(_shotEdgeMesh, length, w, true);
+            var turn = Quaternion.LookRotation(dir, Vector3.up);
+            var at = new Vector3(tail.x, AimLift + 0.0004f, tail.z);
+            _shot.localPosition = at;
+            _shot.localRotation = turn;
+            _shotEdge.localPosition = at - Vector3.up * 0.0001f;
+            _shotEdge.localRotation = turn;
+            var shift = new Vector3(Lighting.ShadowDirection.x * 0.0016f, 0f, Lighting.ShadowDirection.y * 0.0016f);
+            var a = new Vector3(tail.x, AimLift - 0.0002f, tail.z) + shift;
+            SetLine(_shotShade, a, a + dir * length);
+        }
+
+        /// <summary>
+        /// The shot arrow's shape along +z from its tail (0) to its tip
+        /// (<paramref name="length"/>): a rounded tail, a shaft of
+        /// <paramref name="width"/>, and a head twice as wide. u runs along it
+        /// (the shaft over 0–0.8 of the texture, the head over the rest), v
+        /// across. <paramref name="edge"/>: the same shape grown by the outline.
+        /// </summary>
+        static void ArrowMesh(Mesh mesh, float length, float width, bool edge)
+        {
+            float o = edge ? ArrowOutline : 0f;
+            float headLength = width * 1.25f, headHalf = width * 1.05f;
+            float shaft = Mathf.Max(width * 0.3f, length - headLength);
+            float hw = width / 2f + o, hh = headHalf + o * 1.6f;
+            var v = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var tri = new List<int>();
+            const float neckU = 0.8f;
+            float total = shaft + hw;
+            float U(float z) => Mathf.Clamp01((z + hw) / total) * neckU;
+            // The rounded tail: a fan round (0, 0).
+            int centre = v.Count;
+            v.Add(Vector3.zero);
+            uv.Add(new Vector2(U(0f), 0.5f));
+            const int arc = 10;
+            for (int i = 0; i <= arc; i++)
+            {
+                float a = Mathf.PI + Mathf.PI * i / arc;
+                var p = new Vector3(Mathf.Cos(a) * hw, 0f, Mathf.Sin(a) * hw);
+                v.Add(p);
+                uv.Add(new Vector2(U(p.z), 0.5f + p.x / (2f * hw)));
+                if (i > 0) tri.AddRange(new[] { centre, centre + i + 1, centre + i });
+            }
+            // The shaft.
+            int s = v.Count;
+            v.Add(new Vector3(-hw, 0f, 0f)); uv.Add(new Vector2(U(0f), 0f));
+            v.Add(new Vector3(hw, 0f, 0f)); uv.Add(new Vector2(U(0f), 1f));
+            v.Add(new Vector3(hw, 0f, shaft)); uv.Add(new Vector2(neckU, 1f));
+            v.Add(new Vector3(-hw, 0f, shaft)); uv.Add(new Vector2(neckU, 0f));
+            tri.AddRange(new[] { s, s + 3, s + 2, s, s + 2, s + 1 });
+            // The head.
+            int h = v.Count;
+            float tip = shaft + headLength + o * 2.2f;
+            v.Add(new Vector3(-hh, 0f, shaft)); uv.Add(new Vector2(neckU, 0f));
+            v.Add(new Vector3(hh, 0f, shaft)); uv.Add(new Vector2(neckU, 1f));
+            v.Add(new Vector3(0f, 0f, tip)); uv.Add(new Vector2(1f, 0.5f));
+            tri.AddRange(new[] { h, h + 2, h + 1 });
+            mesh.Clear();
+            mesh.SetVertices(v);
+            mesh.SetUVs(0, uv);
+            var normals = new Vector3[v.Count];
+            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
+            mesh.normals = normals;
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+        }
+
+        /// <summary>The coin on the board nearest <paramref name="at"/>, within <paramref name="within"/> (-1: none).</summary>
+        int NearestPiece(Vector3 at, float within)
+        {
+            int best = -1;
+            float bestD = within * within;
+            for (int id = 1; id < Layout.BodyCount; id++)
+            {
+                var p = _pieces[id];
+                if (p == null || !p.gameObject.activeSelf) continue;
+                var d = p.localPosition - at;
+                d.y = 0;
+                if (d.sqrMagnitude < bestD)
+                {
+                    bestD = d.sqrMagnitude;
+                    best = id;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// The dotted tail: dots spaced along <paramref name="onward"/> from the
+        /// ghost's edge, fading out, on the board under the pieces, ending
+        /// where the striker would meet the next one (<paramref name="struck"/> is
+        /// the coin it hit, which it leaves).
+        /// </summary>
+        void ShowTail(Vector3 contact, Vector3 onward, bool show, int struck)
         {
             onward.y = 0;
             float speed = onward.magnitude;
@@ -975,20 +1167,27 @@ namespace Carrom.Game.Play
             // Longer the more speed the striker keeps.
             float spacing = 0.0125f;
             int count = show ? Mathf.Clamp(Mathf.RoundToInt(TailDots * Mathf.Clamp01(speed * 1.2f)), 3, TailDots) : 0;
+            bool blocked = false;
             for (int i = 0; i < TailDots; i++)
             {
-                bool on = i < count;
+                bool on = i < count && !blocked;
+                var p = contact + d * (StrikerRadius + 0.006f + i * spacing);
+                if (on && (Mathf.Abs(p.x) > Half - 0.004f || Mathf.Abs(p.z) > Half - 0.004f)) on = false;
+                if (on)
+                {
+                    // The striker's circle along here would touch another piece: the path ends.
+                    int hit = NearestPiece(p, StrikerRadius + CoinRadius);
+                    if (hit >= 0 && hit != struck)
+                    {
+                        on = false;
+                        blocked = true;
+                    }
+                }
                 _tail[i].gameObject.SetActive(on);
                 if (!on) continue;
-                var p = contact + d * (StrikerRadius + 0.006f + i * spacing);
-                if (Mathf.Abs(p.x) > Half - 0.004f || Mathf.Abs(p.z) > Half - 0.004f)
-                {
-                    _tail[i].gameObject.SetActive(false);
-                    continue;
-                }
-                _tail[i].localPosition = new Vector3(p.x, AimLift + 0.0001f, p.z);
+                _tail[i].localPosition = new Vector3(p.x, DotLift, p.z);
                 float fade = 1f - i / (float)count;
-                Materials.SetTint(_tailMats[i], Grade.Paint(new Color(1f, 1f, 1f, 0.2f + 0.75f * fade)));
+                Materials.SetTint(_tailMats[i], Grade.Paint(new Color(1f, 1f, 1f, 0.3f + 0.7f * fade)));
             }
         }
 
@@ -1010,6 +1209,9 @@ namespace Carrom.Game.Play
             _arrow.gameObject.SetActive(false);
             _ghost.gameObject.SetActive(false);
             _ghostFill.gameObject.SetActive(false);
+            _shot.gameObject.SetActive(false);
+            _shotEdge.gameObject.SetActive(false);
+            _shotShade.gameObject.SetActive(false);
             foreach (var t in _tail) t.gameObject.SetActive(false);
             _power.gameObject.SetActive(false);
             _powerTrack.gameObject.SetActive(false);
