@@ -61,6 +61,11 @@ namespace Carrom.Game.Progression
 
         static void OnSettled(Carrom.Core.ServerMsg.GameOver g) => _progress?.OnGameOver(g);
 
-        static void OnSignedIn(UserInfo user) => _progress?.OnSignedIn();
+        static void OnSignedIn(UserInfo user)
+        {
+            _progress?.OnSignedIn();
+            // The top bar's counts and the room-card refill clock come with the wallet, which progress answers alone do not bring.
+            Economy.Shared.RefreshWalletQuietly();
+        }
     }
 }

@@ -101,6 +101,22 @@ static class Shapes
             if (!Is(a[i], Str)) problems.Add($"{where}[{i}]: {Describe(a[i])}, the client reads string");
     }
 
+    /// <summary>GET /app-config: every field AppConfig reads, with the type it reads it as.</summary>
+    public static List<string> AppConfig(JToken c)
+    {
+        var problems = new List<string>();
+        Need(problems, c, "app_config", ("config_version", Int), ("flags", Obj), ("turn_seconds", Int), ("online_aim_guide", Str),
+            ("economy", Obj), ("room_cards", Obj));
+        Need(problems, c?["economy"], "app_config.economy", ("daily_coins", Int), ("daily_room_cards", Int), ("win_coins", Int),
+            ("win_coins_daily_cap", Int), ("ad_coins", Int), ("ad_room_cards", Int), ("ad_daily_cap", Int));
+        Need(problems, c?["room_cards"], "app_config.room_cards", ("refill_when_below", Int), ("refill_to", Int), ("refill_step", Int),
+            ("refill_minutes", Int), ("price_coins", Int), ("max_per_purchase", Int), ("welcome", Int));
+        if (c?["flags"] is JObject flags)
+            foreach (var f in flags.Properties())
+                if (!Is(f.Value, Bool)) problems.Add($"app_config.flags.{f.Name}: {Describe(f.Value)}, the client reads boolean");
+        return problems;
+    }
+
     /// <summary>Fields of a Progress the client does not read: worth knowing, not a failure.</summary>
     public static IEnumerable<string> Unread(JToken p) =>
         p is JObject o ? o.Properties().Select(x => x.Name).Where(n => !ProgressKeys.Contains(n)) : Enumerable.Empty<string>();

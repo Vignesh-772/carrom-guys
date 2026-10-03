@@ -62,7 +62,7 @@ namespace Carrom.Game.Net
                     if (IsQueued) OfferBotGame?.Invoke();
                     break;
                 case ServerMsg.WalletUpdate w:
-                    Economy.Publish(new Wallet { Coins = w.Coins, RoomCards = w.RoomCards });
+                    Economy.PublishCounts(w.Coins, w.RoomCards);
                     break;
                 case ServerMsg.MatchFound m:
                     // A new match while the old session was still open (it was

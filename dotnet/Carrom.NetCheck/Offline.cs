@@ -93,5 +93,13 @@ static class Offline
         check(resumed.Viewer == 1 && resumed.Seats[1].Kind == SeatKind.Local && t2.Count == 1 && t2[0] == (after.Turn, 999), "offline: FromResume announces the turn once on the first Tick");
 
         check(MatchSocket.BackoffMs(1) == 400 && MatchSocket.BackoffMs(2) == 800 && MatchSocket.BackoffMs(6) == 12800 && MatchSocket.BackoffMs(9) == 12800, "offline: backoff 400ms*2^(n-1), capped at attempt 6");
+
+        // app-config read as the game reads it: an old server's document (no room_cards) keeps the defaults.
+        var old = AppConfig.From(Newtonsoft.Json.Linq.JObject.Parse("{\"config_version\":3,\"turn_seconds\":25,\"economy\":{\"win_coins\":60}}"));
+        check(old.TurnSeconds == 25 && old.Economy.WinCoins == 60 && old.Economy.AdCoins == 50 && old.RoomCards.TopUpTo == 10 && old.RoomCards.PriceCoins == 100,
+            "offline: app-config without room_cards keeps the compiled defaults");
+        var four = AppConfig.From(Newtonsoft.Json.Linq.JObject.Parse("{\"room_cards\":{\"refill_when_below\":4,\"refill_to\":4,\"refill_step\":1}}"));
+        check(four.RoomCards.TopUpTo == 4 && four.RoomCards.RefillSentence() == "While you hold fewer than 4, a free card comes back every 30 minutes.",
+            $"offline: the old rule reads as the old rule ({four.RoomCards.RefillSentence()})");
     }
 }

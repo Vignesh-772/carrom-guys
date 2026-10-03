@@ -31,9 +31,12 @@ namespace Carrom.Game.UI
         {
             App.OpenOnline = app => _ = Open(app);
             // The store is built but not open: every way into it shows "Coming soon".
-            App.OpenShop = _ => ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, room cards refill on their own.", "storefront");
+            App.OpenShop = _ => ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
+                LowerFirst(AppConfig.Current.RoomCards.RefillSentence()), "storefront");
             App.OpenAccount = app => _ = OpenAccount(app);
         }
+
+        static string LowerFirst(string s) => string.IsNullOrEmpty(s) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
 
         static LobbyPump _pump;
 
@@ -94,6 +97,7 @@ namespace Carrom.Game.UI
 
         public static async Awaitable Open(App app)
         {
+            AppConfigLoader.RefreshIfStale();
             if (await Connect(app)) ShowLobby(app);
         }
 
@@ -308,6 +312,15 @@ namespace Carrom.Game.UI
             cl.style.flexShrink = 1;
             cost.Add(cl);
             friends.Add(cost);
+            // Out of cards: when the free top-up comes, by the server's clock.
+            var outOf = CareerWidgets.Ticking(() => RoomCardClock.OutOfCards(Economy.LastWallet, AppConfig.Current.RoomCards, DateTime.UtcNow) ?? "", 30, Ui.Gold);
+            outOf.name = "room-cards-out";
+            outOf.style.whiteSpace = WhiteSpace.Normal;
+            outOf.style.marginTop = 14;
+            void ShowOutOf() => outOf.style.display = string.IsNullOrEmpty(outOf.text) ? DisplayStyle.None : DisplayStyle.Flex;
+            ShowOutOf();
+            outOf.schedule.Execute(ShowOutOf).Every(1000);
+            friends.Add(outOf);
             body.Add(friends);
 
             body.Add(Page.Section("DIVISIONS", "military_tech"));

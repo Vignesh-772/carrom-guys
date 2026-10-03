@@ -30,6 +30,7 @@ namespace Carrom.Game.UI
 
         public static async Awaitable Open(App app)
         {
+            AppConfigLoader.RefreshIfStale();
             app.Ui.Show(Loading("SHOP", "Opening the shop…", app.GoHome));
             if (!await OnlineScreens.SignIn(app))
             {
@@ -135,6 +136,7 @@ namespace Carrom.Game.UI
             wallet.Add(coins);
             var cards = Widgets.CurrencyPill("card", me.Wallet?.RoomCards ?? 0, null, out _, 220);
             cards.style.marginLeft = 70;
+            RoomCardClock.HangUnder(cards);
             wallet.Add(cards);
             body.Add(wallet);
 
@@ -148,7 +150,8 @@ namespace Carrom.Game.UI
             body.Add(free);
 
             body.Add(Page.Section("ROOM CARDS", "confirmation_number"));
-            body.Add(RoomCard(catalog.RoomCardPriceCoins, act.BuyCard));
+            // The catalog's price is the one charged; the served config says the same, and stands in when an older catalog leaves it out.
+            body.Add(RoomCard(catalog.RoomCardPriceCoins > 0 ? catalog.RoomCardPriceCoins : AppConfig.Current.RoomCards.PriceCoins, act.BuyCard));
 
             if (catalog.IapProducts.Count > 0)
             {

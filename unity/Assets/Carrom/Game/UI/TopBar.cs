@@ -88,6 +88,8 @@ namespace Carrom.Game.UI
             bar.Add(coins);
             var cards = Widgets.CurrencyPill("card", WalletView.RoomCards, Shop, out var cardLabel, 150);
             cards.style.marginLeft = 40;
+            // Out of cards: when the free top-up arrives.
+            RoomCardClock.HangUnder(cards);
             bar.Add(cards);
 
             // Rewards has no tab of its own: its gift says how many things are waiting.

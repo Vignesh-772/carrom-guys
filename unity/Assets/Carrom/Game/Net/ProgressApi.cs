@@ -47,7 +47,12 @@ namespace Carrom.Game.Net
             if (o?["grants"] is JArray grants) answer.Grants = grants.Select(GrantFrom).Where(g => g != null).ToList();
             if (o?["wallet"] is JObject w)
             {
-                answer.Wallet = new Wallet { Coins = Lenient.Long(w["coins"]) ?? 0, RoomCards = Lenient.Long(w["room_cards"]) ?? 0 };
+                answer.Wallet = new Wallet
+                {
+                    Coins = Lenient.Long(w["coins"]) ?? 0,
+                    RoomCards = Lenient.Long(w["room_cards"]) ?? 0,
+                    NextCardAt = Models.OptionalTime(w["next_card_at"]),
+                };
             }
             return answer;
         }

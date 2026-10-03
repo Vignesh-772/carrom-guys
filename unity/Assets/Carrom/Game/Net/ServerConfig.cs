@@ -2,6 +2,10 @@
 // gate reads Platform and Build on every request and on the socket, so both
 // must be right: a wrong Build decides whether this client is "too old", and a
 // wrong Platform compares it against the other store's floor.
+//
+// Build is read from the installed package, not compiled in: Play builds get
+// their version code at build time (tool/unity.sh aab CODE), so a constant
+// would say 1 for every release and the server could never gate one.
 using System;
 using Carrom.Game.Services;
 using UnityEngine;
@@ -15,13 +19,64 @@ namespace Carrom.Game.Net
         public const string AppPrefix = "/carrom/v1";
 
         /// <summary>
-        /// This build's number, compared against the server's
-        /// <c>min_supported_build</c>. Keep it equal to PlayerSettings'
-        /// Android bundle version code (and the iOS build number).
+        /// The build number where the platform has none to read: the editor, the
+        /// compile harness, and a phone whose package manager would not answer.
         /// </summary>
         public const int BuildNumber = 1;
 
-        public static int Build => BuildNumber;
+        static int _build;
+
+        /// <summary>
+        /// This build's number, compared against the server's <c>min_supported_build</c>:
+        /// on Android the installed APK's versionCode (what Play shows as the version
+        /// code), read once and kept; elsewhere <see cref="BuildNumber"/>.
+        /// </summary>
+        public static int Build
+        {
+            get
+            {
+                if (_build == 0) _build = BuildFromVersionCode(ReadVersionCode());
+                return _build;
+            }
+        }
+
+        // Read on the main thread before anything asks: JNI needs an attached thread,
+        // and the socket builds its URL wherever its loop runs.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void ReadAtStart() => Debug.Log($"[carrom] build {Build} on {Platform}");
+
+        /// <summary>
+        /// The build number for a package's long version code: its low 32 bits are the
+        /// versionCode (the high ones are versionCodeMajor, which Play never sets for us).
+        /// Anything that is not a positive versionCode reads as <see cref="BuildNumber"/>.
+        /// </summary>
+        public static int BuildFromVersionCode(long longVersionCode)
+        {
+            long code = longVersionCode & 0xFFFFFFFFL;
+            return code >= 1 && code <= int.MaxValue ? (int)code : BuildNumber;
+        }
+
+        /// <summary>PackageManager's version code for this app; 0 when there is none to read.</summary>
+        static long ReadVersionCode()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var packages = activity.Call<AndroidJavaObject>("getPackageManager");
+                using var info = packages.Call<AndroidJavaObject>("getPackageInfo", activity.Call<string>("getPackageName"), 0);
+                using var version = new AndroidJavaClass("android.os.Build$VERSION");
+                // getLongVersionCode arrived in API 28; below it (minSdk is 26) only the int field exists.
+                return version.GetStatic<int>("SDK_INT") >= 28 ? info.Call<long>("getLongVersionCode") : info.Get<int>("versionCode");
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[carrom] could not read the version code, saying build {BuildNumber}: {e.Message}");
+            }
+#endif
+            return 0;
+        }
 
         /// <summary>"android", "ios" or "editor". The server gates only the first two.</summary>
         public static string Platform

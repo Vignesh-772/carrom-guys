@@ -11,18 +11,28 @@ namespace Carrom.Game.UI
 {
     public static class HelpScreen
     {
-        static readonly (string q, string a)[] Faq =
+        /// <summary>
+        /// The answers, built when Help opens: the room-card numbers come from the server's
+        /// config (or its defaults offline), so Help never describes a rule the server
+        /// stopped playing.
+        /// </summary>
+        public static (string q, string a)[] Faq(AppConfig config)
         {
-            ("How do I get room cards?", "Every new player gets 10. A free card comes back every 30 minutes while you hold fewer than 4."),
-            ("Rooms are free?", "Opening a room with friends is free. A match uses one room card when it starts."),
-            ("Will I lose my progress?", "Progress is saved on our server. Sign in with Google to keep it when you change phones."),
-            ("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."),
-        };
+            var cards = config.RoomCards;
+            string howToGet = (cards.WelcomeSentence() + " " + cards.RefillSentence()).Trim();
+            return new[]
+            {
+                ("How do I get room cards?", howToGet),
+                ("Rooms are free?", "Opening a room with friends is free. A match uses one room card when it starts."),
+                ("Will I lose my progress?", "Progress is saved on our server. Sign in with Google to keep it when you change phones."),
+                ("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."),
+            };
+        }
 
         public static void Show()
         {
             var box = PopupPanel.Build("HELP & SUPPORT", out var content, "blue", 940);
-            foreach (var (q, a) in Faq)
+            foreach (var (q, a) in Faq(AppConfig.Current))
             {
                 var title = Ui.Body(q, 34, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft);
                 title.style.whiteSpace = WhiteSpace.Normal;

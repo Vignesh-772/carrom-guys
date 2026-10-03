@@ -19,7 +19,7 @@ namespace Carrom.Game.Net
             ErrorCodes.NotOwned => "You don't own that yet.",
             ErrorCodes.AlreadyClaimed => "Already claimed today. Come back tomorrow!",
             ErrorCodes.AdCapReached => "That's all the ad rewards for today.",
-            ErrorCodes.NoRoomCards => "You need a room card for a private room.",
+            ErrorCodes.NoRoomCards => "You're out of room cards. " + AppConfig.Current.RoomCards.RefillSentence(),
             ErrorCodes.NoSuchRoom => "No open room with that code.",
             ErrorCodes.RoomFull => "That room is full.",
             ErrorCodes.RoomNotFull => "Waiting for every seat to fill.",

@@ -30,13 +30,19 @@ namespace Carrom.Game.Net
     {
         public long Coins;
         public long RoomCards;
+        /// <summary>
+        /// When the next free room-card credit arrives; null while no refill is running
+        /// (the server leaves next_card_at out then). With the default rules that is the
+        /// top-up of a player who has run out.
+        /// </summary>
+        public DateTime? NextCardAt;
         /// <summary>Most recent ledger lines (GET /wallet only; empty elsewhere).</summary>
         public List<LedgerLine> Recent = new List<LedgerLine>();
 
         public static Wallet From(JToken t)
         {
             if (t == null || t.Type != JTokenType.Object) return new Wallet();
-            var w = new Wallet { Coins = (long?)t["coins"] ?? 0, RoomCards = (long?)t["room_cards"] ?? 0 };
+            var w = new Wallet { Coins = (long?)t["coins"] ?? 0, RoomCards = (long?)t["room_cards"] ?? 0, NextCardAt = Models.OptionalTime(t["next_card_at"]) };
             if (t["recent"] is JArray recent) w.Recent = recent.Select(LedgerLine.From).ToList();
             return w;
         }
@@ -201,6 +207,14 @@ namespace Carrom.Game.Net
     {
         public static List<string> Strings(JToken t) =>
             t is JArray a ? a.Select(x => (string)x).Where(x => x != null).ToList() : new List<string>();
+
+        /// <summary>Time, or null when the field is absent, null or of any other shape. Never throws.</summary>
+        public static DateTime? OptionalTime(JToken t)
+        {
+            if (t == null || (t.Type != JTokenType.Date && t.Type != JTokenType.String)) return null;
+            var at = Time(t);
+            return at == default ? (DateTime?)null : at;
+        }
 
         /// <summary>RFC 3339 → UTC. Newtonsoft may already have parsed it as a date.</summary>
         public static DateTime Time(JToken t)
