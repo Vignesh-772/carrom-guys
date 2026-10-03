@@ -144,8 +144,13 @@ namespace Carrom.Game
                 OpenSettings));
         }
 
-        public void OpenSettings() =>
-            Ui.Show(Screens.SettingsScreen(GoHome, null, OpenAccount == null ? null : (Action)(() => OpenAccount(this))));
+        /// <summary>Settings slides up over the current screen; nothing behind it is rebuilt.</summary>
+        public void OpenSettings()
+        {
+            Action close = null;
+            close = Ui.Push(Screens.SettingsSheet(() => close?.Invoke(), null,
+                OpenAccount == null ? null : (Action)(() => { close?.Invoke(); OpenAccount(this); })));
+        }
 
         public void ShowSetup(bool vsComputer)
         {

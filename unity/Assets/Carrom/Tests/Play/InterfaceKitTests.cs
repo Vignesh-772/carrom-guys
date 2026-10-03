@@ -245,6 +245,21 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            app.GoHome();
+            yield return null;
+            var home = app.Ui.Overlay[0];
+            app.OpenSettings();
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.That(app.Ui.Overlay[0], Is.SameAs(home), "settings opens over home; home must not be rebuilt (it flickered on every tap of the gear)");
+            Assert.That(app.Ui.Overlay.childCount, Is.EqualTo(2), "home plus the settings sheet's scrim, nothing more");
+        }
+
+        [UnityTest]
         public IEnumerator TheMenusRegisterThemselvesOnAppsNavigationHooks()
         {
             SceneManager.LoadScene("Main");
