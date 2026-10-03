@@ -97,12 +97,18 @@ pub struct Stage {
     /// Strikes the stage tool's solution needs.
     #[serde(default)]
     pub par: u32,
-    /// Percent of the stage tool's wobbly replays of the solution that win
-    /// (placement ±2 mm, direction ±0.4°, power ±2%). Informational.
+    /// Percent of the stage tool's wobbly attempts (placement ±2 mm,
+    /// direction ±0.4°, power ±2%) that clear the stage, with any stars, by
+    /// a hand that plays the solution and recovers once it falls behind.
+    /// Informational.
     #[serde(default)]
     pub robustness: u32,
-    /// 1..=100, measured by the stage tool; rises through the Journey.
-    /// Informational: no rule reads it.
+    /// Percent of plain wobbled replays of the solution, by the same hand
+    /// with no recovery, that win with three stars: how forgiving the
+    /// three-star line itself is. Informational.
+    #[serde(default)]
+    pub replay: u32,
+    /// 1..=100, measured by the stage tool. Informational: no rule reads it.
     #[serde(default)]
     pub difficulty: u32,
     /// Strikes that win the stage, found by `examples/journey_tool.rs`.

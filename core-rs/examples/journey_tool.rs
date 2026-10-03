@@ -1,6 +1,6 @@
 //! The Journey stage pipeline. It owns every computed field of
 //! `unity/Assets/Carrom/Resources/Carrom/Data/journey.json`: `solution`,
-//! `par`, `stars`, `robustness` and `difficulty`. Those are never
+//! `par`, `stars`, `robustness`, `replay` and `difficulty`. Those are never
 //! hand-edited; author the layout, goal and strike limit and run this.
 //! docs/design/journey.md ("The stage tool") is the full description.
 //!
@@ -10,23 +10,25 @@
 //! 2. **solves** it with a beam search over strikes: ghost-ball aims at
 //!    every useful coin for every pocket (banked off a cushion too for
 //!    cushion goals), from several placements at several powers, keeping the
-//!    boards with the most goal progress, one strike deeper at a time. The
-//!    first depth with a clean win is the shortest solution; of the wins at
-//!    that depth the most forgiving is kept;
-//! 3. **measures** it: 50 attempts by a wobbly hand (placement ±2 mm,
-//!    direction ±0.4°, power ±2%) that plays the solution while it keeps up
-//!    and its own choice of strike once it falls behind. `robustness` is the
-//!    share that win; under 30% the stage needs a kinder layout or more
-//!    strikes. `difficulty` counts the failures and missed third stars of
-//!    hands one to four times as wobbly;
-//! 4. writes back `solution`, `par`, `stars` (`[best, best + 1, shots]`,
-//!    the middle capped at `shots`), `robustness` and `difficulty`, and
-//!    prints a table.
+//!    boards with the most goal progress, one strike deeper at a time;
+//! 3. **chooses** a three-star line of `par` strikes from the search's wins:
+//!    the most forgiving under plain wobbled replays, each strike moved to
+//!    the middle of the window of strikes that still win;
+//! 4. **measures** it on attempts that took no part in choosing it, by a
+//!    wobbly hand (placement ±2 mm, direction ±0.4°, power ±2%): `replay` is
+//!    the share of plain replays of the line that win with three stars (under
+//!    50% the line is a knife-edge), `robustness` the share of attempts by a
+//!    hand that recovers once it falls behind that win at all (under 30% the
+//!    stage needs a kinder layout), and `difficulty` counts the failures and
+//!    missed third stars of hands one to four times as wobbly;
+//! 5. writes back `solution`, `par`, `stars` (`[par, par + 1, par + 2]`),
+//!    `robustness`, `replay` and `difficulty`, and prints a table.
 //!
 //! `generate` builds the whole Journey: chapter 1's four hand-made stages,
 //! then every stage of the chapter plans below, drawn across the range of
 //! hardness, drawn again near the difficulty ramp, and selected so that
-//! difficulty never falls. The committed `journey.json` is its output.
+//! difficulty climbs through each chapter to a finale well above the rest.
+//! The committed `journey.json` is its output.
 //!
 //! Floats only pick candidates, draw layouts and wobble the hand; every
 //! strike is played by the integer core, which alone says whether a stage
@@ -35,11 +37,13 @@
 //!   cargo run --release --example journey_tool                 (from core-rs/)
 //!   cargo run --release --example journey_tool -- 2-5 3-1     (only these)
 //!   cargo run --release --example journey_tool -- --check     (validate, measure, write nothing)
+//!   cargo run --release --example journey_tool -- --fresh     (re-measure on unseen attempts)
 //!   cargo run --release --example journey_tool -- generate    (rebuild all 72 stages)
 //!   cargo run --release --example journey_tool -- sample 3-5 0.2 0.8
 //!                                     (draw a planned stage at these hardnesses)
 //!
-//! `JT_CACHE=<file>` keeps `generate`'s draws between runs (see `Cache`).
+//! `--file <path>` works on another copy of the file. `JT_CACHE=<file>`
+//! keeps `generate`'s draws between runs (see `Cache`).
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -60,7 +64,8 @@ const PLACEMENTS: i64 = 13;
 const BEAM: usize = 32;
 /// Multiples of the estimated power tried for every aim.
 const POWER_SWEEP: [f64; 6] = [0.85, 1.0, 1.2, 1.45, 1.8, 2.3];
-/// Wins at the shortest depth kept to choose the most forgiving from.
+/// Wins kept at each depth the search collects, to choose the most
+/// forgiving from.
 const WINS_KEPT: usize = 24;
 /// The strike limit the search may use when a plan leaves it open.
 pub const MAX_SHOTS: u32 = 6;
@@ -69,10 +74,31 @@ pub const MAX_SHOTS: u32 = 6;
 pub const HAND_PLACE_MM: f64 = 2.0;
 pub const HAND_DIR_DEG: f64 = 0.4;
 pub const HAND_POWER: f64 = 0.02;
-/// Attempts per measurement.
-pub const TRIALS: u32 = 50;
+/// Attempts per hand: for a drawn layout's numbers (which build the ramp),
+/// for the numbers written to the file, and for each judgement while a
+/// solution is chosen and centred.
+pub const TRIALS: u32 = 200;
+pub const CONFIRM_TRIALS: u32 = 400;
+const TUNE_TRIALS: u32 = 48;
+/// Hands, as multiples of the robustness check's, that judge how forgiving
+/// a line is while a solution is chosen.
+const TUNE_SCALES: [f64; 3] = [1.0, 2.0, 3.0];
+/// The most forgiving search wins that are centred before one is chosen.
+const CENTRED: usize = 3;
 /// A stage under this robustness (percent) needs a kinder layout.
 pub const MIN_ROBUSTNESS: u32 = 30;
+/// A three-star line that the plain hand replays with three stars less
+/// often than this (percent) is a knife-edge.
+pub const MIN_REPLAY: u32 = 50;
+/// Strikes every stage allows beyond its solution: three stars at par, two
+/// at par + 1, one at par + 2.
+pub const SLACK: u32 = 2;
+/// Each chapter's stage 12 stands at least this far above its other stages.
+pub const FINALE_MARGIN: u32 = 4;
+/// A fall within a chapter this small is measurement noise (the published
+/// numbers have a standard deviation of about 1) when the Journey is
+/// re-measured on fresh attempts.
+pub const FALL_TOLERANCE: u32 = 3;
 /// Aims a wobbly player weighs when choosing its own strike.
 const REPLAN: usize = 16;
 /// Hands `k` times as wobbly as the robustness check's, for `difficulty`.
@@ -314,9 +340,39 @@ fn progress_key(s: &ChallengeState) -> (u32, u8) {
     (have, queen)
 }
 
+/// Goal progress as the search and the recovering hand weigh it: as
+/// [`progress_key`], but a pending queen that the goal counts is already
+/// worth its share (covering it is the next strike's job), and a board that
+/// can never cover a queen its pocket goal needs is worth nothing. Without
+/// this, boards that pot the coins first crowd out the ones that pot the
+/// queen, and the only lines left end on a lucky queen-and-coin double.
+fn value(s: &ChallengeState) -> (u32, u8) {
+    let (mut have, queen) = progress_key(s);
+    let allowed = |id: usize| !s.stage.forbid.iter().any(|k| k.is(id));
+    let cover_left = (1..QUEEN).any(|id| s.pieces[id].on_board && allowed(id));
+    match &s.stage.goal {
+        Goal::PocketAll { kinds } if kinds.contains(&PieceKind::Queen) => {
+            if s.queen != QueenState::Covered && !cover_left {
+                return (0, 0);
+            }
+            if s.queen == QueenState::Pending {
+                have += 1;
+            }
+        }
+        Goal::PocketCount { kinds, .. }
+            if kinds.contains(&PieceKind::Queen) && s.queen == QueenState::Pending =>
+        {
+            have += 1;
+        }
+        Goal::Score { .. } if s.queen == QueenState::Pending => have += challenge::QUEEN_POINTS,
+        _ => {}
+    }
+    (have, queen)
+}
+
 /// How promising an unfinished board is, for keeping it in the beam.
 fn promise(s: &ChallengeState) -> (u32, u8, i64, u32) {
-    let (have, queen) = progress_key(s);
+    let (have, queen) = value(s);
     let coins_left = (1..QUEEN).filter(|&id| s.pieces[id].on_board).count() as u32;
     // For pocket goals fewer coins left is progress; for the others, coins
     // left are chances still to come.
@@ -355,15 +411,17 @@ fn play_all(jobs: &[(usize, ShotInput)], boards: &[ChallengeState]) -> Vec<Optio
     })
 }
 
-/// Clean wins at the shallowest depth the beam reaches one, in candidate
-/// order (at most [`WINS_KEPT`]). Empty when nothing wins within the limit.
-fn search(stage: &Stage, banks: bool) -> Vec<Vec<ShotInput>> {
+/// Clean wins, in candidate order (at most [`WINS_KEPT`] a depth): those at
+/// the shallowest depth the beam reaches one, and at every depth after it
+/// up to `upto`. Empty when nothing wins within the limit.
+fn search(stage: &Stage, banks: bool, upto: u32) -> Vec<Vec<ShotInput>> {
     let mut open = stage.clone();
     // Any clean win within the limit is a three-star win while searching.
     open.stars = [open.shots; 3];
     let mut layer: Vec<(Vec<ShotInput>, ChallengeState)> =
         vec![(Vec::new(), ChallengeState::new(&open))];
-    for _depth in 1..=open.shots {
+    let mut wins = Vec::new();
+    for depth in 1..=open.shots {
         let mut jobs = Vec::new();
         let boards: Vec<ChallengeState> = layer.iter().map(|(_, s)| s.clone()).collect();
         for (b, (_, state)) in layer.iter().enumerate() {
@@ -373,7 +431,7 @@ fn search(stage: &Stage, banks: bool) -> Vec<Vec<ShotInput>> {
             }
         }
         let results = play_all(&jobs, &boards);
-        let mut wins = Vec::new();
+        let mut here = Vec::new();
         let mut next = Vec::new();
         let mut seen = HashSet::new();
         for ((b, shot), after) in jobs.iter().zip(results) {
@@ -382,8 +440,8 @@ fn search(stage: &Stage, banks: bool) -> Vec<Vec<ShotInput>> {
             line.push(*shot);
             match after.status {
                 ChallengeStatus::Won { stars: 3 } => {
-                    if wins.len() < WINS_KEPT {
-                        wins.push(line);
+                    if here.len() < WINS_KEPT {
+                        here.push(line);
                     }
                 }
                 ChallengeStatus::Won { .. } | ChallengeStatus::Failed { .. } => {}
@@ -396,7 +454,8 @@ fn search(stage: &Stage, banks: bool) -> Vec<Vec<ShotInput>> {
                 }
             }
         }
-        if !wins.is_empty() {
+        wins.extend(here);
+        if !wins.is_empty() && depth >= upto {
             return wins;
         }
         // Stable: equally promising boards keep their candidate order.
@@ -407,15 +466,15 @@ fn search(stage: &Stage, banks: bool) -> Vec<Vec<ShotInput>> {
         }
         layer = next;
     }
-    Vec::new()
+    wins
 }
 
-/// Clean wins at the shortest depth found: straight aims first, banks only
-/// if those find nothing (cushion goals always bank).
-pub fn solve_all(stage: &Stage) -> Vec<Vec<ShotInput>> {
-    let wins = search(stage, false);
+/// Clean wins from the shortest depth found up to `upto` strikes: straight
+/// aims first, banks only if those find nothing (cushion goals always bank).
+pub fn solve_all(stage: &Stage, upto: u32) -> Vec<Vec<ShotInput>> {
+    let wins = search(stage, false, upto);
     if wins.is_empty() {
-        search(stage, true)
+        search(stage, true, upto)
     } else {
         wins
     }
@@ -423,7 +482,7 @@ pub fn solve_all(stage: &Stage) -> Vec<Vec<ShotInput>> {
 
 /// The shortest clean win the search finds, if any.
 pub fn solve(stage: &Stage) -> Option<Vec<ShotInput>> {
-    solve_all(stage).into_iter().next()
+    solve_all(stage, 0).into_iter().next()
 }
 
 // ---------------------------------------------------------------------------
@@ -460,6 +519,48 @@ fn seed_of(text: &str) -> u64 {
     })
 }
 
+/// Which wobbles a measurement draws. Each purpose has its own seeds, so a
+/// number is never reported from the attempts that chose what it measures:
+/// `Tune` picks and centres the solution, `Select` gives a draw the numbers
+/// the ramp is built from, `Confirm` gives the numbers written to the file,
+/// and `Audit` re-measures the file on attempts nothing else has seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seeds {
+    Tune,
+    Select,
+    Confirm,
+    Audit,
+}
+
+impl Seeds {
+    fn base(self, stage: &Stage, what: &str, scale: f64) -> u64 {
+        seed_of(&format!("{}/{self:?}/{what}", stage.id)) ^ scale.to_bits()
+    }
+}
+
+/// `f(trial)` for `n` trials, spread over every core. Each trial draws from
+/// its own seed, so results do not depend on how the trials are spread.
+fn trials<T: Send>(n: u32, f: impl Fn(u32) -> T + Sync) -> Vec<T> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let all: Vec<u32> = (0..n).collect();
+    let chunk = all.len().div_ceil(threads).max(1);
+    let f = &f;
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = all
+            .chunks(chunk)
+            .map(|part| scope.spawn(move || part.iter().map(|&t| f(t)).collect::<Vec<_>>()))
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().expect("trial thread"))
+            .collect()
+    })
+}
+
+fn trial_rng(base: u64, t: u32) -> Rng {
+    Rng::new(base.wrapping_add(u64::from(t) << 32))
+}
+
 /// `shot` played by a hand `scale` times as wobbly as the robustness check's.
 fn wobble(shot: &ShotInput, scale: f64, rng: &mut Rng) -> ShotInput {
     let place =
@@ -478,7 +579,9 @@ fn wobble(shot: &ShotInput, scale: f64, rng: &mut Rng) -> ShotInput {
 
 /// The wobbly player's own choice once a strike has left the line: of the
 /// [`REPLAN`] easiest-looking aims, the one whose clean result goes furthest
-/// toward the goal (a foul or a failed stage never does).
+/// toward the goal (a foul or a failed stage never does). It sees each
+/// aim's exact result before it chooses, so it is a skilled player; the
+/// plain [`replay_wins`] has no such help.
 fn replan(state: &ChallengeState) -> Option<ShotInput> {
     let use_banks = matches!(state.stage.goal, Goal::CushionPot { .. });
     let mut options = aims(state, &targets(state), use_banks);
@@ -490,7 +593,7 @@ fn replan(state: &ChallengeState) -> Option<ShotInput> {
         let Ok(outcome) = challenge::apply_shot(&mut next, &aim.shot, |_, _| {}) else {
             continue;
         };
-        let (have, queen) = progress_key(&next);
+        let (have, queen) = value(&next);
         let score = match next.status {
             ChallengeStatus::Won { .. } => (2, have, queen),
             ChallengeStatus::Playing if !outcome.foul => (1, have, queen),
@@ -553,34 +656,13 @@ fn marks(stage: &Stage, line: &[ShotInput]) -> Vec<(u32, u8)> {
         .collect()
 }
 
-/// Of [`TRIALS`] attempts at `scale`: how many won, and how many won with
-/// three stars. Each attempt draws from its own seed, so the result does not
-/// depend on how the attempts are spread over threads.
-fn measure(stage: &Stage, line: &[ShotInput], scale: f64) -> (u32, u32) {
+/// Of `n` attempts by the recovering hand at `scale`: how many won, and how
+/// many won with three stars.
+fn measure(stage: &Stage, line: &[ShotInput], scale: f64, seeds: Seeds, n: u32) -> (u32, u32) {
     let marks = marks(stage, line);
-    let seed = seed_of(&stage.id) ^ scale.to_bits();
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let trials: Vec<u32> = (0..TRIALS).collect();
-    let chunk = trials.len().div_ceil(threads).max(1);
-    let results: Vec<ChallengeStatus> = std::thread::scope(|scope| {
-        let handles: Vec<_> = trials
-            .chunks(chunk)
-            .map(|part| {
-                let marks = &marks;
-                scope.spawn(move || {
-                    part.iter()
-                        .map(|&t| {
-                            let mut rng = Rng::new(seed.wrapping_add(u64::from(t) << 32));
-                            attempt(stage, line, marks, scale, &mut rng)
-                        })
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .flat_map(|h| h.join().expect("measure thread"))
-            .collect()
+    let base = seeds.base(stage, "hand", scale);
+    let results = trials(n, |t| {
+        attempt(stage, line, &marks, scale, &mut trial_rng(base, t))
     });
     let wins = results
         .iter()
@@ -593,22 +675,56 @@ fn measure(stage: &Stage, line: &[ShotInput], scale: f64) -> (u32, u32) {
     (wins, three)
 }
 
-/// Percent of wobbly attempts that win.
-pub fn robustness(stage: &Stage, line: &[ShotInput]) -> u32 {
-    let (wins, _) = measure(stage, line, 1.0);
-    wins * 100 / TRIALS
+/// Of `n` plain wobbled replays of the line at `scale` (every strike
+/// wobbled, no recovery, nothing re-aimed), how many win with three stars.
+fn replay_wins(stage: &Stage, line: &[ShotInput], scale: f64, seeds: Seeds, n: u32) -> u32 {
+    let base = seeds.base(stage, "replay", scale);
+    trials(n, |t| {
+        let mut rng = trial_rng(base, t);
+        let mut state = ChallengeState::new(stage);
+        for shot in line {
+            let shot = wobble(shot, scale, &mut rng);
+            if challenge::apply_shot(&mut state, &shot, |_, _| {}).is_err()
+                || state.status != ChallengeStatus::Playing
+            {
+                break;
+            }
+        }
+        state.status == ChallengeStatus::Won { stars: 3 }
+    })
+    .into_iter()
+    .filter(|&won| won)
+    .count() as u32
 }
 
-/// 1..=100: how often hands from the robustness check's up to four times as
-/// wobbly fail to clear the stage, or to three-star it, averaged.
-pub fn difficulty(stage: &Stage, line: &[ShotInput]) -> u32 {
+/// What the tool reports about a stage and its solution.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Numbers {
+    /// Percent of the recovering hand's attempts that clear the stage.
+    pub robustness: u32,
+    /// Percent of plain replays of the solution that win with three stars.
+    pub replay: u32,
+    /// Failures and missed third stars of hands one to four times as wobbly.
+    pub difficulty: u32,
+}
+
+/// The numbers of `line` on `stage`, from `n` attempts per hand on `seeds`.
+pub fn numbers(stage: &Stage, line: &[ShotInput], seeds: Seeds, n: u32) -> Numbers {
     let mut lost = 0;
+    let mut robustness = 0;
     for scale in DIFFICULTY_SCALES {
-        let (wins, three) = measure(stage, line, scale);
-        lost += 2 * TRIALS - wins - three;
+        let (wins, three) = measure(stage, line, scale, seeds, n);
+        if scale == 1.0 {
+            robustness = wins * 100 / n;
+        }
+        lost += 2 * n - wins - three;
     }
-    let total = 2 * TRIALS * DIFFICULTY_SCALES.len() as u32;
-    (lost * 100 / total).clamp(1, 100)
+    let total = 2 * n * DIFFICULTY_SCALES.len() as u32;
+    Numbers {
+        robustness,
+        replay: replay_wins(stage, line, 1.0, seeds, n) * 100 / n,
+        difficulty: (lost * 100 / total).clamp(1, 100),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -619,8 +735,9 @@ pub fn difficulty(stage: &Stage, line: &[ShotInput]) -> u32 {
 #[derive(Clone, Debug)]
 pub struct Solved {
     pub solution: Vec<ShotInput>,
-    pub robustness: u32,
-    pub difficulty: u32,
+    pub numbers: Numbers,
+    /// Strikes for three stars: at least the solution's length.
+    pub par: u32,
 }
 
 /// Validate: the core's layout rules, plus the tool's own limits.
@@ -630,7 +747,10 @@ pub fn validate(stage: &Stage) -> Result<(), String> {
         return Err("a name of 1 to 24 characters".into());
     }
     if stage.brief.is_empty() || stage.brief.chars().count() > 60 {
-        return Err("a brief of 1 to 60 characters".into());
+        return Err(format!(
+            "a brief of 1 to 60 characters, not {:?}",
+            stage.brief
+        ));
     }
     if stage.shots > MAX_SHOTS {
         return Err(format!("at most {MAX_SHOTS} strikes"));
@@ -638,70 +758,139 @@ pub fn validate(stage: &Stage) -> Result<(), String> {
     Ok(())
 }
 
-/// How forgiving a line is, best first: three-star wins by the robustness
-/// check's hand, then by a hand twice as wobbly, then wins of any kind.
-fn forgiveness(stage: &Stage, line: &[ShotInput]) -> (u32, u32, u32) {
-    let (wins, three) = measure(stage, line, 1.0);
-    let (_, three2) = measure(stage, line, 2.0);
-    (three, three2, wins)
+/// How forgiving a line is, on the tuning seeds only: plain replays that
+/// win with three stars, summed over hands one to three times as wobbly. A
+/// line in the middle of a wide window scores high; one on the edge of its
+/// window, or in a window narrower than the hand, scores low.
+fn forgiveness(stage: &Stage, line: &[ShotInput]) -> u32 {
+    TUNE_SCALES
+        .iter()
+        .map(|&scale| replay_wins(stage, line, scale, Seeds::Tune, TUNE_TRIALS))
+        .sum()
 }
 
-/// Whether `line` still wins `stage` cleanly in exactly its own length.
-fn wins_cleanly(stage: &Stage, line: &[ShotInput]) -> bool {
-    challenge::replay(stage, line).is_ok_and(|end| {
-        end.status == ChallengeStatus::Won { stars: 3 } && end.shots_used as usize == line.len()
-    })
-}
-
-/// Small changes to one strike, for centring a line in its window.
-fn nudges(shot: &ShotInput) -> Vec<ShotInput> {
-    let mut out = Vec::new();
-    for deg in [-0.3_f64, -0.15, 0.15, 0.3] {
-        let (sin, cos) = deg.to_radians().sin_cos();
-        let (x, y) = (shot.dir_x as f64, shot.dir_y as f64);
-        out.push(ShotInput {
-            dir_x: (x * cos - y * sin).round() as i64,
-            dir_y: ((x * sin + y * cos).round() as i64).max(1),
-            ..*shot
-        });
-    }
-    for mm in [-3.0_f64, -1.5, 1.5, 3.0] {
-        let place = shot.place + (mm * UNITS_PER_MM as f64).round() as i64;
-        if place.abs() <= PARAMS.baseline_half {
-            out.push(ShotInput { place, ..*shot });
+/// Whether the rest of a line, from `state`, wins with three stars on its
+/// last strike (and not before, which would leave strikes unplayed).
+fn wins_from(state: &ChallengeState, rest: &[ShotInput]) -> bool {
+    let mut s = state.clone();
+    for (i, shot) in rest.iter().enumerate() {
+        if challenge::apply_shot(&mut s, shot, |_, _| {}).is_err()
+            || (i + 1 < rest.len() && s.status != ChallengeStatus::Playing)
+        {
+            return false;
         }
     }
-    for m in [0.92_f64, 1.08] {
-        let power = ((f64::from(shot.power) * m).round() as i32).clamp(1, MAX_POWER);
-        out.push(ShotInput { power, ..*shot });
-    }
-    out
+    s.status == ChallengeStatus::Won { stars: 3 }
 }
 
-/// Hill-climb each strike of `line` toward the middle of the window of
-/// strikes that still work, so a stage is judged by its layout rather than
-/// by where in that window the search happened to land.
+/// The three ways a hand misses: along the baseline, in direction, in power.
+#[derive(Clone, Copy, Debug)]
+enum Axis {
+    Place,
+    Angle,
+    Power,
+}
+
+/// Probes either side of a strike when its window is scanned: ±8 mm in
+/// 0.25 mm steps, ±1.2° in 0.025° steps, ±15% in steps of 0.5% (at least
+/// one unit of power).
+const SCAN: [(Axis, i32); 3] = [(Axis::Place, 32), (Axis::Angle, 48), (Axis::Power, 30)];
+
+fn shifted(shot: &ShotInput, axis: Axis, k: i32) -> Option<ShotInput> {
+    let k = f64::from(k);
+    match axis {
+        Axis::Place => {
+            let place = shot.place + (k * 0.25 * UNITS_PER_MM as f64).round() as i64;
+            (place.abs() <= PARAMS.baseline_half).then_some(ShotInput { place, ..*shot })
+        }
+        Axis::Angle => {
+            let (sin, cos) = (k * 0.025).to_radians().sin_cos();
+            let (x, y) = (shot.dir_x as f64, shot.dir_y as f64);
+            let dir_x = (x * cos - y * sin).round() as i64;
+            let dir_y = (x * sin + y * cos).round() as i64;
+            (dir_y > 0 && dir_x.abs() <= DIR_LIMIT && dir_y <= DIR_LIMIT).then_some(ShotInput {
+                dir_x,
+                dir_y,
+                ..*shot
+            })
+        }
+        Axis::Power => {
+            let step = (f64::from(shot.power) * 0.005).max(1.0);
+            let power = (f64::from(shot.power) + k * step).round() as i32;
+            (1..=MAX_POWER)
+                .contains(&power)
+                .then_some(ShotInput { power, ..*shot })
+        }
+    }
+}
+
+/// Runs of consecutive probes along `axis` at which strike `i` still wins
+/// (with the line's other strikes as they are), as `(first, last)` offsets.
+fn windows(stage: &Stage, line: &[ShotInput], i: usize, axis: Axis, reach: i32) -> Vec<(i32, i32)> {
+    let mut before = ChallengeState::new(stage);
+    for shot in &line[..i] {
+        challenge::apply_shot(&mut before, shot, |_, _| {}).expect("the line is legal");
+    }
+    let ok: Vec<bool> = (-reach..=reach)
+        .map(|k| {
+            shifted(&line[i], axis, k).is_some_and(|shot| {
+                let mut rest = vec![shot];
+                rest.extend_from_slice(&line[i + 1..]);
+                wins_from(&before, &rest)
+            })
+        })
+        .collect();
+    let mut runs = Vec::new();
+    let mut start = None;
+    for (j, &good) in ok.iter().chain([false].iter()).enumerate() {
+        let k = j as i32 - reach;
+        match (good, start) {
+            (true, None) => start = Some(k),
+            (false, Some(s)) => {
+                runs.push((s, k - 1));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    runs
+}
+
+/// Move each strike of `line` into the middle of the window of strikes that
+/// still win. For each strike and each axis the window is scanned; the
+/// middle of the run that holds the strike, and of the widest run, are
+/// candidates, and a candidate is kept when the whole line then forgives
+/// more of the tuning hand's misses. Twice over, as one axis moves the
+/// window of another.
 fn centre(stage: &Stage, mut line: Vec<ShotInput>) -> Vec<ShotInput> {
     let mut score = forgiveness(stage, &line);
     for _pass in 0..2 {
         let mut improved = false;
         for i in 0..line.len() {
-            let mut best: Option<((u32, u32, u32), ShotInput)> = None;
-            for shot in nudges(&line[i]) {
-                let mut trial = line.clone();
-                trial[i] = shot;
-                if !wins_cleanly(stage, &trial) {
-                    continue;
+            for (axis, reach) in SCAN {
+                let runs = windows(stage, &line, i, axis, reach);
+                let mut picks: Vec<i32> = Vec::new();
+                if let Some(&(lo, hi)) = runs.iter().find(|(lo, hi)| (*lo..=*hi).contains(&0)) {
+                    picks.push((lo + hi).div_euclid(2));
                 }
-                let s = forgiveness(stage, &trial);
-                if s > score && best.as_ref().is_none_or(|(b, _)| s > *b) {
-                    best = Some((s, shot));
+                if let Some(&(lo, hi)) = runs.iter().max_by_key(|(lo, hi)| (hi - lo, -lo.abs())) {
+                    picks.push((lo + hi).div_euclid(2));
                 }
-            }
-            if let Some((s, shot)) = best {
-                line[i] = shot;
-                score = s;
-                improved = true;
+                picks.retain(|&k| k != 0);
+                picks.dedup();
+                for k in picks {
+                    let Some(shot) = shifted(&line[i], axis, k) else {
+                        continue;
+                    };
+                    let mut trial = line.clone();
+                    trial[i] = shot;
+                    let s = forgiveness(stage, &trial);
+                    if s > score {
+                        line = trial;
+                        score = s;
+                        improved = true;
+                    }
+                }
             }
         }
         if !improved {
@@ -711,17 +900,33 @@ fn centre(stage: &Stage, mut line: Vec<ShotInput>) -> Vec<ShotInput> {
     line
 }
 
-/// Solve and measure `stage` as it stands (its `shots` are kept).
+/// Solve and measure `stage` as it stands (its `shots` are kept), with the
+/// numbers the file records. Its `par` never drops below the file's: that
+/// is the plan's count of strikes, which a lucky double may undercut.
 pub fn solve_and_measure(stage: &Stage) -> Result<Solved, String> {
     validate(stage).map_err(|e| format!("stage {}: {e}", stage.id))?;
-    finish(stage, solve_all(stage))
+    let wins = solve_all(stage, stage.par);
+    let par = wins.first().map_or(0, |w| w.len() as u32).max(stage.par);
+    let solution = choose(stage, par, wins)?;
+    let mut scored = stage.clone();
+    scored.stars = stars_for(par, stage.shots);
+    Ok(Solved {
+        numbers: numbers(&scored, &solution, Seeds::Confirm, CONFIRM_TRIALS),
+        solution,
+        par,
+    })
 }
 
-/// Measure `stage` given the search's shortest wins: the most forgiving is
-/// kept (ties keep the search's order) and centred in its window before it
-/// is measured. The wins of a search with a higher strike limit are the same,
-/// so a plan may search once before it settles the limit.
-pub fn finish(stage: &Stage, wins: Vec<Vec<ShotInput>>) -> Result<Solved, String> {
+/// The solution for `stage`, three stars within `par`, from the search's
+/// wins: the few that forgive the tuning hand most are centred in their
+/// windows, and the most forgiving of those is kept (ties keep the
+/// search's order). Only lines of exactly `par` strikes are weighed when
+/// there are any, so the solution shows the stage as planned.
+pub fn choose(
+    stage: &Stage,
+    par: u32,
+    wins: Vec<Vec<ShotInput>>,
+) -> Result<Vec<ShotInput>, String> {
     if wins.is_empty() {
         return Err(format!(
             "stage {}: no solution within {} strikes",
@@ -729,21 +934,29 @@ pub fn finish(stage: &Stage, wins: Vec<Vec<ShotInput>>) -> Result<Solved, String
         ));
     }
     let mut scored = stage.clone();
-    scored.stars = stars_for(wins[0].len() as u32, stage.shots);
-    let mut pick: Option<((u32, u32, u32), Vec<ShotInput>)> = None;
-    for line in wins {
+    scored.stars = stars_for(par, stage.shots);
+    // The solution teaches the stage as planned, one piece a strike: a
+    // shorter line that leans on a double is kept only when the search
+    // found nothing of par's length.
+    let mut wins = wins;
+    if wins.iter().any(|w| w.len() as u32 == par) {
+        wins.retain(|w| w.len() as u32 == par);
+    }
+    let mut ranked: Vec<(u32, Vec<ShotInput>)> = wins
+        .into_iter()
+        .map(|line| (forgiveness(&scored, &line), line))
+        .collect();
+    // Stable: equally forgiving lines keep the search's order.
+    ranked.sort_by_key(|(f, _)| std::cmp::Reverse(*f));
+    let mut best: Option<(u32, Vec<ShotInput>)> = None;
+    for (_, line) in ranked.into_iter().take(CENTRED) {
+        let line = centre(&scored, line);
         let f = forgiveness(&scored, &line);
-        if pick.as_ref().is_none_or(|(best, _)| f > *best) {
-            pick = Some((f, line));
+        if best.as_ref().is_none_or(|(b, _)| f > *b) {
+            best = Some((f, line));
         }
     }
-    let (_, line) = pick.expect("at least one win");
-    let solution = centre(&scored, line);
-    Ok(Solved {
-        robustness: robustness(&scored, &solution),
-        difficulty: difficulty(&scored, &solution),
-        solution,
-    })
+    Ok(best.expect("at least one win").1)
 }
 
 /// `[s3, s2, s1]` for a solution of `best` strikes and a limit of `shots`.
@@ -753,12 +966,10 @@ pub fn stars_for(best: u32, shots: u32) -> [u32; 3] {
 
 /// Write a pipeline result into its stage, and prove it.
 pub fn apply(stage: &mut Stage, solved: Solved) -> Result<(), String> {
-    let best = solved.solution.len() as u32;
-    stage.par = best;
-    stage.stars = stars_for(best, stage.shots);
+    stage.par = solved.par;
+    stage.stars = stars_for(solved.par, stage.shots);
     stage.solution = solved.solution;
-    stage.robustness = solved.robustness;
-    stage.difficulty = solved.difficulty;
+    set_numbers(stage, solved.numbers);
     let end = challenge::replay(stage, &stage.solution)
         .map_err(|(i, e)| format!("stage {}: strike {i} rejected: {e}", stage.id))?;
     if end.status != (ChallengeStatus::Won { stars: 3 }) {
@@ -768,6 +979,12 @@ pub fn apply(stage: &mut Stage, solved: Solved) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+fn set_numbers(stage: &mut Stage, n: Numbers) {
+    stage.robustness = n.robustness;
+    stage.replay = n.replay;
+    stage.difficulty = n.difficulty;
 }
 
 fn goal_text(goal: &Goal) -> String {
@@ -793,8 +1010,8 @@ fn goal_text(goal: &Goal) -> String {
 /// The stage table, one row per stage.
 pub fn table(j: &Journey) -> String {
     let mut o = format!(
-        "{:<5} {:<22} {:<14} {:<7} {:>5} {:>5} {:>4}\n",
-        "id", "name", "goal", "forbid", "s3/s1", "robust", "diff"
+        "{:<5} {:<20} {:<12} {:<6} {:>5} {:>6} {:>6} {:>4}  {}\n",
+        "id", "name", "goal", "forbid", "s3/s1", "robust", "replay", "diff", "brief"
     );
     for s in j.stages() {
         let forbid = s
@@ -804,44 +1021,98 @@ pub fn table(j: &Journey) -> String {
             .collect::<Vec<_>>()
             .join(",");
         o += &format!(
-            "{:<5} {:<22} {:<14} {:<7} {:>5} {:>5}% {:>4}\n",
+            "{:<5} {:<20} {:<12} {:<6} {:>5} {:>5}% {:>5}% {:>4}  {}\n",
             s.id,
             s.name,
             goal_text(&s.goal),
             forbid,
             format!("{}/{}", s.stars[0], s.shots),
             s.robustness,
-            s.difficulty
+            s.replay,
+            s.difficulty,
+            s.brief
         );
     }
     o
 }
 
-/// Problems with the Journey as a whole: weak stages and a difficulty that
-/// does not rise.
+/// Problems with the Journey as a whole: weak stages, and a ramp that does
+/// not hold (see [`ramp_problems`]).
 pub fn audit(j: &Journey) -> Vec<String> {
     let mut problems = Vec::new();
-    let mut last = 0;
-    for chapter in &j.chapters {
-        for s in &chapter.stages {
-            if s.robustness < MIN_ROBUSTNESS {
-                problems.push(format!(
-                    "{}: robustness {}% is under {MIN_ROBUSTNESS}%: move the pieces or allow more strikes",
-                    s.id, s.robustness
-                ));
-            }
-            if s.difficulty < last {
-                problems.push(format!(
-                    "{}: difficulty {} falls below the stage before ({last})",
-                    s.id, s.difficulty
-                ));
-            }
-            last = s.difficulty;
+    for s in j.stages() {
+        if s.robustness < MIN_ROBUSTNESS {
+            problems.push(format!(
+                "{}: robustness {}% is under {MIN_ROBUSTNESS}%: move the pieces or allow more strikes",
+                s.id, s.robustness
+            ));
+        }
+        if s.replay < MIN_REPLAY {
+            problems.push(format!(
+                "{}: replay {}% is under {MIN_REPLAY}%: the three-star line is a knife-edge",
+                s.id, s.replay
+            ));
         }
     }
+    let chapters: Vec<Vec<u32>> = j
+        .chapters
+        .iter()
+        .map(|c| c.stages.iter().map(|s| s.difficulty).collect())
+        .collect();
+    problems.extend(ramp_problems(&chapters, 0, FINALE_MARGIN));
     problems
 }
 
+/// Where a Journey's difficulties break the ramp: within a chapter a stage
+/// may not fall more than `tolerance` below the one before; each chapter's
+/// stage 12 must stand `margin` above every other stage of its chapter;
+/// each later chapter opens below the finale before it and climbs to a
+/// harder finale of its own.
+pub fn ramp_problems(chapters: &[Vec<u32>], tolerance: u32, margin: u32) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut last_finale: Option<u32> = None;
+    for (c, d) in chapters.iter().enumerate() {
+        let id = |n: usize| format!("{}-{}", c + 1, n + 1);
+        let Some((&finale, rest)) = d.split_last() else {
+            continue;
+        };
+        for n in 1..rest.len() {
+            if rest[n] + tolerance < rest[n - 1] {
+                problems.push(format!(
+                    "{}: difficulty {} falls more than {tolerance} below {} ({})",
+                    id(n),
+                    rest[n],
+                    id(n - 1),
+                    rest[n - 1]
+                ));
+            }
+        }
+        let peak = rest.iter().copied().max().unwrap_or(0);
+        if finale < peak + margin {
+            problems.push(format!(
+                "{}: the finale's difficulty {finale} is not {margin} above the chapter's hardest other stage ({peak})",
+                id(d.len() - 1)
+            ));
+        }
+        if let Some(prev) = last_finale {
+            if rest.first().is_some_and(|&open| open >= prev) {
+                problems.push(format!(
+                    "{}: chapter {} should open below the finale before it ({prev})",
+                    id(0),
+                    c + 1
+                ));
+            }
+            if finale <= prev {
+                problems.push(format!(
+                    "{}: the finale ({finale}) is not harder than the last chapter's ({prev})",
+                    id(d.len() - 1)
+                ));
+            }
+        }
+        last_finale = Some(finale);
+    }
+    problems
+}
 // ---------------------------------------------------------------------------
 // Generating the Journey
 // ---------------------------------------------------------------------------
@@ -1044,19 +1315,28 @@ enum Make {
         guards: usize,
     },
     /// `need` coins, each on a strike that banks the striker first, from
-    /// `n` on the cushions, among `decoys` coins away from every lane.
-    Cushion { n: usize, need: u32, decoys: usize },
+    /// `n` on the cushions, among `decoys` coins away from every lane. With
+    /// `guards`, the cushion coins are whites and that many forbidden
+    /// blacks stand by their lanes.
+    Cushion {
+        n: usize,
+        need: u32,
+        decoys: usize,
+        guards: usize,
+    },
     /// Pot and cover the queen with one of `covers`; `guards` forbidden blacks.
     Queen { covers: usize, guards: usize },
-    /// Two coins with one strike, among `n`.
+    /// Pot the queen and every one of `whites`, covering the queen.
+    QueenClear { whites: usize },
+    /// Two coins with one strike, among `n`; `guards` forbidden queens.
     Double { n: usize, guards: usize },
-    /// Reach `points`; `guards` forbidden blacks stand by the lanes.
+    /// Reach `points` from these pieces, with more on the board than the
+    /// target needs, so the player picks which to pot.
     Score {
         whites: usize,
         blacks: usize,
         queen: bool,
         points: u32,
-        guards: usize,
     },
 }
 
@@ -1072,12 +1352,11 @@ struct ChapterPlan {
     slots: Vec<Slot>,
 }
 
-/// A drawn layout, its goal and the strikes to spare over the solution.
+/// A drawn layout and its goal.
 struct Draft {
     pieces: Vec<Spot>,
     goal: Goal,
     forbid: Vec<PieceKind>,
-    slack: u32,
 }
 
 fn lerp(a: f64, b: f64, h: f64) -> f64 {
@@ -1193,10 +1472,6 @@ fn mixed(kind: Option<PieceKind>, n: usize) -> Vec<PieceKind> {
         .collect()
 }
 
-fn slack_for(h: f64) -> u32 {
-    if h < 0.45 { 2 } else { 1 }
-}
-
 /// Guards stand closer to the lanes as `h` rises.
 fn guard_gap(h: f64) -> f64 {
     lerp(62.0, 37.0, h)
@@ -1221,7 +1496,7 @@ fn decoys_on(b: &mut Board, kind: Option<PieceKind>, decoys: usize, rng: &mut Rn
 fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
     use PieceKind::{Black, Queen, White};
     let mut b = Board::default();
-    let (goal, forbid, slack) = match make {
+    let (goal, forbid) = match make {
         Make::Clear {
             kind,
             n,
@@ -1234,7 +1509,7 @@ fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
             }
             decoys_on(&mut b, kind, decoys, rng)?;
             let goal_kinds = kind.map_or(vec![White, Black], |k| vec![k]);
-            (Goal::PocketAll { kinds: goal_kinds }, vec![], slack_for(h))
+            (Goal::PocketAll { kinds: goal_kinds }, vec![])
         }
         Make::Count {
             kind,
@@ -1254,7 +1529,6 @@ fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
                     count: need,
                 },
                 vec![],
-                slack_for(h),
             )
         }
         Make::Guarded {
@@ -1278,16 +1552,30 @@ fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
                     count: need,
                 }
             };
-            (goal, vec![avoid], slack_for(h))
+            (goal, vec![avoid])
         }
-        Make::Cushion { n, need, decoys } => {
-            if !rails_on(&mut b, &mixed(None, n), h, rng) {
+        Make::Cushion {
+            n,
+            need,
+            decoys,
+            guards,
+        } => {
+            let rails = if guards > 0 {
+                vec![White; n]
+            } else {
+                mixed(None, n)
+            };
+            if !rails_on(&mut b, &rails, h, rng) {
                 return None;
             }
             for kind in mixed(None, n + decoys).into_iter().skip(n) {
                 b.scatter(kind, rng).then_some(())?;
             }
-            (Goal::CushionPot { count: need }, vec![], slack_for(h * 0.8))
+            for _ in 0..guards {
+                b.guard(Black, guard_gap(h), rng).then_some(())?;
+            }
+            let forbid = if guards > 0 { vec![Black] } else { vec![] };
+            (Goal::CushionPot { count: need }, forbid)
         }
         Make::Queen { covers, guards } => {
             let mut kinds = vec![Queen];
@@ -1303,7 +1591,20 @@ fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
                 b.guard(Black, guard_gap(h), rng).then_some(())?;
             }
             let forbid = if guards > 0 { vec![Black] } else { vec![] };
-            (Goal::QueenCover, forbid, slack_for(h))
+            (Goal::QueenCover, forbid)
+        }
+        Make::QueenClear { whites } => {
+            let mut kinds = vec![Queen];
+            kinds.extend(std::iter::repeat_n(White, whites));
+            if !targets_on(&mut b, &kinds, &vec![Lie::Any; kinds.len()], h, rng) {
+                return None;
+            }
+            (
+                Goal::PocketAll {
+                    kinds: vec![Queen, White],
+                },
+                vec![],
+            )
         }
         Make::Double { n, guards } => {
             // Two coins near one top pocket: one along the top cushion and
@@ -1329,14 +1630,13 @@ fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
                 b.scatter(Queen, rng).then_some(())?;
             }
             let forbid = if guards > 0 { vec![Queen] } else { vec![] };
-            (Goal::SingleStrike { count: 2 }, forbid, slack_for(h) + 1)
+            (Goal::SingleStrike { count: 2 }, forbid)
         }
         Make::Score {
             whites,
             blacks,
             queen,
             points,
-            guards,
         } => {
             let mut kinds = Vec::new();
             if queen {
@@ -1347,29 +1647,28 @@ fn draw(make: Make, h: f64, rng: &mut Rng) -> Option<Draft> {
             if !targets_on(&mut b, &kinds, &vec![Lie::Any; kinds.len()], h, rng) {
                 return None;
             }
-            for _ in 0..guards {
-                b.guard(Black, guard_gap(h), rng).then_some(())?;
-            }
-            let forbid = if guards > 0 { vec![Black] } else { vec![] };
-            (Goal::Score { points }, forbid, slack_for(h))
+            (Goal::Score { points }, vec![])
         }
     };
     Some(Draft {
         pieces: b.spots,
         goal,
         forbid,
-        slack,
     })
 }
 
-/// The goal in one plain line: the fullest wording that fits in 60 characters.
-fn brief(goal: &Goal, forbid: &[PieceKind], pieces: &[StagePiece]) -> String {
+/// The goal in one plain line of at most 60 characters: what to pot, how
+/// many of how many, the point values of a score, that a potted queen must
+/// be covered on the next strike, and what to leave alone. The fullest
+/// wording that fits is used; `None` if none does, and the draw is dropped.
+pub fn brief(goal: &Goal, forbid: &[PieceKind], pieces: &[StagePiece]) -> Option<String> {
+    use PieceKind::{Black, Queen, White};
     let count = |k: PieceKind| pieces.iter().filter(|p| p.kind == k).count();
     let noun = |k: PieceKind, n: usize| {
         let word = match k {
-            PieceKind::White => "white",
-            PieceKind::Black => "black",
-            PieceKind::Queen => "queen",
+            White => "white",
+            Black => "black",
+            Queen => "queen",
         };
         if n == 1 {
             word.to_string()
@@ -1382,82 +1681,89 @@ fn brief(goal: &Goal, forbid: &[PieceKind], pieces: &[StagePiece]) -> String {
         2 => format!("both {}", noun(k, 2)),
         n => format!("all {n} {}", noun(k, n)),
     };
-    // Each goal's wordings, fullest first.
+    // The coins that may fall, named as precisely as the layout allows: a
+    // stage whose only allowed coins are whites asks for "a white".
+    let allowed = |k: PieceKind| count(k) > 0 && !forbid.contains(&k);
+    let coin = match (allowed(White), allowed(Black)) {
+        (true, false) => "white",
+        (false, true) => "black",
+        _ => "coin",
+    };
+    let coins = format!("{coin}s");
     let texts: Vec<String> = match goal {
-        Goal::PocketAll { kinds } if kinds.len() == 1 => vec![format!("Pot {}", all(kinds[0]))],
-        Goal::PocketAll { kinds } if kinds.contains(&PieceKind::Queen) => vec![
-            format!(
-                "Pot the queen and {}, covering the queen",
-                all(PieceKind::White)
-            ),
-            format!("Pot and cover the queen, and pot {}", all(PieceKind::White)),
-        ],
-        Goal::PocketAll { .. } => match count(PieceKind::White) + count(PieceKind::Black) {
-            2 => vec!["Pot both coins".into()],
-            n => vec![format!("Pot all {n} coins")],
-        },
+        Goal::PocketAll { kinds } if kinds.contains(&Queen) => {
+            let rest: Vec<String> = kinds
+                .iter()
+                .filter(|&&k| k != Queen)
+                .map(|&k| all(k))
+                .collect();
+            let rest = rest.join(" and ");
+            vec![
+                format!("Pot the queen, cover it next strike, and pot {rest}"),
+                format!("Pot the queen, cover it next strike, pot {rest}"),
+            ]
+        }
+        Goal::PocketAll { kinds } => {
+            let parts: Vec<String> = kinds.iter().map(|&k| all(k)).collect();
+            vec![format!("Pot {}", parts.join(" and "))]
+        }
         Goal::PocketCount { kinds, count: need } => {
             let n = *need as usize;
             let have: usize = kinds.iter().map(|&k| count(k)).sum();
-            let (one, many) = match kinds.as_slice() {
-                [k] => (noun(*k, 1), noun(*k, have)),
-                _ => ("coin".to_string(), "coins".to_string()),
-            };
-            let short = if n == 1 {
-                format!("Pot a {one}")
-            } else {
-                format!("Pot {n} {many}")
-            };
-            if n < have {
-                vec![format!("Pot {n} of the {have} {many}"), short]
-            } else {
-                vec![short]
+            match kinds.as_slice() {
+                [k] if n < have => vec![format!("Pot {n} of the {have} {}", noun(*k, have))],
+                [k] if n == 1 => vec![format!("Pot the {}", noun(*k, 1))],
+                [k] => vec![format!("Pot {n} {}", noun(*k, n))],
+                _ => vec![format!("Pot any {n} whites or blacks")],
             }
         }
         Goal::QueenCover => vec![
-            "Pot the queen, then cover it with a coin".into(),
-            "Pot the queen, then cover it".into(),
+            format!("Pot the queen, then cover it with a {coin} on the next strike"),
+            "Pot the queen, then cover it on the next strike".into(),
+            "Pot the queen, cover it next strike".into(),
         ],
         Goal::CushionPot { count: 1 } => vec![
-            "Bank the striker off a cushion and pot a coin".into(),
-            "Pot a coin off a cushion".into(),
+            format!("Bank the striker off a cushion and pot a {coin}"),
+            format!("Bank off a cushion and pot a {coin}"),
         ],
         Goal::CushionPot { count } => vec![
-            format!("Pot {count} coins, banking the striker first"),
-            format!("Pot {count} coins off a cushion"),
+            format!("Pot {count} {coins}, banking the striker off a cushion each time"),
+            format!("Pot {count} {coins}, banking off a cushion each time"),
+            format!("Pot {count} {coins}, each off a cushion bank"),
+            format!("Pot {count} {coins} off cushion banks"),
         ],
-        Goal::SingleStrike { count } => vec![format!("Pot {count} coins with one strike")],
-        Goal::Score { points } if count(PieceKind::Queen) > 0 => vec![
+        Goal::SingleStrike { count } => vec![format!("Pot {count} {coins} with one strike")],
+        Goal::Score { points } if allowed(Queen) => vec![
             format!("Score {points}: white 20, black 10, covered queen 50"),
-            format!("Score {points} points"),
+            format!("Score {points}: W 20, B 10, covered queen 50"),
         ],
-        Goal::Score { points } => vec![
-            format!("Score {points} points: white 20, black 10"),
-            format!("Score {points} points"),
-        ],
+        Goal::Score { points } => vec![format!("Score {points} points: white 20, black 10")],
     };
-    let leave = if forbid.is_empty() {
-        String::new()
-    } else {
-        let names: Vec<String> = forbid
-            .iter()
-            .map(|&k| format!("the {}", noun(k, count(k))))
-            .collect();
-        format!(" and leave {} alone", names.join(" and "))
-    };
-    let fits = |t: &String| t.chars().count() + leave.chars().count() <= 60;
-    let text = texts
+    let names: Vec<String> = forbid
         .iter()
-        .find(|t| fits(t))
-        .unwrap_or(&texts[texts.len() - 1]);
-    format!("{text}{leave}")
+        .map(|&k| format!("the {}", noun(k, count(k))))
+        .collect();
+    let names = names.join(" and ");
+    let leaves: Vec<String> = if forbid.is_empty() {
+        vec![String::new()]
+    } else {
+        vec![
+            format!(" and leave {names} alone"),
+            format!("; leave {names} alone"),
+        ]
+    };
+    texts
+        .iter()
+        .flat_map(|t| leaves.iter().map(move |l| format!("{t}{l}")))
+        .find(|t| t.chars().count() <= 60)
 }
 
 /// The six chapters: the mentor's drills, one technique a chapter, in the
 /// order they are played. Chapter 1 opens with the four hand-made stages
-/// already in journey.json.
+/// already in journey.json. Each chapter mixes goals around its technique,
+/// and its stage 12 asks for more than any stage before it.
 fn plans() -> Vec<ChapterPlan> {
-    use Make::{Clear, Count, Cushion, Double, Guarded, Queen, Score};
+    use Make::{Clear, Count, Cushion, Double, Guarded, Queen, QueenClear, Score};
     use PieceKind::{Black, White};
     let slot = |name, make| Slot { name, make };
     let clear = |kind, n, cuts, decoys| Clear {
@@ -1479,65 +1785,70 @@ fn plans() -> Vec<ChapterPlan> {
         avoid,
         guards,
     };
-    let cushion = |n, need, decoys| Cushion { n, need, decoys };
+    let cushion = |n, need, decoys, guards| Cushion {
+        n,
+        need,
+        decoys,
+        guards,
+    };
     let queen = |covers, guards| Queen { covers, guards };
+    let queen_clear = |whites| QueenClear { whites };
     let double = |n, guards| Double { n, guards };
-    let score = |whites, blacks, queen, points, guards| Score {
+    let score = |whites, blacks, queen, points| Score {
         whites,
         blacks,
         queen,
         points,
-        guards,
     };
     vec![
         ChapterPlan {
             name: "Chennai Terrace",
             board: "board.chennai",
             slots: vec![
-                slot("Kite Over the Wall", clear(Some(White), 1, 0, 0)),
-                slot("Filter Coffee", clear(Some(Black), 1, 0, 1)),
-                slot("Jasmine String", clear(Some(White), 2, 0, 0)),
+                slot("Kite Over the Wall", clear(Some(Black), 1, 0, 1)),
+                slot("Filter Coffee", clear(Some(White), 2, 0, 0)),
+                slot("Jasmine String", clear(None, 2, 0, 0)),
                 slot("Kolam Line", clear(Some(White), 1, 1, 1)),
-                slot("Tamarind Shade", clear(Some(Black), 1, 1, 2)),
-                slot("Water Tank", clear(Some(Black), 2, 1, 0)),
-                slot("Marina Breeze", clear(Some(White), 2, 1, 2)),
-                slot("Terrace Champion", clear(Some(White), 2, 2, 1)),
+                slot("Tamarind Shade", count(Some(Black), 3, 2, 0)),
+                slot("Water Tank", clear(Some(Black), 2, 1, 1)),
+                slot("Marina Breeze", count(None, 3, 2, 0)),
+                slot("Terrace Champion", clear(Some(White), 3, 1, 0)),
             ],
         },
         ChapterPlan {
             name: "Mumbai Chawl",
             board: "board.mumbai",
             slots: vec![
-                slot("Chawl Corridor", clear(None, 2, 0, 0)),
+                slot("Chawl Corridor", clear(None, 2, 1, 0)),
                 slot("Cutting Chai", clear(Some(White), 1, 1, 1)),
                 slot("Dabba Run", clear(Some(Black), 2, 1, 1)),
                 slot("Local Train", count(None, 3, 2, 0)),
                 slot("Monsoon Drip", clear(Some(White), 2, 2, 0)),
-                slot("Dhobi Lines", clear(None, 2, 1, 1)),
-                slot("Vada Pav Corner", clear(Some(Black), 2, 1, 2)),
+                slot("Dhobi Lines", count(Some(Black), 3, 2, 1)),
+                slot("Vada Pav Corner", score(2, 2, false, 50)),
                 slot("Ganpati Lane", clear(Some(Black), 2, 2, 2)),
-                slot("Balcony Gossip", clear(None, 2, 2, 1)),
+                slot("Balcony Gossip", count(Some(White), 3, 2, 2)),
                 slot("Gully Cricket", count(None, 3, 2, 1)),
-                slot("Marine Drive", clear(Some(White), 2, 2, 2)),
-                slot("Mill Siren", clear(Some(Black), 2, 2, 3)),
+                slot("Marine Drive", count(None, 4, 3, 0)),
+                slot("Mill Siren", clear(None, 3, 3, 1)),
             ],
         },
         ChapterPlan {
             name: "Kolkata Para Club",
             board: "board.kolkata",
             slots: vec![
-                slot("Para Adda", cushion(2, 1, 0)),
-                slot("Hooghly Bank", cushion(3, 1, 0)),
-                slot("Tram Lines", cushion(1, 1, 0)),
-                slot("Rosogolla Rebound", cushion(2, 1, 1)),
-                slot("College Street", cushion(1, 1, 1)),
-                slot("Rainy Afternoon", cushion(2, 1, 2)),
-                slot("Howrah Bridge", cushion(3, 1, 1)),
-                slot("Club Room", cushion(1, 1, 2)),
-                slot("Phuchka Stall", cushion(2, 1, 2)),
-                slot("Football Derby", cushion(1, 1, 3)),
-                slot("Durga Puja", cushion(2, 1, 3)),
-                slot("Victoria Memorial", cushion(3, 1, 2)),
+                slot("Para Adda", cushion(2, 1, 0, 0)),
+                slot("Hooghly Bank", cushion(3, 1, 0, 0)),
+                slot("Tram Lines", cushion(1, 1, 1, 0)),
+                slot("Rosogolla Rebound", cushion(2, 1, 0, 1)),
+                slot("College Street", cushion(2, 1, 2, 0)),
+                slot("Rainy Afternoon", cushion(2, 2, 0, 0)),
+                slot("Howrah Bridge", cushion(1, 1, 0, 2)),
+                slot("Club Room", cushion(3, 2, 1, 0)),
+                slot("Phuchka Stall", cushion(2, 1, 3, 0)),
+                slot("Football Derby", cushion(2, 2, 0, 1)),
+                slot("Durga Puja", cushion(3, 2, 2, 0)),
+                slot("Victoria Memorial", cushion(3, 2, 0, 2)),
             ],
         },
         ChapterPlan {
@@ -1546,34 +1857,34 @@ fn plans() -> Vec<ChapterPlan> {
             slots: vec![
                 slot("Sunset Queen", queen(2, 0)),
                 slot("Beach Shack", queen(3, 0)),
-                slot("Susegad", queen(1, 0)),
+                slot("Susegad", queen_clear(1)),
                 slot("Fishing Boats", queen(1, 1)),
-                slot("Feni and Fish Curry", queen(2, 0)),
+                slot("Feni and Fish Curry", score(2, 1, true, 70)),
                 slot("Old Goa Chapel", queen(2, 1)),
                 slot("Coconut Grove", queen(3, 1)),
                 slot("Calangute Night", queen(2, 2)),
-                slot("Monsoon Tide", queen(2, 2)),
-                slot("Ferry Crossing", queen(1, 1)),
-                slot("Carnival Queen", queen(3, 2)),
-                slot("Feast of the Queen", queen(2, 3)),
+                slot("Monsoon Tide", score(2, 2, true, 80)),
+                slot("Ferry Crossing", queen(1, 2)),
+                slot("Carnival Queen", queen(3, 3)),
+                slot("Feast of the Queen", queen_clear(2)),
             ],
         },
         ChapterPlan {
             name: "Jaipur Haveli",
             board: "board.jaipur",
             slots: vec![
-                slot("Pink City Gate", guarded(Black, 2, 2, White, 2)),
-                slot("Jharokha", guarded(Black, 2, 2, White, 1)),
-                slot("Block Print", guarded(White, 2, 2, Black, 2)),
-                slot("Courtyard Guards", guarded(Black, 3, 2, White, 2)),
-                slot("Stepwell", guarded(Black, 2, 2, White, 3)),
+                slot("Pink City Gate", guarded(Black, 2, 2, White, 1)),
+                slot("Jharokha", guarded(White, 2, 2, Black, 2)),
+                slot("Block Print", guarded(Black, 3, 2, White, 2)),
+                slot("Courtyard Guards", guarded(Black, 2, 2, White, 3)),
+                slot("Stepwell", cushion(2, 1, 0, 2)),
                 slot("Hawa Mahal", guarded(White, 2, 2, PieceKind::Queen, 1)),
-                slot("Mirror Palace", guarded(White, 2, 2, Black, 3)),
+                slot("Mirror Palace", queen(2, 3)),
                 slot("Elephant Gate", guarded(Black, 2, 2, White, 4)),
-                slot("Puppet Show", guarded(Black, 3, 2, White, 4)),
-                slot("Desert Wind", guarded(White, 2, 2, Black, 3)),
-                slot("Royal Treasury", guarded(Black, 3, 2, White, 4)),
-                slot("Amber Fort", guarded(Black, 3, 2, White, 4)),
+                slot("Puppet Show", guarded(White, 3, 2, Black, 4)),
+                slot("Desert Wind", cushion(2, 2, 0, 2)),
+                slot("Royal Treasury", guarded(White, 2, 2, Black, 4)),
+                slot("Amber Fort", guarded(Black, 3, 3, White, 4)),
             ],
         },
         ChapterPlan {
@@ -1581,17 +1892,17 @@ fn plans() -> Vec<ChapterPlan> {
             board: "board.kerala",
             slots: vec![
                 slot("Twin Oars", double(3, 0)),
-                slot("Backwater Score", score(3, 2, false, 60, 0)),
-                slot("Coir Rope", double(3, 0)),
-                slot("Spice Market", cushion(2, 2, 0)),
+                slot("Backwater Score", score(3, 2, false, 60)),
+                slot("Coir Rope", cushion(3, 2, 1, 0)),
+                slot("Spice Market", guarded(White, 3, 2, Black, 3)),
                 slot("Snake Boat", double(2, 0)),
-                slot("Lantern Night", score(3, 0, false, 60, 2)),
-                slot("Toddy Shop", double(3, 1)),
-                slot("Kathakali", score(2, 2, true, 100, 0)),
-                slot("Chinese Nets", guarded(White, 3, 2, Black, 4)),
-                slot("Coconut Harvest", queen(1, 1)),
+                slot("Lantern Night", score(2, 2, true, 80)),
+                slot("Toddy Shop", queen(3, 2)),
+                slot("Kathakali", cushion(2, 2, 2, 1)),
+                slot("Chinese Nets", guarded(Black, 3, 3, White, 3)),
+                slot("Coconut Harvest", queen_clear(2)),
                 slot("Vallam Kali", double(4, 1)),
-                slot("Velu Anna's Board", score(3, 0, true, 110, 2)),
+                slot("Velu Anna's Board", score(3, 2, true, 90)),
             ],
         },
     ]
@@ -1599,47 +1910,100 @@ fn plans() -> Vec<ChapterPlan> {
 
 /// Stages in the Journey.
 const STAGES: usize = 72;
-/// The difficulty the last stage aims for.
-const LAST_TARGET: f64 = 75.0;
+/// The ramp, chapter by chapter: the difficulty its stage 1 and its stage 11
+/// aim for (stages between climb evenly); its stage 12 aims [`FINALE_GAP`]
+/// above stage 11. Each chapter opens below the finale before it, a
+/// breather, and climbs past it. Chapter 1's first four stages are the
+/// hand-made ones, and its climb starts from them.
+const RAMP: [(f64, f64); 6] = [
+    (5.0, 24.0),
+    (20.0, 33.0),
+    (30.0, 42.0),
+    (38.0, 50.0),
+    (46.0, 58.0),
+    (54.0, 66.0),
+];
+const FINALE_GAP: f64 = 7.0;
 /// Hardness steps a planned stage is drawn at, evenly from 0 to 1, and the
 /// draws made at each.
 const SURVEY_STEPS: u32 = 9;
 const SURVEY_DRAWS: u32 = 2;
-/// What one unit of falling difficulty costs the selection, against the
-/// squared distance from the ramp: enough that it falls only when nothing
-/// else was drawn.
+/// What one unit of a broken ramp costs the selection, against the squared
+/// distance from the ramp: enough that it breaks only when nothing else
+/// was drawn.
 const FALL_COST: f64 = 1.0e6;
 
-/// The difficulty the `k`th stage of the Journey aims for: the hand-made
-/// stages' own, then a straight ramp from the last of them to
-/// [`LAST_TARGET`] at the last stage.
-fn target(k: usize, seeds: &[u32]) -> f64 {
-    if let Some(&d) = seeds.get(k) {
+/// The difficulty stage `n` (from 1) of chapter `c` (from 0) aims for. In
+/// chapter 1, `seeds` are the hand-made stages' own.
+fn target(c: usize, n: usize, seeds: &[u32]) -> f64 {
+    if c == 0
+        && let Some(&d) = seeds.get(n - 1)
+    {
         return f64::from(d);
     }
-    let from = seeds.len().saturating_sub(1);
-    let start = seeds.last().map_or(0.0, |&d| f64::from(d));
-    lerp(
-        start,
-        LAST_TARGET,
-        (k - from) as f64 / (STAGES - 1 - from) as f64,
-    )
+    let (open, eleven) = RAMP[c];
+    let (from, start) = match (c, seeds.last()) {
+        (0, Some(&d)) => (seeds.len(), f64::from(d)),
+        _ => (1, open),
+    };
+    if n == 12 {
+        return eleven + FINALE_GAP;
+    }
+    lerp(start, eleven, (n - from) as f64 / (11 - from) as f64)
 }
 
-/// The fewest strikes a planned stage should need: one per coin it asks for,
-/// and two for a queen and its cover. A layout the search wins in fewer
-/// hides a lucky double, which is another lesson, so it is not used.
+/// What the selection asks of a stage's difficulty `d` after the stage
+/// before it (`prev`): within a chapter, never below it; a finale
+/// [`FINALE_MARGIN`] above it; a chapter's stage 1 below the finale before.
+/// Returns how far `d` misses.
+fn ramp_miss(n: usize, prev: u32, d: u32) -> u32 {
+    match n {
+        1 => (d + 1).saturating_sub(prev),
+        12 => (prev + FINALE_MARGIN).saturating_sub(d),
+        _ => prev.saturating_sub(d),
+    }
+}
+
+/// The fewest pieces that reach `points`, the queen counting only with a
+/// coin to cover it.
+fn fewest_pieces(whites: usize, blacks: usize, queen: bool, points: u32) -> u32 {
+    let mut best = u32::MAX;
+    for q in 0..=u32::from(queen) {
+        for w in 0..=whites as u32 {
+            for b in 0..=blacks as u32 {
+                if q == 1 && w + b == 0 {
+                    continue;
+                }
+                if 50 * q + 20 * w + 10 * b >= points {
+                    best = best.min(q + w + b);
+                }
+            }
+        }
+    }
+    best
+}
+
+/// The strikes a planned stage asks for three stars: one per piece it asks
+/// for, with a queen and its cover as two. A layout the search wins in
+/// fewer allows a double; three stars still need only one piece a strike.
 fn intended_par(make: Make) -> u32 {
     match make {
         Make::Clear { n, .. } => n as u32,
         Make::Count { need, .. } | Make::Guarded { need, .. } | Make::Cushion { need, .. } => need,
         Make::Queen { .. } => 2,
-        Make::Double { .. } | Make::Score { .. } => 1,
+        Make::QueenClear { whites } => whites as u32 + 1,
+        Make::Double { .. } => 1,
+        Make::Score {
+            whites,
+            blacks,
+            queen,
+            points,
+        } => fewest_pieces(whites, blacks, queen, points),
     }
 }
 
-/// A stage for `slot` from one draw at hardness `h`, solved and measured,
-/// or why it cannot be used.
+/// A stage for `slot` from one draw at hardness `h`, solved and measured on
+/// the selection seeds, or why it cannot be used.
 fn candidate(id: &str, slot: &Slot, h: f64, seed: &str) -> Result<Stage, String> {
     let mut rng = Rng::new(seed_of(seed));
     let draft = draw(slot.make, h, &mut rng).ok_or("no room for the layout")?;
@@ -1652,10 +2016,11 @@ fn candidate(id: &str, slot: &Slot, h: f64, seed: &str) -> Result<Stage, String>
             y: (s.y * 100.0).round() as i64,
         })
         .collect();
+    let brief = brief(&draft.goal, &draft.forbid, &pieces).ok_or("no brief fits")?;
     let mut stage = Stage {
         id: id.to_string(),
         name: slot.name.to_string(),
-        brief: brief(&draft.goal, &draft.forbid, &pieces),
+        brief,
         pieces,
         goal: draft.goal,
         forbid: draft.forbid,
@@ -1663,32 +2028,79 @@ fn candidate(id: &str, slot: &Slot, h: f64, seed: &str) -> Result<Stage, String>
         stars: [MAX_SHOTS; 3],
         par: 0,
         robustness: 0,
+        replay: 0,
         difficulty: 0,
         solution: Vec::new(),
     };
     validate(&stage)?;
-    let wins = solve_all(&stage);
-    let par = wins.first().map(|w| w.len() as u32).ok_or("unsolved")?;
-    if par < intended_par(slot.make) {
-        return Err(format!("par {par} hides a lucky double"));
+    let intended = intended_par(slot.make);
+    let wins = solve_all(&stage, intended);
+    let found = wins.first().map(|w| w.len() as u32).ok_or("unsolved")?;
+    // Three stars never ask for more than one strike a piece: a layout
+    // that allows a double keeps it as a bonus, not a requirement.
+    let par = found.max(intended);
+    if par + SLACK > MAX_SHOTS {
+        return Err(format!(
+            "par {par} leaves no room for {SLACK} spare strikes"
+        ));
     }
-    if par >= MAX_SHOTS {
-        return Err(format!("par {par} leaves no strike to spare"));
-    }
-    stage.shots = (par + draft.slack).min(MAX_SHOTS);
-    let solved = finish(&stage, wins)?;
-    apply(&mut stage, solved)?;
-    if stage.robustness < MIN_ROBUSTNESS {
-        return Err(format!("robustness {}%", stage.robustness));
-    }
+    stage.shots = par + SLACK;
+    let solution = choose(&stage, par, wins)?;
+    let mut scored = stage.clone();
+    scored.stars = stars_for(par, stage.shots);
+    let numbers = numbers(&scored, &solution, Seeds::Select, TRIALS);
+    apply(
+        &mut stage,
+        Solved {
+            solution,
+            numbers,
+            par,
+        },
+    )?;
+    usable(&numbers).map_err(|e| {
+        if std::env::var("JT_DUMP").is_ok() {
+            println!("{}", one(&stage));
+        }
+        format!(
+            "{e} (par {par}, robustness {}%, difficulty {})",
+            numbers.robustness, numbers.difficulty
+        )
+    })?;
     Ok(stage)
 }
 
-/// A usable stage and the hardness it was drawn at.
+/// Whether a stage's numbers clear the floors.
+fn usable(n: &Numbers) -> Result<(), String> {
+    if n.robustness < MIN_ROBUSTNESS {
+        return Err(format!("robustness {}%", n.robustness));
+    }
+    if n.replay < MIN_REPLAY {
+        return Err(format!("replay {}%", n.replay));
+    }
+    Ok(())
+}
+
+/// A usable stage, the hardness it was drawn at, and once it has been
+/// confirmed, its numbers on the confirmation seeds.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Drawn {
     h: f64,
     stage: Stage,
+    #[serde(default)]
+    confirmed: Option<Numbers>,
+}
+
+impl Drawn {
+    /// The difficulty the selection believes: the confirmed one once known.
+    fn difficulty(&self) -> u32 {
+        self.confirmed
+            .map_or(self.stage.difficulty, |n| n.difficulty)
+    }
+    /// Whether it may still be picked: a draw that fails its floors on the
+    /// confirmation seeds may not.
+    fn eligible(&self) -> bool {
+        self.confirmed.is_none_or(|n| usable(&n).is_ok())
+    }
 }
 
 /// Draw at `h` and keep the stage if it is usable.
@@ -1696,10 +2108,14 @@ fn draw_into(pool: &mut Vec<Drawn>, id: &str, slot: &Slot, h: f64, seed: &str) {
     match candidate(id, slot, h, seed) {
         Ok(stage) => {
             eprintln!(
-                "  {id} h {h:.3}: par {}/{} robustness {}% difficulty {}",
-                stage.par, stage.shots, stage.robustness, stage.difficulty
+                "  {id} h {h:.3}: par {}/{} robustness {}% replay {}% difficulty {}",
+                stage.par, stage.shots, stage.robustness, stage.replay, stage.difficulty
             );
-            pool.push(Drawn { h, stage });
+            pool.push(Drawn {
+                h,
+                stage,
+                confirmed: None,
+            });
         }
         Err(e) => eprintln!("  {id} h {h:.3}: {e}"),
     }
@@ -1722,7 +2138,7 @@ const NEAR: f64 = 3.0;
 const NEAR_WANTED: usize = 4;
 /// Rounds of extra draws at most, and the steps in hardness of each round's
 /// draws around each of the two draws that came closest.
-const REFINE_ROUNDS: u32 = 10;
+const REFINE_ROUNDS: u32 = 8;
 const REFINE_STEPS: [f64; 4] = [0.0, 1.0 / 16.0, 1.0 / 8.0, -1.0 / 16.0];
 
 /// The draws for one planned stage, and how many rounds of [`refine`] made
@@ -1738,7 +2154,7 @@ struct Pool {
 /// [`NEAR_WANTED`] stages within [`NEAR`] of `aim`, draw again around the
 /// hardness of the two draws that came closest, stepping toward the aim.
 /// Difficulty varies a lot between draws at one hardness, so a survey alone
-/// leaves gaps that a ramp that never falls cannot cross.
+/// leaves gaps in the ramp.
 fn refine(id: &str, slot: &Slot, pool: &mut Pool, aim: f64) {
     let miss = |d: &Drawn| f64::from(d.stage.difficulty) - aim;
     while pool.rounds < REFINE_ROUNDS {
@@ -1749,6 +2165,19 @@ fn refine(id: &str, slot: &Slot, pool: &mut Pool, aim: f64) {
         let mut closest: Vec<(f64, f64)> = pool.draws.iter().map(|d| (miss(d), d.h)).collect();
         // Stable: equally close draws keep their order.
         closest.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
+        if closest.is_empty() {
+            // Nothing usable yet: draw across the range again.
+            for step in 0..SURVEY_STEPS {
+                let h = f64::from(step) / f64::from(SURVEY_STEPS - 1);
+                draw_into(
+                    &mut pool.draws,
+                    id,
+                    slot,
+                    h,
+                    &format!("{id}/again{round}/{step}"),
+                );
+            }
+        }
         for (j, &(off, h)) in closest.iter().take(2).enumerate() {
             // Too hard steps the hardness down, too easy steps it up.
             let toward = if off > 0.0 { -1.0 } else { 1.0 };
@@ -1767,33 +2196,41 @@ fn refine(id: &str, slot: &Slot, pool: &mut Pool, aim: f64) {
     }
 }
 
-/// One stage from each pool, so that difficulty never falls, each chapter's
-/// last stage (`strict`) is harder than the one before, and the whole stays
-/// as close as it can to the ramp ([`target`]). Dynamic programming over
-/// (stage, candidate); a fall is priced at [`FALL_COST`] a unit, so it
-/// happens only where the pools leave no other way, and `audit` reports it.
-fn select(seeds: &[u32], pools: &[Vec<Stage>], strict: &[bool]) -> Vec<Stage> {
+/// Where each planned stage sits: its chapter (from 0) and number (from 1).
+struct Place {
+    chapter: usize,
+    n: usize,
+}
+
+/// One draw from each pool, so that the ramp holds ([`ramp_miss`]) and the
+/// whole stays as close as it can to its aims ([`target`]). Dynamic
+/// programming over (stage, draw); a broken ramp is priced at [`FALL_COST`]
+/// a unit, so it breaks only where the pools leave no other way, and
+/// `audit` reports it. Draws that failed confirmation are never picked.
+fn select(seeds: &[u32], pools: &[Vec<Drawn>], places: &[Place]) -> Vec<usize> {
     let start = seeds.last().copied().unwrap_or(0);
-    let fall = |prev: u32, d: u32, strict: bool| {
-        let need = if strict { prev + 1 } else { prev };
-        f64::from(need.saturating_sub(d)) * FALL_COST
-    };
-    // cost[k][c]: the cheapest way to end stage k on candidate c, and the
-    // candidate of stage k - 1 it came from.
+    // cost[k][c]: the cheapest way to end stage k on draw c, and the draw
+    // of stage k - 1 it came from.
     let mut cost: Vec<Vec<(f64, usize)>> = Vec::new();
     for (k, pool) in pools.iter().enumerate() {
-        let aim = target(seeds.len() + k, seeds);
+        let at = &places[k];
+        let aim = target(at.chapter, at.n, seeds);
         let row = pool
             .iter()
             .map(|s| {
-                let off = f64::from(s.difficulty) - aim;
+                if !s.eligible() {
+                    return (f64::INFINITY, 0);
+                }
+                let d = s.difficulty();
+                let off = f64::from(d) - aim;
                 let here = off * off;
                 if k == 0 {
-                    return (here + fall(start, s.difficulty, strict[k]), 0);
+                    return (here + f64::from(ramp_miss(at.n, start, d)) * FALL_COST, 0);
                 }
                 let mut best = (f64::INFINITY, 0);
                 for (p, prev) in pools[k - 1].iter().enumerate() {
-                    let c = cost[k - 1][p].0 + fall(prev.difficulty, s.difficulty, strict[k]);
+                    let c = cost[k - 1][p].0
+                        + f64::from(ramp_miss(at.n, prev.difficulty(), d)) * FALL_COST;
                     if c < best.0 {
                         best = (c, p);
                     }
@@ -1817,10 +2254,36 @@ fn select(seeds: &[u32], pools: &[Vec<Stage>], strict: &[bool]) -> Vec<Stage> {
         }
     }
     picks
-        .iter()
-        .zip(pools)
-        .map(|(&c, pool)| pool[c].clone())
-        .collect()
+}
+
+/// Measure every picked draw that has not been confirmed yet on the
+/// confirmation seeds. Returns how many were.
+fn confirm(pools: &mut [Vec<Drawn>], picks: &[usize]) -> usize {
+    let mut done = 0;
+    for (pool, &c) in pools.iter_mut().zip(picks) {
+        let Some(drawn) = pool.get_mut(c) else {
+            continue;
+        };
+        if drawn.confirmed.is_some() {
+            continue;
+        }
+        let s = &drawn.stage;
+        let n = numbers(s, &s.solution, Seeds::Confirm, CONFIRM_TRIALS);
+        eprintln!(
+            "  confirmed {} (h {:.3}): robustness {}% replay {}% difficulty {} (selection: {}% {}% {})",
+            s.id,
+            drawn.h,
+            n.robustness,
+            n.replay,
+            n.difficulty,
+            s.robustness,
+            s.replay,
+            s.difficulty
+        );
+        drawn.confirmed = Some(n);
+        done += 1;
+    }
+    done
 }
 
 /// Surveyed pools, kept between runs while the plans are tuned: a JSON map
@@ -1846,9 +2309,15 @@ fn write_cache(cache: &Cache) {
     }
 }
 
+/// Rounds of select-then-confirm at most.
+const CONFIRM_ROUNDS: u32 = 12;
+
 /// Build the Journey: chapter 1's hand-made stages, re-solved and measured,
 /// then for every planned stage a pool of layouts drawn across the range of
-/// hardness, of which [`select`] keeps the ones that make the smoothest ramp.
+/// hardness, of which [`select`] keeps the ones that make the ramp. The
+/// picks are then measured again on the confirmation seeds, and those are
+/// the numbers written; a pick that breaks the ramp or a floor there is
+/// judged by its confirmed numbers and the selection runs again.
 fn generate(j: &Journey) -> Result<Journey, String> {
     let mut seeds: Vec<Stage> = j
         .chapters
@@ -1859,14 +2328,21 @@ fn generate(j: &Journey) -> Result<Journey, String> {
         return Err("chapter 1 must keep its four hand-made stages".into());
     }
     for seed in &mut seeds {
+        seed.brief = brief(&seed.goal, &seed.forbid, &seed.pieces)
+            .ok_or_else(|| format!("{}: no brief fits", seed.id))?;
         let solved = solve_and_measure(seed)?;
         apply(seed, solved)?;
-        eprintln!("{}: kept, difficulty {}", seed.id, seed.difficulty);
+        eprintln!(
+            "{}: kept, robustness {}% replay {}% difficulty {}",
+            seed.id, seed.robustness, seed.replay, seed.difficulty
+        );
     }
     let seed_difficulty: Vec<u32> = seeds.iter().map(|s| s.difficulty).collect();
     let plans = plans();
-    let mut pools = Vec::new();
-    let mut strict = Vec::new();
+    let mut pools: Vec<Vec<Drawn>> = Vec::new();
+    let mut places = Vec::new();
+    let mut keys = Vec::new();
+    let mut rounds = Vec::new();
     let mut empty = Vec::new();
     let mut cache = read_cache();
     let mut kept = Cache::new();
@@ -1880,7 +2356,7 @@ fn generate(j: &Journey) -> Result<Journey, String> {
                 rounds: 0,
                 draws: survey(&id, slot),
             });
-            let aim = target(seed_difficulty.len() + pools.len(), &seed_difficulty);
+            let aim = target(ci, n, &seed_difficulty);
             refine(&id, slot, &mut pool, aim);
             eprintln!(
                 "{id} {}: {} usable layouts after {} rounds, aim {aim:.1}",
@@ -1891,8 +2367,10 @@ fn generate(j: &Journey) -> Result<Journey, String> {
             if pool.draws.is_empty() {
                 empty.push(format!("{id} ({})", slot.name));
             }
-            pools.push(pool.draws.iter().map(|d| d.stage.clone()).collect());
-            strict.push(n == 12);
+            places.push(Place { chapter: ci, n });
+            keys.push(key.clone());
+            rounds.push(pool.rounds);
+            pools.push(pool.draws.clone());
             // Written as it goes, so an interrupted run loses one stage at
             // most; pools of stages the plans no longer have are dropped.
             kept.insert(key, pool);
@@ -1901,24 +2379,52 @@ fn generate(j: &Journey) -> Result<Journey, String> {
             write_cache(&all);
         }
     }
-    write_cache(&kept);
     if !empty.is_empty() {
         return Err(format!(
-            "no layout drawn for {} was solved with robustness of {MIN_ROBUSTNESS}% or more",
+            "no layout drawn for {} cleared the floors (robustness {MIN_ROBUSTNESS}%, replay {MIN_REPLAY}%)",
             empty.join(", ")
         ));
     }
-    // Briefs are worded afresh, so a cached pool never keeps an old wording.
-    let mut picks = select(&seed_difficulty, &pools, &strict)
-        .into_iter()
-        .map(|mut s| {
-            s.brief = brief(&s.goal, &s.forbid, &s.pieces);
-            s
-        });
+    let mut picks = select(&seed_difficulty, &pools, &places);
+    for round in 0..CONFIRM_ROUNDS {
+        let confirmed = confirm(&mut pools, &picks);
+        let mut cache = Cache::new();
+        for ((key, draws), &rounds) in keys.iter().zip(&pools).zip(&rounds) {
+            cache.insert(
+                key.clone(),
+                Pool {
+                    rounds,
+                    draws: draws.clone(),
+                },
+            );
+        }
+        write_cache(&cache);
+        let next = select(&seed_difficulty, &pools, &places);
+        eprintln!(
+            "confirmation round {round}: {confirmed} confirmed, {} picks changed",
+            next.iter().zip(&picks).filter(|(a, b)| a != b).count()
+        );
+        if next == picks && confirmed == 0 {
+            break;
+        }
+        picks = next;
+    }
+    let mut chosen = picks.iter().zip(&pools).map(|(&c, pool)| {
+        let drawn = &pool[c];
+        let mut s = drawn.stage.clone();
+        if let Some(n) = drawn.confirmed {
+            set_numbers(&mut s, n);
+        }
+        // Briefs are worded afresh, so a cached pool never keeps an old wording.
+        if let Some(b) = brief(&s.goal, &s.forbid, &s.pieces) {
+            s.brief = b;
+        }
+        s
+    });
     let mut chapters = Vec::new();
     for (ci, plan) in plans.iter().enumerate() {
         let mut stages = if ci == 0 { seeds.clone() } else { Vec::new() };
-        stages.extend(picks.by_ref().take(plan.slots.len()));
+        stages.extend(chosen.by_ref().take(plan.slots.len()));
         chapters.push(Chapter {
             number: ci as u32 + 1,
             name: plan.name.to_string(),
@@ -1967,6 +2473,7 @@ pub fn write_journey(j: &Journey) -> String {
             o += &format!("          \"stars\": {},\n", one(&s.stars));
             o += &format!("          \"par\": {},\n", s.par);
             o += &format!("          \"robustness\": {},\n", s.robustness);
+            o += &format!("          \"replay\": {},\n", s.replay);
             o += &format!("          \"difficulty\": {},\n", s.difficulty);
             let solution = list("solution", s.solution.iter().map(one).collect());
             o += solution.trim_end_matches(",\n");
@@ -2055,20 +2562,53 @@ fn sample(args: &[&String]) -> Result<(), Box<dyn std::error::Error>> {
         for attempt in 0..3 {
             let started = std::time::Instant::now();
             match candidate(id, slot, h, &format!("{id}/sample{attempt}")) {
-                Ok(s) => println!(
-                    "h {h}: par {}/{} robustness {}% difficulty {} ({:.1} s) {}",
-                    s.par,
-                    s.shots,
-                    s.robustness,
-                    s.difficulty,
-                    started.elapsed().as_secs_f64(),
-                    s.brief
-                ),
+                Ok(s) => {
+                    println!(
+                        "h {h}: par {}/{} robustness {}% replay {}% difficulty {} ({:.1} s) {}",
+                        s.par,
+                        s.shots,
+                        s.robustness,
+                        s.replay,
+                        s.difficulty,
+                        started.elapsed().as_secs_f64(),
+                        s.brief
+                    );
+                    if std::env::var("JT_DUMP").is_ok() {
+                        println!("{}", one(&s));
+                    }
+                }
                 Err(e) => println!("h {h}: {e}"),
             }
         }
     }
     Ok(())
+}
+
+/// `--fresh`: measure the file's own solutions again on attempts that took
+/// no part in choosing anything, and report where the ramp would not hold
+/// on them. A fall of up to [`FALL_TOLERANCE`] is noise, and a finale need
+/// only stay the hardest stage of its chapter.
+fn fresh(j: &Journey, only: &[&String]) {
+    let mut chapters = Vec::new();
+    for c in &j.chapters {
+        let mut d = Vec::new();
+        for s in &c.stages {
+            if !only.is_empty() && !only.contains(&&s.id) {
+                d.push(s.difficulty);
+                continue;
+            }
+            let n = numbers(s, &s.solution, Seeds::Audit, CONFIRM_TRIALS);
+            println!(
+                "{:<5} robustness {:>3}% (file {:>3}%)  replay {:>3}% (file {:>3}%)  difficulty {:>3} (file {:>3})",
+                s.id, n.robustness, s.robustness, n.replay, s.replay, n.difficulty, s.difficulty
+            );
+            d.push(n.difficulty);
+        }
+        chapters.push(d);
+    }
+    for problem in ramp_problems(&chapters, FALL_TOLERANCE, 1) {
+        println!("warning (fresh attempts): {problem}");
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -2100,6 +2640,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("wrote {}", path.display());
         return Ok(());
     }
+    if args.iter().any(|a| a == "--fresh") {
+        fresh(&j, &only);
+        return Ok(());
+    }
 
     for chapter in &mut j.chapters {
         for stage in &mut chapter.stages {
@@ -2108,21 +2652,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             let started = std::time::Instant::now();
             let solved = solve_and_measure(stage)?;
+            let n = solved.numbers;
             eprintln!(
-                "{}: {} of {} strikes, robustness {}%, difficulty {} ({:.1} s)",
+                "{}: {} of {} strikes, robustness {}%, replay {}%, difficulty {} ({:.1} s)",
                 stage.id,
                 solved.solution.len(),
                 stage.shots,
-                solved.robustness,
-                solved.difficulty,
+                n.robustness,
+                n.replay,
+                n.difficulty,
                 started.elapsed().as_secs_f64()
             );
             if std::env::var("JT_DETAIL").is_ok() {
                 let mut scored = stage.clone();
                 scored.stars = stars_for(solved.solution.len() as u32, stage.shots);
                 for scale in [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0] {
-                    let (w, t) = measure(&scored, &solved.solution, scale);
-                    eprint!("  x{scale}: {w}/{t}");
+                    let (w, t) = measure(&scored, &solved.solution, scale, Seeds::Audit, TRIALS);
+                    let r = replay_wins(&scored, &solved.solution, scale, Seeds::Audit, TRIALS);
+                    eprint!("  x{scale}: {w}/{t}/{r}");
                 }
                 eprintln!();
             }

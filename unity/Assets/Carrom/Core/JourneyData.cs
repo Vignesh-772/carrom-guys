@@ -67,9 +67,11 @@ namespace Carrom.Core
         public int[] Stars = new int[3];
         /// <summary>Strikes the stage tool's solution needs.</summary>
         public int Par;
-        /// <summary>Percent of the stage tool's wobbly replays of the solution that still win. Informational.</summary>
+        /// <summary>Percent of the stage tool's wobbly attempts that clear the stage (any stars), recovering once they fall behind the solution. Informational.</summary>
         public int Robustness;
-        /// <summary>1..100, measured by the stage tool; never falls through the Journey. Informational.</summary>
+        /// <summary>Percent of plain wobbled replays of the solution that win with three stars: how forgiving the three-star line is. Informational.</summary>
+        public int Replay;
+        /// <summary>1..100, measured by the stage tool; climbs through each chapter to its finale. Informational.</summary>
         public int Difficulty;
         /// <summary>Strikes that win the stage, found by core-rs/examples/journey_tool.rs.</summary>
         public List<ShotInput> Solution = new List<ShotInput>();
@@ -139,6 +141,7 @@ namespace Carrom.Core
                 Stars = stars,
                 Par = s["par"] != null ? (int)s["par"] : 0,
                 Robustness = s["robustness"] != null ? (int)s["robustness"] : 0,
+                Replay = s["replay"] != null ? (int)s["replay"] : 0,
                 Difficulty = s["difficulty"] != null ? (int)s["difficulty"] : 0,
                 Solution = s["solution"] != null ? s["solution"].Select(CoreJson.ShotFrom).ToList() : new List<ShotInput>(),
             };
