@@ -142,6 +142,47 @@ These are specified in `docs/design/career.md`; the data is in `career.json`, `c
   - the trophy cabinet and badge grid on the profile
   - the division badge on the online panel
 
+## 4b. Table rules both cores implement
+
+`core-rs/src/progression.rs` (the authority) and `Carrom.Core/ProgressionTable.cs` read `progression.json` and agree on every rule below. `conformance/progression_corpus.json` (`cd core-rs && cargo run --example gen_progression_corpus`) checks that they do. Where the JSON left a choice open, the simplest deterministic reading was taken:
+
+- **XP and levels:**
+  - Levels start at 1, and level 0 reads as 1. Each level's cost is truncated on its own, so L1→2 costs 61 and reaching L10 takes 3,125 in total.
+  - A total that lands exactly on a boundary starts the next level. Negative totals read as 0.
+  - The level stops at 2,147,483,647 (the C# `int`), with any excess XP left in `xp_into_level`.
+- **Level-up rewards:** `level_reward(L)` is what reaching L pays. Everyone starts at level 1, so levels below 2 pay nothing.
+- **Daily calendar:** `daily_reward(i)` takes the 0-based count of claims and wraps every 7.
+- **Missions:**
+  - "No repeats" means no mission id twice in one day.
+  - The day number wraps Euclidean, so dates before 1970 work too.
+  - `per_day` may not exceed the pool size.
+  - A mission pays its own coins plus `xp.mission`.
+- **Journey stars:**
+  - Each star is granted once, under the ledger key `stage:{id}:star{n}`.
+  - The 1st star is the first clear: `first_clear_coins` (30) coins and `stage_first_clear + stage_star` (80) XP.
+  - The 2nd and 3rd stars pay `stage_star` (20) XP each.
+- **Checkpoints and Star Road:**
+  - Checkpoints are keyed by the stage's number within its chapter. `chapter_board` says that the stage also unlocks the chapter's board.
+  - Star Road steps are total stars ÷ 15, and each step pays 100 coins.
+- **Game XP** (`game_xp`). The caller passes in two facts the table cannot know: whether this is the day's first online win, and the XP already earned against the computer today.
+  - **Online:** 100 for a win and 40 for a loss. A loss with fewer than `online_min_shots` (3) strikes is a quit and earns nothing at all, bonus included.
+  - **First win of the day:** the +100 applies to online wins only.
+  - **Match bonus:** 5 per own piece plus 20 per queen cover, capped at 60. It applies to online and computer games.
+  - **Computer:** 30 for a win and 10 for a loss, plus the bonus. The total is clipped so the day's computer XP never passes 150.
+  - **Pass and play** earns nothing.
+- **Ranked divisions:**
+  - A rating sits in the last division whose `from` it reaches; anything lower is Bronze.
+  - Division badges count every division at or below the current one, so a jump from Bronze to Gold also earns Silver.
+- **Badges:** a badge without a `target` needs a count of 1.
+- **Validation:**
+  - Every amount must be within 0 to 1,000,000,000.
+  - Every item, badge and division a reward or badge names must exist.
+  - Level and stage keys must be plain digits with no leading zero, so each number has one spelling ("04" is rejected). Otherwise "4" and "04" in one map would leave the choice to map order, which differs between the two languages.
+  - Counts, levels and hours (`online_min_shots`, rank `from`, badge and mission `target`, `room_card_every`, `cooldown_hours`, `max_banked`, `star_road.every`, `placement_games`) go up to 2,147,483,647, the C# `int`. A table the server loads must also load on the phone.
+  - An object that repeats a key is an error anywhere in `progression.json`, `career.json`, `characters.json` and `story.json`, whether the key is a field, a map key or an unknown key.
+  - A wrong JSON type is an error in both languages, never a conversion.
+- **C# copies:** every `Reward` the C# table hands out is a copy, including `DailyReward`, `CheckpointReward`, `DivisionReward`, `Daily`, `DivisionRewards`, `FreeChest.Contents` and a career tier's `WinReward`, `TitleReward` and `ChampionReward`. A caller can change it, for example to double coins for an ad, without changing the table.
+
 ## 5. Server additions (carrom, shared server)
 
 - `GET /carrom/v1/progress` returns xp, level, rank, journey stars, checkpoints claimed, the daily calendar state, the free chest state, missions with progress, and stats.

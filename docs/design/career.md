@@ -115,6 +115,36 @@ These come from server-owned tables, granted once each:
   - level milestones
   - The list is in `progression.json` → `badges`.
 
+## Unlock and grant rules (both cores)
+
+`core-rs/src/career.rs` (the server's authority) and `Carrom.Core/CareerTable.cs` (offline unlocks on the phone) implement these. The progression corpus checks that they agree. Everything follows from one input: the set of event ids the player has won.
+
+- **Tiers:**
+  - The first tier is always open.
+  - Each later tier opens when the tier before it is completed: its `promote` match (`street-6`) or its championship has been won. This is checked against the tier just before only, not the whole chain.
+- **Events:**
+  - Street match k opens when match k−1 is won; match 1 is always open.
+  - Every tournament of an open tier is open.
+  - Won events stay open, so they can be replayed.
+- **Championships and titles:**
+  - A championship opens when its tier is open and that tier holds at least `qualify.titles` titles. Any of its tournaments count toward that number.
+  - A title is a won tournament. Championships and Street wins are not titles.
+- **Grants:** `grant_for(event_id, progress)` returns nothing for an unknown, locked or already-won event. Otherwise it returns the tier's reward:
+  - `win_reward` for a Street match
+  - `title_reward` for a tournament
+  - `champion_reward` for a championship, with its items, its badge (as a badge id) and any player `title`
+- **The current tier** is the highest open tier.
+- **Data checks.** Loading fails, naming the problem, when:
+  - an opponent or a story speaker is not in `characters.json` (`you` and `narrator` are allowed as speakers)
+  - a beat named in `career.json`, or the `intro` or `epilogue` beat, is missing from `story.json`
+  - a reward names an item or badge that is not in `progression.json`
+  - an event id is used twice
+  - a strength falls outside 1–10
+  - a tier mixes matches with tournament fields
+- **What needs a regeneration:** the corpus keeps only rule outcomes, keyed by id.
+  - Editing names, opponents, strengths or dialogue needs no regeneration.
+  - Adding, removing or reordering events, or changing reward numbers, does: run `cd core-rs && cargo run --example gen_progression_corpus`.
+
 ## Verification and fairness
 
 - **Career matches against the computer can't be replayed by the server** (the computer is client-side), so career rewards are trust-based but bounded. Each title is granted once per tournament id, and the server checks the unlock order: 5 district titles before the district championship, and so on.
