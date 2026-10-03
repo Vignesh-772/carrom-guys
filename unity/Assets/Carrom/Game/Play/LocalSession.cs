@@ -108,11 +108,12 @@ namespace Carrom.Game.Play
                 _thinkClock = 0;
                 var snapshot = State.Clone();
                 int level = seat.Level, seed = _seed + (int)State.ShotNumber * 7919;
+                string style = seat.Style;
                 _thinking = Task.Run(() =>
                 {
                     var clock = System.Diagnostics.Stopwatch.StartNew();
-                    var plan = ShotPlanner.Plan(snapshot, level, seed);
-                    UnityEngine.Debug.Log($"[carrom] computer (level {level}) planned shot {snapshot.ShotNumber} in {clock.ElapsedMilliseconds} ms");
+                    var plan = ShotPlanner.Plan(snapshot, level, seed, style);
+                    UnityEngine.Debug.Log($"[carrom] computer (strength {level}, {style ?? "steady"}) planned shot {snapshot.ShotNumber} in {clock.ElapsedMilliseconds} ms");
                     return plan;
                 });
                 return;
@@ -121,13 +122,14 @@ namespace Carrom.Game.Play
             _thinkClock += dt;
             if (!_hasPlan && _thinking != null && _thinking.IsCompleted)
             {
-                if (_thinking.Status != TaskStatus.RanToCompletion)
+                // The computer plans once per shot, so a plan the rules would
+                // reject must be replaced here or it would wait forever.
+                bool planned = _thinking.Status == TaskStatus.RanToCompletion;
+                _planned = planned ? _thinking.Result : default;
+                if (!planned || State.Validate(_planned).HasValue)
                 {
+                    if (planned) UnityEngine.Debug.LogWarning($"[carrom] computer planned an illegal shot ({State.Validate(_planned)}); playing straight instead");
                     _planned = new ShotInput { Place = AimInput.DefaultPlace(State), DirX = 0, DirY = 1000, Power = 600 };
-                }
-                else
-                {
-                    _planned = _thinking.Result;
                 }
                 _hasPlan = true;
                 _thinkClock = 0;
