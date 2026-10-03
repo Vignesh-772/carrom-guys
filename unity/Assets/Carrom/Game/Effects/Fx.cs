@@ -79,7 +79,7 @@ namespace Carrom.Game.Effects
         readonly List<Sprite> _sprites = new List<Sprite>();
         readonly List<Flake> _flakes = new List<Flake>();
         Mesh _quad;
-        Texture2D _glow, _ring, _dust, _streak, _sparkle, _flake;
+        Texture2D _glow, _ring, _dust, _streak, _sparkle, _flake, _ribbon, _ribbonCore;
         readonly List<(Vector3 at, float time)> _recentBursts = new List<(Vector3, float)>();
         Transform _striker;
         LineRenderer _trailGlow, _trailCore;
@@ -112,11 +112,13 @@ namespace Carrom.Game.Effects
             _streak = Texture("FxStreak", ProceduralTextures.Streak(64));
             _sparkle = Texture("FxSparkle", ProceduralTextures.Sparkle(128));
             _flake = Texture("FxFlake", ProceduralTextures.SoftSquare(32, 0.12f, 255, 255));
+            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 3.5f));
+            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 14f));
 
             // The ribbon's colour is laid over the board (light added to pale maple only
             // whitens it); its hot core is added on top.
-            _trailGlow = Ribbon("StrikerTrail", _glow, 0, additive: false);
-            _trailCore = Ribbon("StrikerTrailCore", _glow, 1);
+            _trailGlow = Ribbon("StrikerTrail", _ribbon, 0, additive: false);
+            _trailCore = Ribbon("StrikerTrailCore", _ribbonCore, 1);
         }
 
         LineRenderer Ribbon(string name, Texture2D tex, int order, bool additive = true)
@@ -146,11 +148,20 @@ namespace Carrom.Game.Effects
             return t;
         }
 
-        /// <summary>The striker skin's glow colour: its ribbon is drawn in it, richer (a pale glow read as white smoke).</summary>
-        public void SetTrailColour(Color c)
+        /// <summary>The colour of the striker's ribbon (Skins.TrailColour: the skin's colour that stands out on the board).</summary>
+        public void SetTrailColour(Color c) => _trailColour = c;
+
+        Vector3? _launch;
+
+        /// <summary>
+        /// The striker is shot from <paramref name="world"/>: its ribbon starts
+        /// there. On a slow frame the striker is already well on its way before
+        /// the ribbon first sees it, and the ribbon came out a stub.
+        /// </summary>
+        public void LaunchFrom(Vector3 world)
         {
-            Color.RGBToHSV(c, out float h, out float sat, out float v);
-            _trailColour = Color.HSVToRGB(h, Mathf.Min(1f, sat * 1.8f + 0.12f), v);
+            _launch = world;
+            _history.Clear();
         }
 
         // ------------------------------------------------------------------
@@ -273,7 +284,7 @@ namespace Carrom.Game.Effects
         /// </summary>
         public void Trail(Transform target, Color colour, float width)
         {
-            var f = new Follow { Target = target, Line = Ribbon("FlightTrail", _glow, 2) };
+            var f = new Follow { Target = target, Line = Ribbon("FlightTrail", _ribbon, 2) };
             f.Line.widthMultiplier = width;
             f.Line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.1f), new Keyframe(1f, 1f));
             var g = new Gradient();
@@ -649,8 +660,10 @@ namespace Carrom.Game.Effects
                 // fast frame alone already covers a good stretch.
                 if (_history.Count == 0)
                 {
-                    _history.Add((new Vector3(_lastStrikerBefore.x, head.y, _lastStrikerBefore.z), now - dt, speed));
+                    var from = _launch ?? _lastStrikerBefore;
+                    _history.Add((new Vector3(from.x, head.y, from.z), now - dt, speed));
                 }
+                _launch = null;
                 _history.Add((head, now, speed));
                 _slowSince = -1f;
             }
@@ -716,8 +729,9 @@ namespace Carrom.Game.Effects
             _trailGlow.colorGradient = g;
             _trailCore.colorGradient = g;
             var c = _trailColour;
-            Materials.SetTint(_trailGlow.sharedMaterial, new Color(c.r * 1.15f, c.g * 1.15f, c.b * 1.15f, 0.7f * strength));
-            Materials.SetTint(_trailCore.sharedMaterial, new Color(0.8f + c.r * 1.6f, 0.8f + c.g * 1.6f, 0.8f + c.b * 1.6f, 0.95f * strength));
+            // The colour laid over the board, a hot core of the same hue added on top.
+            Materials.SetTint(_trailGlow.sharedMaterial, new Color(c.r, c.g, c.b, 0.8f * strength));
+            Materials.SetTint(_trailCore.sharedMaterial, new Color(0.7f + c.r * 1.3f, 0.7f + c.g * 1.3f, 0.7f + c.b * 1.3f, 0.9f * strength));
             _trailGlow.enabled = _trailCore.enabled = true;
         }
 

@@ -1294,6 +1294,24 @@ namespace Carrom.Game.Art
         }
 
         /// <summary>
+        /// A ribbon's sprite, for a LineRenderer stretched along its length (u
+        /// runs tail to head, v across): soft across its width, fading out
+        /// toward the tail. A round glow here lit only the middle of the ribbon.
+        /// </summary>
+        public static Pixels Ribbon(int size, float sharpness = 5f)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float d = v * 2 - 1;
+                float across = (float)Math.Exp(-d * d * sharpness) * Smooth(1f, 0.9f, Math.Abs(d));
+                float along = (float)Math.Pow(u, 1.4);
+                return new Color32(255, 255, 255, B(255 * across * along));
+            });
+            return px;
+        }
+
+        /// <summary>
         /// A spark in flight, for a quad stretched along its velocity (v runs
         /// tail to head): a hot thin core, brightest at the head, tapering to
         /// nothing down a long tail, with a soft glow round it.

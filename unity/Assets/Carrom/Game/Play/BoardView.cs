@@ -213,13 +213,14 @@ namespace Carrom.Game.Play
         }
 
         Color _frameTint = Color.white;
+        Material _tableVignette;
 
         // Low has no tonemapper or grading: ACES rolls the highlights off and the
         // grade pulls the warm tones back, so without them the table came out
         // brighter than High's and the maple more orange. Low's materials are
         // pre-tinted toward what High shows.
         static readonly Color LowSurface = new Color(0.98f, 1.06f, 1.22f);
-        const float LowTable = 0.5f, LowFrame = 0.76f;
+        const float LowTable = 0.58f, LowFrame = 0.76f;
 
         Color SurfaceTint => _realShadows ? Color.white : LowSurface;
         Color FrameTint => _realShadows ? _frameTint : _frameTint * LowFrame;
@@ -229,6 +230,9 @@ namespace Carrom.Game.Play
         {
             for (int i = 0; i < _planks.Count; i++)
                 Materials.SetTint(_planks[i], _realShadows ? _plankTints[i] : _plankTints[i] * LowTable);
+            // Low has no screen vignette, nor ACES's toe to sink the far table: the
+            // table's own vignette does both.
+            if (_tableVignette != null) Materials.SetTint(_tableVignette, new Color(1f, 1f, 1f, _realShadows ? 1f : 1.85f));
             if (_surface != null && _surface.GetTexture("_BaseMap") != null) Materials.SetTint(_surface, SurfaceTint);
             if (_frame != null) Materials.SetTint(_frame, FrameTint);
         }
@@ -329,8 +333,8 @@ namespace Carrom.Game.Play
             var drop = Materials.Overlay(ProceduralTextures.SoftSquare(256, 0.3f, 215).ToTexture("BoardShadow"), Color.white);
             var shadow = Spawn("BoardShadow", ProceduralMeshes.FlatQuad(outer * 2f * 1.2f), drop, root, new Vector3(0, TableLevel + 0.0004f, 0), shadows: false);
             shadow.GetComponent<MeshRenderer>().receiveShadows = false;
-            var vignette = Materials.Overlay(ProceduralTextures.Vignette(256, 0.36f, 0.98f, 0.62f).ToTexture("TableVignette"), Color.white);
-            Spawn("TableVignette", ProceduralMeshes.FlatQuad(2.5f), vignette, root, new Vector3(0, TableLevel + 0.0008f, 0), shadows: false);
+            _tableVignette = Materials.Overlay(ProceduralTextures.Vignette(256, 0.36f, 0.98f, 0.62f).ToTexture("TableVignette"), Color.white);
+            Spawn("TableVignette", ProceduralMeshes.FlatQuad(2.5f), _tableVignette, root, new Vector3(0, TableLevel + 0.0008f, 0), shadows: false);
         }
 
         LineRenderer Line(string name, Texture2D texture, Color c, float width, int order = 1)
@@ -520,7 +524,7 @@ namespace Carrom.Game.Play
             StrikerSkinId = skin.Id;
             _glowColour = (Color)skin.Glow;
             if (!_built) return;
-            Fx.SetTrailColour(_glowColour);
+            Fx.SetTrailColour(Skins.TrailColour(skin));
             Paint($"striker:{skin.Id}", () => () => ProceduralTextures.Striker(512, skin), maps =>
             {
                 if (StrikerSkinId != skin.Id || maps == null) return;

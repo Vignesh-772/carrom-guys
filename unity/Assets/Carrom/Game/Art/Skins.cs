@@ -178,6 +178,33 @@ namespace Carrom.Game.Art
         public static StrikerSkin Striker(string id) =>
             id != null && Index().TryGetValue(id, out var s) ? s : Index()[DefaultStriker];
 
+        /// <summary>
+        /// The colour of a skin's ribbon behind a fast striker: whichever of its
+        /// colours (print, rim, accent, glow) stands out most from a pale maple
+        /// board, as a strong hue or a clearly darker tone. A gold ribbon on
+        /// gold maple could not be seen at all.
+        /// </summary>
+        public static Color TrailColour(StrikerSkin skin)
+        {
+            var maple = new Color(0.78f, 0.62f, 0.41f);
+            Color.RGBToHSV(maple, out float mh, out _, out float mv);
+            Color best = skin.Glow;
+            float score = float.MinValue;
+            foreach (var c32 in new[] { skin.Print, skin.Rim, skin.Accent, skin.Glow })
+            {
+                var c = (Color)c32;
+                Color.RGBToHSV(c, out float h, out float sat, out float v);
+                float hue = Mathf.Min(Mathf.Abs(h - mh), 1f - Mathf.Abs(h - mh)) * 2f;
+                float s = Mathf.Abs(v - mv) + hue * sat * 1.2f + sat * 0.3f;
+                if (s > score)
+                {
+                    score = s;
+                    best = c;
+                }
+            }
+            return best;
+        }
+
         /// <summary>The coin set for <paramref name="id"/>, or the classic set.</summary>
         public static CoinSet Coins(string id) =>
             id != null && CoinIndex().TryGetValue(id, out var c) ? c : CoinIndex()[DefaultCoins];

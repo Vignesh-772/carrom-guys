@@ -113,6 +113,8 @@ namespace Carrom.Game.Play
                     _board.ShowPiece(id);
                 }
 
+            if (_board.Fx != null && rec.OnBoard[0][Layout.Striker])
+                _board.Fx.LaunchFrom(_board.transform.TransformPoint(rec.Frames[0][Layout.Striker]));
             _frameA = rec.Frames[0];
             _frameB = rec.Frames[0];
             _frac = 0;
@@ -161,7 +163,13 @@ namespace Carrom.Game.Play
                 yield return null;
             }
             while (nextEvent < events.Count) Fire(events[nextEvent++], host, dropping);
-            yield return new WaitForSeconds(0.1f);
+            // Still on the board at the end (it stopped with the coins): lift it off now.
+            if (rec.OnBoard[total - 1][Layout.Striker] && !dropping.Contains(Layout.Striker))
+            {
+                dropping.Add(Layout.Striker);
+                yield return host.StartCoroutine(_board.Lift(Layout.Striker));
+            }
+            else yield return new WaitForSeconds(0.1f);
             onDone?.Invoke();
         }
 

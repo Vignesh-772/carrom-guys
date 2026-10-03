@@ -265,6 +265,21 @@ namespace Carrom.Play.Tests
         }
 
         [Test]
+        public void TheStrikersRibbonIsInTheSkinColourThatStandsOutOnTheBoard()
+        {
+            var classic = Skins.Striker("striker.classic");
+            Assert.That(Skins.TrailColour(classic), Is.EqualTo((Color)classic.Print),
+                "the classic striker's ribbon is its navy print: its pale gold glow laid over gold maple could not be seen");
+            var maple = new Color(0.78f, 0.62f, 0.41f);
+            foreach (var skin in Skins.Strikers)
+            {
+                var c = Skins.TrailColour(skin);
+                float apart = Mathf.Abs(c.r - maple.r) + Mathf.Abs(c.g - maple.g) + Mathf.Abs(c.b - maple.b);
+                Assert.That(apart, Is.GreaterThan(0.25f), $"{skin.Id}: its ribbon ({c}) differs from the maple it is drawn over");
+            }
+        }
+
+        [Test]
         public void EachRailIsRoundedEnoughToMirrorARailLightAsAStripe()
         {
             var profile = ProceduralMeshes.FrameProfile(BoardView.FrameWidth, BoardView.TableLevel, out int bandEnd);
