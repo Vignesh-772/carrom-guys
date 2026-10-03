@@ -117,7 +117,7 @@ namespace Carrom.Game.Art
                 Ink = Hex(0x24100A), Accent = Hex(0x8E1020), Rim = Hex(0x1E0A08), Band = Hex(0x1A0806) },
             // Ebony Gold: a dark walnut-stained surface, gold-leaf markings, a black
             // lacquer frame with a brass bead, brass pocket rings and corner bosses, gilded coins.
-            new BoardTheme { Id = "board.ebony", Name = "Ebony Gold", SurfaceTint = Hex(0x9A6640), SurfaceGrain = 1.7f, FrameWood = FrameWood.Dark, FrameColour = Hex(0x2A2220),
+            new BoardTheme { Id = "board.ebony", Name = "Ebony Gold", SurfaceTint = Hex(0x9A6640), SurfaceGrain = 1.7f, FrameWood = FrameWood.Dark, FrameColour = Hex(0x2C1E19),
                 Ink = Hex(0xE2BC62), Accent = Hex(0xC9962E), Accent2 = Hex(0xF4DFA2), Rim = Brass, BrassRim = true, Band = Brass, BrassBand = true, CornerInlay = true,
                 CoinSet = "coins.gilded", Gloss = 0.8f },
             new BoardTheme { Id = "board.royal", Name = "Royal", SurfaceTint = Hex(0xF4D8A8), FrameWood = FrameWood.Dark, FrameColour = Hex(0x5A3444),

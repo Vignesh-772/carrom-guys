@@ -225,7 +225,7 @@ namespace Carrom.Game.Play
             // Tiled every 0.55 m (the scan's real size) and a little darker than the
             // scan, so the board is what you look at; the lamp's pool and a soft vignette
             // do the rest of the darkening, and the planks stay readable.
-            _table = Materials.Pbr(worn, wornN, wornG, worn != null ? new Color(0.9f, 0.8f, 0.7f) : new Color(0.24f, 0.15f, 0.1f), 1f, new Vector2(1f / 0.55f, 1f / 0.55f));
+            _table = Materials.Pbr(worn, wornN, wornG, worn != null ? new Color(0.85f, 0.76f, 0.67f) : new Color(0.24f, 0.15f, 0.1f), 1f, new Vector2(1f / 0.55f, 1f / 0.55f));
             var table = Spawn("Table", ProceduralMeshes.FlatQuad(8f, 8f), _table, root, new Vector3(0, TableLevel, 0), shadows: false);
             // The lamp's pool falls on the table (and the pieces), not on the board's lacquer.
             table.GetComponent<MeshRenderer>().renderingLayerMask = 1u | Lighting.TableLayer;
@@ -236,7 +236,7 @@ namespace Carrom.Game.Play
             var drop = Materials.Overlay(ProceduralTextures.SoftSquare(256, 0.3f, 215).ToTexture("BoardShadow"), Color.white);
             var shadow = Spawn("BoardShadow", ProceduralMeshes.FlatQuad(outer * 2f * 1.2f), drop, root, new Vector3(0, TableLevel + 0.0004f, 0), shadows: false);
             shadow.GetComponent<MeshRenderer>().receiveShadows = false;
-            var vignette = Materials.Overlay(ProceduralTextures.Vignette(256, 0.5f, 1.05f, 0.45f).ToTexture("TableVignette"), Color.white);
+            var vignette = Materials.Overlay(ProceduralTextures.Vignette(256, 0.5f, 1.05f, 0.32f).ToTexture("TableVignette"), Color.white);
             Spawn("TableVignette", ProceduralMeshes.FlatQuad(2.7f), vignette, root, new Vector3(0, TableLevel + 0.0008f, 0), shadows: false);
         }
 

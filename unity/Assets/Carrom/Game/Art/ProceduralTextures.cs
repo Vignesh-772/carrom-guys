@@ -243,9 +243,9 @@ namespace Carrom.Game.Art
         {
             var ink = new Color32(theme.Ink.r, theme.Ink.g, theme.Ink.b, 240);
             var accent = new Color32(theme.Accent.r, theme.Accent.g, theme.Accent.b, 242);
-            // About 3.5 px on a 1080-wide phone: bold enough to stand beside the filled
+            // About 4 px on a 1080-wide phone: bold enough to stand beside the filled
             // circles and the centre design, as a printed board's lines do.
-            float line = Mm(2.8f);
+            float line = Mm(3.3f);
             float fine = Mm(1.2f);
 
             // Baselines: two lines 31.8 mm apart either side of the striker's centre line,

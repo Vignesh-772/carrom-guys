@@ -60,7 +60,6 @@ namespace Carrom.Game.Art
                 if (l.type == LightType.Directional) _key = l;
             if (_key == null) _key = new GameObject("Key light").AddComponent<Light>();
             _key.type = LightType.Directional;
-            _key.color = new Color(1f, 0.92f, 0.8f);
             _key.shadowStrength = 0.78f;
             // Two directional lights now: say which one is the sun, or URP may cast
             // shadows from the brighter-looking one.
@@ -103,8 +102,9 @@ namespace Carrom.Game.Art
 
         /// <summary>
         /// Low turns real-time shadows off (the pieces keep their contact
-        /// shadows). It also has no tonemapping to roll the highlights off, so
-        /// its light is a little lower, or the maple burns out to flat orange.
+        /// shadows). It also has no tonemapping to roll the highlights off and
+        /// pull the warm tones back, so its light is lower and a little whiter,
+        /// or the maple burns out to flat orange and the table glows.
         /// </summary>
         public static void ApplyQuality(Quality quality)
         {
@@ -114,9 +114,10 @@ namespace Carrom.Game.Art
             {
                 _key.shadows = low ? LightShadows.None : LightShadows.Soft;
                 _key.intensity = 1.22f * k;
+                _key.color = low ? new Color(1f, 0.95f, 0.88f) : new Color(1f, 0.92f, 0.8f);
             }
             if (_fill != null) _fill.intensity = 0.2f * k;
-            if (_lamp != null) _lamp.intensity = 2.9f * k;
+            if (_lamp != null) _lamp.intensity = 2.9f * (low ? 0.42f : 1f);
             if (_glint != null) _glint.intensity = 0.65f * k;
             RenderSettings.ambientSkyColor = new Color(0.5f, 0.46f, 0.42f) * k;
             RenderSettings.ambientEquatorColor = new Color(0.4f, 0.33f, 0.27f) * k;
