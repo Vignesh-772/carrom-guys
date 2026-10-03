@@ -33,6 +33,13 @@ namespace Carrom.Game.Services
             set { PlayerPrefs.SetString("player_name", value); PlayerPrefs.Save(); }
         }
 
+        /// <summary>The avatar the player picked ("avatar_01".."avatar_24"), or empty for the default face.</summary>
+        public static string Avatar
+        {
+            get => PlayerPrefs.GetString("avatar", "");
+            set { PlayerPrefs.SetString("avatar", value ?? ""); PlayerPrefs.Save(); }
+        }
+
         public static int LastLevel
         {
             get => PlayerPrefs.GetInt("last_level", 2);

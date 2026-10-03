@@ -32,9 +32,31 @@ namespace Carrom.Game.UI
             return t;
         }
 
+        /// <summary>The shipped player avatars, as the server accepts them (carrom/profile.rs).</summary>
+        public const int AvatarCount = 24;
+
+        public static string AvatarId(int n) => "avatar_" + n.ToString("00");
+
+        /// <summary>A player avatar by id; null for an unknown one.</summary>
+        public static Texture2D Avatar(string avatarId)
+        {
+            if (string.IsNullOrEmpty(avatarId)) return null;
+            string key = "Avatars/" + avatarId;
+            if (Cache.TryGetValue(key, out var t)) return t;
+            t = Resources.Load<Texture2D>("Carrom/UI/Portraits/" + key);
+            Cache[key] = t;
+            return t;
+        }
+
         public static Texture2D Get(string id)
         {
             id = string.IsNullOrEmpty(id) ? Player : id;
+            // The phone's owner wears the avatar they picked on their profile.
+            if (id == Player)
+            {
+                var chosen = Avatar(Services.Settings.Avatar);
+                if (chosen != null) return chosen;
+            }
             if (Cache.TryGetValue(id, out var t)) return t;
             t = Resources.Load<Texture2D>("Carrom/UI/Portraits/" + id);
             if (t == null && id != Player) t = Get(Player);
