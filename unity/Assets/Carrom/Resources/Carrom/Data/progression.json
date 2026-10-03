@@ -109,7 +109,12 @@
     "striker.district": { "name": "District Champion Striker", "kind": "striker", "source": "career" },
     "striker.state": { "name": "State Champion Striker", "kind": "striker", "source": "career" },
     "striker.national": { "name": "National Champion Striker", "kind": "striker", "source": "career" },
-    "striker.champion": { "name": "Champion Striker", "kind": "striker", "source": "ranked" }
+    "striker.champion": { "name": "Champion Striker", "kind": "striker", "source": "ranked" },
+    "board.mumbai": { "name": "Mumbai Chawl Board", "kind": "board", "source": "journey" },
+    "board.kolkata": { "name": "Kolkata Para Board", "kind": "board", "source": "journey" },
+    "board.goa": { "name": "Goa Shack Board", "kind": "board", "source": "journey" },
+    "board.jaipur": { "name": "Jaipur Haveli Board", "kind": "board", "source": "journey" },
+    "board.kerala": { "name": "Kerala Houseboat Board", "kind": "board", "source": "journey" }
   },
   "career": {
     "note": "Career rewards live in career.json per tier (win_reward, title_reward, champion_reward). Each title and championship is granted once per id.",
