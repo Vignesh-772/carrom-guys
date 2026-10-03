@@ -109,7 +109,7 @@ tool/unity.sh open      # Settings → Server: http://localhost:8080 (editor) / 
 
 ## Next (from the plan)
 
-- **P2:** create the Play Console app (`in.vickapp.carromguys`), generate the upload keystore, and upload the first dev build to internal testing.
+- **P2:** create the Play Console app (`in.vickyapp.carromguys`), generate the upload keystore, and upload the first dev build to internal testing.
   - Then open the **closed test and recruit 12+ testers**. The 14-day clock is the critical path to production.
   - Publish `site/` to `carrom.vickyapp.in` after filling in the contact email.
 - **Server:**

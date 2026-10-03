@@ -22,7 +22,7 @@ namespace Carrom.Editor
 {
     public static class BuildScript
     {
-        public const string ApplicationId = "in.vickapp.carromguys";
+        public const string ApplicationId = "in.vickyapp.carromguys";
 
         [MenuItem("Carrom/Build Android dev APK")]
         public static void AndroidDev()

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "382383627088",
+    "project_id": "carrom-guys",
+    "storage_bucket": "carrom-guys.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:382383627088:android:4718d0f35fd41072646a55",
+        "android_client_info": {
+          "package_name": "in.vickyapp.carromguys"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgnkzfPO82e7Qm97LaM0byyR__Hpkj6Sk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
