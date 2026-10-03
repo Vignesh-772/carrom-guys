@@ -337,6 +337,16 @@ namespace Carrom.Play.Tests
             Assert.That(handedTo, Is.EqualTo("d2"), "Make host hands the room to that member");
         }
 
+        [Test]
+        public void TheDeviceFingerprintIsAStableHashNeverTheRawIdentifier()
+        {
+            string a = Carrom.Game.Net.Session.DeviceFingerprint(), b = Carrom.Game.Net.Session.DeviceFingerprint();
+            if (a == null) Assert.Pass("this platform has no device identifier");
+            Assert.That(a, Does.Match("^[0-9a-f]{64}$"), "a SHA-256 in hex, as the server checks");
+            Assert.That(a, Is.EqualTo(b), "the same phone always gives the same fingerprint");
+            Assert.That(a, Does.Not.Contain(SystemInfo.deviceUniqueIdentifier.ToLowerInvariant()), "the raw identifier never leaves the phone");
+        }
+
         [UnityTest]
         public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
         {

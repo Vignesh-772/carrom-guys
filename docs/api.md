@@ -37,7 +37,8 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 - Unknown flags count as **on**, which is ChessMate's rule. So a new flag that must start off has to be written as `false` explicitly.
 
 ## Accounts
-- `POST /auth/exchange` takes `{provider: "device"|"google", token, age_bracket?: "under_13"|"under_18"|"adult", display_name?}`.
+- `POST /auth/exchange` takes `{provider: "device"|"google", token, age_bracket?: "under_13"|"under_18"|"adult", display_name?, device_fingerprint?}`.
+  - `device_fingerprint` is a salted SHA-256 (64 hex characters) of the phone's device identifier, for device binding. The welcome reward is paid once per phone, and the admin page shows accounts that share a phone. An invalid one is ignored.
   - It returns `{access_token, refresh_token, user}`.
   - The first sign-in with no age bracket answers `400 age_bracket_required`.
 - `POST /auth/refresh` takes `{refresh_token}` and returns the same shape. Refresh tokens rotate, and reusing an old one revokes the whole session chain.
