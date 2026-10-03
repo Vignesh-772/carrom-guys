@@ -235,8 +235,20 @@ namespace Carrom.Game.Progression
                 {
                     try
                     {
-                        Adopt(await _api.Progress());
+                        var snapshot = await _api.Progress();
+                        Adopt(snapshot);
                         Offline = false;
+                        // Only the first GET after an account is made carries grants: its welcome.
+                        if (snapshot["grants"] is JArray welcome)
+                        {
+                            var grants = new List<WireGrant>();
+                            foreach (var t in welcome)
+                            {
+                                var g = ProgressAnswer.GrantFrom(t);
+                                if (g != null) grants.Add(g);
+                            }
+                            RaiseGrants(grants);
+                        }
                     }
                     catch (ApiException e)
                     {
