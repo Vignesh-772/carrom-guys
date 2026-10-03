@@ -32,20 +32,11 @@ namespace Carrom.Play.Tests
             }
             Assert.That(app.Board.TexturesReady, Is.True, "painted textures arrive");
 
-            // A hero arrangement: the queen near the centre, coins around it, the striker coming in.
+            // The real opening formation at the centre of the board, the striker straight
+            // below it: a symmetric picture, so the icon's four arrows show alike.
             var state = new GameState(new GameConfig(Mode.Freestyle, 2));
-            for (int id = 1; id < Layout.BodyCount; id++) state.Pieces[id].OnBoard = false;
-            void Put(int id, double xMm, double yMm)
-            {
-                state.Pieces[id].X = (long)(xMm * Fixed.UnitsPerMm);
-                state.Pieces[id].Y = (long)(yMm * Fixed.UnitsPerMm);
-                state.Pieces[id].OnBoard = true;
-            }
-            Put(Layout.Queen, 0, 0);
-            Put(1, -33, 4); Put(2, 18, 29); Put(3, 22, -27);
-            Put(10, 34, 2); Put(11, -16, 30); Put(12, -19, -28);
             app.Board.ShowState(state);
-            app.Board.ShowStriker(new V2((long)(46 * Fixed.UnitsPerMm), (long)(-58 * Fixed.UnitsPerMm)), true);
+            app.Board.ShowStriker(new V2(0, (long)(-118 * Fixed.UnitsPerMm)), true);
 
             // The rig keeps framing and lighting as the game has them; a big square render is
             // cropped into the icon and the feature graphic by tools/make_store_art.py.

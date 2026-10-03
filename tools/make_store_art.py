@@ -61,14 +61,15 @@ def board_square(board):
 
 def icon(board):
     w, h = board.size
-    # Tight on the coins round the queen, with the striker coming in at the corner.
-    side = int(w * 0.15)
-    cx, cy = int(w * 0.507), int(h * 0.537)
+    # Centred on the board's centre (the queen), wide enough that the four arrows
+    # toward the pockets show alike: the crop is symmetric about the centre.
+    side = int(w * 0.455)
+    cx, cy = int(w * 0.501), int(h * 0.528)
     crop = board.crop((cx - side // 2, cy - side // 2, cx + side // 2, cy + side // 2)).resize((1024, 1024), Image.LANCZOS)
     # A warm light on the queen and a darker rim: the eye goes to the centre at any size.
     glow = Image.new("RGB", crop.size, (255, 214, 140))
     mask = Image.new("L", crop.size, 0)
-    ImageDraw.Draw(mask).ellipse((250, 230, 774, 754), fill=80)
+    ImageDraw.Draw(mask).ellipse((292, 292, 732, 732), fill=70)
     crop = Image.composite(glow, crop, mask.filter(ImageFilter.GaussianBlur(90)))
     crop = vignette(crop, 0.78, reach=0.06)
     return crop.resize((512, 512), Image.LANCZOS)
