@@ -16,8 +16,8 @@ Licence: https://polyhaven.com/license ("Our assets are all licensed as CC0").
 | Asset | Use | Source | Author |
 |---|---|---|---|
 | white_maple_veneer (1.0 m tile) | playing surface (markings painted on top from `Params`) | https://polyhaven.com/a/white_maple_veneer | Jenelle van Heerden |
-| dark_wood (2.0 m tile) | frame | https://polyhaven.com/a/dark_wood | Dimitrios Savva (photography), Rico Cilliers (tiling), Dario Barresi (baking) |
-| wood_table_worn (0.55 m tile) | table under the board | https://polyhaven.com/a/wood_table_worn | Dimitrios Savva (photography), Rico Cilliers (processing) |
+| dark_wood (2.0 m tile) | frame; and the table under the board, cut into planks (each a different stretch of the scan, let out to a 2.3 m tile) | https://polyhaven.com/a/dark_wood | Dimitrios Savva (photography), Rico Cilliers (tiling), Dario Barresi (baking) |
+| wood_table_worn (0.55 m tile) | the rustic frame option (`FrameWood.Worn`) | https://polyhaven.com/a/wood_table_worn | Dimitrios Savva (photography), Rico Cilliers (processing) |
 
 Files: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/<id>/<id>_<map>_2k.jpg`.
 The `rough` maps are turned into URP metallic/smoothness maps at import
@@ -57,6 +57,6 @@ clip that is missing.
 ## Generated in code (no licence needed)
 
 Board markings, coin and striker faces (albedo, normal and gloss maps),
-pocket nets, the table vignette and every effect sprite are painted at run
-time by `Game/Art/ProceduralTextures.cs`; meshes by
-`Game/Art/ProceduralMeshes.cs`.
+pocket floors, the table vignette and every effect sprite are painted at
+run time by `Game/Art/ProceduralTextures.cs`; meshes (frame, pockets,
+pieces, table planks) by `Game/Art/ProceduralMeshes.cs`.

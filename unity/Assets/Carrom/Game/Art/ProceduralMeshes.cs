@@ -125,7 +125,9 @@ namespace Carrom.Game.Art
         public static Vector2[] FrameProfile(float width, float bottom, out int bandEnd)
         {
             var p = new List<Vector2>();
-            const float wall = 0.0085f, inner = 0.0045f, crown = 0.0042f, outer = 0.0065f;
+            // The crown is high enough (it leans up to about 26°) for each rail to
+            // mirror a light 30° off vertical as a stripe along its length.
+            const float wall = 0.0085f, inner = 0.0045f, crown = 0.0095f, outer = 0.0065f;
             p.Add(new Vector2(0, 0));
             p.Add(new Vector2(0, wall));
             // Inner round-over: a quarter circle up onto the top.
@@ -184,9 +186,10 @@ namespace Carrom.Game.Art
                 var outward2 = new Vector2(along2.y, -along2.x);
                 var along = new Vector3(along2.x, 0, along2.y);
                 var outward = new Vector3(outward2.x, 0, outward2.y);
-                // Each rail takes a different stretch of the texture, as separate boards would.
+                // Each rail takes a different stretch of the texture, as separate boards would,
+                // from the scan's calmer bands: its edge band is a mass of dark streaks.
                 float uOffset = side * 0.37f;
-                float vOffset = side * 0.23f;
+                float vOffset = RailBands[side];
                 int prevA = -1, prevB = -1;
                 for (int k = 0; k < count; k++)
                 {
@@ -207,6 +210,9 @@ namespace Carrom.Game.Art
             }
             return b.Build("BoardFrame");
         }
+
+        /// <summary>Where across the wood scan each rail is cut from (bottom, right, top, left), in UV metres: the dark_wood scan's evenest bands.</summary>
+        static readonly float[] RailBands = { 0.75f, 0.65f, 0.8f, 0.6f };
 
         /// <summary>Where a corner inlay sits on the frame: the crown of the profile, on the mitre. (outward reach, height)</summary>
         public static Vector2 Crown(Vector2[] profile)
@@ -383,6 +389,56 @@ namespace Carrom.Game.Art
             b.Tri(tip, r, n);
             b.Tri(tip, n, l);
             return b.Build("Arrowhead");
+        }
+
+        /// <summary>A length of plank in the table top: where its centre is (x, z), its size, and where on the wood scan it was cut.</summary>
+        public struct PlankPiece
+        {
+            public Vector2 Centre;
+            public float Width, Length;
+            /// <summary>Where on the scan (in tiles) the piece starts; the scan's grain runs along u, laid along the plank (z).</summary>
+            public Vector2 Uv0;
+            /// <summary>The piece is turned end for end.</summary>
+            public bool Flip;
+        }
+
+        /// <summary>
+        /// Lengths of plank for the table top, in one mesh: each a flat top
+        /// with a narrow eased edge down each long side (the lamp catches the
+        /// side facing it and the other falls dark, so the joints read as cut,
+        /// not drawn). Tops at y = 0; UVs in tiles of the wood scan of
+        /// <paramref name="tileMetres"/>.
+        /// </summary>
+        public static Mesh Planks(IList<PlankPiece> pieces, float edge, float drop, float tileMetres)
+        {
+            var b = new Builder();
+            foreach (var piece in pieces)
+            {
+                float h = piece.Width / 2, l = piece.Length / 2;
+                // Across the plank: (x, y, lean of the normal toward +x in degrees).
+                var across = new[]
+                {
+                    new Vector3(-h, -drop, -55f), new Vector3(-h + edge * 0.45f, -drop * 0.35f, -38f), new Vector3(-h + edge, 0f, -3f),
+                    new Vector3(h - edge, 0f, 3f), new Vector3(h - edge * 0.45f, -drop * 0.35f, 38f), new Vector3(h, -drop, 55f),
+                };
+                float sign = piece.Flip ? -1f : 1f;
+                var rows = new int[2][];
+                for (int end = 0; end < 2; end++)
+                {
+                    float z = end == 0 ? -l : l;
+                    rows[end] = new int[across.Length];
+                    for (int k = 0; k < across.Length; k++)
+                    {
+                        var a = across[k];
+                        float lean = a.z * Mathf.Deg2Rad;
+                        var uv = new Vector2(piece.Uv0.x + sign * (z + l) / tileMetres, piece.Uv0.y + (a.x + h) / tileMetres);
+                        rows[end][k] = b.Add(new Vector3(piece.Centre.x + a.x, a.y, piece.Centre.y + z), new Vector3(Mathf.Sin(lean), Mathf.Cos(lean), 0f), uv);
+                    }
+                }
+                for (int k = 0; k < across.Length - 1; k++)
+                    b.FacingQuad(rows[0][k], rows[1][k], rows[1][k + 1], rows[0][k + 1]);
+            }
+            return b.Build("Planks");
         }
 
         /// <summary>A flat quad on the XZ plane, centred, for shadows, rings and the table.</summary>

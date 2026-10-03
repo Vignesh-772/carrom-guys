@@ -58,11 +58,19 @@ namespace Carrom.Game.Art
             b = a.b * w00 + bb.b * w10 + c.b * w01 + d.b * w11;
         }
 
+        /// <summary>When set, every blend also records its coverage here (the most a pixel was painted): an inlay is shaded from it afterwards.</summary>
+        public byte[] Mask;
+
         /// <summary>Alpha-blend <paramref name="c"/> over a pixel with coverage <paramref name="a"/> (0–1).</summary>
         public void Blend(int x, int y, Color32 c, float a)
         {
             if (x < 0 || y < 0 || x >= Size || y >= Size || a <= 0) return;
             a = Math.Min(1f, a * (c.a / 255f));
+            if (Mask != null)
+            {
+                byte m = (byte)(a * 255f + 0.5f);
+                if (m > Mask[y * Size + x]) Mask[y * Size + x] = m;
+            }
             ref Color32 p = ref Data[y * Size + x];
             p.r = (byte)(p.r + (c.r - p.r) * a);
             p.g = (byte)(p.g + (c.g - p.g) * a);

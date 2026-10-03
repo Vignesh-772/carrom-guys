@@ -45,7 +45,17 @@ namespace Carrom.Game.Play
             public SimResult Sim;
             public GameState After;
             public ShotOutcome Outcome;
+
+            /// <summary>The first frame from which the striker lies still on the board to the end (-1: it went in or never stopped).</summary>
+            public int StrikerRestFrame = -1;
         }
+
+        /// <summary>
+        /// How long the striker lies still before it is lifted off the board, in
+        /// seconds: the player picks it up, and a striker left in the middle of
+        /// the pack while the others think read as a piece in play.
+        /// </summary>
+        public const float LiftAfter = 0.3f;
 
         /// <summary>Simulate <paramref name="shot"/> from <paramref name="before"/> (not modified) and record it.</summary>
         public static Recording Record(GameState before, ShotInput shot)
@@ -72,6 +82,13 @@ namespace Carrom.Game.Play
             });
             rec.Sim = sim;
             rec.After = state;
+            int last = rec.Frames.Count - 1;
+            if (rec.OnBoard[last][Layout.Striker])
+            {
+                int rest = last;
+                while (rest > 0 && rec.OnBoard[rest - 1][Layout.Striker] && rec.Frames[rest - 1][Layout.Striker] == rec.Frames[last][Layout.Striker]) rest--;
+                rec.StrikerRestFrame = rest;
+            }
             return rec;
         }
 
@@ -123,6 +140,14 @@ namespace Carrom.Game.Play
                 {
                     Fire(events[nextEvent], host, dropping);
                     nextEvent++;
+                }
+
+                // The striker has lain still a moment while others still roll: lift it off.
+                if (rec.StrikerRestFrame >= 0 && !dropping.Contains(Layout.Striker) && i < total - 1 &&
+                    (i - rec.StrikerRestFrame) * frameMs >= LiftAfter * 1000f)
+                {
+                    dropping.Add(Layout.Striker);
+                    host.StartCoroutine(_board.Lift(Layout.Striker));
                 }
 
                 var on = rec.OnBoard[i];

@@ -139,6 +139,7 @@ namespace Carrom.Game.Art
                 for (int gx = 0; gx < grid; gx++)
                     drift[gy * grid + gx] = 1f + 0.035f * tone.Fbm(gx / (grid - 1f) * 2.2f, gy / (grid - 1f) * 2.2f, 3);
             int edgePixels = (int)Math.Ceiling(size * 26f / SurfaceMm);
+            float shadowPixels = size * 6f / SurfaceMm;
             var fallback = new Noise(Birch.Seed);
             var row = new float[size * 3];
             for (int y = 0; y < size; y++)
@@ -165,18 +166,86 @@ namespace Carrom.Game.Art
                     int e = Math.Min(ey, Math.Min(x, size - 1 - x));
                     if (e < edgePixels)
                     {
-                        // Lacquer is a little deeper and warmer where it meets the frame.
+                        // Lacquer is a little deeper and warmer where it meets the frame,
+                        // and the cushion's soft shadow lies along its foot.
                         float k = Smooth(0f, edgePixels, e);
-                        sR *= 0.80f + 0.20f * k;
-                        sG *= 0.74f + 0.26f * k;
-                        sB *= 0.66f + 0.34f * k;
+                        float foot = 0.58f + 0.42f * (float)Math.Pow(Smooth(0f, shadowPixels, e), 0.7);
+                        sR *= (0.80f + 0.20f * k) * foot;
+                        sG *= (0.74f + 0.26f * k) * foot;
+                        sB *= (0.66f + 0.34f * k) * foot;
                     }
                     int r = (int)row[3 * x], g = (int)row[3 * x + 1], b = (int)row[3 * x + 2];
                     data[y * size + x] = new Color32(B(lutR[r] * sR), B(lutG[g] * sG), B(lutB[b] * sB), 255);
                 }
             }
+            if (theme.InlayMarkings) px.Mask = new byte[size * size];
             PaintMarkings(px, theme);
+            if (px.Mask != null)
+            {
+                Inlay(px, px.Mask);
+                px.Mask = null;
+            }
             return px;
+        }
+
+        /// <summary>
+        /// Turn painted markings into inlaid metal: each shape's edge facing the
+        /// key light (the upper left) is bevelled bright, the far edge dark, a
+        /// dark seam is cut round it in the wood, and the metal brightens toward
+        /// the light across the board, as polished gold mirrors a window.
+        /// </summary>
+        static void Inlay(Pixels px, byte[] mask)
+        {
+            int n = px.Size;
+            var data = px.Data;
+            // The bevel is about half a millimetre wide at any texture size.
+            int k = Math.Max(1, (int)Math.Round(n * 0.8f / SurfaceMm));
+            const float lx = -0.7071f, ly = 0.7071f;
+            var src = (byte[])mask.Clone();
+            int M(int x, int y) => src[Math.Max(0, Math.Min(n - 1, y)) * n + Math.Max(0, Math.Min(n - 1, x))];
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    int i = y * n + x;
+                    int m = src[i];
+                    if (m == 0)
+                    {
+                        // The seam: wood just outside an inlay is cut a little darker.
+                        int near = Math.Max(Math.Max(M(x - k, y), M(x + k, y)), Math.Max(M(x, y - k), M(x, y + k)));
+                        if (near > 0)
+                        {
+                            float d = 1f - 0.45f * near / 255f;
+                            ref Color32 w = ref data[i];
+                            w = new Color32(B(w.r * d), B(w.g * d), B(w.b * d), 255);
+                        }
+                        continue;
+                    }
+                    float gx = (M(x + k, y) - M(x - k, y)) / 510f, gy = (M(x, y + k) - M(x, y - k)) / 510f;
+                    // The mask rises into the metal; a bevel faces the light where it rises away from it.
+                    float shade = -(gx * lx + gy * ly) * 2f;
+                    float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
+                    float sweep = 0.86f + 0.26f * Smooth(-0.7f, 0.7f, v - u) + 0.18f * (float)Math.Exp(-Math.Pow((u - v + 0.15f) / 0.18f, 2));
+                    ref Color32 c = ref data[i];
+                    float a = m / 255f;
+                    float r = c.r * sweep, g = c.g * sweep, b = c.b * sweep;
+                    if (shade > 0)
+                    {
+                        float t = Math.Min(1f, shade) * 0.95f;
+                        r += (255 - r) * t;
+                        g += (250 - g) * t;
+                        b += (225 - b) * t;
+                    }
+                    else
+                    {
+                        float t = 1f + Math.Max(-1f, shade) * 0.7f;
+                        r *= t;
+                        g *= t;
+                        b *= t;
+                    }
+                    c = new Color32(B(c.r + (r - c.r) * a), B(c.g + (g - c.g) * a), B(c.b + (b - c.b) * a), 255);
+                }
+            }
         }
 
         /// <summary>
@@ -435,10 +504,36 @@ namespace Carrom.Game.Art
                     break;
                 }
                 default:
-                    Star(px, centre, Mm(64f), Mm(27f), 8, 0f, new Color32(accent.r, accent.g, accent.b, 215), ink, fine);
-                    Star(px, centre, Mm(44f), Mm(22f), 8, (float)(Math.PI / 8), new Color32(255, 246, 226, 70), ink, fine);
+                {
+                    // A compass rose: eight long points in the accent and eight short ones
+                    // between them in the second colour, every point split down its axis
+                    // into a light half and a dark half turning the same way, as if
+                    // bevelled and lit from one side.
+                    var mainLight = new Color32(accent.r, accent.g, accent.b, 236);
+                    var mainDark = new Color32(B(accent.r * 0.6f), B(accent.g * 0.6f), B(accent.b * 0.6f), 236);
+                    var secLight = a2;
+                    var secDark = new Color32(B(a2.r * 0.68f), B(a2.g * 0.68f), B(a2.b * 0.68f), 228);
+                    float mainPhase = (float)(Math.PI / 2), secPhase = mainPhase + (float)(Math.PI / 8);
+                    Field(px, 66f, (x, y) =>
+                    {
+                        float a = (float)Math.Atan2(y, x);
+                        float main = StarEdge(x, y, a, 64f, 27f, 8, mainPhase);
+                        if (main < lw / 2)
+                        {
+                            if (main > -lw / 2) return inkA;
+                            return Wrap(a, 8, mainPhase) >= 0 ? mainLight : mainDark;
+                        }
+                        float sec = StarEdge(x, y, a, 44f, 22f, 8, secPhase);
+                        if (sec < lw / 2)
+                        {
+                            if (sec > -lw / 2) return inkA;
+                            return Wrap(a, 8, secPhase) >= 0 ? secLight : secDark;
+                        }
+                        return clear;
+                    });
                     px.Ring(centre, Mm(22f), fine, ink);
                     break;
+                }
             }
         }
 
@@ -532,6 +627,30 @@ namespace Carrom.Game.Art
                     return Math.Min(Vector2.Distance(p, endA), Vector2.Distance(p, endB)) - width / 2;
                 return Math.Abs(len - radius) - width / 2;
             }, c);
+        }
+
+        /// <summary>
+        /// Signed distance (mm, negative inside) to an <paramref name="n"/>-point
+        /// star of tip radius <paramref name="outer"/> and valley radius
+        /// <paramref name="inner"/>, its first tip at <paramref name="phase"/>:
+        /// the two edges of the point nearest the angle <paramref name="a"/>.
+        /// </summary>
+        static float StarEdge(float x, float y, float a, float outer, float inner, int n, float phase)
+        {
+            float axis = Nearest(a, n, phase), half = (float)Math.PI / n;
+            var tip = Polar(axis, outer);
+            var v1 = Polar(axis - half, inner);
+            var v2 = Polar(axis + half, inner);
+            var p = new Vector2(x, y);
+            return Math.Max(LineSide(p, v1, tip), LineSide(p, tip, v2));
+        }
+
+        /// <summary>Signed distance from <paramref name="p"/> to the line a→b: positive on its right.</summary>
+        static float LineSide(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var d = (b - a).normalized;
+            var q = p - a;
+            return d.y * q.x - d.x * q.y;
         }
 
         /// <summary>A filled star polygon with an outline.</summary>
@@ -1046,33 +1165,33 @@ namespace Carrom.Game.Art
         // ------------------------------------------------------------------
         // Pockets, table and effect sprites.
 
-        /// <summary>The floor of a pocket: the net bag seen from above, darkening toward the walls.</summary>
+        /// <summary>
+        /// The floor of a pocket, seen down the hole: deep, near-black in the
+        /// middle, a little warm light on the bag toward the walls, and three
+        /// soft cords of the net sagging across it. No mesh cells: drawn
+        /// small, a regular net read as a speaker grille.
+        /// </summary>
         public static Pixels PocketNet(int size)
         {
             var px = new Pixels(size);
-            var n = new Noise(77);
+            // Cords: arcs of circles centred outside the floor, so they sag across it.
+            var cords = new[] { (cx: -0.95f, cy: 0.55f, r: 1.25f), (cx: 0.9f, cy: 0.85f, r: 1.3f), (cx: 0.35f, cy: -1.15f, r: 1.2f) };
             px.Fill((u, v) =>
             {
                 float x = u * 2 - 1, y = v * 2 - 1;
                 float r = (float)Math.Sqrt(x * x + y * y);
-                // Diamond mesh sagging into the bag: the cells shrink toward the
-                // middle (it is further away) and the cords wander a little.
-                float sag = 1f + 0.35f * (1 - r * r);
-                float wob = n.Fbm(u * 4, v * 4, 2) * 0.08f;
-                float d1 = Math.Abs(((x + y) * 4.2f * sag + wob) % 1f);
-                float d2 = Math.Abs(((x - y) * 4.2f * sag - wob) % 1f);
-                d1 = Math.Min(d1, 1 - d1);
-                d2 = Math.Min(d2, 1 - d2);
-                float cord = Math.Max(Smooth(0.09f, 0.035f, d1), Smooth(0.09f, 0.035f, d2));
-                // Light falls in from above: the middle of the bag catches some, the
-                // walls under the rim none.
-                // Bright enough to survive the tonemapper's toe: on screen the floor is
-                // a dim brown with lighter cords, never a flat black hole.
-                float light = (float)Math.Pow(1 - Smooth(0f, 0.95f, r), 1.3);
-                float baseV = 14 + 46 * light;
-                float cordV = 22 + 190 * light;
-                float val = Mathf.Lerp(baseV, cordV, cord);
-                return new Color32(B(val * 1.0f), B(val * 0.86f), B(val * 0.72f), 255);
+                // Deeper toward the middle: the bag's bottom gets no light.
+                float wall = (float)Math.Pow(Smooth(0.1f, 1f, r), 1.6);
+                float val = 3f + 30f * wall;
+                float cord = 0;
+                foreach (var c in cords)
+                {
+                    float d = Math.Abs((float)Math.Sqrt((x - c.cx) * (x - c.cx) + (y - c.cy) * (y - c.cy)) - c.r);
+                    cord = Math.Max(cord, (float)Math.Exp(-(d / 0.05f) * (d / 0.05f)));
+                }
+                // The cords catch a little light, most where they are highest (near the walls).
+                val += cord * (6f + 26f * wall) * Smooth(1f, 0.9f, r);
+                return new Color32(B(val * 1.0f), B(val * 0.82f), B(val * 0.66f), 255);
             });
             return px;
         }
@@ -1174,6 +1293,27 @@ namespace Carrom.Game.Art
             return px;
         }
 
+        /// <summary>
+        /// A spark in flight, for a quad stretched along its velocity (v runs
+        /// tail to head): a hot thin core, brightest at the head, tapering to
+        /// nothing down a long tail, with a soft glow round it.
+        /// </summary>
+        public static Pixels Streak(int size)
+        {
+            var px = new Pixels(size);
+            px.Fill((u, v) =>
+            {
+                float x = Math.Abs(u * 2 - 1);
+                // Along: a short rise at the head (v = 1), a long fall to the tail.
+                float along = v > 0.86f ? Smooth(1f, 0.86f, v) : (float)Math.Pow(v / 0.86f, 1.6);
+                float width = 0.18f + 0.3f * along;
+                float core = Smooth(width, width * 0.35f, x);
+                float glow = 0.35f * (float)Math.Exp(-(x / (width * 2f)) * (x / (width * 2f)));
+                return new Color32(255, 255, 255, B(255 * Math.Min(1f, (core + glow) * along)));
+            });
+            return px;
+        }
+
         /// <summary>A four-point sparkle with a soft core: the glints a pocket burst throws.</summary>
         public static Pixels Sparkle(int size)
         {
@@ -1224,7 +1364,8 @@ namespace Carrom.Game.Art
             px.Fill((u, v) =>
             {
                 float r = (float)Math.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
-                float core = (float)Math.Exp(-r * r * 30f) * 0.55f;
+                // Only a trace of a core: a bright disc read as a stain left on the board.
+                float core = (float)Math.Exp(-r * r * 30f) * 0.16f;
                 float ring = (float)Math.Exp(-Math.Pow((r - 0.62f) / 0.16f, 2)) * 0.18f * (0.6f + 0.8f * n.Fbm(u * 9, v * 9, 2));
                 return new Color32(255, 253, 246, B(255 * Math.Min(1f, core + ring)));
             });

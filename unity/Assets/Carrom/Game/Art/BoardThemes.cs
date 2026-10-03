@@ -69,6 +69,8 @@ namespace Carrom.Game.Art
         /// <summary>A brass boss set into each corner mitre (premium boards).</summary>
         public bool CornerInlay;
         public string CoinSet = Skins.DefaultCoins;
+        /// <summary>The markings are inlaid metal, not ink: bevelled, lit from the key light's side, with a dark seam round them.</summary>
+        public bool InlayMarkings;
         /// <summary>Lacquer smoothness of the playing surface.</summary>
         public float Gloss = 0.75f;
     }
@@ -104,8 +106,9 @@ namespace Carrom.Game.Art
             new BoardTheme { Id = "board.kolkata", Name = "Kolkata", SurfaceTint = Hex(0xF2D2A2), FrameWood = FrameWood.Dark, FrameColour = Hex(0x74382A),
                 Ink = Hex(0x2A0E0A), Accent = Hex(0x9E1B1B), Accent2 = Hex(0xE8C27A), Motif = Motif.Mandala, Rim = Hex(0x220C08), Band = Hex(0x1E0A06) },
             // Sun-bleached: a pale board and frame, teal and coral, shell-white and sea-dark coins.
-            new BoardTheme { Id = "board.goa", Name = "Goa", SurfaceTint = Hex(0xFFF6E6), SurfaceGrain = 0.9f, FrameWood = FrameWood.Maple, FrameColour = Hex(0xCFAE84),
-                Ink = Hex(0x0E4A50), Accent = Hex(0x14898A), Accent2 = Hex(0xF07A42), Motif = Motif.Sun, Rim = Hex(0x0F2E30), Band = Hex(0x3A2614),
+            // The frame is honey teak, well darker than the bleached board, with a dark band between.
+            new BoardTheme { Id = "board.goa", Name = "Goa", SurfaceTint = Hex(0xFFF6E6), SurfaceGrain = 0.9f, FrameWood = FrameWood.Maple, FrameColour = Hex(0x8A552C),
+                Ink = Hex(0x0E4A50), Accent = Hex(0x14898A), Accent2 = Hex(0xF07A42), Motif = Motif.Sun, Rim = Hex(0x0F2E30), Band = Hex(0x1E120A),
                 CoinSet = "coins.coastal" },
             new BoardTheme { Id = "board.jaipur", Name = "Jaipur", SurfaceTint = Hex(0xF8D6BC), FrameWood = FrameWood.Dark, FrameColour = Hex(0x7C3A3A),
                 Ink = Hex(0x3A1020), Accent = Hex(0xC2185B), Accent2 = Hex(0xF4A6C0), Motif = Motif.Lotus, Rim = Hex(0x2A0C18), Band = Hex(0x200A0C) },
@@ -115,11 +118,11 @@ namespace Carrom.Game.Art
                 Ink = Hex(0x2A160A), Accent = Hex(0xA8281A), Rim = Hex(0x20120A), Band = Hex(0x1E0E06) },
             new BoardTheme { Id = "board.rosewood", Name = "Rosewood", SurfaceTint = Hex(0xF2C99A), FrameWood = FrameWood.Dark, FrameColour = Hex(0x6E2A22),
                 Ink = Hex(0x24100A), Accent = Hex(0x8E1020), Rim = Hex(0x1E0A08), Band = Hex(0x1A0806) },
-            // Ebony Gold: a dark walnut-stained surface, gold-leaf markings, a black
+            // Ebony Gold: an ebony-dark streaked surface, inlaid gold markings, a black
             // lacquer frame with a brass bead, brass pocket rings and corner bosses, gilded coins.
-            new BoardTheme { Id = "board.ebony", Name = "Ebony Gold", SurfaceTint = Hex(0x9A6640), SurfaceGrain = 1.7f, FrameWood = FrameWood.Dark, FrameColour = Hex(0x2C1E19),
-                Ink = Hex(0xE2BC62), Accent = Hex(0xC9962E), Accent2 = Hex(0xF4DFA2), Rim = Brass, BrassRim = true, Band = Brass, BrassBand = true, CornerInlay = true,
-                CoinSet = "coins.gilded", Gloss = 0.8f },
+            new BoardTheme { Id = "board.ebony", Name = "Ebony Gold", SurfaceTint = Hex(0x40343A), SurfaceGrain = 2.6f, FrameWood = FrameWood.Dark, FrameColour = Hex(0x2C1E19),
+                Ink = Hex(0xE8C266), Accent = Hex(0xD2A038), Accent2 = Hex(0xF6E2A6), Rim = Brass, BrassRim = true, Band = Brass, BrassBand = true, CornerInlay = true,
+                InlayMarkings = true, CoinSet = "coins.gilded", Gloss = 0.82f },
             new BoardTheme { Id = "board.royal", Name = "Royal", SurfaceTint = Hex(0xF4D8A8), FrameWood = FrameWood.Dark, FrameColour = Hex(0x5A3444),
                 Ink = Hex(0x3A2408), Accent = Hex(0x6B1A7A), Accent2 = Hex(0xC9A040), Motif = Motif.Mandala, Rim = Brass, BrassRim = true, Band = Brass, BrassBand = true,
                 CornerInlay = true, CoinSet = "coins.marble", Gloss = 0.8f },

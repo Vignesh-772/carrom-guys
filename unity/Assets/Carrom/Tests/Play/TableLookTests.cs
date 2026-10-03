@@ -248,6 +248,180 @@ namespace Carrom.Play.Tests
                 $"the stained scan averages the theme's frame colour (got {got}, want {want})");
         }
 
+        [Test]
+        public void TheTableTopNeverShowsTheSameStretchOfWoodTwice()
+        {
+            // The old table was a 0.55 m burl tile: the same swirl repeated every 640 px.
+            foreach (var (w, h) in new[] { (1080f, 2400f), (1080f, 1920f), (1536f, 2048f) })
+            {
+                var f = CameraRig.Fit(w, h, CameraRig.FieldOfView, Span);
+                float depth = f.Distance + 0.016f - BoardView.TableLevel;
+                float tall = 2f * depth * Mathf.Tan(CameraRig.FieldOfView * Mathf.Deg2Rad / 2f);
+                float wide = tall * w / h;
+                Assert.That(Mathf.Max(tall, wide), Is.LessThan(BoardView.TableTileMetres),
+                    $"{w}×{h}: the table in view ({wide:F2} × {tall:F2} m) is smaller than one tile of its wood, so no grain repeats on screen");
+                Assert.That(Mathf.Max(tall, wide) / 2f, Is.LessThan(BoardView.TableReach), $"{w}×{h}: the planks reach past the screen's edges");
+            }
+        }
+
+        [Test]
+        public void EachRailIsRoundedEnoughToMirrorARailLightAsAStripe()
+        {
+            var profile = ProceduralMeshes.FrameProfile(BoardView.FrameWidth, BoardView.TableLevel, out int bandEnd);
+            float rising = 0, falling = 0;
+            for (int k = bandEnd; k < profile.Length - 1; k++)
+            {
+                // The crown, between the round-overs at its edges.
+                if (profile[k + 1].x > BoardView.FrameWidth - 0.0065f + 1e-4f) break;
+                var d = profile[k + 1] - profile[k];
+                float lean = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+                rising = Mathf.Max(rising, lean);
+                falling = Mathf.Max(falling, -lean);
+            }
+            // A rail mirrors a light where it leans half the light's tilt toward it: the
+            // inner slope must lean that far for one rail light, the outer for the other.
+            float need = Lighting.RailLightTilt / 2f + 1f;
+            Assert.That(rising, Is.GreaterThan(need), $"the crown's inner slope leans up to {rising:F1}°: past {need}°, or that rail reads as matte");
+            Assert.That(falling, Is.GreaterThan(need), $"the crown's outer slope leans up to {falling:F1}°: past {need}°, or that rail reads as matte");
+        }
+
+        [UnityTest]
+        public IEnumerator TheRailLightsAreSquareToTheRailsAndTheGlintIsOffToTheSide()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            int rails = 0;
+            foreach (var (light, layers) in Lighting.Layered)
+            {
+                if (layers == Lighting.FrameLayer)
+                {
+                    rails++;
+                    var f = light.transform.forward;
+                    float tilt = Vector3.Angle(f, Vector3.down);
+                    Assert.That(tilt, Is.EqualTo(Lighting.RailLightTilt).Within(0.5f), $"{light.name} comes in {Lighting.RailLightTilt}° off vertical");
+                    Assert.That(Mathf.Min(Mathf.Abs(f.x), Mathf.Abs(f.z)), Is.LessThan(1e-3f),
+                        $"{light.name} is square to a pair of rails: from the diagonal, a rail rounded only across its width cannot mirror it");
+                }
+                if (layers == Lighting.PieceLayer)
+                {
+                    Assert.That(light.type, Is.EqualTo(LightType.Directional), "the glint is a far light from one side");
+                    Assert.That(Vector3.Angle(light.transform.forward, Vector3.down), Is.GreaterThan(20f),
+                        "the glint comes in from the side: from overhead it put a white blob on the middle of every striker's design");
+                }
+            }
+            Assert.That(rails, Is.EqualTo(2), "a rail light from the top and one from the left");
+            Assert.That(LayersOf(app.Board.transform, "Frame") & Lighting.FrameLayer, Is.Not.EqualTo(0u), "the rails are lit by them");
+            Assert.That(LayersOf(app.Board.transform, "PocketRim") & Lighting.FrameLayer, Is.Not.EqualTo(0u), "and so are the pocket rims, so the bead reads at any size");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator APocketBurstIsDrawnOverTheRailsSoTheFrameNeverCutsItOff()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            var profile = ProceduralMeshes.FrameProfile(BoardView.FrameWidth, BoardView.TableLevel, out _);
+            float crown = ProceduralMeshes.Crown(profile).y;
+            app.Board.Fx.PocketBurst(BoardView.PocketWorld(2), BurstKind.Queen);
+            yield return null;
+            int over = 0;
+            foreach (Transform t in app.Board.transform)
+            {
+                if (t.name != "Fx" || !t.gameObject.activeSelf || t.localScale == Vector3.zero) continue;
+                // Everything but the glow down the hole, which only shows through it.
+                if (t.localPosition.y < 0) continue;
+                Assert.That(t.localPosition.y, Is.GreaterThan(crown), "every flash, ring and streak is drawn above the rails' crown");
+                over++;
+            }
+            Assert.That(over, Is.GreaterThan(10), "the queen's burst throws a flash, rings and a spray of streaks");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator WinConfettiFallsFromAboveTheTopOfTheScreenAndClearsAway()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            var cam = app.Rig.Camera;
+            app.Board.Fx.Confetti(Vector3.zero);
+            yield return null;
+            var flakes = new List<Transform>();
+            foreach (Transform t in app.Board.transform)
+                if (t.name == "Confetti") flakes.Add(t);
+            Assert.That(flakes.Count, Is.GreaterThan(60), "a win throws a screenful of confetti");
+            foreach (var f in flakes)
+                Assert.That(cam.WorldToViewportPoint(f.position).y, Is.GreaterThan(0.99f), "it starts above the screen's top edge, not lying on the board");
+            float t0 = 0;
+            while (t0 < 1.6f)
+            {
+                t0 += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            int onScreen = 0;
+            foreach (var f in flakes)
+            {
+                if (f == null || !f.gameObject.activeSelf) continue;
+                var v = cam.WorldToViewportPoint(f.position);
+                if (v.x > 0 && v.x < 1 && v.y > 0 && v.y < 1) onScreen++;
+            }
+            Assert.That(onScreen, Is.GreaterThan(30), "and falls down across the screen");
+            // Game time (which the confetti runs on) may lag the clock on a slow machine.
+            while (t0 < 8f && app.Board.Fx.ActiveEffects > 0)
+            {
+                t0 += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.That(app.Board.Fx.ActiveEffects, Is.EqualTo(0), "it is all gone within about five seconds");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator TheStrikerIsLiftedOffTheBoardOnceAShotHasSpentIt()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            var opening = new GameState(new GameConfig(Mode.Freestyle, 2));
+            // A shot in which the striker stops early and a coin rolls on a while: the
+            // striker, three times a coin's weight, straight into one coin, or a break.
+            var single = new GameState(new GameConfig(Mode.Freestyle, 2));
+            int white = -1;
+            for (int id = 1; id < Layout.BodyCount; id++)
+            {
+                if (white < 0 && Layout.KindOf(id) == Kind.White) white = id;
+                single.Pieces[id] = id == white ? new Piece { X = 0, Y = Fixed.Mm(-150), OnBoard = true } : new Piece { OnBoard = false };
+            }
+            ShotPlayer.Recording rec = null;
+            GameState from = null;
+            float after = -1;
+            foreach (var (state, power, dx) in new[] { (single, 500, 0), (single, 700, 0), (opening, 1000, 0), (opening, 750, -120), (opening, 750, 120) })
+            {
+                var r = ShotPlayer.Record(state, new ShotInput { Place = 0, DirX = dx, DirY = 1000, Power = power });
+                if (r.StrikerRestFrame < 0) continue;
+                float rolls = (r.Frames.Count - r.StrikerRestFrame) * 4f / 1000f;
+                if (rolls > after)
+                {
+                    after = rolls;
+                    rec = r;
+                    from = state;
+                }
+            }
+            Assume.That(after, Is.GreaterThan(ShotPlayer.LiftAfter + 0.5f), "one of the shots stops the striker while a coin rolls on");
+            app.Board.ShowState(from);
+            var player = new ShotPlayer(app.Board, null, app.Rig);
+            bool done = false;
+            app.StartCoroutine(player.Play(rec, 1f, app, () => done = true));
+            float t = 0;
+            while (!done && t < 30f)
+            {
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.That(done, Is.True, "the shot plays out");
+            Assert.That(app.Board.Piece(Layout.Striker).gameObject.activeSelf, Is.False,
+                "the spent striker is lifted off while the coins still roll: left on the board it read as a piece in play while the next player thought");
+            app.GoHome();
+        }
+
         static IEnumerator BootApp(System.Action<App> got)
         {
             SceneManager.LoadScene("Main");

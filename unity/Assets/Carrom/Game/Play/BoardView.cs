@@ -50,7 +50,7 @@ namespace Carrom.Game.Play
         /// <summary>Bumped whenever a piece is placed: a drop still animating gives up, instead of hiding a piece put back on the board.</summary>
         readonly int[] _placed = new int[Layout.BodyCount];
         readonly Transform[] _shadows = new Transform[Layout.BodyCount];
-        Material _surface, _frame, _band, _rim, _inlay, _well, _net, _table, _white, _black, _queen, _striker;
+        Material _surface, _frame, _band, _rim, _inlay, _well, _net, _white, _black, _queen, _striker;
         readonly Transform[] _inlays = new Transform[4];
         Transform _halo, _glow, _ghost, _ghostFill, _arrow, _arrowShade;
         Material _haloMat, _glowMat, _powerMat;
@@ -89,7 +89,10 @@ namespace Carrom.Game.Play
 
             // Flat stand-ins until the painter delivers; close to the final colours so the swap is quiet.
             _surface = Materials.Pbr(null, null, null, new Color(0.87f, 0.72f, 0.5f), 0.75f);
-            _frame = Materials.Pbr(null, null, null, new Color(0.3f, 0.13f, 0.07f), 0.7f);
+            // Lacquer over the grain: the coat is smooth, so the grain's relief shows
+            // only faintly in its highlight (at full strength the stripe broke into
+            // silvery streaks, like weathered wood).
+            _frame = Materials.Pbr(null, null, null, new Color(0.3f, 0.13f, 0.07f), 0.7f, normalStrength: 0.35f);
             _band = Materials.Pbr(null, null, null, new Color(0.05f, 0.03f, 0.02f), 0.82f);
             _rim = Materials.Pbr(null, null, null, new Color(0.08f, 0.05f, 0.04f), 0.88f);
             _inlay = Materials.Pbr(null, null, null, (Color)BoardThemes.Brass, 0.86f);
@@ -114,6 +117,8 @@ namespace Carrom.Game.Play
             var profile = ProceduralMeshes.FrameProfile(FrameWidth, TableLevel, out int bandEnd);
             var frame = Spawn("Frame", ProceduralMeshes.Frame(half, profile, bandEnd, 1f), _band, root, Vector3.zero, shadows: true);
             frame.GetComponent<MeshRenderer>().sharedMaterials = new[] { _band, _frame };
+            // The rail lights: each rail mirrors one as a stripe along its crown.
+            frame.GetComponent<MeshRenderer>().renderingLayerMask = 1u | Lighting.FrameLayer;
             // Brass bosses on the mitres (premium themes): on the crown of the rail, a hair sunk in.
             var crown = ProceduralMeshes.Crown(profile);
             var boss = ProceduralMeshes.Disc(0.0072f, 0.0016f, 0.0011f, 40, 30f);
@@ -128,7 +133,9 @@ namespace Carrom.Game.Play
             var wellMesh = ProceduralMeshes.PocketWell(pocketR - RimWidth, -RimWidth, PocketDepth);
             foreach (var p in Layout.Pockets())
             {
-                Spawn("PocketRim", rimMesh, _rim, root, ToWorld(p), shadows: false);
+                var rim = Spawn("PocketRim", rimMesh, _rim, root, ToWorld(p), shadows: false);
+                // The turned bead catches the rail lights too, so it reads as a ring at any size.
+                rim.GetComponent<MeshRenderer>().renderingLayerMask = 1u | Lighting.FrameLayer;
                 var well = Spawn("Pocket", wellMesh, _well, root, ToWorld(p), shadows: false);
                 well.GetComponent<MeshRenderer>().sharedMaterials = new[] { _well, _net };
             }
@@ -159,6 +166,7 @@ namespace Carrom.Game.Play
                 _shadows[id] = Spawn("Shadow_" + id, shadowMesh, contact, root, Vector3.zero, shadows: false);
             }
             ApplyShadowQuality();
+            ApplyLowLook();
 
             // Placement ring: a crisp line round the striker, white when the spot is
             // legal and red when not. Under it, the turn glow in the skin's colour: a
@@ -204,6 +212,27 @@ namespace Carrom.Game.Play
             SetStrikerSkin(Skins.DefaultStriker);
         }
 
+        Color _frameTint = Color.white;
+
+        // Low has no tonemapper or grading: ACES rolls the highlights off and the
+        // grade pulls the warm tones back, so without them the table came out
+        // brighter than High's and the maple more orange. Low's materials are
+        // pre-tinted toward what High shows.
+        static readonly Color LowSurface = new Color(0.98f, 1.06f, 1.22f);
+        const float LowTable = 0.5f, LowFrame = 0.76f;
+
+        Color SurfaceTint => _realShadows ? Color.white : LowSurface;
+        Color FrameTint => _realShadows ? _frameTint : _frameTint * LowFrame;
+
+        /// <summary>Tint the table, surface and frame for the tier in force (see <see cref="LowSurface"/>).</summary>
+        void ApplyLowLook()
+        {
+            for (int i = 0; i < _planks.Count; i++)
+                Materials.SetTint(_planks[i], _realShadows ? _plankTints[i] : _plankTints[i] * LowTable);
+            if (_surface != null && _surface.GetTexture("_BaseMap") != null) Materials.SetTint(_surface, SurfaceTint);
+            if (_frame != null) Materials.SetTint(_frame, FrameTint);
+        }
+
         /// <summary>The turn glow's bright ring, as a fraction of its sprite's half-size.</summary>
         const float GlowRingAt = 0.76f;
         /// <summary>How metallic brass trim is (partly: a fully metallic ring mirrors only the dim room).</summary>
@@ -217,18 +246,82 @@ namespace Carrom.Game.Play
             return SystemInfo.systemMemorySize >= 3000 ? 4096 : 2048;
         }
 
+        /// <summary>The table's stain: a dark, cool walnut, well below the rosewood frame, so the board is what you look at.</summary>
+        static readonly Color32 TableColour = new Color32(0x3A, 0x27, 0x1E, 255);
+        /// <summary>Width of a plank of the table top, metres.</summary>
+        public const float PlankWidth = 0.19f;
+        /// <summary>The table top's extent either way from the board's centre: past the screen's edges in every view.</summary>
+        public const float TableReach = 1.7f;
+        /// <summary>
+        /// One tile of the table's wood, metres: the 2 m scan let out a little,
+        /// so a plank never shows the same stretch twice on a 20:9 phone (about
+        /// 2.1 m of table top to bottom).
+        /// </summary>
+        public const float TableTileMetres = 2.3f;
+        /// <summary>How many shades of plank the table is laid from (one material, one draw, each).</summary>
+        const int PlankShades = 5;
+
+        readonly System.Collections.Generic.List<Material> _planks = new System.Collections.Generic.List<Material>();
+        readonly System.Collections.Generic.List<Color> _plankTints = new System.Collections.Generic.List<Color>();
+
+        /// <summary>
+        /// The table: lacquered planks of the straight-grained dark wood laid
+        /// in courses, each length its own stretch of the scan (a tile is
+        /// taller than the screen, so nothing repeats in view) in one of a few
+        /// close shades, with eased edges over a dark gap and staggered end
+        /// joints, so it reads as a table top rather than a fence. The lamp
+        /// lays a soft sheen on the lacquer round the board; the board's own
+        /// shadow and a vignette take the far planks down.
+        /// </summary>
         void BuildTable(Transform root, float half)
         {
-            var worn = Resources.Load<Texture2D>("Carrom/Art/Wood/wood_table_worn_diff_2k");
-            var wornN = Resources.Load<Texture2D>("Carrom/Art/Wood/wood_table_worn_nor_gl_2k");
-            var wornG = Resources.Load<Texture2D>("Carrom/Art/Wood/wood_table_worn_rough_2k");
-            // Tiled every 0.55 m (the scan's real size) and a little darker than the
-            // scan, so the board is what you look at; the lamp's pool and a soft vignette
-            // do the rest of the darkening, and the planks stay readable.
-            _table = Materials.Pbr(worn, wornN, wornG, worn != null ? new Color(0.85f, 0.76f, 0.67f) : new Color(0.24f, 0.15f, 0.1f), 1f, new Vector2(1f / 0.55f, 1f / 0.55f));
-            var table = Spawn("Table", ProceduralMeshes.FlatQuad(8f, 8f), _table, root, new Vector3(0, TableLevel, 0), shadows: false);
-            // The lamp's pool falls on the table (and the pieces), not on the board's lacquer.
-            table.GetComponent<MeshRenderer>().renderingLayerMask = 1u | Lighting.TableLayer;
+            var albedo = Resources.Load<Texture2D>("Carrom/Art/Wood/dark_wood_diff_2k");
+            var normal = Resources.Load<Texture2D>("Carrom/Art/Wood/dark_wood_nor_gl_2k");
+            var gloss = Resources.Load<Texture2D>("Carrom/Art/Wood/dark_wood_rough_2k");
+            var stain = albedo != null ? Stain(TableColour, ScanMean(FrameWood.Dark)) : (Color)TableColour;
+            var rng = new System.Random(1957);
+            float R() => (float)rng.NextDouble();
+            var pieces = new System.Collections.Generic.List<ProceduralMeshes.PlankPiece>[PlankShades];
+            for (int k = 0; k < PlankShades; k++) pieces[k] = new System.Collections.Generic.List<ProceduralMeshes.PlankPiece>();
+            int count = Mathf.CeilToInt(2f * TableReach / PlankWidth);
+            float start = -count * PlankWidth / 2f;
+            const float gap = 0.0012f;
+            for (int i = 0; i < count; i++)
+            {
+                float x = start + (i + 0.5f) * PlankWidth;
+                // Lengths of 1.1 to 2 m, the joints staggered from course to course.
+                float z = -TableReach - R() * 1.2f;
+                while (z < TableReach)
+                {
+                    float length = 1.1f + 0.9f * R();
+                    pieces[rng.Next(PlankShades)].Add(new ProceduralMeshes.PlankPiece
+                    {
+                        Centre = new Vector2(x, z + length / 2f),
+                        Width = PlankWidth - gap,
+                        Length = length - gap,
+                        Uv0 = new Vector2(R(), R()),
+                        Flip = R() < 0.5f,
+                    });
+                    z += length;
+                }
+            }
+            for (int k = 0; k < PlankShades; k++)
+            {
+                // Planks from different boards: close shades, a little warmer or cooler.
+                float shade = 0.9f + 0.18f * k / (PlankShades - 1f);
+                float warm = 0.97f + 0.06f * ((k * 3) % PlankShades) / (PlankShades - 1f);
+                var tint = new Color(stain.r * shade * warm, stain.g * shade, stain.b * shade / warm);
+                // Lacquered, but rubbed: a broad sheen, not a mirror (the scan's gloss map is made at 0.70).
+                var m = Materials.Pbr(albedo, normal, gloss, tint, 0.86f, normalStrength: 0.6f);
+                _planks.Add(m);
+                _plankTints.Add(tint);
+                var planks = Spawn("Table", ProceduralMeshes.Planks(pieces[k], 0.0026f, 0.0016f, TableTileMetres), m, root, new Vector3(0, TableLevel, 0), shadows: false);
+                // The lamp's pool falls on the table (and the pieces), not on the board's lacquer.
+                planks.GetComponent<MeshRenderer>().renderingLayerMask = 1u | Lighting.TableLayer;
+            }
+            // What shows through the joints.
+            var under = Materials.Lit(null, new Color(0.012f, 0.008f, 0.006f), 0f);
+            Spawn("TableUnder", ProceduralMeshes.FlatQuad(2f * TableReach + 0.4f), under, root, new Vector3(0, TableLevel - 0.004f, 0), shadows: false);
 
             float outer = half + FrameWidth;
             // The board sits in its own soft shadow (the key light adds the cast one), and
@@ -236,8 +329,8 @@ namespace Carrom.Game.Play
             var drop = Materials.Overlay(ProceduralTextures.SoftSquare(256, 0.3f, 215).ToTexture("BoardShadow"), Color.white);
             var shadow = Spawn("BoardShadow", ProceduralMeshes.FlatQuad(outer * 2f * 1.2f), drop, root, new Vector3(0, TableLevel + 0.0004f, 0), shadows: false);
             shadow.GetComponent<MeshRenderer>().receiveShadows = false;
-            var vignette = Materials.Overlay(ProceduralTextures.Vignette(256, 0.5f, 1.05f, 0.32f).ToTexture("TableVignette"), Color.white);
-            Spawn("TableVignette", ProceduralMeshes.FlatQuad(2.7f), vignette, root, new Vector3(0, TableLevel + 0.0008f, 0), shadows: false);
+            var vignette = Materials.Overlay(ProceduralTextures.Vignette(256, 0.36f, 0.98f, 0.62f).ToTexture("TableVignette"), Color.white);
+            Spawn("TableVignette", ProceduralMeshes.FlatQuad(2.5f), vignette, root, new Vector3(0, TableLevel + 0.0008f, 0), shadows: false);
         }
 
         LineRenderer Line(string name, Texture2D texture, Color c, float width, int order = 1)
@@ -292,9 +385,10 @@ namespace Carrom.Game.Play
             var gloss = Resources.Load<Texture2D>($"Carrom/Art/Wood/{name}_rough_2k");
             float tile = 1f / TileMetres(wood);
             Materials.SetTiling(_frame, new Vector2(tile, tile));
-            Materials.SetTint(_frame, Stain(theme.FrameColour, ScanMean(wood)));
-            // The gloss map carries the smoothness from here on.
-            Materials.SetSmoothness(_frame, gloss != null ? 1f : 0.7f);
+            _frameTint = Stain(theme.FrameColour, ScanMean(wood));
+            Materials.SetTint(_frame, FrameTint);
+            // The gloss map (0.70) carries the smoothness from here on, lifted to a lacquer's.
+            Materials.SetSmoothness(_frame, gloss != null ? 1.1f : 0.77f);
             if (wood == FrameWood.Maple)
             {
                 // The maple's colour map is read by the painter, not drawn; the frame
@@ -317,11 +411,17 @@ namespace Carrom.Game.Play
             {
                 var albedo = Resources.Load<Texture2D>($"Carrom/Art/Wood/{name}_diff_2k");
                 Materials.SetMaps(_frame, albedo, normal, gloss);
-                if (albedo == null) Materials.SetTint(_frame, new Color(0.3f, 0.13f, 0.07f));
+                if (albedo == null)
+                {
+                    _frameTint = new Color(0.3f, 0.13f, 0.07f);
+                    Materials.SetTint(_frame, FrameTint);
+                }
             }
 
-            Trim(_band, theme.Band, theme.BrassBand, 0.82f);
-            Trim(_rim, theme.Rim, theme.BrassRim, 0.88f);
+            // Brass is less polished on the bead than on the rims: a mirror-bright metal
+            // bead caught a rail light along its whole length and bloomed over the board.
+            Trim(_band, theme.Band, theme.BrassBand, 0.82f, 0.58f);
+            Trim(_rim, theme.Rim, theme.BrassRim, 0.88f, 0.72f);
             foreach (var inlay in _inlays) inlay.gameObject.SetActive(theme.CornerInlay);
 
             var mapleNormal = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_nor_gl_2k");
@@ -357,11 +457,11 @@ namespace Carrom.Game.Play
         }
 
         /// <summary>Dark lacquer, or polished brass.</summary>
-        static void Trim(Material m, Color32 colour, bool brass, float lacquerGloss)
+        static void Trim(Material m, Color32 colour, bool brass, float lacquerGloss, float brassGloss)
         {
             Materials.SetTint(m, (Color)colour);
             Materials.SetMetal(m, brass ? BrassMetal : 0f);
-            Materials.SetSmoothness(m, brass ? 0.86f : lacquerGloss);
+            Materials.SetSmoothness(m, brass ? brassGloss : lacquerGloss);
         }
 
         void PaintBoard(BoardTheme theme, int size, Texture2D normal, Texture2D gloss, bool then)
@@ -384,7 +484,7 @@ namespace Carrom.Game.Play
                 if (maps?.Albedo != null)
                 {
                     Materials.SetMaps(_surface, maps.Albedo, normal, gloss);
-                    Materials.SetTint(_surface, Color.white);
+                    Materials.SetTint(_surface, SurfaceTint);
                 }
                 ArtCache.ReleaseAll("board:", key, full);
                 if (then) PaintBoard(theme, _boardSize, normal, gloss, then: false);
@@ -420,6 +520,7 @@ namespace Carrom.Game.Play
             StrikerSkinId = skin.Id;
             _glowColour = (Color)skin.Glow;
             if (!_built) return;
+            Fx.SetTrailColour(_glowColour);
             Paint($"striker:{skin.Id}", () => () => ProceduralTextures.Striker(512, skin), maps =>
             {
                 if (StrikerSkinId != skin.Id || maps == null) return;
@@ -538,9 +639,10 @@ namespace Carrom.Game.Play
         public static Vector3 PocketWorld(int pocket) => ToWorld(Layout.Pockets()[pocket]);
 
         /// <summary>
-        /// Slide a pocketed piece to the pocket centre and let it drop into the
-        /// net: it tips, shrinks and darkens as it falls below the rim, so it reads
-        /// as going in, not as sitting on the hole.
+        /// Let a pocketed piece fall in: from the first frame it darkens, tips
+        /// its leading edge down and shrinks a little, and it slides on toward
+        /// the corner as it drops, so the far lip of the pocket swallows it
+        /// instead of it sitting, lit, on top of the hole.
         /// </summary>
         public IEnumerator Drop(int id, int pocket)
         {
@@ -548,31 +650,37 @@ namespace Carrom.Game.Play
             var p = _pieces[id];
             var r = p.GetComponent<MeshRenderer>();
             var start = p.localPosition;
-            var mouth = ToWorld(Layout.Pockets()[pocket], -0.008f);
-            var net = ToWorld(Layout.Pockets()[pocket], -PocketDepth + 0.004f);
+            var hole = ToWorld(Layout.Pockets()[pocket]);
+            var outward = new Vector3(hole.x, 0f, hole.z).normalized;
+            float holeR = (float)(Params.PocketCapture * MetresPerUnit) - RimWidth;
+            float radius = id == Layout.Striker ? StrikerRadius : CoinRadius;
+            // Just inside the mouth, then on under the far lip and down.
+            var mouth = hole + outward * (holeR * 0.25f) + Vector3.down * 0.006f;
+            var under = hole + outward * (holeR + radius * 0.35f) + Vector3.down * 0.02f;
+            var tipAxis = Vector3.Cross(Vector3.up, outward);
             _shadows[id].gameObject.SetActive(false);
-            void Look(float shade, float scale)
+            void Look(float shade, float scale, float tip)
             {
                 _dim.SetColor(BaseColorId, new Color(shade, shade, shade, 1f));
                 r.SetPropertyBlock(_dim);
                 p.localScale = new Vector3(scale, scale, scale);
+                p.localRotation = Quaternion.AngleAxis(tip, tipAxis);
             }
-            for (float t = 0; t < 1; t += Time.deltaTime / 0.1f)
+            Look(0.82f, 0.97f, 6f);
+            for (float t = 0; t < 1; t += Time.deltaTime / 0.09f)
             {
                 if (_placed[id] != placed) yield break;
-                float e = t * t;
+                float e = t * (2f - t);
                 p.localPosition = Vector3.Lerp(start, mouth, e);
-                p.localRotation = Quaternion.Euler(e * 16f, 0, e * 7f);
-                Look(Mathf.Lerp(1f, 0.5f, e), Mathf.Lerp(1f, 0.93f, e));
+                Look(Mathf.Lerp(0.82f, 0.4f, t), Mathf.Lerp(0.97f, 0.9f, t), Mathf.Lerp(6f, 22f, t));
                 yield return null;
             }
-            for (float t = 0; t < 1; t += Time.deltaTime / 0.16f)
+            for (float t = 0; t < 1; t += Time.deltaTime / 0.14f)
             {
                 if (_placed[id] != placed) yield break;
                 float e = t * t;
-                p.localPosition = Vector3.Lerp(mouth, net, e);
-                p.localRotation = Quaternion.Euler(16f + t * 22f, 0, 7f + t * 6f);
-                Look(Mathf.Lerp(0.5f, 0.08f, t), Mathf.Lerp(0.93f, 0.78f, t));
+                p.localPosition = Vector3.Lerp(mouth, under, e);
+                Look(Mathf.Lerp(0.4f, 0.04f, t), Mathf.Lerp(0.9f, 0.8f, t), Mathf.Lerp(22f, 40f, t));
                 yield return null;
             }
             if (_placed[id] != placed) yield break;
@@ -581,6 +689,36 @@ namespace Carrom.Game.Play
             r.SetPropertyBlock(null);
             p.gameObject.SetActive(false);
             Dropped?.Invoke(id, pocket);
+        }
+
+        /// <summary>
+        /// Lift a piece off the board (the striker once a shot has spent it): it
+        /// rises a touch toward you and is gone in a fifth of a second, its
+        /// shadow with it.
+        /// </summary>
+        public IEnumerator Lift(int id)
+        {
+            int placed = _placed[id];
+            var p = _pieces[id];
+            var shadow = _shadows[id];
+            var shadowSize = shadow.localScale;
+            for (float t = 0; t < 1; t += Time.deltaTime / 0.2f)
+            {
+                if (_placed[id] != placed)
+                {
+                    shadow.localScale = shadowSize;
+                    yield break;
+                }
+                float k = t < 0.3f ? 1f + 0.1f * (t / 0.3f) : 1.1f * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 0.7f));
+                p.localScale = new Vector3(k, k, k);
+                shadow.localScale = shadowSize * Mathf.Min(1f, k);
+                yield return null;
+            }
+            shadow.localScale = shadowSize;
+            if (_placed[id] != placed) yield break;
+            p.localScale = Vector3.one;
+            HidePiece(id);
+            if (id == Layout.Striker) _glow.gameObject.SetActive(false);
         }
 
         /// <summary>
@@ -593,10 +731,11 @@ namespace Carrom.Game.Play
         /// Fly a copy of piece <paramref name="id"/> from pocket
         /// <paramref name="pocket"/> up to <paramref name="screenPoint"/> (pixels,
         /// origin bottom left, as Camera.WorldToScreenPoint gives), the scorer's
-        /// panel on the HUD: it rises out of the hole, arcs over, spins a little
-        /// and shrinks into the panel in about half a second, with a glint
-        /// following. <paramref name="arrived"/> is called as it lands, for the
-        /// panel to count it in.
+        /// panel on the HUD: it rises out of the hole, swells as it arcs over,
+        /// spins a little and settles into the panel in about half a second,
+        /// trailing a short gold ribbon, and lands with a pop.
+        /// <paramref name="arrived"/> is called as it lands, for the panel to
+        /// count it in (and tick its counter).
         /// </summary>
         public void FlyCoin(int id, int pocket, Vector2 screenPoint, Camera cam, Action arrived = null)
         {
@@ -612,6 +751,9 @@ namespace Carrom.Game.Play
             StartCoroutine(Fly(copy.transform, ToWorld(Layout.Pockets()[pocket], -0.004f), screenPoint, cam, arrived));
         }
 
+        /// <summary>The flight's gold: HDR, so the ribbon glows.</summary>
+        static readonly Color FlightGold = new Color(2.4f, 1.7f, 0.5f, 0.85f);
+
         IEnumerator Fly(Transform coin, Vector3 from, Vector2 screenPoint, Camera cam, Action arrived)
         {
             const float seconds = 0.55f;
@@ -625,22 +767,25 @@ namespace Carrom.Game.Play
             var to = transform.InverseTransformPoint(ray.origin + ray.direction * along);
             var lift = new Vector3(from.x * 0.7f, landHeight * 0.45f, from.z * 0.7f);
             float spin = UnityEngine.Random.Range(0, 2) == 0 ? -1f : 1f;
+            if (Fx != null) Fx.Trail(coin, FlightGold, CoinRadius * 1.5f);
+            float size = 1f;
             for (float t = 0; t < 1f; t += Time.deltaTime / seconds)
             {
+                // Eased in and out along a quadratic arc: out of the pocket, over the board, into the panel.
                 float e = t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
-                // A quadratic arc out of the pocket, over the board, into the panel.
                 var a = Vector3.Lerp(from, lift, e);
                 var b = Vector3.Lerp(lift, to, e);
                 var at = Vector3.Lerp(a, b, e);
                 coin.localPosition = at;
-                // Nearer the camera looks bigger: undo that, then shrink into the panel.
+                // Nearer the camera looks bigger: undo that; then it swells to about 1.3
+                // times its size at the top of the arc and settles into the panel.
                 float near = Mathf.Max(0.05f, (camHeight - at.y) / camHeight);
-                float size = near * Mathf.Lerp(1.25f, 0.7f, e * e);
+                size = near * (1f + 0.32f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, e * 1.15f))) * Mathf.Lerp(1f, 0.8f, Mathf.SmoothStep(0.8f, 1f, e));
                 coin.localScale = new Vector3(size, size, size);
                 coin.localRotation = Quaternion.Euler(Mathf.Sin(t * Mathf.PI) * 35f, spin * 360f * e, 0f);
-                if (Fx != null && UnityEngine.Random.value < 0.5f) Fx.Glint(at);
                 yield return null;
             }
+            if (Fx != null) Fx.Pop(to, CoinRadius * 2f * size);
             arrived?.Invoke();
             Destroy(coin.gameObject);
         }
@@ -675,6 +820,7 @@ namespace Carrom.Game.Play
                 {
                     _realShadows = real;
                     ApplyShadowQuality();
+                    ApplyLowLook();
                 }
             }
             if (_glow == null || !_glow.gameObject.activeSelf) return;

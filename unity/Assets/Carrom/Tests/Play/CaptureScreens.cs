@@ -1,8 +1,8 @@
 // Renders the real game to PNGs in build/screens: the home screen, aiming,
 // a game after the break and in the middle, a coin going in with its burst,
-// a gallery of board themes and strikers, and the effects (pocket bursts at
-// 80 and 200 ms, the striker's trail, a clean board after a shot, coins
-// flying to the scorer's panel, confetti). It is how the look of the game
+// a gallery of board themes and strikers, coins flying to the scorer's panel
+// on the HUD, and the effects (pocket bursts at 80 and 200 ms, the striker's
+// trail, a clean board after a shot, confetti). It is how the look of the game
 // is reviewed without a person at the editor, and the source of store
 // screenshots. The 3D view and the UI are rendered to separate textures and
 // composited here, so the result does not depend on the order Unity draws
@@ -152,6 +152,30 @@ namespace Carrom.Play.Tests
             yield return WaitFor(() => app.Match.Aim.Enabled, 10f);
             yield return Wait(0.6f);
             var cam = app.Rig.Camera;
+
+            // A coin and the queen flying from the far pockets to the player's panel on
+            // the HUD (its score, top left), caught on the way and as they land.
+            var pockets = Layout.Pockets();
+            int farRight = 0, farLeft = 0;
+            for (int i = 0; i < pockets.Length; i++)
+            {
+                if (pockets[i].X > 0 && pockets[i].Y > 0) farRight = i;
+                if (pockets[i].X < 0 && pockets[i].Y > 0) farLeft = i;
+            }
+            // Into the panel from below: the HUD is drawn over the table, so the coin
+            // lands (and pops) at the panel's lower edge.
+            var score = new Vector2(Width * 0.215f, Height - 150f);
+            bool landed = false;
+            app.Board.FlyCoin(1, farRight, score, cam, () => landed = true);
+            yield return Wait(0.12f);
+            app.Board.FlyCoin(Layout.Queen, farLeft, score, cam);
+            yield return Wait(0.16f);
+            yield return Save("20-coin-flight.png");
+            yield return WaitFor(() => landed, 2f);
+            yield return Wait(0.05f);
+            yield return Save("21-coin-landing.png");
+            yield return Wait(0.6f);
+
             var striker = BoardView.ToWorld(Layout.StrikerPosition(0, app.Match.Aim.Place));
             var target = BoardView.ToWorld(Layout.HexToBoard(1, 0));
             var dir = (target - striker).normalized;
@@ -285,8 +309,8 @@ namespace Carrom.Play.Tests
             var rec = ShotPlayer.Record(opening, new ShotInput { Place = 0, DirX = 0, DirY = 1000, Power = 1000 });
             var player = new ShotPlayer(board, null, app.Rig);
             bool done = false;
-            app.StartCoroutine(player.Play(rec, 0.35f, app, () => done = true, isBreak: true));
-            // Slowed, and caught halfway to the pack (by where the striker is: a busy
+            app.StartCoroutine(player.Play(rec, 0.7f, app, () => done = true, isBreak: true));
+            // A little slowed, and caught halfway to the pack (by where the striker is: a busy
             // editor's frames are too long to time it by the clock).
             var strikerAt = board.Piece(Layout.Striker);
             float from = BoardView.ToWorld(Layout.StrikerPosition(0, 0)).z;
@@ -296,18 +320,9 @@ namespace Carrom.Play.Tests
             yield return Wait(2f);
             yield return Save("18-after-shot.png", withUi: false);
 
-            // A coin and the queen flying from their pockets up to the scorer's panel
-            // (where the HUD's left panel sits), caught on the way.
-            var panel = new Vector2(Width * 0.22f, Height - 100f);
-            board.FlyCoin(coin, farRight, panel, app.Rig.Camera);
-            board.FlyCoin(Layout.Queen, farLeft, panel, app.Rig.Camera);
-            yield return Wait(0.32f);
-            yield return Save("20-coin-flight.png", withUi: false);
-            yield return Wait(0.5f);
-
-            // The win: confetti over the board.
+            // The win: confetti falling over the whole screen, caught once it has spread.
             board.Fx.Confetti(Vector3.zero);
-            yield return Wait(0.45f);
+            yield return Wait(1.3f);
             yield return Save("19-win-confetti.png", withUi: false);
             board.Fx.Clear();
             Release(app);
