@@ -1,0 +1,118 @@
+// Help & support: a few answers, and "Report a problem", which goes to the server
+// (POST /support/reports) for the admin dashboard.
+using System;
+using Carrom.Game.Net;
+using Carrom.Game.Services;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Carrom.Game.UI
+{
+    public static class HelpScreen
+    {
+        static readonly (string q, string a)[] Faq =
+        {
+            ("How do I get room cards?", "Every new player gets 10. A free card comes back every 30 minutes while you hold fewer than 4."),
+            ("Rooms are free?", "Opening a room with friends is free. A match uses one room card when it starts."),
+            ("Will I lose my progress?", "Progress is saved on our server. Sign in with Google to keep it when you change phones."),
+            ("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."),
+        };
+
+        public static void Show()
+        {
+            var box = PopupPanel.Build("HELP & SUPPORT", out var content, "blue", 940);
+            foreach (var (q, a) in Faq)
+            {
+                var title = Ui.Body(q, 34, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft);
+                title.style.whiteSpace = WhiteSpace.Normal;
+                title.style.marginTop = 22;
+                content.Add(title);
+                var answer = Ui.Body(a, 30, Ui.Muted, align: TextAnchor.MiddleLeft);
+                answer.style.whiteSpace = WhiteSpace.Normal;
+                answer.style.marginTop = 6;
+                content.Add(answer);
+            }
+            Action close = null;
+            var report = Ui.KitButton("REPORT A PROBLEM", () => { close?.Invoke(); Report(); }, Ui.Look.Primary, "flag", 150, 50);
+            report.style.marginTop = 40;
+            content.Add(report);
+            close = PopupPanel.Open(box);
+        }
+
+        static readonly string[] Categories = { "bug", "account", "player", "other" };
+        static readonly string[] CategoryNames = { "Bug", "Account", "Player", "Other" };
+
+        public static void Report()
+        {
+            var box = PopupPanel.Build("REPORT A PROBLEM", out var content, "red", 940);
+            int category = 0;
+            content.Add(Ui.Segmented(CategoryNames, 0, i => category = i, 100, 32));
+            var field = new TextField { multiline = true, maxLength = 2000 };
+            field.style.marginTop = 26;
+            field.style.marginLeft = field.style.marginRight = 0;
+            field.style.fontSize = 32;
+            var input = field.Q(className: TextField.inputUssClassName);
+            if (input != null)
+            {
+                input.style.color = Ui.Ink;
+                input.style.backgroundColor = Color.clear;
+                input.style.height = 300;
+                input.style.unityTextAlign = TextAnchor.UpperLeft;
+                input.style.whiteSpace = WhiteSpace.Normal;
+                input.Pad(20, 24);
+                input.Skin("well", 0.92f);
+            }
+            content.Add(field);
+            var hint = Ui.Body("What happened, and what did you expect?", 28, Ui.Dim);
+            hint.style.marginTop = 8;
+            content.Add(hint);
+
+            bool attach = true;
+            var row = Ui.Row();
+            row.style.marginTop = 24;
+            row.style.alignItems = Align.Center;
+            var label = Ui.Body("Include the game's recent log", 30, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft).Grow();
+            row.Add(label);
+            row.Add(Ui.Toggle(true, v => attach = v));
+            content.Add(row);
+
+            Action close = null;
+            var send = Ui.KitButton("SEND", () =>
+            {
+                string message = field.value?.Trim() ?? "";
+                if (message.Length == 0)
+                {
+                    App.Instance?.Ui.Toast("Tell us what happened first");
+                    return;
+                }
+                close?.Invoke();
+                _ = Send(Categories[category], message, attach ? LogTail.Text() : null);
+            }, Ui.Look.Primary, "arrow_forward", 150, 50);
+            send.style.marginTop = 34;
+            content.Add(send);
+            close = PopupPanel.Open(box);
+        }
+
+        static async Awaitable Send(string category, string message, string log)
+        {
+            var body = new JObject
+            {
+                ["category"] = category,
+                ["message"] = message,
+                ["app_version"] = Application.version,
+                ["device"] = SystemInfo.deviceModel,
+            };
+            if (!string.IsNullOrEmpty(log)) body["log"] = log;
+            try
+            {
+                await Session.Shared.Authed("POST", "/support/reports", body);
+                App.Instance?.Ui.Toast("Thanks! We got your report");
+            }
+            catch (ApiException e)
+            {
+                App.Instance?.Ui.Toast(e.Code == "too_many_reports" ? "We already have your reports from today" : "Couldn't send it. Check your connection");
+            }
+        }
+    }
+}

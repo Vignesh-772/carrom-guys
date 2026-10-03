@@ -273,6 +273,24 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
+        public IEnumerator HelpOffersAReportFormThatCanCarryTheRecentLog()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            app.GoHome();
+            yield return null;
+            Debug.Log("help-test marker line");
+            Assert.That(Carrom.Game.Services.LogTail.Text(), Does.Contain("help-test marker line"),
+                "the recent log is kept in memory so a report can attach it");
+            HelpScreen.Report();
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.That(app.Ui.Overlay.Query<Label>().ToList().Any(l => l.text == "REPORT A PROBLEM"), Is.True,
+                "Report a problem opens its form over the current screen");
+            Assert.That(app.Ui.Overlay.Query<TextField>().ToList().Count, Is.EqualTo(1), "one box to describe the problem");
+        }
+
+        [UnityTest]
         public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
         {
             SceneManager.LoadScene("Main");

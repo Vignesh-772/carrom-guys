@@ -95,7 +95,8 @@ namespace Carrom.Game.UI
 
             sheet.Add(Section("HELP AND LEGAL"));
             sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
-            sheet.Add(LinkRow("support_agent", "Help and support", null, () => Links.Open(Links.Support)));
+            sheet.Add(LinkRow("support_agent", "Help and support", null, () => { back(); HelpScreen.Show(); }));
+            sheet.Add(LinkRow("flag", "Report a problem", null, () => { back(); HelpScreen.Report(); }));
             sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(Links.Privacy)));
             sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(Links.Terms)));
 
