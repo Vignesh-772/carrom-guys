@@ -307,6 +307,16 @@ namespace Carrom.Play.Tests
             }
         }
 
+        [Test]
+        public void FullPowerTakesADeliberatePullNotAFlick()
+        {
+            Assert.That(AimInput.PowerFor(0.20), Is.LessThan(GameState.MaxPower * 0.55),
+                "the old full-power pull (20 cm) now gives about half power: the owner found full power too easy");
+            Assert.That(AimInput.PowerFor(AimInput.MaxPull), Is.EqualTo(GameState.MaxPower), "the whole pull is full power");
+            Assert.That(AimInput.PowerFor(AimInput.MaxPull * 0.4), Is.InRange(170, 260),
+                "a typical pot (~21% power) sits near 40% of the pull, with room for fine control");
+        }
+
         [UnityTest]
         public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
         {

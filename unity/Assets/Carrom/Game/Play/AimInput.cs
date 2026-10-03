@@ -12,7 +12,10 @@ namespace Carrom.Game.Play
 {
     public sealed class AimInput
     {
-        const float MaxPull = 0.2f;      // metres of pull for full power
+        // The owner found full power came too easily (20 cm of pull, ~270 px): the pull is
+        // now stiffer, 30 cm (~400 px on a phone) for full power on a steeper curve.
+        public const float MaxPull = 0.30f;  // metres of pull for full power
+        public const double PowerCurve = 1.7;
         const float MinPull = 0.012f;    // shorter than this cancels
         const float DecidePixels = 14f;  // movement before a drag commits to place-or-aim
 
@@ -161,19 +164,27 @@ namespace Carrom.Game.Play
                 local = new V2(local.X, 1);
             }
             double len = Math.Sqrt((double)local.X * local.X + (double)local.Y * local.Y);
-            float power01 = Mathf.Clamp01((float)(pullMetres / MaxPull));
+            float power01 = PullFraction(pullMetres);
             _aim = new ShotInput
             {
                 Place = _place,
                 DirX = (long)Math.Round(local.X / len * 100_000),
                 DirY = Math.Max(0, (long)Math.Round(local.Y / len * 100_000)),
-                // Exponent 1.5: a typical pot (~21% power) sits at about a third of
-                // the full pull, leaving room for fine control at the soft end.
-                Power = Math.Max(1, (int)Math.Round(Math.Pow(power01, 1.5) * GameState.MaxPower)),
+                Power = PowerFor(pullMetres),
             };
             ShowGuide(_state, _aim, power01, Services.Settings.AimGuide);
             AimChanged?.Invoke(_aim);
         }
+
+        /// <summary>How far through the full pull a pull of this length is, 0–1.</summary>
+        public static float PullFraction(double pullMetres) => Mathf.Clamp01((float)(pullMetres / MaxPull));
+
+        /// <summary>
+        /// The shot power (1..MaxPower) for a pull. On the 1.7 curve a typical pot (~21%
+        /// power) needs about 40% of the full pull, leaving room for fine control.
+        /// </summary>
+        public static int PowerFor(double pullMetres) =>
+            Math.Max(1, (int)Math.Round(Math.Pow(PullFraction(pullMetres), PowerCurve) * GameState.MaxPower));
 
         /// <summary>Draw the guide for any shot — ours while aiming, or someone else's aim relayed to us.</summary>
         public void ShowGuide(GameState state, ShotInput aim, float power01, bool guide = true)
