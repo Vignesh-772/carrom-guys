@@ -7,6 +7,7 @@
     <NoWarn>CS0649;CS0414;CS0067</NoWarn>
     <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">/Applications/Unity/Hub/Editor/6000.3.25f1</UnityEditorDir>
     <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
+    <UnityAndroid>$(UnityEditorDir)/PlaybackEngines/AndroidPlayer</UnityAndroid>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../unity/Assets/Carrom/Editor/**/*.cs" />
@@ -19,5 +20,7 @@
     <Reference Include="$(UnityManaged)/UnityEditor.BuildProfileModule.dll" Private="false" />
     <Reference Include="$(UnityManaged)/UnityEngine.SharedInternalsModule.dll" Private="false" />
     <Reference Include="$(UnityManaged)/UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="$(UnityAndroid)/UnityEditor.Android.Extensions.dll" Private="false" />
+    <Reference Include="$(UnityAndroid)/Unity.Android.Types.dll" Private="false" />
   </ItemGroup>
 </Project>
