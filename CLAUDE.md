@@ -78,6 +78,11 @@ changing architecture; each ADR says what would make us reverse it.
   legacy `UnityEngine.Input` throws. Code that touches `UnityEngine.InputSystem`
   goes inside `#if ENABLE_INPUT_SYSTEM` so the compile harness (which has no
   Input System) still builds.
+- **Don't name a type after an engine type.** Unity compiles every script
+  against all engine modules, so a class called `Social` was ambiguous with
+  GameCenter's `UnityEngine.Social` in any file using `UnityEngine` (it is
+  `SocialApi` now). The compile harness references those modules too, so
+  `tool/check.sh` catches the next one.
 - **Without a UI theme, nothing sizes the document root.** The default theme
   is what stretches a UIDocument's root over the panel; `UiRoot` does it in
   code (`_root.Fill()`). Remove that and every screen collapses into a strip.
