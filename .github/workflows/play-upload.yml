@@ -1,0 +1,46 @@
+name: play-upload
+
+# Puts the .aab attached to a "play-*" GitHub release into Google Play, on no
+# track (tool/play_upload.py). Choosing who gets it stays a decision made in
+# Play Console: add it from the library to a release there.
+#
+# The bundle is built locally (tool/unity.sh aab CODE NAME, signed with the
+# upload key) because CI has no Unity licence. Publish the release only after
+# the asset is attached, or the download below finds nothing:
+#   gh release create play-CODE-NAME build/carrom.aab --draft --target <commit>
+#   gh release edit play-CODE-NAME --draft=false
+#
+# A release event runs this file as it is at the tagged commit, so it works
+# from any branch; workflow_dispatch needs it on main.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag whose .aab to upload (play-...)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'play-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release download "$TAG" --pattern '*.aab' --dir build
+      - name: Upload to Play, on no track
+        env:
+          PLAY_SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          umask 077
+          printf '%s' "$PLAY_SA" > "$RUNNER_TEMP/play.json"
+          python3 tool/play_upload.py "$RUNNER_TEMP/play.json" in.vickyapp.carromguys build/*.aab
+          rm -f "$RUNNER_TEMP/play.json"
