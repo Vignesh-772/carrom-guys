@@ -46,6 +46,16 @@ changing architecture; each ADR says what would make us reverse it.
   `shots.json` cannot know where earlier shots left the coins, so the
   generator slides an illegal placement toward the centre and records the
   shot it actually played.
+- **Journey stages are generated data with hand-placed layouts.** After
+  editing `journey.json`, run `journey_tool` (it solves, measures and writes
+  back `solution`, `par`, `stars`, `replay`, `difficulty`), then
+  `gen_journey_corpus`. Never hand-edit those fields. A full `generate` takes
+  about 70 minutes; `JT_CACHE=<file>` keeps draws between runs.
+- **The story is data; its structure is contract.** Names, dialogue and
+  strengths in `career.json` / `characters.json` / `story.json` change freely.
+  Adding, removing or reordering events, or changing reward numbers, needs
+  `gen_progression_corpus` (the server grants from the same tables). Loading
+  rejects an opponent, speaker or beat that does not exist, in both cores.
 - **The computer may use floats.** `ShotPlanner` runs only on the phone and
   its output is just an input like a finger's. It must never play a shot it
   has simulated to be a foul when a clean one exists, at any level.
@@ -106,6 +116,9 @@ tool/unity.sh apk                   # dev APK -> build/carrom-dev.apk
 tool/unity.sh aab 7 0.1.0           # signed release AAB (CARROM_KEYSTORE…)
 cd core-rs && cargo run --example gen_corpus        # after any Rust rule/physics change
 cd core-rs && cargo run --example gen_wire_golden   # after any wire.rs change
+cd core-rs && cargo run --release --example journey_tool [-- generate|--fresh|--check]
+cd core-rs && cargo run --example gen_journey_corpus        # after journey.json or challenge rules change
+cd core-rs && cargo run --example gen_progression_corpus    # after progression/career table changes
 ```
 
 Tooling: Unity 6000.3.25f1 (Hub at /Applications/Unity Hub.app), Rust 1.95
