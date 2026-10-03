@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Carrom Guys Admin</title>
+<link rel="stylesheet" href="admin.css">
+<script src="admin.js" defer></script>
+</head>
+<body>
+<div id="login">
+  <h1 class="brand">Carrom Guys Admin</h1>
+  <p class="muted">Enter the server's admin token.</p>
+  <form id="loginForm" class="row center">
+    <input id="token" type="password" placeholder="Admin token" autocomplete="current-password" class="w-260">
+    <button class="act" type="submit">Open</button>
+  </form>
+  <p id="loginError" class="bad"></p>
+  <p id="loginServer" class="muted small"></p>
+</div>
+<div id="app" hidden>
+  <header>
+    <h1>Carrom Guys Admin</h1>
+    <nav id="tabs"></nav>
+    <span class="grow"></span>
+    <span id="server" class="pill"></span>
+    <button class="ghost" type="button" data-action="signOut">Sign out</button>
+  </header>
+  <main id="view"></main>
+</div>
+<div id="toast" hidden></div>
+</body>
+</html>
