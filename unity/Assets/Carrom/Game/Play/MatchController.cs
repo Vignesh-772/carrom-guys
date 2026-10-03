@@ -62,6 +62,7 @@ namespace Carrom.Game.Play
             _aim.Shoot += OnLocalShoot;
             _aim.AimChanged += a => _session?.ReportAim(a);
             _aim.Rejected += text => _hud.Flash(text);
+            _board.Dropped += OnDropped;
         }
 
         public void Begin(IMatchSession session)
@@ -76,6 +77,8 @@ namespace Carrom.Game.Play
             _session.StateReplaced += s => Enqueue(() => { _board.ShowState(s); _hud.ShowScores(s); });
             _session.Notice += text => _hud.Flash(text);
             _session.Ended += info => Enqueue(() => OnEnded(info));
+            _board.Fx?.Clear();
+            _board.ApplyTheme(ThemeFor(session));
             _board.ShowState(session.State);
             _hud.Bind(session);
             _hud.ShowScores(session.State);
@@ -119,6 +122,7 @@ namespace Carrom.Game.Play
             bool local = _session.Seats[player].Kind == SeatKind.Local;
             Debug.Log($"[carrom] turn at shot {state.ShotNumber}: player {player} ({_session.Seats[player].Kind})");
             if (_session.Viewer < 0) FaceFor(player);
+            _board.SetStrikerSkin(_session.Seats[player].StrikerSkin);
             _hud.ShowTurn(player, remainingMs, local);
             if (local)
             {
@@ -229,6 +233,34 @@ namespace Carrom.Game.Play
             return false;
         }
 
+        /// <summary>
+        /// The table the match is played on: a Journey stage uses its chapter's board;
+        /// everything else the classic board until equipped cosmetics reach the client.
+        /// </summary>
+        static string ThemeFor(IMatchSession session)
+        {
+            if (session is IChallengeSession c && Progression.Progress.Service != null)
+                foreach (var chapter in Progression.Progress.Service.Chapters)
+                    foreach (var stage in chapter.Stages)
+                        if (stage.Id == c.StageId) return chapter.Board;
+            return "board.classic";
+        }
+
+        /// <summary>
+        /// A pocketed coin flies up to the scorer's panel: the left half of the top band
+        /// for the viewer's side, the right half for the opponents.
+        /// </summary>
+        void OnDropped(int id, int pocket)
+        {
+            if (_session == null || id == Layout.Striker || _rig.Camera == null) return;
+            var state = _session.State;
+            int me = _session.Viewer >= 0 ? _session.Viewer : state.Turn;
+            int owner = state.CreditedTo[id];
+            bool mine = owner < 0 ? state.Turn == me : state.Config.Mode == Mode.Freestyle ? owner == me : owner == state.TeamOf(me);
+            var target = new Vector2(Screen.width * (mine ? 0.25f : 0.75f), Screen.height * 0.9f);
+            _board.FlyCoin(id, pocket, target, _rig.Camera);
+        }
+
         void AnnounceOutcome(ResolvedShot r)
         {
             var o = r.Outcome;
@@ -247,6 +279,9 @@ namespace Carrom.Game.Play
             _aim.End();
             _hud.ShowPlacement(false, 0);
             _sound.Play(Sfx.Win, 1f);
+            int me = _session.Viewer;
+            bool celebrate = info.Winners != null && info.Winners.Length > 0 && (me < 0 || Array.IndexOf(info.Winners, me) >= 0);
+            if (celebrate && (info.StageId == null || info.Stars > 0)) _board.Fx?.Confetti(Vector3.zero);
             MatchEnded?.Invoke(info, _session);
             _hud.ShowResult(info, _session);
         }
