@@ -5,6 +5,7 @@
 // from plain data, so their look can be rendered without a server.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Carrom.Core;
 using Carrom.Game.Net;
 using Carrom.Game.Progression;
@@ -672,13 +673,25 @@ namespace Carrom.Game.UI
             if (room != null)
                 foreach (var seat in room.Seats)
                     seats.Add((seat.Player?.Name, seat.Seat == room.Host));
+            // The host can hand the room to anyone else who has sat down.
+            var others = new List<(string name, string publicId)>();
+            if (room != null && lobby.IsHost)
+                foreach (var seat in room.Seats)
+                    if (seat.Player != null && seat.Seat != room.Host) others.Add((seat.Player.Name, seat.Player.PublicId));
             app.Ui.Show(Room(lobby.RoomCode, seats, lobby.IsHost,
                 () => { if (!lobby.StartRoom()) app.Ui.Toast("Waiting for everyone to join"); },
-                () => { _ = lobby.LeaveRoom(); ShowLobby(app); }));
+                () => { _ = lobby.LeaveRoom(); ShowLobby(app); },
+                room?.Scoreboard,
+                others,
+                publicId => _ = lobby.MakeHost(publicId)));
         }
 
         /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
-        public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave)
+        public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave) =>
+            Room(code, seats, isHost, start, leave, null, null, null);
+
+        public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave,
+            IReadOnlyList<RoomScore> scoreboard, IReadOnlyList<(string name, string publicId)> handTo, Action<string> makeHost)
         {
             var view = Page.Build("PRIVATE ROOM", leave);
             var body = view.Body;
@@ -714,13 +727,31 @@ namespace Carrom.Game.UI
             copy.style.marginLeft = 20;
             share.Add(copy);
             card.Add(share);
-            var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. The game starts when the host taps Start."), 30, Ui.Muted);
+            var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. Each match uses one of the host's room cards."), 30, Ui.Muted);
             hint.style.marginTop = 18;
             card.Add(hint);
             body.Add(card);
 
             body.Add(Page.Section("PLAYERS", "groups"));
             body.Add(Table(seats));
+            if (scoreboard != null && scoreboard.Count > 0)
+            {
+                body.Add(Page.Section("ROOM SCOREBOARD", "emoji_events"));
+                body.Add(Scoreboard(scoreboard));
+            }
+            if (isHost && handTo != null && handTo.Count > 0 && makeHost != null)
+            {
+                body.Add(Page.Section("HAND THE ROOM OVER", "crown"));
+                foreach (var (name, publicId) in handTo)
+                {
+                    var row = Ui.Row();
+                    row.style.alignItems = Align.Center;
+                    row.style.marginTop = 14;
+                    row.Add(Ui.Body(name, 36, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft).Grow());
+                    row.Add(Ui.KitButton("Make host", () => makeHost(publicId), Ui.Look.Cream, "crown", 120, 36));
+                    body.Add(row);
+                }
+            }
             body.Add(Ui.Space(260));
 
             // Leave and Start stay at the bottom of the screen, over a fade.
@@ -755,6 +786,36 @@ namespace Carrom.Game.UI
             view.Screen.Add(dock);
             Page.Enter(view);
             return view.Screen;
+        }
+
+        /// <summary>The room's matches so far: wins and games, best first.</summary>
+        static VisualElement Scoreboard(IReadOnlyList<RoomScore> scores)
+        {
+            var card = new Kit.Surface("card");
+            card.style.paddingTop = card.style.paddingBottom = 24;
+            card.style.paddingLeft = card.style.paddingRight = 34;
+            int rank = 0;
+            foreach (var r in scores.OrderByDescending(r => r.Wins).ThenBy(r => r.Games))
+            {
+                var row = Ui.Row().NoPick();
+                row.style.alignItems = Align.Center;
+                row.style.height = 92;
+                var place = Ui.Title((++rank).ToString(), 44, rank == 1 ? Ui.Gold : Ui.Dim);
+                place.style.width = 60;
+                row.Add(place);
+                var who = Ui.Body(r.Name, 36, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft).Grow();
+                who.style.whiteSpace = WhiteSpace.NoWrap;
+                who.style.overflow = Overflow.Hidden;
+                who.style.textOverflow = TextOverflow.Ellipsis;
+                row.Add(who);
+                var wins = Ui.Title($"{r.Wins}", 48, Ui.Gold);
+                row.Add(wins);
+                var of = Ui.Body($" / {r.Games} won", 28, Ui.Dim, semibold: true);
+                of.style.whiteSpace = WhiteSpace.NoWrap;
+                row.Add(of);
+                card.Add(row);
+            }
+            return card;
         }
 
         /// <summary>

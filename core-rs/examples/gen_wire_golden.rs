@@ -9,8 +9,8 @@
 use std::path::PathBuf;
 
 use carrom_core::wire::{
-    ClientMsg, EndReason, Grant, GrantReward, PlayerView, RatingChange, Rewards, SeatView,
-    ServerMsg,
+    ClientMsg, EndReason, Grant, GrantReward, PlayerView, RatingChange, Rewards, RoomScore,
+    SeatView, ServerMsg,
 };
 use carrom_core::{GameConfig, GameState, Mode, ShotInput, apply_shot, state_hash};
 use serde::Serialize;
@@ -96,6 +96,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ready: false,
                 },
             ],
+            scoreboard: vec![RoomScore {
+                public_id: "k7q2m9".into(),
+                name: "Vicky".into(),
+                wins: 2,
+                games: 3,
+            }],
         },
         ServerMsg::Turn {
             turn: 4,

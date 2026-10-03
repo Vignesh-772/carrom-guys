@@ -36,6 +36,15 @@ pub struct PlayerView {
     pub striker_skin: Option<String>,
 }
 
+/// One player's record across the matches of a room (the room scoreboard).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomScore {
+    pub public_id: String,
+    pub name: String,
+    pub wins: u32,
+    pub games: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeatView {
     pub seat: u8,
@@ -134,6 +143,10 @@ pub enum ServerMsg {
         code: String,
         host: u8,
         seats: Vec<SeatView>,
+        /// Wins and games of everyone in the room, across its matches. Absent
+        /// before the first match and from older servers.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        scoreboard: Vec<RoomScore>,
     },
     Turn {
         turn: u32,

@@ -161,7 +161,29 @@ namespace Carrom.Game.Net
             return false;
         }
 
-        /// <summary>Leaves the room (the host closing it for everyone).</summary>
+        /// <summary>
+        /// The host hands the room to another member; a RoomUpdated with the new host
+        /// follows.
+        /// </summary>
+        public async Awaitable<bool> MakeHost(string publicId)
+        {
+            if (!InRoom || !IsHost) return false;
+            try
+            {
+                await _economy.SetRoomHost(RoomId, publicId);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Leaves the room. It stays open for the others: a host who leaves hands it to
+        /// the next member, and the last one out closes it.
+        /// </summary>
         public async Awaitable<bool> LeaveRoom()
         {
             string id = RoomId;
