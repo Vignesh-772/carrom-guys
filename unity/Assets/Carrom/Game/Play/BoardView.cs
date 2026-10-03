@@ -580,6 +580,69 @@ namespace Carrom.Game.Play
             p.localScale = Vector3.one;
             r.SetPropertyBlock(null);
             p.gameObject.SetActive(false);
+            Dropped?.Invoke(id, pocket);
+        }
+
+        /// <summary>
+        /// A piece has finished dropping into pocket <c>pocket</c> (not raised when
+        /// the drop was cut short). The HUD can answer with <see cref="FlyCoin"/>.
+        /// </summary>
+        public event Action<int, int> Dropped;
+
+        /// <summary>
+        /// Fly a copy of piece <paramref name="id"/> from pocket
+        /// <paramref name="pocket"/> up to <paramref name="screenPoint"/> (pixels,
+        /// origin bottom left, as Camera.WorldToScreenPoint gives), the scorer's
+        /// panel on the HUD: it rises out of the hole, arcs over, spins a little
+        /// and shrinks into the panel in about half a second, with a glint
+        /// following. <paramref name="arrived"/> is called as it lands, for the
+        /// panel to count it in.
+        /// </summary>
+        public void FlyCoin(int id, int pocket, Vector2 screenPoint, Camera cam, Action arrived = null)
+        {
+            if (cam == null || id < 0 || id >= Layout.BodyCount) return;
+            var source = _pieces[id];
+            var copy = new GameObject("FlyingCoin");
+            copy.transform.SetParent(transform, false);
+            copy.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+            var r = copy.AddComponent<MeshRenderer>();
+            r.sharedMaterial = source.GetComponent<MeshRenderer>().sharedMaterial;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.renderingLayerMask = 1u | Lighting.PieceLayer;
+            StartCoroutine(Fly(copy.transform, ToWorld(Layout.Pockets()[pocket], -0.004f), screenPoint, cam, arrived));
+        }
+
+        IEnumerator Fly(Transform coin, Vector3 from, Vector2 screenPoint, Camera cam, Action arrived)
+        {
+            const float seconds = 0.55f;
+            // The landing point: on the ray through the panel, a hand's height over the
+            // table, so the coin passes over everything on it (CameraRig's near plane is
+            // about 35 cm above the board; above that the coin would be clipped).
+            var ray = cam.ScreenPointToRay(screenPoint);
+            float camHeight = cam.transform.position.y;
+            const float landHeight = 0.24f;
+            float along = (landHeight - ray.origin.y) / Mathf.Min(-1e-4f, ray.direction.y);
+            var to = transform.InverseTransformPoint(ray.origin + ray.direction * along);
+            var lift = new Vector3(from.x * 0.7f, landHeight * 0.45f, from.z * 0.7f);
+            float spin = UnityEngine.Random.Range(0, 2) == 0 ? -1f : 1f;
+            for (float t = 0; t < 1f; t += Time.deltaTime / seconds)
+            {
+                float e = t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+                // A quadratic arc out of the pocket, over the board, into the panel.
+                var a = Vector3.Lerp(from, lift, e);
+                var b = Vector3.Lerp(lift, to, e);
+                var at = Vector3.Lerp(a, b, e);
+                coin.localPosition = at;
+                // Nearer the camera looks bigger: undo that, then shrink into the panel.
+                float near = Mathf.Max(0.05f, (camHeight - at.y) / camHeight);
+                float size = near * Mathf.Lerp(1.25f, 0.7f, e * e);
+                coin.localScale = new Vector3(size, size, size);
+                coin.localRotation = Quaternion.Euler(Mathf.Sin(t * Mathf.PI) * 35f, spin * 360f * e, 0f);
+                if (Fx != null && UnityEngine.Random.value < 0.5f) Fx.Glint(at);
+                yield return null;
+            }
+            arrived?.Invoke();
+            Destroy(coin.gameObject);
         }
 
         // ------------------------------------------------------------------

@@ -326,5 +326,26 @@ namespace Carrom.Play.Tests
             Assert.That(fx.ActiveEffects, Is.EqualTo(0), "every flash, spark and grain of powder is gone: left over, they read as dirt on the board");
             app.GoHome();
         }
+
+        [UnityTest]
+        public IEnumerator APocketedCoinFliesToTheScorersPanelAndIsCountedInOnLanding()
+        {
+            App app = null;
+            yield return BootApp(a => app = a);
+            var cam = app.Rig.Camera;
+            bool arrived = false;
+            app.Board.FlyCoin(1, 0, new Vector2(cam.pixelWidth * 0.2f, cam.pixelHeight - 60f), cam, () => arrived = true);
+            Assert.That(app.Board.transform.Find("FlyingCoin"), Is.Not.Null, "a copy of the coin takes off");
+            float t = 0;
+            while (t < 1f && !arrived)
+            {
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.That(arrived, Is.True, "the panel hears the coin land within a second, to count it in");
+            yield return null;
+            Assert.That(app.Board.transform.Find("FlyingCoin"), Is.Null, "and the copy is gone once it has landed");
+            app.GoHome();
+        }
     }
 }

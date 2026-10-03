@@ -1,7 +1,8 @@
 // Renders the real game to PNGs in build/screens: the home screen, aiming,
 // a game after the break and in the middle, a coin going in with its burst,
 // a gallery of board themes and strikers, and the effects (pocket bursts at
-// 80 and 200 ms, the striker's trail, a clean board after a shot, confetti). It is how the look of the game
+// 80 and 200 ms, the striker's trail, a clean board after a shot, coins
+// flying to the scorer's panel, confetti). It is how the look of the game
 // is reviewed without a person at the editor, and the source of store
 // screenshots. The 3D view and the UI are rendered to separate textures and
 // composited here, so the result does not depend on the order Unity draws
@@ -294,6 +295,15 @@ namespace Carrom.Play.Tests
             yield return WaitFor(() => done, 60f);
             yield return Wait(2f);
             yield return Save("18-after-shot.png", withUi: false);
+
+            // A coin and the queen flying from their pockets up to the scorer's panel
+            // (where the HUD's left panel sits), caught on the way.
+            var panel = new Vector2(Width * 0.22f, Height - 100f);
+            board.FlyCoin(coin, farRight, panel, app.Rig.Camera);
+            board.FlyCoin(Layout.Queen, farLeft, panel, app.Rig.Camera);
+            yield return Wait(0.32f);
+            yield return Save("20-coin-flight.png", withUi: false);
+            yield return Wait(0.5f);
 
             // The win: confetti over the board.
             board.Fx.Confetti(Vector3.zero);

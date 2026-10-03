@@ -181,6 +181,15 @@ namespace Carrom.Game.Effects
             Burst?.Invoke(at, kind);
         }
 
+        /// <summary>A small glint left behind a flying coin: a sparkle that turns and fades in a quarter second.</summary>
+        public void Glint(Vector3 at)
+        {
+            var s = Spawn(true, _sparkle, at + new Vector3(UnityEngine.Random.Range(-0.004f, 0.004f), 0f, UnityEngine.Random.Range(-0.004f, 0.004f)), Vector3.zero, 0f,
+                0.022f, 0.005f, 0.28f, new Color(2f, 1.7f, 1.1f, 1f), 1.2f);
+            s.Spin = UnityEngine.Random.Range(-300f, 300f);
+            s.Angle = UnityEngine.Random.Range(0f, 90f);
+        }
+
         /// <summary>Powder knocked off the board where two pieces met hard (<paramref name="strength"/> 0–1): a quick ring of grains, under the pieces.</summary>
         public void Puff(Vector3 at, float strength)
         {
