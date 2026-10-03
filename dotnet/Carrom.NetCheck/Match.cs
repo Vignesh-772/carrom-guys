@@ -38,7 +38,7 @@ static class Match
         s.Ended += info => { p.Over = info; Console.WriteLine($"  [{p.Name}] ended: winners [{string.Join(",", info.Winners)}] {info.Reason} reward {info.RewardCoins}"); };
     }
 
-    static void Step(Player p, Player other, int seed)
+    public static void Step(Player p, Player other, int seed)
     {
         if (p.Session == null)
         {
@@ -54,7 +54,10 @@ static class Match
             }
             return;
         }
+        // Settled is static and raised inside Tick, on this thread: it belongs to whoever is ticking.
+        ticking = p;
         p.Session.Tick(0.016f);
+        ticking = null;
         var st = p.Session.State;
         if (p.WantShot && !p.Session.IsOver && st.Turn == p.Session.Viewer && !p.Session.AwaitingServer)
         {
@@ -66,11 +69,19 @@ static class Match
         }
     }
 
+    static Player ticking;
+
+    static void OnSettled(ServerMsg.GameOver g)
+    {
+        if (ticking != null) ticking.Settled = g;
+    }
+
     public static async Task Run(JToken a, JToken b, Action<bool, string> check)
     {
         await Task.Yield();
         var A = Make(a, "A");
         var B = Make(b, "B");
+        OnlineSession.Settled += OnSettled;
         A.Socket.Start();
         B.Socket.Start();
         var sw = Stopwatch.StartNew();
@@ -121,6 +132,10 @@ static class Match
         check(winner.Over?.RewardCoins > 0, $"winner {winner.Name} rewarded {winner.Over?.RewardCoins} coins");
         check(winner.Aside.Any(m => m is ServerMsg.WalletUpdate) || HasWalletUpdate(winner), "winner's wallet_update left for the lobby");
         check(StateHash.Of(A.Session.State) == StateHash.Of(B.Session.State), "both ended on the same state");
+        OnlineSession.Settled -= OnSettled;
+        var loser = winner == A ? B : A;
+        await Ranked(winner, true, check);
+        await Ranked(loser, false, check);
 
         // 4005: a second socket for A replaces the first.
         var A2 = new MatchSocket(() => Task.FromResult(Url(A.Token)), () => Task.FromResult(true));
@@ -129,6 +144,30 @@ static class Match
         while (!(A.ReplacedEvent && A2.IsConnected) && sw.Elapsed.TotalSeconds < 10) { Pump(A); Pump(A2); Thread.Sleep(20); }
         check(A.ReplacedEvent && !A.Socket.IsRunning && A2.IsConnected, "close 4005 -> Replaced, old socket stopped, new one live");
         A2.Stop(); B.Socket.Stop();
+    }
+
+    /// <summary>
+    /// Quick match is ranked: each player's own game_over carries their rating
+    /// change and grants, and GET /progress then agrees with it.
+    /// </summary>
+    static async Task Ranked(Player p, bool won, Action<bool, string> check)
+    {
+        var table = Data.Load().Progression;
+        var g = p.Settled;
+        var r = g?.Rating;
+        check(r != null && r.Before == table.StartRating && r.Division == table.DivisionFor(r.After).Id && (won ? r.After > r.Before : r.After < r.Before),
+            $"{p.Name}'s game_over.rating for a {(won ? "win" : "loss")}: {r?.Before} -> {r?.After} ({r?.Division}), the client's table says {(r == null ? "-" : table.DivisionFor(r.After).Id)}");
+        var grants = g?.Grants ?? new List<WireGrant>();
+        var match = grants.FirstOrDefault(x => x.Source == "match");
+        bool sources = grants.All(x => Shapes.Sources.Contains(x.Source) && !string.IsNullOrEmpty(x.Title));
+        check(sources && match != null && match.Xp > 0 && match.Coins == (g?.RewardCoins ?? 0) && grants.Any(x => x.Badge == "online_debut"),
+            $"{p.Name}'s game_over.grants: {string.Join(", ", grants.Select(x => $"{x.Source} '{x.Title}' {Shapes.Line(x)}{(x.Badge != null ? " badge " + x.Badge : "")}"))}");
+        var (status, body) = await Http.Send("GET", "/progress", null, p.Token);
+        var s = Carrom.Game.Progression.ProgressSnapshot.From(body, table);
+        long xp = grants.Sum(x => Math.Max(0, x.Xp));
+        check(status == 200 && s.Rating == r?.After && s.RankedGames == 1 && s.Division == r?.Division && s.XpTotal == xp
+              && s.Counter("online_games") == 1 && s.Counter("online_wins") == (won ? 1 : 0),
+            $"{p.Name}'s GET /progress agrees: rating {s.Rating}, {s.RankedGames} ranked game, {s.XpTotal} XP (grants {xp}), online wins {s.Counter("online_wins")}");
     }
 
     static readonly List<ServerMsg> Drained = new List<ServerMsg>();

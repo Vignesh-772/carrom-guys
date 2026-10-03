@@ -22,6 +22,10 @@ sealed class LiveApi
     public JToken LastBody;
     public int LastStatus;
     public readonly List<string> Sent = new List<string>();
+    /// <summary>Requests sent and not yet answered.</summary>
+    public int InFlight;
+    /// <summary>Grants in every 2xx answer so far.</summary>
+    public int GrantsAnswered;
 
     public LiveApi(string token) => Token = token;
 
@@ -33,6 +37,7 @@ sealed class LiveApi
         Sent.Add(method + " " + path);
         int status;
         string text;
+        InFlight++;
         try
         {
             (status, text) = await Http.SendText(method, path, body, Token);
@@ -41,6 +46,10 @@ sealed class LiveApi
         {
             throw new ApiException(0, ErrorCodes.Network, e.Message);
         }
+        finally
+        {
+            InFlight--;
+        }
         LastStatus = status;
         LastBody = null;
         if (status >= 200 && status < 300)
@@ -48,7 +57,9 @@ sealed class LiveApi
             if (string.IsNullOrWhiteSpace(text)) return null;
             try
             {
-                return LastBody = JToken.Parse(text);
+                LastBody = JToken.Parse(text);
+                if ((LastBody as JObject)?["grants"] is JArray grants) GrantsAnswered += grants.Count;
+                return LastBody;
             }
             catch (JsonException e)
             {
