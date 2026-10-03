@@ -68,14 +68,14 @@ namespace Carrom.Game.UI.Dev
                     var status = s < stars[c].Length ? StageStatus.Cleared : (c < 2 && s == stars[c].Length ? StageStatus.Open : StageStatus.Locked);
                     bool checkpoint = (s + 1) % 4 == 0;
                     // Star thresholds from journey.json when it ships; until then made-up ones,
-                    // declared to JourneyData so the stage intro and the HUD read the same numbers.
+                    // declared to StageStars so the stage intro and the HUD read the same numbers.
                     string id = $"{c + 1}-{s + 1}";
-                    var tiers = JourneyData.Thresholds(id);
+                    var tiers = StageStars.Thresholds(id);
                     if (tiers == null)
                     {
                         int shots = 3 + s / 3, par = 2 + s / 4;
                         tiers = new[] { par, Math.Min(shots, par + 1), shots };
-                        JourneyData.StandIn(id, tiers);
+                        StageStars.StandIn(id, tiers);
                     }
                     chapter.Stages.Add(new StageInfo
                     {

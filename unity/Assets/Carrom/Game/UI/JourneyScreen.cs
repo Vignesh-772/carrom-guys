@@ -546,7 +546,7 @@ namespace Carrom.Game.UI
             content.Add(goal);
 
             // Strikes and the star tiers: the same thresholds the stage's HUD shows.
-            var thresholds = JourneyData.For(stage);
+            var thresholds = StageStars.For(stage);
             var strikes = Ui.Row().NoPick();
             strikes.style.marginTop = 30;
             strikes.style.justifyContent = Justify.Center;
@@ -612,7 +612,7 @@ namespace Carrom.Game.UI
     /// Star thresholds [s3, s2, s1] (most strikes for 3, 2 and 1 stars) from journey.json, the
     /// file the stage's own session reads too, so the intro and the HUD always agree.
     /// </summary>
-    public static class JourneyData
+    public static class StageStars
     {
         static Dictionary<string, int[]> _stars;
         static readonly Dictionary<string, int[]> Stand = new Dictionary<string, int[]>();

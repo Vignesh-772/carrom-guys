@@ -678,14 +678,14 @@ namespace Carrom.Play.Tests
             foreach (var chapter in progress.Chapters)
             foreach (var stage in chapter.Stages)
             {
-                var data = JourneyData.Thresholds(stage.Id);
+                var data = StageStars.Thresholds(stage.Id);
                 Assert.That(data, Is.Not.Null, $"stage {stage.Id} declares its star thresholds where the HUD's session reads them");
-                Assert.That(JourneyData.For(stage), Is.EqualTo(data), $"stage {stage.Id}: the intro shows the same three tiers as the HUD");
+                Assert.That(StageStars.For(stage), Is.EqualTo(data), $"stage {stage.Id}: the intro shows the same three tiers as the HUD");
                 Assert.That(stage.Par, Is.EqualTo(data[0]), $"stage {stage.Id}: par is the three-star limit");
                 Assert.That(stage.Shots, Is.EqualTo(data[2]), $"stage {stage.Id}: the strike limit is the one-star limit");
             }
             var unknown = new StageInfo { Id = "no-such-stage", Par = 2, Shots = 5 };
-            Assert.That(JourneyData.For(unknown), Is.EqualTo(new[] { 2, 0, 5 }), "with no data the two-star tier is left unknown (0), never invented");
+            Assert.That(StageStars.For(unknown), Is.EqualTo(new[] { 2, 0, 5 }), "with no data the two-star tier is left unknown (0), never invented");
         }
 
         [Test]

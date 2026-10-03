@@ -585,8 +585,8 @@ namespace Carrom.Play.Tests
                 new SeatInfo { Name = Settings.PlayerName, Kind = SeatKind.Local },
                 new SeatInfo { Name = "-", Kind = SeatKind.Local },
             };
-            // The same thresholds the stage intro shows (JourneyData), never a separate guess.
-            var stars = JourneyData.Thresholds("2-8") ?? new[] { 3, 0, 5 };
+            // The same thresholds the stage intro shows (StageStars), never a separate guess.
+            var stars = StageStars.Thresholds("2-8") ?? new[] { 3, 0, 5 };
             return new DevChallenge(new LocalSession(new GameConfig(Mode.Freestyle, 2), seats), "2-8", brief, stars[2], stars, "0 / 1 black");
         }
 
