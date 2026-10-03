@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Carrom.Core;
+using Carrom.Game.Net;
 using Newtonsoft.Json.Linq;
 
 namespace Carrom.Game.Progression
@@ -90,6 +91,7 @@ namespace Carrom.Game.Progression
             Rating = (int)table.StartRating,
         };
 
+        /// <summary>Never throws: a field of the wrong shape reads as missing, so an odd snapshot cannot stop the service starting.</summary>
         public static ProgressSnapshot From(JToken t, ProgressionTable table)
         {
             var s = Empty(table);
@@ -98,40 +100,43 @@ namespace Carrom.Game.Progression
 
             if (o["level"] is JObject level)
             {
-                s.XpTotal = (long?)level["xp_total"] ?? 0;
-                s.LevelFromServer = level["level"] != null && level["xp_for_next"] != null;
-                s.Level = (int?)level["level"] ?? 1;
-                s.XpIntoLevel = (long?)level["xp_into_level"] ?? 0;
-                s.XpForNext = (long?)level["xp_for_next"] ?? 0;
-                s.Rank = (string)level["rank"];
+                s.XpTotal = Math.Max(0, Lenient.Long(level["xp_total"]) ?? 0);
+                int? lv = Lenient.Int(level["level"]);
+                long? forNext = Lenient.Long(level["xp_for_next"]);
+                s.LevelFromServer = lv != null && forNext != null;
+                s.Level = lv ?? 1;
+                s.XpIntoLevel = Lenient.Long(level["xp_into_level"]) ?? 0;
+                s.XpForNext = forNext ?? 0;
+                s.Rank = Lenient.Str(level["rank"]);
             }
 
             if (o["daily"] is JObject daily)
             {
-                s.DailyClaims = (long?)daily["claims"] ?? 0;
-                s.DailyClaimable = (bool?)daily["claimable"] ?? false;
+                s.DailyClaims = Lenient.Long(daily["claims"]) ?? 0;
+                s.DailyClaimable = Lenient.Bool(daily["claimable"]) ?? false;
                 s.DailyNextAt = Time(daily["next_at"]);
             }
 
             if (o["free_chest"] is JObject chest)
             {
-                s.ChestBanked = (int?)chest["banked"] ?? 0;
-                s.ChestMax = (int?)chest["max_banked"] ?? s.ChestMax;
+                s.ChestBanked = Lenient.Int(chest["banked"]) ?? 0;
+                s.ChestMax = Lenient.Int(chest["max_banked"]) ?? s.ChestMax;
                 s.ChestNextAt = Time(chest["next_at"]);
             }
 
             if (o["missions"] is JObject missions)
             {
-                s.MissionDay = (long?)missions["day"] ?? -1;
+                s.MissionDay = Lenient.Long(missions["day"]) ?? -1;
                 foreach (var m in missions["list"] as JArray ?? new JArray())
                 {
-                    if (!(m is JObject mo) || (string)mo["id"] == null) continue;
+                    string id = m is JObject mo ? Lenient.Str(mo["id"]) : null;
+                    if (id == null) continue;
                     s.Missions.Add(new MissionState
                     {
-                        Id = (string)mo["id"],
-                        Progress = (int?)mo["progress"] ?? 0,
-                        Target = (int?)mo["target"] ?? table.Mission((string)mo["id"])?.Target ?? 1,
-                        Claimed = (bool?)mo["claimed"] ?? false,
+                        Id = id,
+                        Progress = Lenient.Int(m["progress"]) ?? 0,
+                        Target = Lenient.Int(m["target"]) ?? table.Mission(id)?.Target ?? 1,
+                        Claimed = Lenient.Bool(m["claimed"]) ?? false,
                     });
                 }
             }
@@ -140,50 +145,51 @@ namespace Carrom.Game.Progression
             {
                 if (journey["stars"] is JObject stars)
                     foreach (var p in stars.Properties())
-                        if (p.Value.Type == JTokenType.Integer) s.Stars[p.Name] = (int)p.Value;
-                foreach (var c in journey["checkpoints"] as JArray ?? new JArray())
-                    if (c.Type == JTokenType.String) s.Checkpoints.Add((string)c);
+                        if (Lenient.Int(p.Value) is int n) s.Stars[p.Name] = n;
+                foreach (var c in Lenient.Strings(journey["checkpoints"])) s.Checkpoints.Add(c);
             }
 
             if (o["career"] is JObject career)
             {
-                foreach (var w in career["won"] as JArray ?? new JArray())
-                    if (w.Type == JTokenType.String && !s.CareerWon.Contains((string)w)) s.CareerWon.Add((string)w);
+                foreach (var w in Lenient.Strings(career["won"]))
+                    if (!s.CareerWon.Contains(w)) s.CareerWon.Add(w);
                 foreach (var tr in career["trophies"] as JArray ?? new JArray())
                 {
-                    if (!(tr is JObject to) || (string)to["event_id"] == null) continue;
-                    s.Trophies.Add(new TrophyRecord { EventId = (string)to["event_id"], WonAtUtc = Time(to["won_at"]) });
+                    string id = tr is JObject to ? Lenient.Str(to["event_id"]) : null;
+                    if (id == null) continue;
+                    s.Trophies.Add(new TrophyRecord { EventId = id, WonAtUtc = Time(tr["won_at"]) });
                 }
             }
 
             if (o["ranked"] is JObject ranked)
             {
                 s.HasRanked = true;
-                s.Rating = (int?)ranked["rating"] ?? s.Rating;
-                s.RatingDeviation = (int?)ranked["rd"] ?? 0;
-                s.RankedGames = (int?)ranked["games"] ?? 0;
-                s.Division = (string)ranked["division"];
-                s.Provisional = (bool?)ranked["provisional"] ?? s.RankedGames < table.PlacementGames;
+                s.Rating = Lenient.Int(ranked["rating"]) ?? s.Rating;
+                s.RatingDeviation = Lenient.Int(ranked["rd"]) ?? 0;
+                s.RankedGames = Lenient.Int(ranked["games"]) ?? 0;
+                s.Division = Lenient.Str(ranked["division"]);
+                s.Provisional = Lenient.Bool(ranked["provisional"]) ?? s.RankedGames < table.PlacementGames;
             }
 
             foreach (var b in o["badges"] as JArray ?? new JArray())
             {
-                if (b is JObject bo && (string)bo["id"] != null) s.Badges[(string)bo["id"]] = Time(bo["earned_at"]);
-                else if (b.Type == JTokenType.String) s.Badges[(string)b] = default;
+                string id = b is JObject bo ? Lenient.Str(bo["id"]) : Lenient.Str(b);
+                if (id != null) s.Badges[id] = b is JObject ? Time(b["earned_at"]) : default;
             }
 
             if (o["counters"] is JObject counters)
                 foreach (var p in counters.Properties())
-                    if (p.Value.Type == JTokenType.Integer) s.Counters[p.Name] = (long)p.Value;
+                    if (Lenient.Long(p.Value) is long v) s.Counters[p.Name] = v;
 
             return s;
         }
 
-        /// <summary>RFC 3339 → UTC; Newtonsoft may already have parsed it as a date.</summary>
+        /// <summary>RFC 3339 → UTC; Newtonsoft may already have parsed it as a date. Anything else is no time.</summary>
         public static DateTime Time(JToken t)
         {
-            if (t == null || t.Type == JTokenType.Null) return default;
+            if (t == null) return default;
             if (t.Type == JTokenType.Date) return ((DateTime)t).ToUniversalTime();
+            if (t.Type != JTokenType.String) return default;
             return DateTimeOffset.TryParse((string)t, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal, out var at) ? at.UtcDateTime : default;
         }

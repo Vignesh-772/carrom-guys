@@ -1,8 +1,9 @@
 // What the progression service keeps on the phone between launches: the last
 // Progress the server sent, and the reports it has not yet confirmed, in the
 // order they happened. One JSON file under Application.persistentDataPath,
-// written whole to a side file and then copied over, so a crash mid-write
-// leaves the previous version rather than half of one.
+// saved through SafeFile, so a crash mid-save leaves one whole version. A
+// file that is odd in places loses only those places: one bad queue entry is
+// skipped, never the queue.
 //
 // A report's local_id is made once, when the game ends, and saved with it: a
 // retry after a lost answer or a relaunch sends the same id, and the server's
@@ -34,7 +35,10 @@ namespace Carrom.Game.Progression
     {
         public ReportType Type;
         public string LocalId;
-        /// <summary>The UTC day it happened on (days since 1970), for the day's missions and computer cap.</summary>
+        /// <summary>
+        /// The UTC day it happened on (days since 1970). Only a record: the server
+        /// applies a report's missions and computer cap on the day it receives it.
+        /// </summary>
         public long Day;
         public DateTime AtUtc;
         public GameReportBody Game;
@@ -42,6 +46,8 @@ namespace Carrom.Game.Progression
         public string StageId;
         public List<ShotInput> Shots = new List<ShotInput>();
         public int Stars;
+        /// <summary>Times sending it failed on the phone itself (not for want of a server); see ProgressionService.MaxFaults.</summary>
+        public int Faults;
 
         public JObject ToJson()
         {
@@ -52,6 +58,7 @@ namespace Carrom.Game.Progression
                 ["day"] = Day,
                 ["at"] = AtUtc.ToString("o"),
             };
+            if (Faults > 0) o["faults"] = Faults;
             switch (Type)
             {
                 case ReportType.Game:
@@ -69,30 +76,37 @@ namespace Carrom.Game.Progression
             return o;
         }
 
+        /// <summary>Null for an entry that is not a whole report; never throws on an odd shape.</summary>
         public static QueuedReport From(JToken t)
         {
-            var type = ParseType((string)t["type"]);
-            if (type == null || (string)t["local_id"] == null) return null;
+            if (!(t is JObject o)) return null;
+            var type = ParseType(Lenient.Str(o["type"]));
+            string localId = Lenient.Str(o["local_id"]);
+            if (type == null || localId == null) return null;
             var r = new QueuedReport
             {
                 Type = type.Value,
-                LocalId = (string)t["local_id"],
-                Day = (long?)t["day"] ?? 0,
-                AtUtc = ProgressSnapshot.Time(t["at"]),
+                LocalId = localId,
+                Day = Lenient.Long(o["day"]) ?? 0,
+                AtUtc = ProgressSnapshot.Time(o["at"]),
+                Faults = Lenient.Int(o["faults"]) ?? 0,
             };
             switch (r.Type)
             {
                 case ReportType.Game:
-                    r.Game = GameReportBody.From(t["report"]);
+                    r.Game = GameReportBody.From(o["report"]);
+                    if (r.Game == null || r.Game.Kind == null) return null;
                     r.Game.LocalId = r.LocalId;
                     break;
                 case ReportType.Career:
-                    r.EventId = (string)t["event_id"];
+                    r.EventId = Lenient.Str(o["event_id"]);
+                    if (r.EventId == null) return null;
                     break;
                 default:
-                    r.StageId = (string)t["stage_id"];
-                    r.Shots = (t["shots"] as JArray ?? new JArray()).Select(CoreJson.ShotFrom).ToList();
-                    r.Stars = (int?)t["stars"] ?? 0;
+                    r.StageId = Lenient.Str(o["stage_id"]);
+                    if (r.StageId == null || !(o["shots"] is JArray shots)) return null;
+                    r.Shots = shots.Select(CoreJson.ShotFrom).ToList();
+                    r.Stars = Lenient.Int(o["stars"]) ?? 0;
                     break;
             }
             return r;
@@ -136,24 +150,22 @@ namespace Carrom.Game.Progression
 
         void Load()
         {
-            if (!File.Exists(_path)) return;
-            try
+            var o = SafeFile.Read(_path, "progress");
+            if (o == null) return;
+            ServerProgress = o["progress"] as JObject;
+            SyncedAtUtc = ProgressSnapshot.Time(o["synced_at"]);
+            foreach (var q in o["queue"] as JArray ?? new JArray())
             {
-                var o = JObject.Parse(File.ReadAllText(_path));
-                ServerProgress = o["progress"] as JObject;
-                SyncedAtUtc = ProgressSnapshot.Time(o["synced_at"]);
-                foreach (var q in o["queue"] as JArray ?? new JArray())
+                try
                 {
                     var r = QueuedReport.From(q);
                     if (r != null) Queue.Add(r);
+                    else Debug.LogWarning($"[progress] skipping a queued report that is not whole: {q.ToString(Formatting.None)}");
                 }
-            }
-            catch (Exception e) when (e is JsonException || e is IOException || e is InvalidCastException || e is FormatException)
-            {
-                // Better a fresh start than no progression at all; the server still has the truth.
-                Debug.LogWarning($"[progress] could not read {_path} ({e.Message}); starting from the server's copy");
-                ServerProgress = null;
-                Queue.Clear();
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[progress] skipping a queued report that could not be read ({e.Message})");
+                }
             }
         }
 
@@ -166,22 +178,7 @@ namespace Carrom.Game.Progression
                 ["synced_at"] = SyncedAtUtc == default ? JValue.CreateNull() : new JValue(SyncedAtUtc.ToString("o")),
                 ["queue"] = new JArray(Queue.Select(q => q.ToJson())),
             };
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(_path));
-                string side = _path + ".tmp";
-                File.WriteAllText(side, o.ToString(Formatting.None));
-                File.Copy(side, _path, overwrite: true);
-                File.Delete(side);
-            }
-            catch (IOException e)
-            {
-                Debug.LogWarning($"[progress] could not save {_path}: {e.Message}");
-            }
-            catch (UnauthorizedAccessException e)
-            {
-                Debug.LogWarning($"[progress] could not save {_path}: {e.Message}");
-            }
+            SafeFile.Write(_path, o, "progress");
         }
     }
 }

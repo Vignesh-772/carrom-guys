@@ -2,11 +2,14 @@
 // (round reached, boards won and lost), the story beats already shown, and
 // the beats earned by a loss that are still to show. Wins themselves are
 // progress and live with the progression service's snapshot and queue.
+// Saved through SafeFile, like the progression's, so a crash mid-save keeps
+// one whole version.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
+using Carrom.Game.Net;
+using Carrom.Game.Progression;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -37,34 +40,30 @@ namespace Carrom.Game.Career
             Load();
         }
 
+        /// <summary>Never throws: what cannot be read is left out, one entry at a time.</summary>
         void Load()
         {
-            if (!File.Exists(_path)) return;
-            try
+            var o = SafeFile.Read(_path, "career");
+            if (o == null) return;
+            if (o["runs"] is JObject runs)
             {
-                var o = JObject.Parse(File.ReadAllText(_path));
-                if (o["runs"] is JObject runs)
+                foreach (var p in runs.Properties())
                 {
-                    foreach (var p in runs.Properties())
+                    if (!(p.Value is JObject run))
                     {
-                        Runs[p.Name] = new RunState
-                        {
-                            Round = (int?)p.Value["round"] ?? 0,
-                            BoardsWon = (int?)p.Value["boards_won"] ?? 0,
-                            BoardsLost = (int?)p.Value["boards_lost"] ?? 0,
-                        };
+                        Debug.LogWarning($"[career] skipping the run for {p.Name}: not an object");
+                        continue;
                     }
+                    Runs[p.Name] = new RunState
+                    {
+                        Round = Lenient.Int(run["round"]) ?? 0,
+                        BoardsWon = Lenient.Int(run["boards_won"]) ?? 0,
+                        BoardsLost = Lenient.Int(run["boards_lost"]) ?? 0,
+                    };
                 }
-                foreach (var s in o["seen"] as JArray ?? new JArray()) Seen.Add((string)s);
-                foreach (var s in o["pending"] as JArray ?? new JArray()) Pending.Add((string)s);
             }
-            catch (Exception e) when (e is JsonException || e is IOException || e is InvalidCastException)
-            {
-                Debug.LogWarning($"[career] could not read {_path} ({e.Message}); starting the story afresh");
-                Runs.Clear();
-                Seen.Clear();
-                Pending.Clear();
-            }
+            foreach (var s in Lenient.Strings(o["seen"])) Seen.Add(s);
+            foreach (var s in Lenient.Strings(o["pending"])) Pending.Add(s);
         }
 
         public void Save()
@@ -79,18 +78,7 @@ namespace Carrom.Game.Career
                 ["seen"] = new JArray(Seen.OrderBy(s => s, StringComparer.Ordinal)),
                 ["pending"] = new JArray(Pending),
             };
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(_path));
-                string side = _path + ".tmp";
-                File.WriteAllText(side, o.ToString(Formatting.None));
-                File.Copy(side, _path, overwrite: true);
-                File.Delete(side);
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-            {
-                Debug.LogWarning($"[career] could not save {_path}: {e.Message}");
-            }
+            SafeFile.Write(_path, o, "career");
         }
     }
 }

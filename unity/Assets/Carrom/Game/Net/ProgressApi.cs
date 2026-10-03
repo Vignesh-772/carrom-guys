@@ -8,6 +8,7 @@
 // replays or bounds them and decides what they are worth. Every mutating
 // answer carries {grants, progress, wallet}; the wallet goes to Economy so the
 // coin counters follow, and the rest goes back to the progression service.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Carrom.Core;
@@ -30,17 +31,30 @@ namespace Carrom.Game.Net
         /// <summary>journey/verify only: the stars the server's replay earned.</summary>
         public int Stars;
 
-        public static ProgressAnswer From(JToken t) => new ProgressAnswer
+        /// <summary>
+        /// Never throws: a field of the wrong shape reads as missing. A report
+        /// whose answer could not be read would otherwise be sent again and again,
+        /// and the same local_id brings back the same answer every time.
+        /// </summary>
+        public static ProgressAnswer From(JToken t)
         {
-            Grants = (t?["grants"] as JArray)?.Select(GrantFrom).Where(g => g != null).ToList() ?? new List<WireGrant>(),
-            Progress = t?["progress"] as JObject,
-            Wallet = t?["wallet"] is JObject w ? Wallet.From(w) : null,
-            Stars = (int?)t?["stars"] ?? 0,
-        };
+            var o = t as JObject;
+            var answer = new ProgressAnswer
+            {
+                Progress = o?["progress"] as JObject,
+                Stars = Lenient.Int(o?["stars"]) ?? 0,
+            };
+            if (o?["grants"] is JArray grants) answer.Grants = grants.Select(GrantFrom).Where(g => g != null).ToList();
+            if (o?["wallet"] is JObject w)
+            {
+                answer.Wallet = new Wallet { Coins = Lenient.Long(w["coins"]) ?? 0, RoomCards = Lenient.Long(w["room_cards"]) ?? 0 };
+            }
+            return answer;
+        }
 
         /// <summary>
-        /// The REST Grant shape, read leniently (a missing amount is 0), unlike the
-        /// socket's strict Wire.ParseGrant: an older server may leave fields out.
+        /// The REST Grant shape, read leniently (a missing or odd amount is 0), unlike
+        /// the socket's strict Wire.ParseGrant: an older server may leave fields out.
         /// </summary>
         public static WireGrant GrantFrom(JToken t)
         {
@@ -48,12 +62,12 @@ namespace Carrom.Game.Net
             var r = o["reward"] as JObject;
             return new WireGrant
             {
-                Source = (string)o["source"],
-                Title = (string)o["title"],
-                Coins = (long?)r?["coins"] ?? 0,
-                RoomCards = (long?)r?["room_cards"] ?? 0,
-                Xp = (long?)r?["xp"] ?? 0,
-                Items = Models.Strings(r?["items"]),
+                Source = Lenient.Str(o["source"]),
+                Title = Lenient.Str(o["title"]),
+                Coins = Lenient.Long(r?["coins"]) ?? 0,
+                RoomCards = Lenient.Long(r?["room_cards"]) ?? 0,
+                Xp = Lenient.Long(r?["xp"]) ?? 0,
+                Items = Lenient.Strings(r?["items"]),
                 Badge = o["badge"]?.Type == JTokenType.String ? (string)o["badge"] : null,
             };
         }
@@ -99,19 +113,69 @@ namespace Carrom.Game.Net
             ["computer_level"] = ComputerLevel,
         };
 
-        public static GameReportBody From(JToken t) => new GameReportBody
+        /// <summary>Null when the token is not a report at all; odd fields read as missing.</summary>
+        public static GameReportBody From(JToken t)
         {
-            LocalId = (string)t?["local_id"],
-            Kind = (string)t?["kind"],
-            Won = (bool?)t?["won"] ?? false,
-            Pieces = (int?)t?["pieces"] ?? 0,
-            Queens = (int?)t?["queens"] ?? 0,
-            CushionPots = (int?)t?["cushion_pots"] ?? 0,
-            MultiPots = (int?)t?["multi_pots"] ?? 0,
-            CleanSweep = (bool?)t?["clean_sweep"] ?? false,
-            Shots = (int?)t?["shots"] ?? 0,
-            ComputerLevel = (int?)t?["computer_level"] ?? 0,
-        };
+            if (!(t is JObject o)) return null;
+            return new GameReportBody
+            {
+                LocalId = Lenient.Str(o["local_id"]),
+                Kind = Lenient.Str(o["kind"]),
+                Won = Lenient.Bool(o["won"]) ?? false,
+                Pieces = Lenient.Int(o["pieces"]) ?? 0,
+                Queens = Lenient.Int(o["queens"]) ?? 0,
+                CushionPots = Lenient.Int(o["cushion_pots"]) ?? 0,
+                MultiPots = Lenient.Int(o["multi_pots"]) ?? 0,
+                CleanSweep = Lenient.Bool(o["clean_sweep"]) ?? false,
+                Shots = Lenient.Int(o["shots"]) ?? 0,
+                ComputerLevel = Lenient.Int(o["computer_level"]) ?? 0,
+            };
+        }
+    }
+
+    /// <summary>
+    /// Reads one JSON field without throwing on the wrong shape: a value of another
+    /// type reads as missing. A saved file from another build or an odd answer must
+    /// never stop the progression starting, nor jam its queue.
+    /// </summary>
+    public static class Lenient
+    {
+        public static long? Long(JToken t)
+        {
+            if (t == null || (t.Type != JTokenType.Integer && t.Type != JTokenType.Float)) return null;
+            try
+            {
+                return (long)t;
+            }
+            catch (Exception e) when (IsShapeError(e))
+            {
+                return null;
+            }
+        }
+
+        public static int? Int(JToken t)
+        {
+            long? v = Long(t);
+            return v == null || v < int.MinValue || v > int.MaxValue ? (int?)null : (int)v.Value;
+        }
+
+        public static bool? Bool(JToken t) => t != null && t.Type == JTokenType.Boolean ? (bool)t : (bool?)null;
+
+        /// <summary>A string, or a date Newtonsoft read out of one; anything else is missing.</summary>
+        public static string Str(JToken t)
+        {
+            if (t == null) return null;
+            if (t.Type == JTokenType.String) return (string)t;
+            if (t.Type == JTokenType.Date) return ((DateTime)t).ToUniversalTime().ToString("o");
+            return null;
+        }
+
+        public static List<string> Strings(JToken t) =>
+            t is JArray a ? a.Select(x => x.Type == JTokenType.String ? (string)x : null).Where(x => x != null).ToList() : new List<string>();
+
+        /// <summary>What Newtonsoft throws when a token is not the shape asked for.</summary>
+        public static bool IsShapeError(Exception e) =>
+            e is FormatException || e is InvalidCastException || e is ArgumentException || e is OverflowException || e is InvalidOperationException;
     }
 
     public sealed class ProgressApi
@@ -121,7 +185,18 @@ namespace Carrom.Game.Net
 
         readonly ApiCall _call;
 
-        public ProgressApi(ApiCall call) => _call = call ?? throw new System.ArgumentNullException(nameof(call));
+        public ProgressApi(ApiCall call) => _call = call ?? throw new ArgumentNullException(nameof(call));
+
+        /// <summary>
+        /// Answers every call as a dropped connection, so the progression runs as it
+        /// does offline and nothing reaches an account: the play-mode tests use it.
+        /// </summary>
+        public static ProgressApi Unreachable => new ProgressApi(NoConnection);
+
+#pragma warning disable CS1998 // Fails at once on purpose.
+        static async Awaitable<JToken> NoConnection(string method, string path, JObject body) =>
+            throw new ApiException(0, ErrorCodes.Network, "no server for this run");
+#pragma warning restore CS1998
 
         /// <summary>GET /progress: the whole Progress snapshot.</summary>
         public async Awaitable<JObject> Progress()
@@ -169,7 +244,15 @@ namespace Carrom.Game.Net
         async Awaitable<ProgressAnswer> Mutate(string method, string path, JObject body)
         {
             var answer = ProgressAnswer.From(await _call(method, path, body));
-            Economy.Publish(answer.Wallet);
+            try
+            {
+                Economy.Publish(answer.Wallet);
+            }
+            catch (Exception e)
+            {
+                // A coin counter that throws must not turn an answer the server gave into a failed report.
+                Debug.LogException(e);
+            }
             return answer;
         }
     }
