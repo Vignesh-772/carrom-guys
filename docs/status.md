@@ -23,7 +23,7 @@ All of the following is merged on `main`, which is local only and not pushed.
 
 - **Checks:**
   - `tool/check.sh` passes: 136 Rust tests and 76 core C# tests.
-  - Unity EditMode: 123 tests (122 passed before the last field-name fix).
+  - Unity: EditMode 123/123 and PlayMode 74/74 pass on `main`.
   - The server's 336 tests pass in `../chessmate-platform`.
 - **Debug APK:** `build/carrom-dev.apk` (112 MB) runs on the Pixel 9 emulator through home, story, career ladder, Street, opponent card and a career match, with no exceptions.
 
