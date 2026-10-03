@@ -228,7 +228,8 @@ namespace Carrom.Game.Career
                     _store.Runs.Remove(e.Id);
                     break;
             }
-            if (result.Step == RunStep.Lost)
+            // A title already held is being played again: its story has moved on, so no loss beat.
+            if (result.Step == RunStep.Lost && !Won().Won.Contains(e.Id))
             {
                 string beat = e.Rounds[result.RoundIndex].BeatLoss;
                 if (beat != null && !_store.Pending.Contains(beat)) _store.Pending.Add(beat);
@@ -284,6 +285,7 @@ namespace Carrom.Game.Career
                 _story[kv.Key] = kv.Value.Select(card => new StoryCard { Speaker = card.Speaker, Text = card.Text }).ToList();
             foreach (var b in _rules.Badges)
                 _badges.Add(new Badge { Id = b.Id, Name = b.Name, Group = b.Group, Text = b.Text, Target = b.TargetDivision != null ? 1 : Math.Max(1, b.TargetCount) });
+            PlaceRivalBeats();
         }
 
         CareerEvent EventOf(CareerTable.Tier t, CareerTable.Event e)
@@ -315,6 +317,34 @@ namespace Carrom.Game.Career
             _events[e.Id] = ev;
             return ev;
         }
+
+        /// <summary>
+        /// story.json has a "rival.{tier}" beat for meeting the rival in each tier
+        /// (docs/design/career.md), but career.json names only the Street's, as that
+        /// match's beat_before. The others go before the tier's first round against
+        /// the rival, the same way, so the screen that shows a round's beat_before
+        /// shows them too.
+        /// </summary>
+        void PlaceRivalBeats()
+        {
+            var named = new HashSet<string>(_table.Tiers
+                .SelectMany(t => t.Events.Concat(t.Championship == null ? Enumerable.Empty<CareerTable.Event>() : new[] { t.Championship }))
+                .SelectMany(e => e.Rounds)
+                .Select(r => r.BeatBefore)
+                .Where(b => b != null), StringComparer.Ordinal);
+            foreach (var tier in _tiers)
+            {
+                string beat = RivalBeatPrefix + tier.Id;
+                if (named.Contains(beat) || !_story.ContainsKey(beat)) continue;
+                var round = tier.Events.Concat(tier.Championship == null ? Enumerable.Empty<CareerEvent>() : new[] { tier.Championship })
+                    .SelectMany(e => e.Rounds)
+                    .FirstOrDefault(r => r.OpponentId == RivalId && r.BeatBefore == null);
+                if (round != null) round.BeatBefore = beat;
+            }
+        }
+
+        const string RivalId = "rival";
+        const string RivalBeatPrefix = "rival.";
 
         void OnProgressChanged()
         {

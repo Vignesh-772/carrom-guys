@@ -245,6 +245,97 @@ namespace Carrom.Progress.Tests
                 "a loss beat not yet shown is dropped once the title is won, so the story never runs backwards");
         }
 
+        [Test]
+        public void ATitleAlreadyHeldAndLostAgainEarnsNoLossBeat()
+        {
+            var (progress, career) = Services();
+            foreach (var id in Street) progress.ReportCareerWin(id);
+            foreach (var id in Tournaments(career.Table, "district").Take(5)) progress.ReportCareerWin(id);
+            WinEvent(career, _boards, "district-champ");
+            Drain(career);
+
+            // The reigning champion plays the championship again and loses the final 0–2.
+            Board(career, _boards, "district-champ", true, out _);
+            Board(career, _boards, "district-champ", false, out _);
+            Board(career, _boards, "district-champ", false, out var lost);
+            Assert.That(lost.Result.Step, Is.EqualTo(RunStep.Lost), "the replayed final is lost");
+            Assert.That(Drain(career), Is.Empty, "a title already won has moved its story on: losing a replay shows no loss beat");
+        }
+
+        [Test]
+        public void EveryStoryBeatHasAPlaceItShows()
+        {
+            var (progress, career) = Services();
+            var table = career.Table;
+            var shown = new HashSet<string>();
+            // Beats the career's position earns, with everything won.
+            var all = new CareerProgress(new List<string>());
+            foreach (var tier in table.Tiers)
+                foreach (var e in tier.Events.Concat(tier.Championship == null ? new CareerTable.Event[0] : new[] { tier.Championship }))
+                    table.RecordWin(e.Id, all);
+            shown.UnionWith(career.EarnedBeats(all));
+            // Beats a lost round earns, and beats shown before a round.
+            foreach (var tier in table.Tiers)
+                foreach (var e in tier.Events.Concat(tier.Championship == null ? new CareerTable.Event[0] : new[] { tier.Championship }))
+                    foreach (var r in e.Rounds)
+                        if (r.BeatLoss != null) shown.Add(r.BeatLoss);
+            foreach (var tier in career.Tiers)
+                foreach (var e in tier.Events.Concat(tier.Championship == null ? new CareerEvent[0] : new[] { tier.Championship }))
+                    foreach (var r in e.Rounds)
+                        if (r.BeatBefore != null) shown.Add(r.BeatBefore);
+
+            Assert.That(table.Beats.Keys.Where(b => !shown.Contains(b)), Is.Empty, "every beat in story.json is shown somewhere in the career");
+
+            foreach (var tierId in new[] { "district", "state", "national" })
+            {
+                var tier = career.Tiers.First(t => t.Id == tierId);
+                var rivalRound = tier.Events.SelectMany(e => e.Rounds).First(r => r.OpponentId == "rival");
+                Assert.That(rivalRound.BeatBefore, Is.EqualTo($"rival.{tierId}"),
+                    $"the {tierId}'s first round against the rival opens with rival.{tierId}, as career.md's rival encounters say");
+            }
+            var street4 = career.Tiers[0].Events.First(e => e.Id == "street-4").Rounds[0];
+            Assert.That(street4.BeatBefore, Is.EqualTo("rival.street"), "the Street keeps the beat career.json gives it");
+        }
+
+        [Test]
+        public void AnOddlyShapedCareerSaveNeverStopsTheServiceStarting()
+        {
+            var file = new JObject
+            {
+                ["version"] = 1,
+                ["runs"] = new JObject
+                {
+                    ["d1"] = 5,
+                    ["d2"] = new JObject { ["round"] = "two", ["boards_won"] = new JArray() },
+                    ["d3"] = new JObject { ["round"] = 1, ["boards_won"] = 0, ["boards_lost"] = 0 },
+                },
+                ["seen"] = new JArray(1, "intro", new JObject()),
+                ["pending"] = new JObject(),
+            };
+            System.IO.File.WriteAllText(System.IO.Path.Combine(_dir.Path, CareerStore.FileName), file.ToString());
+
+            CareerService career = null;
+            Assert.DoesNotThrow(() => career = Services().Career, "an odd career save must never stop the service starting");
+            Assert.That(career.TakePendingBeat(), Is.EqualTo("street.start"), "the readable seen beats are kept, so the intro is not shown again");
+            var district = career.Tiers.First(t => t.Id == "district");
+            Assert.That(district.Events.First(e => e.Id == "d3").NextRound, Is.EqualTo(1), "a readable run is kept");
+            Assert.That(district.Events.First(e => e.Id == "d2").NextRound, Is.EqualTo(0), "an odd run starts the event again");
+        }
+
+        [Test]
+        public void ACareerSaveCutShortByACrashKeepsTheStory()
+        {
+            var (_, career) = Services();
+            Assert.That(Drain(career), Is.EqualTo(new[] { "intro", "street.start" }), "the first open shows the opening beats");
+            string path = System.IO.Path.Combine(_dir.Path, CareerStore.FileName);
+            string whole = System.IO.File.ReadAllText(path);
+            System.IO.File.WriteAllText(path + ".tmp", whole);
+            System.IO.File.WriteAllText(path, whole.Substring(0, whole.Length / 2));
+
+            var (_, again) = Services();
+            Assert.That(again.TakePendingBeat(), Is.Null, "the whole side file is read, so the seen beats are not shown again");
+        }
+
         static List<string> Drain(CareerService career)
         {
             var got = new List<string>();
