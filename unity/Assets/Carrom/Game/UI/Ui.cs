@@ -301,7 +301,8 @@ namespace Carrom.Game.UI
             }
             if (!string.IsNullOrEmpty(label))
             {
-                var t = Title(label, fs, LabelColour(look), shadow: LabelShadow(look));
+                // Every button speaks in capitals, primary or not, so a row of buttons reads as one.
+                var t = Title(label.ToUpperInvariant(), fs, LabelColour(look), shadow: LabelShadow(look));
                 t.style.whiteSpace = WhiteSpace.NoWrap;
                 content.Add(t);
             }

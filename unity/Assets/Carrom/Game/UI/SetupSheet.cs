@@ -66,13 +66,13 @@ namespace Carrom.Game.UI
             sheet.hierarchy.Add(close);
 
             sheet.Add(Section("GAME"));
-            var describe = Ui.Body(Screens.Describe(choice.Mode), 30, Ui.Muted);
+            var describe = Ui.Body(Ui.NoOrphan(Screens.Describe(choice.Mode)), 30, Ui.Muted);
             describe.style.minHeight = 92;
             describe.style.marginTop = 16;
             sheet.Add(Ui.Segmented(new[] { "Freestyle", "Classic", "Disc Pool" }, (int)ModeIndex(choice.Mode), i =>
             {
                 choice.Mode = i == 0 ? Mode.Freestyle : i == 1 ? Mode.Classic : Mode.DiscPool;
-                describe.text = Screens.Describe(choice.Mode);
+                describe.text = Ui.NoOrphan(Screens.Describe(choice.Mode));
             }));
             sheet.Add(describe);
 

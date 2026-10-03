@@ -358,7 +358,7 @@ namespace Carrom.Game.UI
 
             var box = new Kit.Surface("card_cream");
             box.style.marginLeft = box.style.marginRight = 28;
-            box.style.paddingTop = 84;
+            box.style.paddingTop = 104;
             box.style.paddingBottom = 34;
             box.style.paddingLeft = box.style.paddingRight = 60;
             stage.Add(box);

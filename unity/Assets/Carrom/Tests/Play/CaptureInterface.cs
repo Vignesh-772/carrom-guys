@@ -85,6 +85,11 @@ namespace Carrom.Play.Tests
             app.Ui.Hud.ShowScores(session.State);
             yield return Wait(0.8f);
             yield return Save("ui-03-hud-career.png");
+            // A toast during play drops into the HUD's band, clear of the board.
+            app.Ui.Toast("Queen covered!");
+            yield return Wait(0.6f);
+            yield return Save("ui-03b-hud-toast.png");
+            yield return Wait(1.6f);
 
             // 4. The result: won the semi-final, rewards counting up.
             Pocket(session.State, 4, 5, 6, 7, 8, 9);

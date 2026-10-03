@@ -229,11 +229,22 @@ namespace Carrom.Game.UI
         public void Toast(string text, float seconds = 1.8f)
         {
             bool inMatch = Hud != null && Hud.Screen != null && Hud.Screen.panel != null;
+            // During play the toast stands in for the match's title plate, exactly over it.
+            var plate = inMatch ? Hud.Screen.Q(Hud.PlateName) : null;
             var holder = new VisualElement { pickingMode = PickingMode.Ignore };
             holder.style.position = Position.Absolute;
             holder.style.left = holder.style.right = 0;
             holder.style.alignItems = Align.Center;
-            if (inMatch) holder.style.top = 26;
+            if (plate != null && plate.layout.height > 0)
+            {
+                var at = _overlay.WorldToLocal(plate.worldBound.center);
+                holder.style.top = at.y - 55;
+                holder.style.height = 110;
+                holder.style.justifyContent = Justify.Center;
+                Tween.Fade(plate, plate.resolvedStyle.opacity, 0, 120, Ease.OutQuad);
+                holder.RegisterCallback<DetachFromPanelEvent>(_ => Tween.Fade(plate, plate.resolvedStyle.opacity, 1, 160, Ease.OutQuad));
+            }
+            else if (inMatch) holder.style.top = 26;
             else holder.style.top = new Length(38, LengthUnit.Percent);
 
             var box = Ui.Row().NoPick();
@@ -259,7 +270,7 @@ namespace Carrom.Game.UI
             box.Add(label);
             holder.Add(box);
             _overlay.Add(holder);
-            if (inMatch) Tween.Move(box, new Vector2(0, -160), Vector2.zero, 320, Ease.OutBack);
+            if (inMatch) Tween.Move(box, new Vector2(0, -60), Vector2.zero, 280, Ease.OutBack);
             else Tween.PopIn(box);
             holder.schedule.Execute(() => Tween.Fade(holder, 1, 0, 200, done: () => holder.RemoveFromHierarchy()))
                 .StartingIn((long)(seconds * 1000));

@@ -22,6 +22,9 @@ namespace Carrom.Game.UI
 {
     public sealed class Hud : IMatchHud
     {
+        /// <summary>The match's title plate: a toast during play takes its place for a moment.</summary>
+        public const string PlateName = "hud-plate";
+
         /// <summary>Board centre as a fraction of screen height, and its side gutters (framing contract).</summary>
         public const float BoardCentre = 0.47f, BoardGutter = 16f;
 
@@ -149,6 +152,7 @@ namespace Carrom.Game.UI
             if (career != null)
             {
                 var plate = Widgets.Plate(career.Headline ?? "", 100, 40);
+                plate.name = PlateName;
                 middle.Add(plate);
                 if (!string.IsNullOrEmpty(career.Detail))
                 {
@@ -159,11 +163,15 @@ namespace Carrom.Game.UI
             }
             else if (_challenge != null)
             {
-                middle.Add(Widgets.Plate(StageTitle(_challenge.StageId), 100, 40));
+                var plate = Widgets.Plate(StageTitle(_challenge.StageId), 100, 40);
+                plate.name = PlateName;
+                middle.Add(plate);
             }
             else
             {
-                middle.Add(Widgets.Plate(ModeName(session.State.Config.Mode, session.Seats.Length), 100, 40));
+                var plate = Widgets.Plate(ModeName(session.State.Config.Mode, session.Seats.Length), 100, 40);
+                plate.name = PlateName;
+                middle.Add(plate);
             }
             header.Add(middle);
             header.Add(Ui.Space(100));
