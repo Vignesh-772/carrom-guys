@@ -98,6 +98,12 @@ namespace Carrom.Game.Net
             await _session.Authed("DELETE", "/rooms/" + Uri.EscapeDataString(roomId));
         }
 
+        /// <summary>The host hands the room to a member. 403 not_host.</summary>
+        public async Awaitable SetRoomHost(string roomId, string publicId)
+        {
+            await _session.Authed("POST", "/rooms/" + Uri.EscapeDataString(roomId) + "/host", new JObject { ["public_id"] = publicId });
+        }
+
         /// <summary>A ticket for one rewarded ad: reward is "coins" or "room_card". 429 ad_cap_reached.</summary>
         public async Awaitable<AdTicket> AdTicket(string reward)
         {

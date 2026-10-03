@@ -29,6 +29,14 @@ namespace Carrom.Core
         public string StrikerSkin;
     }
 
+    public sealed class RoomScore
+    {
+        public string PublicId;
+        public string Name;
+        public int Wins;
+        public int Games;
+    }
+
     public sealed class SeatView
     {
         public int Seat;
@@ -64,7 +72,12 @@ namespace Carrom.Core
             public string MatchId; public int You; public List<PlayerView> Players; public GameState State;
             public int TurnSeconds; public string RoomCode;
         }
-        public sealed class RoomUpdate : ServerMsg { public string RoomId; public string Code; public int Host; public List<SeatView> Seats; }
+        public sealed class RoomUpdate : ServerMsg
+        {
+            public string RoomId; public string Code; public int Host; public List<SeatView> Seats;
+            /// <summary>Wins and games across the room's matches; empty before the first.</summary>
+            public List<RoomScore> Scoreboard = new List<RoomScore>();
+        }
         public sealed class TurnStarted : ServerMsg { public long TurnNumber; public int Player; public long RemainingMs; }
         public sealed class OpponentAim : ServerMsg { public int Player; public long Place; public long DirX; public long DirY; public int Power; }
         public sealed class ShotResult : ServerMsg
@@ -181,6 +194,9 @@ namespace Carrom.Core
                     Player = s["player"].Type == JTokenType.Null ? null : PlayerFrom(s["player"]),
                     Ready = (bool)s["ready"],
                 }).ToList(),
+                Scoreboard = o["scoreboard"] is JArray sb
+                    ? sb.Select(r => new RoomScore { PublicId = (string)r["public_id"], Name = (string)r["name"], Wins = (int)r["wins"], Games = (int)r["games"] }).ToList()
+                    : new List<RoomScore>(),
             },
             "turn" => new ServerMsg.TurnStarted { TurnNumber = (long)o["turn"], Player = (int)o["player"], RemainingMs = (long)o["remaining_ms"] },
             "opponent_aim" => new ServerMsg.OpponentAim
@@ -243,7 +259,12 @@ namespace Carrom.Core
                 {
                     ["seat"] = s.Seat, ["player"] = s.Player == null ? JValue.CreateNull() : PlayerJson(s.Player), ["ready"] = s.Ready,
                 })),
-            }),
+            }.Also(o =>
+            {
+                // Omitted when empty, exactly as the server's serde does.
+                if (x.Scoreboard != null && x.Scoreboard.Count > 0)
+                    o["scoreboard"] = new JArray(x.Scoreboard.Select(r => new JObject { ["public_id"] = r.PublicId, ["name"] = r.Name, ["wins"] = r.Wins, ["games"] = r.Games }));
+            })),
             ServerMsg.TurnStarted x => Tag("turn", new JObject { ["turn"] = x.TurnNumber, ["player"] = x.Player, ["remaining_ms"] = x.RemainingMs }),
             ServerMsg.OpponentAim x => Tag("opponent_aim", new JObject
             {

@@ -318,6 +318,26 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
+        public IEnumerator ARoomShowsItsScoreboardAndLetsTheHostHandItOver()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            string handedTo = null;
+            var scores = new List<RoomScore> { new RoomScore { PublicId = "a1", Name = "Arjun", Wins = 2, Games = 3 }, new RoomScore { PublicId = "d2", Name = "Divya", Wins = 1, Games = 3 } };
+            app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { ("Arjun", true), ("Divya", false) }, true, () => { }, app.GoHome,
+                scores, new List<(string, string)> { ("Divya", "d2") }, id => handedTo = id));
+            for (int i = 0; i < 3; i++) yield return null;
+            var labels = app.Ui.Overlay.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(labels, Does.Contain("ROOM SCOREBOARD"), "the room keeps score across its matches");
+            var make = app.Ui.Overlay.Query<Button>().ToList().FirstOrDefault(b => b.Query<Label>().ToList().Any(l => l.text.ToUpperInvariant() == "MAKE HOST"));
+            Assert.That(make, Is.Not.Null, "the host can hand the room to a member");
+            using (var e = NavigationSubmitEvent.GetPooled()) { e.target = make; make.SendEvent(e); }
+            yield return null;
+            Assert.That(handedTo, Is.EqualTo("d2"), "Make host hands the room to that member");
+        }
+
+        [UnityTest]
         public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
         {
             SceneManager.LoadScene("Main");

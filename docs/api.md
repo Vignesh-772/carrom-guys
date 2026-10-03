@@ -132,12 +132,15 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
 - **Badges** are granted wherever their event is seen, once each (`badge:{id}`). Grants are idempotent through the ledger, so a retried request never pays twice.
 
 ## Private rooms
-- `POST /rooms` takes `{seats: 2|4, mode: "freestyle"|"classic"|"disc_pool"}` and returns `{room_id, code, expires_at}`.
-  - The host needs at least 1 room card. The card is charged when the first game **starts**, not when the room is created.
-- `POST /rooms/join` takes `{code}` and returns `{room_id, code}`.
-  - It answers `404 no_such_room`, `409 room_full` or `409 already_playing`.
-  - Once joined, lobby updates (`room_update`) and the match (`match_found`) arrive on the socket.
-- `DELETE /rooms/{room_id}` returns `204`. The host can delete the room, and so can a member leaving it.
+Friendly rooms, per the owner's rules of 3 October 2026:
+
+- **Opening a room is free.** `POST /rooms {seats: 2|4, mode}` returns `{room_id, code, expires_at}`.
+- **Each match uses one of the host's room cards** when it starts, under the ledger key `room:{id}:game:{n}`. A retried start never pays twice. With no card, the socket answers `error{code:"no_room_cards"}`.
+- `POST /rooms/join {code}` takes a seat. It answers `409 room_full`.
+- `POST /rooms/{id}/host {public_id}`: the host hands the room to a member. It answers `204`, `403 not_host` (the caller is not the host, or the target is not in the room) or `404 no_such_player`.
+- `DELETE /rooms/{id}` leaves the room. The room stays open while anyone is in it: a host who leaves hands it to the next member in seat order, and the last one out closes it. Leaving during a match gives `409 already_playing`.
+- **The room scoreboard:** `room_update` carries `scoreboard: [{public_id, name, wins, games}]` across the room's matches, absent before the first match.
+- **Tournament rooms** are "Coming soon" in the app.
 
 ## Realtime
 `GET /ws?token=<access>&platform=android&build=12` opens the WebSocket. Messages follow `core-rs/src/wire.rs`.
