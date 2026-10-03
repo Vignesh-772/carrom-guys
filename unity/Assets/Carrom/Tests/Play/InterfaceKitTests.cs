@@ -244,6 +244,20 @@ namespace Carrom.Play.Tests
             foreach (var name in sprites) Assert.That(kit, Does.Contain(name), $"kit sprite '{name}' must be drawn by tools/make_ui_kit.py");
         }
 
+        [Test]
+        public void AFastFlickReportedAsManyTouchesInOneFrameDoesNotThrowTheListToItsEnd()
+        {
+            var fling = new FlingTracker();
+            fling.Reset(1000, 0);
+            // Twelve touch moves of 20 px, all within the same 2 ms, then the next frame.
+            for (int i = 1; i <= 12; i++) fling.Add(1000 - 20 * i, 0.0002 * i);
+            Assert.That(Mathf.Abs(fling.Velocity), Is.LessThanOrEqualTo(FlingTracker.MaxSpeed),
+                "touch moves stamped a hair apart must not read as tens of thousands of pixels a second");
+            fling.Add(1000 - 260, 1.0 / 60 + 0.0024);
+            Assert.That(fling.Velocity, Is.GreaterThan(0), "dragging the finger up still flings the content up");
+            Assert.That(fling.Velocity, Is.LessThanOrEqualTo(FlingTracker.MaxSpeed), "and never faster than the cap");
+        }
+
         [UnityTest]
         public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
         {
