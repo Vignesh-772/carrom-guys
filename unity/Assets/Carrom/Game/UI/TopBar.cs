@@ -157,16 +157,16 @@ namespace Carrom.Game.UI
                 count = unread > 0 ? Count(unread) : null;
                 if (count != null) bell.Add(count);
             }
-            Show(Net.Social.LastUnread);
+            Show(Net.SocialApi.LastUnread);
             Action<int> changed = Show;
             bell.RegisterCallback<AttachToPanelEvent>(_ =>
             {
-                Net.Social.UnreadChanged += changed;
-                Show(Net.Social.LastUnread);
+                Net.SocialApi.UnreadChanged += changed;
+                Show(Net.SocialApi.LastUnread);
                 InboxScreen.PollIfDue();
             });
-            bell.RegisterCallback<DetachFromPanelEvent>(_ => Net.Social.UnreadChanged -= changed);
-            bell.schedule.Execute(InboxScreen.PollIfDue).Every((long)(Net.Social.PollSeconds * 1000)).StartingIn((long)(Net.Social.PollSeconds * 1000));
+            bell.RegisterCallback<DetachFromPanelEvent>(_ => Net.SocialApi.UnreadChanged -= changed);
+            bell.schedule.Execute(InboxScreen.PollIfDue).Every((long)(Net.SocialApi.PollSeconds * 1000)).StartingIn((long)(Net.SocialApi.PollSeconds * 1000));
             return bell;
         }
 

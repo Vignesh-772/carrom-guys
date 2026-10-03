@@ -444,7 +444,7 @@ namespace Carrom.Play.Tests
 
             string sent = null;
             string reply = @"{""friends"": true}";
-            var social = new Carrom.Game.Net.Social((method, path, body) =>
+            var social = new Carrom.Game.Net.SocialApi((method, path, body) =>
             {
                 sent = $"{method} {path} {body?["public_id"]}";
                 return Answer(reply);
@@ -459,7 +459,7 @@ namespace Carrom.Play.Tests
         public void EveryFriendRequestRefusalIsToldInItsOwnPlainWords()
         {
             string[] codes = { "no_such_player", "cannot_befriend_self", "already_friends", "already_requested", "too_many_friends", "too_many_requests", "social_locked" };
-            var texts = codes.Select(c => Carrom.Game.Net.Social.RequestError(c)).ToList();
+            var texts = codes.Select(c => Carrom.Game.Net.SocialApi.RequestError(c)).ToList();
             Assert.That(texts.Distinct().Count(), Is.EqualTo(codes.Length), "each refusal says something different");
             for (int i = 0; i < codes.Length; i++)
             {
@@ -472,28 +472,28 @@ namespace Carrom.Play.Tests
         public void TheInboxIsAskedAtMostOnceAMinuteAndOpeningItClearsTheBell()
         {
             var calls = new List<string>();
-            var social = new Carrom.Game.Net.Social((method, path, body) =>
+            var social = new Carrom.Game.Net.SocialApi((method, path, body) =>
             {
                 calls.Add(method + " " + path);
                 return Answer(path == "/notifications" ? @"{""unread"": 3, ""notifications"": []}" : null);
             });
             int seen = -1;
             System.Action<int> changed = n => seen = n;
-            Carrom.Game.Net.Social.UnreadChanged += changed;
+            Carrom.Game.Net.SocialApi.UnreadChanged += changed;
             try
             {
                 social.Notifications().GetAwaiter().GetResult();
                 Assert.That(seen, Is.EqualTo(3), "the unread count reaches the bell");
-                double at = Carrom.Game.Net.Social.LastPolledAt;
-                Assert.That(Carrom.Game.Net.Social.PollDue(at + 59), Is.False, "the bell never asks more often than once a minute");
-                Assert.That(Carrom.Game.Net.Social.PollDue(at + 60), Is.True, "a minute on, it may ask again");
+                double at = Carrom.Game.Net.SocialApi.LastPolledAt;
+                Assert.That(Carrom.Game.Net.SocialApi.PollDue(at + 59), Is.False, "the bell never asks more often than once a minute");
+                Assert.That(Carrom.Game.Net.SocialApi.PollDue(at + 60), Is.True, "a minute on, it may ask again");
                 social.MarkAllRead().GetAwaiter().GetResult();
                 Assert.That(calls, Does.Contain("POST /notifications/read"), "opening the inbox marks it read on the server");
                 Assert.That(seen, Is.EqualTo(0), "and clears the bell's count");
             }
             finally
             {
-                Carrom.Game.Net.Social.UnreadChanged -= changed;
+                Carrom.Game.Net.SocialApi.UnreadChanged -= changed;
             }
         }
 

@@ -48,7 +48,7 @@ namespace Carrom.Game.UI
             Inbox inbox = null;
             try
             {
-                inbox = await Social.Shared.Notifications();
+                inbox = await SocialApi.Shared.Notifications();
             }
             catch (ApiException e) when (e.IsNetwork)
             {
@@ -70,7 +70,7 @@ namespace Carrom.Game.UI
         {
             try
             {
-                await Social.Shared.MarkAllRead();
+                await SocialApi.Shared.MarkAllRead();
             }
             catch (Exception e)
             {
@@ -227,13 +227,13 @@ namespace Carrom.Game.UI
 
         /// <summary>
         /// Asks for the unread count when the player has an account and a minute has passed
-        /// since the last ask. The answer arrives as Social.UnreadChanged.
+        /// since the last ask. The answer arrives as SocialApi.UnreadChanged.
         /// </summary>
         public static void PollIfDue()
         {
             var session = Session.Shared;
             if (!session.IsSignedIn && !session.HasStoredSession) return;
-            if (!Social.PollDue(Time.realtimeSinceStartupAsDouble)) return;
+            if (!SocialApi.PollDue(Time.realtimeSinceStartupAsDouble)) return;
             _ = Poll();
         }
 
@@ -241,7 +241,7 @@ namespace Carrom.Game.UI
         {
             try
             {
-                await Social.Shared.Notifications();
+                await SocialApi.Shared.Notifications();
             }
             catch (Exception)
             {

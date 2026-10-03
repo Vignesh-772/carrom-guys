@@ -28,7 +28,7 @@ namespace Carrom.Game.Net
             if (!(t is JObject o)) return null;
             return new Friend
             {
-                PublicId = Social.ReadId(o["public_id"]),
+                PublicId = SocialApi.ReadId(o["public_id"]),
                 Name = Lenient.Str(o["name"]),
                 Avatar = Lenient.Str(o["avatar"]),
                 Online = Lenient.Bool(o["online"]) ?? false,
@@ -50,11 +50,11 @@ namespace Carrom.Game.Net
             if (!(t is JObject o)) return null;
             return new FriendRequest
             {
-                Id = Social.ReadId(o["id"]),
-                PublicId = Social.ReadId(o["public_id"]),
+                Id = SocialApi.ReadId(o["id"]),
+                PublicId = SocialApi.ReadId(o["public_id"]),
                 Name = Lenient.Str(o["name"]),
                 Avatar = Lenient.Str(o["avatar"]),
-                CreatedAt = Social.ReadTime(o["created_at"]),
+                CreatedAt = SocialApi.ReadTime(o["created_at"]),
             };
         }
     }
@@ -73,9 +73,9 @@ namespace Carrom.Game.Net
             var o = t as JObject;
             return new FriendList
             {
-                Friends = Social.Many(o?["friends"], Friend.From),
-                RequestsIn = Social.Many(o?["requests_in"], FriendRequest.From),
-                RequestsOut = Social.Many(o?["requests_out"], FriendRequest.From),
+                Friends = SocialApi.Many(o?["friends"], Friend.From),
+                RequestsIn = SocialApi.Many(o?["requests_in"], FriendRequest.From),
+                RequestsOut = SocialApi.Many(o?["requests_out"], FriendRequest.From),
             };
         }
     }
@@ -99,20 +99,20 @@ namespace Carrom.Game.Net
 
         /// <summary>A room invite's room code; null for anything else.</summary>
         public string RoomCode => Kind == RoomInvite ? Lenient.Str(Data?["code"]) : null;
-        public string RoomId => Kind == RoomInvite ? Social.ReadId(Data?["room_id"]) : null;
+        public string RoomId => Kind == RoomInvite ? SocialApi.ReadId(Data?["room_id"]) : null;
 
         public static Notice From(JToken t)
         {
             if (!(t is JObject o)) return null;
             return new Notice
             {
-                Id = Social.ReadId(o["id"]),
+                Id = SocialApi.ReadId(o["id"]),
                 Kind = Lenient.Str(o["kind"]),
                 Title = Lenient.Str(o["title"]),
                 Body = Lenient.Str(o["body"]),
                 Data = o["data"] as JObject,
                 Read = Lenient.Bool(o["read"]) ?? false,
-                CreatedAt = Social.ReadTime(o["created_at"]),
+                CreatedAt = SocialApi.ReadTime(o["created_at"]),
             };
         }
     }
@@ -126,7 +126,7 @@ namespace Carrom.Game.Net
         public static Inbox From(JToken t)
         {
             var o = t as JObject;
-            var list = Social.Many(o?["notifications"], Notice.From);
+            var list = SocialApi.Many(o?["notifications"], Notice.From);
             // Stable, so notices with the same time keep the server's order.
             list = list.OrderByDescending(n => n.CreatedAt).ToList();
             return new Inbox
@@ -138,10 +138,10 @@ namespace Carrom.Game.Net
         }
     }
 
-    public sealed class Social
+    public sealed class SocialApi
     {
-        static Social _shared;
-        public static Social Shared => _shared ??= new Social(Session.Shared.Authed);
+        static SocialApi _shared;
+        public static SocialApi Shared => _shared ??= new SocialApi(Session.Shared.Authed);
 
         /// <summary>The last unread count seen, or -1 before any. Main thread only.</summary>
         public static int LastUnread { get; private set; } = -1;
@@ -156,7 +156,7 @@ namespace Carrom.Game.Net
 
         readonly ApiCall _call;
 
-        public Social(ApiCall call) => _call = call ?? throw new ArgumentNullException(nameof(call));
+        public SocialApi(ApiCall call) => _call = call ?? throw new ArgumentNullException(nameof(call));
 
         public static void PublishUnread(int unread)
         {

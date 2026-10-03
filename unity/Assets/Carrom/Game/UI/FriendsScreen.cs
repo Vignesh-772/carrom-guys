@@ -65,7 +65,7 @@ namespace Carrom.Game.UI
             if (!session.IsSignedIn && !session.HasStoredSession) return null;
             try
             {
-                return await Social.Shared.Friends();
+                return await SocialApi.Shared.Friends();
             }
             catch (ApiException e) when (e.IsNetwork)
             {
@@ -89,9 +89,9 @@ namespace Carrom.Game.UI
                 Back = back,
                 Connect = () => _ = Connect(app, back),
                 AddFriend = () => AskCode(app, Again),
-                Accept = r => _ = Act(app, () => Social.Shared.Accept(r.Id), $"You and {r.Name} are friends now", Again),
-                Decline = r => _ = Act(app, () => Social.Shared.Decline(r.Id), "Request declined", Again),
-                Remove = f => ConfirmRemove(f, () => _ = Act(app, () => Social.Shared.Remove(f.PublicId), $"{f.Name} is no longer a friend", Again)),
+                Accept = r => _ = Act(app, () => SocialApi.Shared.Accept(r.Id), $"You and {r.Name} are friends now", Again),
+                Decline = r => _ = Act(app, () => SocialApi.Shared.Decline(r.Id), "Request declined", Again),
+                Remove = f => ConfirmRemove(f, () => _ = Act(app, () => SocialApi.Shared.Remove(f.PublicId), $"{f.Name} is no longer a friend", Again)),
             };
         }
 
@@ -110,7 +110,7 @@ namespace Carrom.Game.UI
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Social.RequestError(e));
+                app.Ui.Toast(SocialApi.RequestError(e));
             }
         }
 
@@ -380,13 +380,13 @@ namespace Carrom.Game.UI
         {
             try
             {
-                bool friends = await Social.Shared.SendRequest(code);
+                bool friends = await SocialApi.Shared.SendRequest(code);
                 app.Ui.Toast(friends ? "You're friends now!" : "Request sent");
                 added?.Invoke();
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Social.RequestError(e));
+                app.Ui.Toast(SocialApi.RequestError(e));
             }
         }
 
@@ -449,7 +449,7 @@ namespace Carrom.Game.UI
             FriendList list;
             try
             {
-                list = await Social.Shared.Friends();
+                list = await SocialApi.Shared.Friends();
             }
             catch (Exception e)
             {
@@ -463,13 +463,13 @@ namespace Carrom.Game.UI
         {
             try
             {
-                await Social.Shared.InviteToRoom(roomId, f.PublicId);
+                await SocialApi.Shared.InviteToRoom(roomId, f.PublicId);
                 app.Ui.Toast($"Invited {f.Name}");
                 return true;
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Social.RequestError(e));
+                app.Ui.Toast(SocialApi.RequestError(e));
                 return false;
             }
         }
