@@ -259,6 +259,20 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheStoreShowsComingSoonInsteadOfSellingAnything()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            app.GoHome();
+            yield return null;
+            App.OpenShop(app);
+            for (int i = 0; i < 3; i++) yield return null;
+            bool soon = app.Ui.Overlay.Query<Label>().ToList().Any(l => l.text == "COMING SOON");
+            Assert.That(soon, Is.True, "the store is not open yet: every way into it says Coming soon rather than selling");
+        }
+
+        [UnityTest]
         public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
         {
             SceneManager.LoadScene("Main");

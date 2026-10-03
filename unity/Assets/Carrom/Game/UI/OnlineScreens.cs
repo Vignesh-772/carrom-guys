@@ -29,7 +29,8 @@ namespace Carrom.Game.UI
         static void Register()
         {
             App.OpenOnline = app => _ = Open(app);
-            App.OpenShop = app => _ = ShopScreen.Open(app);
+            // The store is built but not open: every way into it shows "Coming soon".
+            App.OpenShop = _ => ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, room cards refill on their own.", "storefront");
             App.OpenAccount = app => _ = OpenAccount(app);
         }
 
@@ -147,7 +148,7 @@ namespace Carrom.Game.UI
                     _mode = m;
                     _players = p;
                 },
-                QuickMatch = () => _ = QuickMatch(app),
+                QuickMatch = () => ComingSoon.Show("Online quick match", "Rated 1v1 matches against players across India. Friendly rooms are open now.", "bolt"),
                 CreateRoom = () => _ = CreateRoom(app),
                 JoinRoom = () => AskCode(app),
                 Back = () => Leave(app),
@@ -257,8 +258,7 @@ namespace Carrom.Game.UI
             var quick = Ui.KitButton("QUICK MATCH", v.QuickMatch, Ui.Look.Primary, "bolt", 176, 64);
             quick.style.marginTop = 44;
             body.Add(quick);
-            Tween.Pulse(quick, 0.025f, 1400);
-            var note = Ui.Body("Ranked: a win climbs, a loss slips.", 30, Ui.Muted, semibold: true);
+            var note = Ui.Body("Ranked matches open soon. Play your friends in a room meanwhile.", 30, Ui.Muted, semibold: true);
             note.style.marginTop = 10;
             body.Add(note);
 
@@ -278,11 +278,14 @@ namespace Carrom.Game.UI
             join.style.marginLeft = 22;
             buttons.Add(join);
             friends.Add(buttons);
+            var tournament = Ui.KitButton("Tournament room", () => ComingSoon.Show("Tournament rooms", "Run your own knockout for your friends, with a bracket and a champion.", "emoji_events"), Ui.Look.Cream, "emoji_events", 136, 42);
+            tournament.style.marginTop = 22;
+            friends.Add(tournament);
             var cost = Ui.Row().NoPick();
             cost.style.marginTop = 22;
             cost.style.justifyContent = Justify.Center;
             cost.Add(Kit.ImageWidth("icon_card", 58));
-            var cl = Ui.Body(Ui.NoOrphan("A private room costs 1 room card, charged when the game starts."), 30, Ui.Muted, align: TextAnchor.MiddleLeft);
+            var cl = Ui.Body(Ui.NoOrphan("Rooms are free to open. A match uses 1 room card when it starts."), 30, Ui.Muted, align: TextAnchor.MiddleLeft);
             cl.style.marginLeft = 12;
             cl.style.flexShrink = 1;
             cost.Add(cl);
