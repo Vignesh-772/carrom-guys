@@ -5,6 +5,7 @@
 // the EditMode tests cannot: the mirrored stage state going through the
 // renderer, the HUD and the result screen.
 using System.Collections;
+using System.IO;
 using Carrom.Game;
 using Carrom.Game.Career;
 using Carrom.Game.Play;
@@ -18,6 +19,32 @@ namespace Carrom.Play.Tests
 {
     public class ProgressionSmokeTests
     {
+        // The services save to the editor's persistentDataPath, which is the developer's own
+        // progress there: put it back as it was, so a test's stage never reaches their account.
+        static readonly string[] Saved = { ProgressStore.FileName, CareerStore.FileName };
+        readonly byte[][] _before = new byte[2][];
+
+        [OneTimeSetUp]
+        public void KeepSavedProgress()
+        {
+            for (int i = 0; i < Saved.Length; i++)
+            {
+                string path = Path.Combine(Application.persistentDataPath, Saved[i]);
+                _before[i] = File.Exists(path) ? File.ReadAllBytes(path) : null;
+            }
+        }
+
+        [OneTimeTearDown]
+        public void RestoreSavedProgress()
+        {
+            for (int i = 0; i < Saved.Length; i++)
+            {
+                string path = Path.Combine(Application.persistentDataPath, Saved[i]);
+                if (_before[i] != null) File.WriteAllBytes(path, _before[i]);
+                else if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
         static IEnumerator Boot()
         {
             SceneManager.LoadScene("Main");
