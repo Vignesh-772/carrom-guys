@@ -5,7 +5,12 @@
     ProceduralTextures code: the UnityEngine types it uses (Color32, Vector2,
     Mathf, Rect) are plain managed structs.
 
-    dotnet run -project dotnet/Carrom.ArtPreview   -> build/art-preview/*.png
+    dotnet run (project dotnet/Carrom.ArtPreview) [size] [theme]  writes build/art-preview/*.png
+    dotnet run … table [theme|all] [graded|raw]  composites the board in its frame and
+    arena at 1080×2400 (the painted parts are exact; the lit surface and pieces are
+    their textures, unlit) to build/art-preview/table_<theme>.png
+    With build/art-src/maple_2k.rgba (raw 2048² RGBA of the maple veneer), the
+    board is composited on the real wood; otherwise on the procedural fallback.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -18,9 +23,9 @@
     <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs" />
+    <Compile Include="Program.cs;Table.cs" />
     <Compile Include="../../unity/Assets/Carrom/Core/Fixed.cs;../../unity/Assets/Carrom/Core/Params.cs;../../unity/Assets/Carrom/Core/Layout.cs;../../unity/Assets/Carrom/Core/Physics.cs;../../unity/Assets/Carrom/Core/Rules.cs" />
-    <Compile Include="../../unity/Assets/Carrom/Game/Art/Noise.cs;../../unity/Assets/Carrom/Game/Art/Pixels.cs;../../unity/Assets/Carrom/Game/Art/ProceduralTextures.cs" />
+    <Compile Include="../../unity/Assets/Carrom/Game/Art/Noise.cs;../../unity/Assets/Carrom/Game/Art/Pixels.cs;../../unity/Assets/Carrom/Game/Art/ProceduralTextures.cs;../../unity/Assets/Carrom/Game/Art/ProceduralTextures.Frame.cs;../../unity/Assets/Carrom/Game/Art/Grade.cs;../../unity/Assets/Carrom/Game/Art/FrameShape.cs;../../unity/Assets/Carrom/Game/Art/Arena.cs;../../unity/Assets/Carrom/Game/Art/Skins.cs;../../unity/Assets/Carrom/Game/Art/BoardThemes.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(UnityManaged)/UnityEngine.CoreModule.dll" Private="true" />

@@ -19,7 +19,7 @@
     <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../unity/Assets/Carrom/**/*.cs" Exclude="../../unity/Assets/Carrom/**/Editor/**;../../unity/Assets/Carrom/Tests/**;../../unity/Assets/Carrom/Rendering/**" />
+    <Compile Include="../../unity/Assets/Carrom/**/*.cs" Exclude="../../unity/Assets/Carrom/**/Editor/**;../../unity/Assets/Carrom/Tests/**;../../unity/Assets/Carrom/**/Rendering/**" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(UnityManaged)/UnityEngine.CoreModule.dll" Private="false" />

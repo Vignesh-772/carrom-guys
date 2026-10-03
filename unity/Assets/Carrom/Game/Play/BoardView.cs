@@ -1,9 +1,26 @@
-// The table as seen: board, frame, pockets, pieces, contact shadows and the
+// The table as seen: the arena the board floats in, the board and its thin
+// rail with gold corner caps, pockets, pieces, contact shadows and the
 // aiming overlays. It draws positions it is given and decides nothing.
 // World units are metres; board +y is world +z; the surface is at y = 0.
+//
+// Looks are data (Art/BoardThemes, Art/Skins): ApplyTheme and SetStrikerSkin
+// swap them at any time. Painted maps arrive from the painter thread a moment
+// later; until then the previous ones (or flat colours) stay on screen.
+//
+// The surface, pockets and pieces are lit. The arena, the rail, the caps and
+// every overlay are painted and drawn unlit, in display colours put through
+// Art/Grade, so they show on screen exactly as designed on every tier; they
+// are painted again when the tier (and so the grade) changes. What is
+// painted "from the upper left" follows the screen, not the board: when the
+// view turns to another seat, each rail and cap takes the paint for the
+// side of the screen it is now on.
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using Carrom.Core;
 using Carrom.Game.Art;
+using Carrom.Game.Effects;
+using Carrom.Game.Services;
 using UnityEngine;
 
 namespace Carrom.Game.Play
@@ -18,6 +35,16 @@ namespace Carrom.Game.Play
         public static float StrikerRadius => (float)(Params.StrikerRadius * MetresPerUnit);
         public const float CoinHeight = 0.0075f;
         public const float StrikerHeight = 0.007f;
+        /// <summary>Width of the frame from the playing surface's edge to its outside: the thin rail (Art/FrameShape).</summary>
+        public const float FrameWidth = FrameShape.RailWidth;
+        /// <summary>The frame's highest point above the surface (the caps): what the camera frames.</summary>
+        public const float FrameTop = FrameShape.Top;
+        /// <summary>The arena, a little under the board, so the board floats over it.</summary>
+        public const float TableLevel = -0.06f;
+        /// <summary>The floor of a pocket: shallow, so from above the hole is a smooth dark gradient, not a drain with walls.</summary>
+        public const float PocketDepth = 0.018f;
+        /// <summary>The lip at a pocket's mouth: about 3 px on a 1080-wide phone (a 7 px turned ring read as a target).</summary>
+        const float RimWidth = 0.0022f;
 
         public static Vector3 ToWorld(long x, long y, float height = 0) =>
             new Vector3((float)(x * MetresPerUnit), height, (float)(y * MetresPerUnit));
@@ -29,58 +56,109 @@ namespace Carrom.Game.Play
             new V2((long)System.Math.Round(w.x / MetresPerUnit), (long)System.Math.Round(w.z / MetresPerUnit));
 
         readonly Transform[] _pieces = new Transform[Layout.BodyCount];
+        /// <summary>Bumped whenever a piece is placed: a drop still animating gives up, instead of hiding a piece put back on the board.</summary>
+        readonly int[] _placed = new int[Layout.BodyCount];
         readonly Transform[] _shadows = new Transform[Layout.BodyCount];
-        Material _surface, _frame, _white, _black, _queen, _striker;
-        Transform _halo;
-        Material _haloMat;
-        LineRenderer _guide, _deflect;
-        Transform _power;
-        MeshFilter _powerMesh;
-        float _lastPower = -1;
+        Material _surface, _rail, _rim, _well, _net, _white, _black, _queen, _striker;
+        MeshFilter _rails;
+        readonly Transform[] _caps = new Transform[4];
+        readonly Material[] _capMats = new Material[4];
+        Transform _arena;
+        Material _arenaMat;
+        Texture2D _arenaTex;
+        MaterialPropertyBlock _dim;
+        Texture2D _contactTexture;
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        float _shadowReach;
+        bool _realShadows;
+        float _qualityCheck;
+        bool _built;
+        int _painting;
+        int _boardSize;
+        float _viewYaw = float.NaN;
 
         public Transform Piece(int id) => _pieces[id];
 
-        /// <summary>The painted wood and markings have replaced the flat placeholder colours.</summary>
-        public bool TexturesReady { get; private set; }
+        /// <summary>The effects drawn on the table (bursts, puffs, the striker's trail).</summary>
+        public Fx Fx { get; private set; }
 
+        public string ThemeId { get; private set; } = BoardThemes.Default;
+        public string StrikerSkinId { get; private set; } = Skins.DefaultStriker;
+        public string CoinSetId { get; private set; } = Skins.DefaultCoins;
+
+        /// <summary>Every requested painted map (board, frame, coins, striker) is on screen.</summary>
+        public bool TexturesReady => _built && _painting == 0;
+
+        /// <param name="textureSize">App's quality hint: 512 or less asks for the light board (2048 px), otherwise 4096 px where memory allows.</param>
         public void Build(int textureSize)
         {
             var root = transform;
-            // Lacquered but not a mirror: at 0.72 the lamp burnt a white hotspot
-            // into the board in the top-down view.
-            _surface = Materials.Lit(null, new Color(0.92f, 0.8f, 0.62f), 0.45f);
-            _frame = Materials.Lit(null, new Color(0.35f, 0.16f, 0.09f), 0.6f);
-            _white = Materials.Lit(null, new Color(0.93f, 0.89f, 0.8f), 0.55f);
-            _black = Materials.Lit(null, new Color(0.13f, 0.11f, 0.1f), 0.6f);
-            _queen = Materials.Lit(null, new Color(0.78f, 0.1f, 0.13f), 0.6f);
-            _striker = Materials.Lit(null, new Color(0.95f, 0.95f, 0.93f), 0.82f);
-            var table = Materials.Lit(null, new Color(0.2f, 0.13f, 0.08f), 0.35f);
-            var well = Materials.Lit(null, new Color(0.04f, 0.035f, 0.03f), 0.1f);
+            _boardSize = BoardTextureSize(textureSize);
+
+            // Flat stand-ins until the painter delivers; close to the final colours so the swap is quiet.
+            _surface = Materials.Pbr(null, null, null, new Color(0.87f, 0.72f, 0.5f), 0.75f);
+            _rim = Materials.Pbr(null, null, null, new Color(0.08f, 0.05f, 0.04f), 0.88f);
+            // The hole is painted, not lit: a smooth gradient from a dark grey in the
+            // middle to near black at the rim, as the leading games draw it. Lit walls
+            // seen down the hole read as the streaks of a drain.
+            _well = Materials.Unlit(null, Color.black, opaque: true);
+            _net = Materials.Unlit(ProceduralTextures.PocketNet(256).ToTexture("PocketFloor"), Color.white, opaque: true);
+            _white = Materials.Pbr(null, null, null, new Color(0.9f, 0.85f, 0.76f), 0.75f);
+            _black = Materials.Pbr(null, null, null, new Color(0.11f, 0.09f, 0.08f), 0.75f);
+            _queen = Materials.Pbr(null, null, null, new Color(0.62f, 0.02f, 0.05f), 0.75f);
+            _striker = Materials.Pbr(null, null, null, new Color(0.95f, 0.94f, 0.91f), 0.9f);
 
             float half = Half;
             float inset = (float)(Params.PocketInset * MetresPerUnit);
             float pocketR = (float)(Params.PocketCapture * MetresPerUnit);
 
+            // The mouth is the capture circle, as on a real board (where it touches both
+            // cushions); its polished round-over and the well sit inside it.
             Spawn("Surface", ProceduralMeshes.Surface(half, inset, pocketR), _surface, root, Vector3.zero, shadows: false);
-            var profile = new[]
+
+            // The rail: painted lacquer, unlit, drawn with the opaque things (it writes depth,
+            // so the pieces' soft shadows never lie over it).
+            _rail = Materials.Unlit(null, Color.white, opaque: true);
+            var rails = Spawn("Frame", ProceduralMeshes.Rails(new[] { 0, 1, 2, 3 }, ProceduralTextures.RailTile), _rail, root, Vector3.zero, shadows: false);
+            _rails = rails.GetComponent<MeshFilter>();
+            // The caps: one quad per screen corner, over the rails' ends, under every effect.
+            float capSpan = ProceduralTextures.CapHigh - ProceduralTextures.CapLow;
+            var capQuad = ProceduralMeshes.FlatQuad(capSpan);
+            for (int i = 0; i < 4; i++)
             {
-                new Vector2(0f, 0f), new Vector2(0f, 0.013f), new Vector2(0.003f, 0.018f), new Vector2(0.01f, 0.021f),
-                new Vector2(0.058f, 0.021f), new Vector2(0.066f, 0.018f), new Vector2(0.071f, 0.011f), new Vector2(0.072f, -0.04f),
-            };
-            Spawn("Frame", ProceduralMeshes.Frame(half, profile), _frame, root, Vector3.zero, shadows: true);
+                _capMats[i] = Materials.Unlit(null, Color.white, opaque: false);
+                _capMats[i].renderQueue = CapQueue;
+                _capMats[i].SetTextureScale("_BaseMap", new Vector2(0.5f, 0.5f));
+                _capMats[i].SetTextureOffset("_BaseMap", new Vector2((i & 1) * 0.5f, (i >> 1) * 0.5f));
+                _caps[i] = Spawn("CornerCap", capQuad, _capMats[i], root, Vector3.zero, shadows: false);
+            }
+
+            var rimMesh = ProceduralMeshes.PocketRim(pocketR - RimWidth, RimWidth);
+            var wellMesh = ProceduralMeshes.PocketWell(pocketR - RimWidth, -RimWidth, PocketDepth);
             foreach (var p in Layout.Pockets())
-                Spawn("Pocket", ProceduralMeshes.PocketWell(pocketR, 0.03f), well, root, ToWorld(p), shadows: false);
-            Spawn("Table", ProceduralMeshes.FlatQuad(6f, 6f), table, root, new Vector3(0, -0.04f, 0), shadows: false);
+            {
+                var rim = Spawn("PocketRim", rimMesh, _rim, root, ToWorld(p), shadows: false);
+                // The turned bead catches the rail lights, so it reads as a ring at any size.
+                rim.GetComponent<MeshRenderer>().renderingLayerMask = 1u | Lighting.FrameLayer;
+                var well = Spawn("Pocket", wellMesh, _well, root, ToWorld(p), shadows: false);
+                well.GetComponent<MeshRenderer>().sharedMaterials = new[] { _well, _net };
+            }
 
-            // Underside of the board, so nothing shows through the pocket wells' gaps.
-            var under = Spawn("Underside", ProceduralMeshes.FlatQuad(2 * half + 0.14f), Materials.Lit(null, new Color(0.1f, 0.06f, 0.04f), 0.2f), root,
-                new Vector3(0, -0.031f, 0), shadows: false);
-            under.GetComponent<MeshRenderer>().receiveShadows = false;
+            // The arena: a quad the size of every screen's view, turned with the view.
+            _arenaMat = Materials.Unlit(null, Color.white, opaque: true);
+            _arena = Spawn("Arena", ProceduralMeshes.FlatQuad(1f), _arenaMat, root, Vector3.zero, shadows: false);
+            _arena.localScale = new Vector3(Arena.Right - Arena.Left, 1f, Arena.Top - Arena.Bottom);
+            _arena.GetComponent<MeshRenderer>().receiveShadows = false;
 
-            var blob = Materials.Overlay(ProceduralTextures.RadialFade(64, new Color32(0, 0, 0, 150)).ToTexture("Blob"), Color.white);
-            var coinMesh = ProceduralMeshes.Disc(CoinRadius, CoinHeight, 0.0012f);
-            var strikerMesh = ProceduralMeshes.Disc(StrikerRadius, StrikerHeight, 0.0016f);
+            var contact = Materials.Overlay(ProceduralTextures.ContactShadow(128, 0.58f, 236).ToTexture("ContactShadow"), Color.white);
+            _contactTexture = (Texture2D)contact.GetTexture("_BaseMap");
+            var coinMesh = ProceduralMeshes.Disc(CoinRadius, CoinHeight, CoinRadius * (1f - ProceduralMeshes.CoinTop), 48, 24f);
+            var strikerMesh = ProceduralMeshes.Disc(StrikerRadius, StrikerHeight, StrikerRadius * 0.12f, 64, 18f);
             var shadowMesh = ProceduralMeshes.FlatQuad(1f);
+            // With real-time shadows the blob is the contact darkening just under and
+            // behind the piece (a 7 mm coin's own shadow is only a few shadow-map
+            // texels wide); on Low (no shadows) it is offset to stand in for the cast shadow.
+            _realShadows = Settings.Quality != Quality.Low;
             for (int id = 0; id < Layout.BodyCount; id++)
             {
                 var kind = Layout.KindOf(id);
@@ -92,35 +170,49 @@ namespace Carrom.Game.Play
                     _ => _striker,
                 };
                 _pieces[id] = Spawn(kind + "_" + id, id == Layout.Striker ? strikerMesh : coinMesh, mat, root, Vector3.zero, shadows: true);
-                float size = (id == Layout.Striker ? StrikerRadius : CoinRadius) * 3.2f;
-                _shadows[id] = Spawn("Shadow_" + id, shadowMesh, blob, root, Vector3.zero, shadows: false);
-                _shadows[id].localScale = new Vector3(size, 1, size);
+                _pieces[id].GetComponent<MeshRenderer>().renderingLayerMask = Lighting.PieceLayer;
+                _shadows[id] = Spawn("Shadow_" + id, shadowMesh, contact, root, Vector3.zero, shadows: false);
             }
+            ApplyShadowQuality();
+            ApplyLowLook();
 
-            _haloMat = Materials.Overlay(ProceduralTextures.RadialFade(64, new Color32(255, 255, 255, 170)).ToTexture("Halo"), Color.white);
-            _halo = Spawn("Halo", ProceduralMeshes.Ring(StrikerRadius * 1.15f, StrikerRadius * 1.6f), _haloMat, root, Vector3.zero, shadows: false);
-            _guide = Line("AimGuide", new Color(1f, 1f, 1f, 0.75f), 0.0035f);
-            _deflect = Line("Deflect", new Color(1f, 0.85f, 0.3f, 0.7f), 0.0025f);
-            _power = Spawn("Power", ProceduralMeshes.Ring(StrikerRadius * 1.7f, StrikerRadius * 2.1f), Materials.Overlay(null, new Color(1f, 0.6f, 0.15f, 0.85f)), root, Vector3.zero, shadows: false);
-            _powerMesh = _power.GetComponent<MeshFilter>();
+            BuildAim(root);
+            _dim = new MaterialPropertyBlock();
             HideAim();
-            StartCoroutine(PaintTextures(textureSize));
+
+            Fx = gameObject.AddComponent<Fx>();
+            Fx.Init(_pieces[Layout.Striker]);
+
+            _built = true;
+            Grade.Changed += Repaint;
+            FaceView(Lighting.ViewYaw);
+            ApplyTheme(BoardThemes.Default);
+            SetStrikerSkin(Skins.DefaultStriker);
         }
 
-        LineRenderer Line(string name, Color c, float width)
+        void OnDestroy() => Grade.Changed -= Repaint;
+
+        /// <summary>The caps draw after the rail and the pieces' shadows, before every overlay and effect.</summary>
+        const int CapQueue = 2990;
+
+        // Low has no tonemapper or grading, so the lit surface is pre-tinted toward
+        // what the graded tiers show. (The painted parts need no help: Grade paints
+        // them for the tier in force.)
+        static readonly Color LowSurface = new Color(1.06f, 1.16f, 1.09f);
+
+        Color SurfaceTint => _realShadows ? Color.white : LowSurface;
+
+        /// <summary>Tint the surface for the tier in force (see <see cref="LowSurface"/>).</summary>
+        void ApplyLowLook()
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            var lr = go.AddComponent<LineRenderer>();
-            lr.material = Materials.Overlay(null, c);
-            lr.startWidth = lr.endWidth = width;
-            lr.numCapVertices = 4;
-            lr.useWorldSpace = true;
-            lr.alignment = LineAlignment.TransformZ;
-            go.transform.rotation = Quaternion.Euler(90, 0, 0);
-            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            lr.receiveShadows = false;
-            return lr;
+            if (_surface != null && _surface.GetTexture("_BaseMap") != null) Materials.SetTint(_surface, SurfaceTint);
+        }
+
+        static int BoardTextureSize(int hint)
+        {
+            if (hint <= 512) return 2048;
+            // 4096² with its mips is about 85 MB on the GPU; only where there is room.
+            return SystemInfo.systemMemorySize >= 3000 ? 4096 : 2048;
         }
 
         static Transform Spawn(string name, Mesh mesh, Material mat, Transform parent, Vector3 pos, bool shadows)
@@ -135,28 +227,263 @@ namespace Carrom.Game.Play
             return go.transform;
         }
 
-        /// <summary>Wait for the shared painter (ArtCache), then swap the painted textures in.</summary>
-        IEnumerator PaintTextures(int size)
+        // ------------------------------------------------------------------
+        // The view.
+
+        /// <summary>
+        /// The view turned to <paramref name="yaw"/> (CameraRig's): the arena
+        /// turns with it, and each rail and cap takes the paint for the side
+        /// or corner of the screen it is now on, so the paint's light still
+        /// comes from the upper left.
+        /// </summary>
+        void FaceView(float yaw)
         {
-            ArtCache.Request(size);
-            ArtCache.Set set;
-            while (!ArtCache.TryGet(size, out set)) yield return null;
-            Apply(_surface, set.Surface);
-            Apply(_frame, set.Frame);
-            Apply(_white, set.White);
-            Apply(_black, set.Black);
-            Apply(_queen, set.Queen);
-            Apply(_striker, set.Striker);
-            TexturesReady = true;
+            _viewYaw = yaw;
+            var up = Lighting.ScreenUp;
+            var right = Lighting.ScreenRight;
+            var turn = Quaternion.Euler(0f, yaw, 0f);
+            float cx = (Arena.Left + Arena.Right) / 2f, cy = (Arena.Bottom + Arena.Top) / 2f;
+            _arena.localPosition = right * cx + up * cy + Vector3.up * TableLevel;
+            _arena.localRotation = turn;
+            // World sides bottom (−z), right (+x), top (+z), left (−x) → screen side.
+            var outwards = new[] { Vector3.back, Vector3.right, Vector3.forward, Vector3.left };
+            var bands = new int[4];
+            for (int side = 0; side < 4; side++)
+            {
+                float u = Vector3.Dot(outwards[side], up), r = Vector3.Dot(outwards[side], right);
+                bands[side] = u < -0.5f ? 0 : r > 0.5f ? 1 : u > 0.5f ? 2 : 3;
+            }
+            // The pieces' painted light (a brighter upper half) follows the screen too.
+            foreach (var piece in _pieces)
+                if (piece != null && piece.localScale == Vector3.one) piece.localRotation = turn;
+            var old = _rails.sharedMesh;
+            _rails.sharedMesh = ProceduralMeshes.Rails(bands, ProceduralTextures.RailTile);
+            if (old != null) Destroy(old);
+            float c = (ProceduralTextures.CapLow + ProceduralTextures.CapHigh) / 2f;
+            for (int i = 0; i < 4; i++)
+            {
+                // Cap i is the screen's corner i: bit 0 right, bit 1 top.
+                float sx = (i & 1) == 1 ? 1f : -1f, sy = (i >> 1) == 1 ? 1f : -1f;
+                _caps[i].localPosition = right * (sx * c) + up * (sy * c) + Vector3.up * FrameShape.CapHeight;
+                _caps[i].localRotation = turn;
+            }
         }
 
-        static void Apply(Material m, Texture2D tex, bool repeat = false)
+        // ------------------------------------------------------------------
+        // Looks.
+
+        /// <summary>
+        /// Show the board theme <paramref name="id"/> (an unknown id is the
+        /// classic board): the arena, the pocket rims and the rail's lacquer and
+        /// the caps' metal at once, the painted surface, rail, caps and the
+        /// theme's coin set as soon as they are painted.
+        /// </summary>
+        public void ApplyTheme(string id)
         {
-            if (repeat) tex.wrapMode = TextureWrapMode.Repeat;
-            m.SetTexture("_BaseMap", tex);
-            m.SetTexture("_MainTex", tex);
-            Materials.SetTint(m, Color.white);
+            var theme = BoardThemes.Get(id);
+            ThemeId = theme.Id;
+            if (!_built) return;
+
+            PaintArena(theme);
+            PaintFrame(theme);
+            if (Fx != null) Fx.SetArena(theme.Glow);
+            // The lip round each hole: brass, polished, on the brass themes; elsewhere a
+            // turned wood a shade lighter than the hole, so the black hole never runs
+            // into a black rim.
+            Trim(_rim, theme.BrassRim ? theme.Rim : (Color32)Color.Lerp(theme.Rim, theme.Bead, 0.4f), theme.BrassRim, 0.35f, 0.6f);
+
+            var mapleNormal = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_nor_gl_2k");
+            var mapleGloss = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_rough_2k");
+            // The maple's gloss map is made at 0.75 (ArtImportRules); the theme scales it.
+            Materials.SetMaps(_surface, null, mapleNormal, mapleGloss);
+            Materials.SetSmoothness(_surface, mapleGloss != null ? theme.Gloss / 0.75f : theme.Gloss);
+            // A 2048 board first — painted in a second or two — then, after the coins
+            // and striker, the full-size one where memory allows.
+            PaintBoard(theme, Math.Min(2048, _boardSize), mapleNormal, mapleGloss, then: _boardSize > 2048);
+
+            SetCoinSet(theme.CoinSet);
         }
+
+        /// <summary>The grade turned on or off (the tier changed): paint every unlit part again for it.</summary>
+        void Repaint()
+        {
+            if (!_built) return;
+            var theme = BoardThemes.Get(ThemeId);
+            PaintArena(theme);
+            PaintFrame(theme);
+            PaintOverlays();
+        }
+
+        /// <summary>The arena: painted here, now (it is small), into a half-float texture so its gradient never bands.</summary>
+        void PaintArena(BoardTheme theme)
+        {
+            var data = Arena.Paint(theme, Grade.Active);
+            if (_arenaTex == null)
+            {
+                bool half = SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf);
+                _arenaTex = new Texture2D(Arena.Width, Arena.Height, half ? TextureFormat.RGBAHalf : TextureFormat.RGBA32, false, half)
+                {
+                    name = "Arena", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+                };
+            }
+            if (_arenaTex.format == TextureFormat.RGBAHalf)
+            {
+                var halves = new ushort[data.Length];
+                for (int i = 0; i < data.Length; i++) halves[i] = Mathf.FloatToHalf(data[i]);
+                _arenaTex.SetPixelData(halves, 0);
+            }
+            else
+            {
+                // No half floats: 8-bit sRGB, as the texture was made.
+                var bytes = new Color32[Arena.Width * Arena.Height];
+                for (int i = 0; i < bytes.Length; i++)
+                    bytes[i] = new Color32(Srgb(data[i * 4]), Srgb(data[i * 4 + 1]), Srgb(data[i * 4 + 2]), 255);
+                _arenaTex.SetPixels32(bytes);
+            }
+            _arenaTex.Apply(false);
+            Materials.SetMaps(_arenaMat, _arenaTex, null, null);
+            var rig = FindAnyObjectByType<CameraRig>();
+            if (rig != null && rig.Camera != null) rig.Camera.backgroundColor = Arena.Clear(theme);
+        }
+
+        static byte Srgb(float linear) => (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(linear)) * 255f), 0, 255);
+
+        /// <summary>The rail's lacquer and the caps' metal, painted for the tier in force.</summary>
+        void PaintFrame(BoardTheme theme)
+        {
+            bool graded = Grade.Active;
+            string tier = graded ? "graded" : "raw";
+            Paint($"rail:{theme.Id}:{tier}", () => () => new PaintedMaps { Albedo = ProceduralTextures.Rail(512, theme, graded) }, maps =>
+            {
+                if (ThemeId != theme.Id || Grade.Active != graded || maps?.Albedo == null) return;
+                maps.Albedo.wrapMode = TextureWrapMode.Clamp;
+                Materials.SetMaps(_rail, maps.Albedo, null, null);
+            });
+            var metal = theme.Cap ?? Metal.Gold;
+            string capKey = $"caps:{metal.Light.r:X2}{metal.Light.g:X2}{metal.Light.b:X2}{metal.Mid.r:X2}{metal.Mid.g:X2}{metal.Mid.b:X2}:{tier}";
+            // The caps' glint is brighter than scene white: painted down, restored by the tint.
+            var capTint = Grade.Scale(ProceduralTextures.CapScale(metal, graded));
+            Paint(capKey, () => () => new PaintedMaps { Albedo = ProceduralTextures.CornerCaps(512, metal, graded) }, maps =>
+            {
+                if (ThemeId != theme.Id || Grade.Active != graded || maps?.Albedo == null) return;
+                maps.Albedo.wrapMode = TextureWrapMode.Clamp;
+                foreach (var m in _capMats)
+                {
+                    Materials.SetMaps(m, maps.Albedo, null, null);
+                    Materials.SetTint(m, capTint);
+                }
+            });
+        }
+
+        /// <summary>Dark lacquer, or polished brass.</summary>
+        static void Trim(Material m, Color32 colour, bool brass, float lacquerGloss, float brassGloss)
+        {
+            Materials.SetTint(m, (Color)colour);
+            Materials.SetMetal(m, brass ? BrassMetal : 0f);
+            Materials.SetSmoothness(m, brass ? brassGloss : lacquerGloss);
+        }
+
+        /// <summary>How metallic brass trim is (partly: a fully metallic ring mirrors only the dim room).</summary>
+        const float BrassMetal = 0.7f;
+
+        void PaintBoard(BoardTheme theme, int size, Texture2D normal, Texture2D gloss, bool then)
+        {
+            string key = $"board:{theme.Id}:{size}";
+            string full = $"board:{theme.Id}:{_boardSize}";
+            // Already holding the full-size board for this theme: nothing to upgrade.
+            if (then && ArtCache.TryGet(full, out var done) && done != null)
+            {
+                PaintBoard(theme, _boardSize, normal, gloss, then: false);
+                return;
+            }
+            Paint(key, () =>
+            {
+                var maple = ArtCache.Maple();
+                return () => new PaintedMaps { Albedo = ProceduralTextures.BoardSurface(size, theme, maple) };
+            }, maps =>
+            {
+                if (ThemeId != theme.Id) return;
+                if (maps?.Albedo != null)
+                {
+                    Materials.SetMaps(_surface, maps.Albedo, normal, gloss);
+                    Materials.SetTint(_surface, SurfaceTint);
+                }
+                ArtCache.ReleaseAll("board:", key, full);
+                if (then) PaintBoard(theme, _boardSize, normal, gloss, then: false);
+            });
+        }
+
+        /// <summary>Show the coin set <paramref name="id"/> (unknown: the classic set).</summary>
+        public void SetCoinSet(string id)
+        {
+            var set = Skins.Coins(id);
+            CoinSetId = set.Id;
+            if (!_built) return;
+            PaintCoin(set, Kind.White, _white, 3);
+            PaintCoin(set, Kind.Black, _black, 5);
+            PaintCoin(set, Kind.Queen, _queen, 9);
+        }
+
+        void PaintCoin(CoinSet set, Kind kind, Material target, int seed)
+        {
+            Paint($"coins:{set.Id}:{kind}", () => () => ProceduralTextures.Coin(512, set, kind, seed), maps =>
+            {
+                if (CoinSetId != set.Id || maps == null) return;
+                Materials.SetMaps(target, maps.Albedo, maps.Normal, maps.Gloss);
+                Materials.SetTint(target, Color.white);
+                Materials.SetSmoothness(target, 1f);
+            });
+        }
+
+        /// <summary>Show the striker skin <paramref name="id"/> (unknown: the classic striker).</summary>
+        public void SetStrikerSkin(string id)
+        {
+            var skin = Skins.Striker(id);
+            StrikerSkinId = skin.Id;
+            if (!_built) return;
+            Fx.SetTrailColour(Skins.TrailColour(skin));
+            Paint($"striker:{skin.Id}", () => () => ProceduralTextures.Striker(512, skin), maps =>
+            {
+                if (StrikerSkinId != skin.Id || maps == null) return;
+                Materials.SetMaps(_striker, maps.Albedo, maps.Normal, maps.Gloss);
+                Materials.SetTint(_striker, Color.white);
+                Materials.SetSmoothness(_striker, 1f);
+            });
+        }
+
+        /// <summary>
+        /// Ask the painter for <paramref name="key"/> and apply it when done.
+        /// <paramref name="prepare"/> runs on the main thread (it may read Unity
+        /// assets) and returns the work for the painter thread.
+        /// </summary>
+        void Paint(string key, Func<Func<PaintedMaps>> prepare, Action<ArtCache.Maps> apply)
+        {
+            if (ArtCache.TryGet(key, out var ready))
+            {
+                apply(ready);
+                return;
+            }
+            ArtCache.Request(key, prepare());
+            StartCoroutine(WaitForPaint(key, apply));
+        }
+
+        IEnumerator WaitForPaint(string key, Action<ArtCache.Maps> apply)
+        {
+            _painting++;
+            try
+            {
+                ArtCache.Maps maps;
+                while (!ArtCache.TryGet(key, out maps)) yield return null;
+                apply(maps);
+            }
+            finally
+            {
+                _painting--;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Pieces.
 
         /// <summary>Place every piece as the state has it. The striker is hidden between shots.</summary>
         public void ShowState(GameState s)
@@ -168,21 +495,67 @@ namespace Carrom.Game.Play
 
         public void Place(int id, long x, long y, bool visible)
         {
+            _placed[id]++;
             var p = _pieces[id];
             p.gameObject.SetActive(visible);
             _shadows[id].gameObject.SetActive(visible);
+            if (id == Layout.Striker && !visible) _halo.gameObject.SetActive(false);
             if (!visible) return;
             var w = ToWorld(x, y);
             p.localPosition = w;
-            p.localRotation = Quaternion.identity; // a drop interrupted mid-fall leaves a tilt
-            _shadows[id].localPosition = w + new Vector3(0.002f, 0.0004f, -0.002f);
+            // A drop interrupted mid-fall leaves a tilt, a shrink and a shade.
+            p.localRotation = Upright;
+            p.localScale = Vector3.one;
+            p.GetComponent<MeshRenderer>().SetPropertyBlock(null);
+            var o = ShadowOffset;
+            _shadows[id].localPosition = w + new Vector3(o.x, 0.0004f, o.y);
+        }
+
+        /// <summary>
+        /// A piece at rest, turned with the view: each piece's paint has its
+        /// upper half brighter, and that has to stay up the screen whichever
+        /// seat the view is from (it also shows a striker's print upright to
+        /// whoever is playing).
+        /// </summary>
+        Quaternion Upright => Quaternion.Euler(0f, float.IsNaN(_viewYaw) ? 0f : _viewYaw, 0f);
+
+        /// <summary>The contact shadow sits a little away from the key light, which turns with the view.</summary>
+        Vector2 ShadowOffset => Lighting.ShadowDirection * _shadowReach;
+
+        /// <summary>
+        /// With real-time shadows (Medium and up) the blob is the contact darkening
+        /// just under and behind a piece; on Low it is larger and further out, to
+        /// stand in for the cast shadow. Follows the setting when it changes.
+        /// </summary>
+        void ApplyShadowQuality()
+        {
+            _shadowReach = _realShadows ? 0.0032f : 0.004f;
+            for (int id = 0; id < Layout.BodyCount; id++)
+            {
+                float size = (id == Layout.Striker ? StrikerRadius : CoinRadius) * 2f * (_realShadows ? 1.55f : 1.68f);
+                _shadows[id].localScale = new Vector3(size, 1, size);
+            }
         }
 
         /// <summary>Interpolated placement used during playback.</summary>
         public void PlaceWorld(int id, Vector3 w)
         {
             _pieces[id].localPosition = w;
-            _shadows[id].localPosition = new Vector3(w.x + 0.002f, Mathf.Max(0.0004f, w.y + 0.0004f), w.z - 0.002f);
+            var o = ShadowOffset;
+            _shadows[id].localPosition = new Vector3(w.x + o.x, Mathf.Max(0.0004f, w.y + 0.0004f), w.z + o.y);
+            if (id == Layout.Striker && _halo.gameObject.activeSelf) _halo.gameObject.SetActive(false);
+        }
+
+        /// <summary>Show a piece (and its shadow) where it is, upright: the start of a shot's playback.</summary>
+        public void ShowPiece(int id)
+        {
+            var p = _pieces[id];
+            if (p.gameObject.activeSelf) return;
+            p.localRotation = Upright;
+            p.localScale = Vector3.one;
+            p.GetComponent<MeshRenderer>().SetPropertyBlock(null);
+            p.gameObject.SetActive(true);
+            _shadows[id].gameObject.SetActive(true);
         }
 
         public void HidePiece(int id)
@@ -191,73 +564,659 @@ namespace Carrom.Game.Play
             _shadows[id].gameObject.SetActive(false);
         }
 
-        /// <summary>Slide a pocketed piece to the pocket centre and let it drop into the net.</summary>
-        public IEnumerator Drop(int id, int pocket)
+        /// <summary>World position of a pocket's centre at the surface.</summary>
+        public static Vector3 PocketWorld(int pocket) => ToWorld(Layout.Pockets()[pocket]);
+
+        /// <summary>How long a pocketed piece takes to sink into the hole.</summary>
+        public const float SinkSeconds = 0.16f;
+        /// <summary>The burst starts as the piece is all but gone: the lip has swallowed it.</summary>
+        public const float BurstAfter = 0.11f;
+        static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness"), GlossinessId = Shader.PropertyToID("_Glossiness");
+
+        /// <summary>
+        /// A piece goes into pocket <paramref name="pocket"/>: it sinks
+        /// (<see cref="Drop"/>) and, as the hole swallows it, the pocket bursts.
+        /// </summary>
+        public IEnumerator Pocket(int id, int pocket, BurstKind kind)
         {
-            var p = _pieces[id];
-            var start = p.localPosition;
-            var hole = ToWorld(Layout.Pockets()[pocket], -0.028f);
-            _shadows[id].gameObject.SetActive(false);
-            for (float t = 0; t < 1; t += Time.deltaTime / 0.18f)
+            StartCoroutine(Drop(id, pocket));
+            float t = 0;
+            while (t < BurstAfter)
             {
-                float e = t * t;
-                p.localPosition = Vector3.Lerp(start, hole, e);
-                p.localRotation = Quaternion.Euler(e * 25f, 0, e * 10f);
+                t += Time.deltaTime;
                 yield return null;
             }
-            p.localRotation = Quaternion.identity;
+            if (Fx != null) Fx.PocketBurst(PocketWorld(pocket), kind);
+        }
+
+        /// <summary>
+        /// Let a pocketed piece sink in: it stays solid, slides to the middle of
+        /// the hole, shrinks to about 0.6 of its size and darkens to the
+        /// hole's own colour, losing its gloss as it goes, so the lip swallows
+        /// it. (Faded out instead, it turned into a see-through grey ghost
+        /// hanging over the mouth: a darkened coin still mirrored the room.)
+        /// </summary>
+        public IEnumerator Drop(int id, int pocket)
+        {
+            int placed = _placed[id];
+            var p = _pieces[id];
+            var r = p.GetComponent<MeshRenderer>();
+            var start = p.localPosition;
+            var hole = ToWorld(Layout.Pockets()[pocket]);
+            var down = hole + Vector3.down * 0.005f;
+            var upright = Upright;
+            _shadows[id].gameObject.SetActive(false);
+            for (float t = 0; t < 1; t += Time.deltaTime / SinkSeconds)
+            {
+                if (_placed[id] != placed) yield break;
+                // Quick off the mark, settling into the hole.
+                float e = 1f - (1f - t) * (1f - t);
+                p.localPosition = Vector3.Lerp(start, down, e);
+                float scale = Mathf.Lerp(1f, 0.6f, e);
+                p.localScale = new Vector3(scale, scale, scale);
+                p.localRotation = upright;
+                float shade = Mathf.Lerp(1f, 0.06f, Mathf.Pow(e, 0.8f));
+                _dim.SetColor(BaseColorId, new Color(shade, shade * 0.98f, shade * 0.96f, 1f));
+                float gloss = Mathf.Lerp(1f, 0f, Mathf.Clamp01(t * 1.6f));
+                _dim.SetFloat(SmoothnessId, gloss);
+                _dim.SetFloat(GlossinessId, gloss);
+                r.SetPropertyBlock(_dim);
+                yield return null;
+            }
+            if (_placed[id] != placed) yield break;
+            p.localRotation = upright;
+            p.localScale = Vector3.one;
+            r.SetPropertyBlock(null);
             p.gameObject.SetActive(false);
+            Dropped?.Invoke(id, pocket);
+        }
+
+        /// <summary>
+        /// Lift a piece off the board (the striker once a shot has spent it): it
+        /// rises a touch toward you and is gone in a fifth of a second, its
+        /// shadow with it.
+        /// </summary>
+        public IEnumerator Lift(int id)
+        {
+            int placed = _placed[id];
+            var p = _pieces[id];
+            var shadow = _shadows[id];
+            var shadowSize = shadow.localScale;
+            for (float t = 0; t < 1; t += Time.deltaTime / 0.2f)
+            {
+                if (_placed[id] != placed)
+                {
+                    shadow.localScale = shadowSize;
+                    yield break;
+                }
+                float k = t < 0.3f ? 1f + 0.1f * (t / 0.3f) : 1.1f * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 0.7f));
+                p.localScale = new Vector3(k, k, k);
+                shadow.localScale = shadowSize * Mathf.Min(1f, k);
+                yield return null;
+            }
+            shadow.localScale = shadowSize;
+            if (_placed[id] != placed) yield break;
+            p.localScale = Vector3.one;
+            HidePiece(id);
+            if (id == Layout.Striker) _halo.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// A piece has finished dropping into pocket <c>pocket</c> (not raised when
+        /// the drop was cut short). The HUD can answer with <see cref="FlyCoin"/>.
+        /// </summary>
+        public event Action<int, int> Dropped;
+
+        /// <summary>
+        /// Fly a copy of piece <paramref name="id"/> from pocket
+        /// <paramref name="pocket"/> up to <paramref name="screenPoint"/> (pixels,
+        /// origin bottom left, as Camera.WorldToScreenPoint gives), the scorer's
+        /// panel on the HUD: it rises out of the hole, swells as it arcs over,
+        /// tilts so its lacquer catches the light, and settles into the panel in
+        /// about half a second, trailing a thin tapering thread of light, and
+        /// lands with a pop. <paramref name="arrived"/> is called as it lands,
+        /// for the panel to count it in (and tick its counter).
+        /// </summary>
+        public void FlyCoin(int id, int pocket, Vector2 screenPoint, Camera cam, Action arrived = null)
+        {
+            if (cam == null || id < 0 || id >= Layout.BodyCount) return;
+            var source = _pieces[id];
+            var copy = new GameObject("FlyingCoin");
+            copy.transform.SetParent(transform, false);
+            copy.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+            var r = copy.AddComponent<MeshRenderer>();
+            r.sharedMaterial = source.GetComponent<MeshRenderer>().sharedMaterial;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.renderingLayerMask = Lighting.PieceLayer;
+            StartCoroutine(Fly(copy.transform, ToWorld(Layout.Pockets()[pocket], -0.004f), screenPoint, cam, arrived, id == Layout.Queen));
+        }
+
+        IEnumerator Fly(Transform coin, Vector3 from, Vector2 screenPoint, Camera cam, Action arrived, bool queen)
+        {
+            const float seconds = 0.55f;
+            // The landing point: on the ray through the panel, a hand's height over the
+            // table, so the coin passes over everything on it (CameraRig's near plane is
+            // about 35 cm above the board; above that the coin would be clipped).
+            var ray = cam.ScreenPointToRay(screenPoint);
+            float camHeight = cam.transform.position.y;
+            const float landHeight = 0.24f;
+            float along = (landHeight - ray.origin.y) / Mathf.Min(-1e-4f, ray.direction.y);
+            var to = transform.InverseTransformPoint(ray.origin + ray.direction * along);
+            var lift = new Vector3(from.x * 0.7f, landHeight * 0.45f, from.z * 0.7f);
+            float spin = UnityEngine.Random.Range(0, 2) == 0 ? -1f : 1f;
+            // A reward's trail: warm gold, not a cream thread.
+            if (Fx != null) Fx.Trail(coin, queen ? Grade.Hex(0xFFB81A) : Grade.Hex(0xFFCC4A), CoinRadius * 0.9f);
+            // Its shadow on the table, further off and softer the higher it flies, so it
+            // reads as lifted off the board, not as paper floating over it.
+            var shadowMat = Materials.Overlay(_contactTexture, new Color(0f, 0f, 0f, 0.5f));
+            var shadow = Spawn("FlyingCoinShadow", ProceduralMeshes.FlatQuad(CoinRadius * 2.6f), shadowMat, transform, from, shadows: false);
+            var cast = Lighting.ShadowDirection;
+            // Toward the key light, in the board's space: the coin's face tips toward it.
+            var key = transform.InverseTransformDirection(Lighting.KeyDirection);
+            float size = 1f;
+            for (float t = 0; t < 1f; t += Time.deltaTime / seconds)
+            {
+                // Eased in and out along a quadratic arc: out of the pocket, over the board, into the panel.
+                float e = t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+                var a = Vector3.Lerp(from, lift, e);
+                var b = Vector3.Lerp(lift, to, e);
+                var at = Vector3.Lerp(a, b, e);
+                coin.localPosition = at;
+                // Nearer the camera looks bigger: undo that; then it swells to about 1.3
+                // times its size at the top of the arc and settles into the panel.
+                float near = Mathf.Max(0.05f, (camHeight - at.y) / camHeight);
+                size = near * (1f + 0.32f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, e * 1.15f))) * Mathf.Lerp(1f, 0.8f, Mathf.SmoothStep(0.8f, 1f, e));
+                coin.localScale = new Vector3(size, size, size);
+                // Turning on its own axis, and tipped toward the key light as it flies: its
+                // face passes the angle that mirrors the light (about 17°) on the way up and
+                // again on the way down, so a glint runs across its lacquer. Tipped any
+                // other way, it mirrored the dim room and flew grey.
+                // The key light is 35° off vertical: up to 0.7 of that is about 24°.
+                float tip = Mathf.Sin(t * Mathf.PI) * 0.7f;
+                var face = Vector3.Slerp(Vector3.up, key, tip);
+                coin.localRotation = Quaternion.FromToRotation(Vector3.up, face) * Quaternion.Euler(0f, spin * 220f * e, 0f);
+                // On the table below (the board, or the arena past its edge), offset and
+                // spread by the height, fading as it goes.
+                float h = Mathf.Max(0f, at.y);
+                bool onBoard = Mathf.Abs(at.x) < FrameShape.OuterHalf && Mathf.Abs(at.z) < FrameShape.OuterHalf;
+                float floor = onBoard ? 0.0006f : TableLevel + 0.0006f;
+                float drop = h - floor;
+                shadow.localPosition = new Vector3(at.x + cast.x * drop * 0.55f, floor, at.z + cast.y * drop * 0.55f);
+                float spread = 1f + drop * 9f;
+                shadow.localScale = new Vector3(spread, 1f, spread);
+                Materials.SetTint(shadowMat, new Color(0f, 0f, 0f, 0.55f / (1f + drop * 14f) * Mathf.Clamp01((1f - t) * 4f)));
+                yield return null;
+            }
+            Destroy(shadow.GetComponent<MeshFilter>().sharedMesh);
+            Destroy(shadow.gameObject);
+            Destroy(shadowMat);
+            if (Fx != null) Fx.Pop(to, CoinRadius * 2f * size);
+            arrived?.Invoke();
+            Destroy(coin.gameObject);
+        }
+
+        // ------------------------------------------------------------------
+        // Aiming overlays, in the leading carrom games' language: a thick
+        // rounded arrow out of the striker, red through orange to yellow with a
+        // gold head, as long as the shot is hard; a fine guide with a soft glow
+        // on to a ghost of the striker where it first touches; the struck
+        // coin's line in gold; white dots for where the striker goes on,
+        // drawn under the pieces and stopping at the first one; a gradient
+        // power ring round the striker; and a breathing gold halo under it.
+
+        /// <summary>Display colours of the overlays.</summary>
+        static readonly Color GuideWhite = Grade.Hex(0xFFFFFF), DeflectGold = Grade.Hex(0xFFD23C), HaloGold = Grade.Hex(0xFAD411),
+            HaloRed = Grade.Hex(0xFF3B30), Ink = Grade.Hex(0x1A0E06), ArrowEdge = Grade.Hex(0x3C1404);
+
+        /// <summary>The power gauge's dark track, and the gradient arc set inside it so the track frames it (striker radii): the arc is about 9 px wide on a phone.</summary>
+        const float TrackInner = 1.42f, TrackOuter = 1.9f, PowerInner = 1.5f, PowerOuter = 1.82f;
+        /// <summary>The turn halo while a pull shows the power gauge: gone, so the gauge reads on its own (dimmed, it muddied the track).</summary>
+        const float HaloWhilePulling = 0f;
+        /// <summary>Above the coins (7.5 mm), so the arrow and the coin's path are never hidden by the pack.</summary>
+        const float AimLift = 0.0082f;
+        /// <summary>Under the coins' tops: the striker's onward dots pass under the pieces, as a path on the board.</summary>
+        const float DotLift = 0.0012f;
+        const int TailDots = 9;
+        /// <summary>The turn halo breathes 0.7 ↔ 1 once every 1.2 s.</summary>
+        const float BreathSeconds = 1.2f;
+        /// <summary>The arrow: about a third of the striker's width (18 px on a phone), its head twice as wide.</summary>
+        static float ArrowWidth => StrikerRadius * 0.72f;
+        /// <summary>The arrow's dark edge, about 1.5 px.</summary>
+        const float ArrowOutline = 0.0011f;
+
+        Transform _halo, _ghost, _ghostFill, _arrow, _arrowShade, _power, _powerTrack, _shot, _shotEdge;
+        readonly Transform[] _tail = new Transform[TailDots];
+        readonly Material[] _tailMats = new Material[TailDots];
+        Material _haloMat, _ghostMat, _ghostFillMat, _arrowMat, _arrowShadeMat, _powerMat, _trackMat, _shotMat, _shotEdgeMat;
+        LineRenderer _guide, _guideGlow, _guideShade, _deflect, _deflectGlow, _deflectShade, _shotShade;
+        MeshFilter _powerMesh;
+        Mesh _shotMesh, _shotEdgeMesh;
+        float _powerScale = 1f, _shotScale = 1f;
+        float _lastPower = -1;
+        float _haloSince;
+        bool _haloValid = true;
+
+        void BuildAim(Transform root)
+        {
+            _haloMat = Materials.Overlay(ProceduralTextures.TurnHalo(256).ToTexture("TurnHalo"), Color.white);
+            _halo = Spawn("Halo", ProceduralMeshes.FlatQuad(StrikerRadius * 3f), _haloMat, root, Vector3.zero, shadows: false);
+
+            var soft = ProceduralTextures.SoftLine(64).ToTexture("SoftLine");
+            var glow = ProceduralTextures.Ribbon(64, 4f, along: false).ToTexture("GlowLine");
+            _guideShade = Line("AimGuideShadow", soft, 0.0046f, order: 0);
+            _guideGlow = Line("AimGuideGlow", glow, 0.0105f, order: 1);
+            _guide = Line("AimGuide", soft, 0.0026f, order: 2);
+            _deflectShade = Line("DeflectShadow", soft, 0.0058f, order: 0);
+            _deflectGlow = Line("DeflectGlow", glow, 0.0115f, order: 1);
+            _deflect = Line("Deflect", soft, 0.0032f, order: 2);
+            var head = ProceduralMeshes.Arrowhead(CoinRadius * 1.15f, CoinRadius * 1.1f);
+            var headShade = ProceduralMeshes.Arrowhead(CoinRadius * 1.15f + 0.002f, CoinRadius * 1.1f + 0.003f);
+            _arrowShadeMat = Materials.Overlay(null, Color.white);
+            _arrowShade = Spawn("DeflectArrowShadow", headShade, _arrowShadeMat, root, Vector3.zero, shadows: false);
+            _arrowMat = Materials.Overlay(null, Color.white);
+            _arrow = Spawn("DeflectArrow", head, _arrowMat, root, Vector3.zero, shadows: false);
+            Order(_arrowShade, 0);
+            Order(_arrow, 3);
+            // The shot arrow: a soft shadow, a dark edge, the gradient body.
+            _shotShade = Line("ShotArrowShadow", glow, ArrowWidth * 2.3f, order: 1);
+            _shotEdgeMat = Materials.Overlay(null, Color.white);
+            _shotEdgeMesh = new Mesh { name = "ShotArrowEdge" };
+            _shotEdge = Spawn("ShotArrowEdge", _shotEdgeMesh, _shotEdgeMat, root, Vector3.zero, shadows: false);
+            _shotMat = Materials.Overlay(null, Color.white);
+            _shotMesh = new Mesh { name = "ShotArrow" };
+            _shot = Spawn("ShotArrow", _shotMesh, _shotMat, root, Vector3.zero, shadows: false);
+            Order(_shotEdge, 4);
+            Order(_shot, 5);
+            // Where the striker will be when it first touches: a ghost of it, filled and outlined.
+            _ghostFillMat = Materials.Overlay(null, Color.white);
+            _ghostFill = Spawn("GhostFill", ProceduralMeshes.Ring(0f, StrikerRadius * 0.93f, 72), _ghostFillMat, root, Vector3.zero, shadows: false);
+            _ghostMat = Materials.Overlay(null, Color.white);
+            _ghost = Spawn("Ghost", ProceduralMeshes.Ring(StrikerRadius * 0.9f, StrikerRadius, 96), _ghostMat, root, Vector3.zero, shadows: false);
+            Order(_ghostFill, 1);
+            Order(_ghost, 3);
+            var dot = ProceduralTextures.Dot(64).ToTexture("Dot");
+            var dotMesh = ProceduralMeshes.FlatQuad(0.0062f);
+            for (int i = 0; i < TailDots; i++)
+            {
+                _tailMats[i] = Materials.Overlay(dot, Color.white);
+                _tail[i] = Spawn("AimTail", dotMesh, _tailMats[i], root, Vector3.zero, shadows: false);
+                Order(_tail[i], 2);
+            }
+            // Power: a dark translucent track round the striker and a gradient arc that
+            // grows round both sides from the pull, green through yellow to red.
+            _trackMat = Materials.Overlay(null, Color.white);
+            _powerTrack = Spawn("PowerTrack", ProceduralMeshes.Ring(StrikerRadius * TrackInner, StrikerRadius * TrackOuter, 96), _trackMat, root, Vector3.zero, shadows: false);
+            _powerMat = Materials.Overlay(null, Color.white);
+            _power = Spawn("Power", ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, 0.02f), _powerMat, root, Vector3.zero, shadows: false);
+            _powerMesh = _power.GetComponent<MeshFilter>();
+            Order(_powerTrack, 0);
+            Order(_power, 1);
+            PaintOverlays();
+        }
+
+        /// <summary>The overlays' colours for the tier in force (Grade).</summary>
+        void PaintOverlays()
+        {
+            if (_guide == null) return;
+            var shade = Grade.Paint(new Color(Ink.r, Ink.g, Ink.b, 0.42f));
+            Materials.SetTint(_guideShade.sharedMaterial, Grade.Paint(new Color(Ink.r, Ink.g, Ink.b, 0.32f)));
+            Materials.SetTint(_deflectShade.sharedMaterial, shade);
+            Materials.SetTint(_arrowShadeMat, shade);
+            Materials.SetTint(_guide.sharedMaterial, Grade.Paint(GuideWhite));
+            Materials.SetTint(_guideGlow.sharedMaterial, Grade.Paint(new Color(1f, 1f, 1f, 0.28f)));
+            Materials.SetTint(_deflect.sharedMaterial, Grade.Paint(DeflectGold));
+            Materials.SetTint(_deflectGlow.sharedMaterial, Grade.Paint(new Color(DeflectGold.r, DeflectGold.g, DeflectGold.b, 0.35f)));
+            Materials.SetTint(_arrowMat, Grade.Paint(DeflectGold));
+            Materials.SetTint(_ghostMat, Grade.Paint(new Color(1f, 1f, 1f, 0.95f)));
+            Materials.SetTint(_ghostFillMat, Grade.Paint(new Color(1f, 1f, 1f, 0.2f)));
+            Materials.SetTint(_trackMat, Grade.Paint(new Color(0.05f, 0.03f, 0.02f, 0.6f)));
+            var gradient = ProceduralTextures.PowerGradient(64, Grade.Active, out _powerScale).ToTexture("PowerGradient");
+            gradient.wrapMode = TextureWrapMode.Clamp;
+            Materials.SetMaps(_powerMat, gradient, null, null);
+            Materials.SetTint(_powerMat, Grade.Scale(_powerScale));
+            var arrow = ProceduralTextures.AimArrow(128, 32, Grade.Active, out _shotScale).ToTexture("ShotArrow");
+            arrow.wrapMode = TextureWrapMode.Clamp;
+            Materials.SetMaps(_shotMat, arrow, null, null);
+            Materials.SetTint(_shotMat, Grade.Scale(_shotScale));
+            Materials.SetTint(_shotEdgeMat, Grade.Paint(new Color(ArrowEdge.r, ArrowEdge.g, ArrowEdge.b, 0.92f)));
+            Materials.SetTint(_shotShade.sharedMaterial, Grade.Paint(new Color(0f, 0f, 0f, 0.3f)));
+        }
+
+        static void Order(Transform t, int order) => t.GetComponent<MeshRenderer>().sortingOrder = order;
+
+        LineRenderer Line(string name, Texture2D texture, float width, int order)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var lr = go.AddComponent<LineRenderer>();
+            lr.material = Materials.Overlay(texture, Color.white);
+            lr.textureMode = LineTextureMode.Stretch;
+            lr.startWidth = lr.endWidth = width;
+            lr.numCapVertices = 4;
+            lr.numCornerVertices = 3;
+            lr.useWorldSpace = true;
+            lr.alignment = LineAlignment.TransformZ;
+            go.transform.rotation = Quaternion.Euler(90, 0, 0);
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            // Shadows first, glows over them, lines on top, whatever their distance to the camera.
+            lr.sortingOrder = order;
+            return lr;
         }
 
         public void ShowStriker(V2 at, bool valid)
         {
             Place(Layout.Striker, at.X, at.Y, true);
-            _halo.gameObject.SetActive(true);
-            _halo.localPosition = ToWorld(at, 0.0006f);
-            Materials.SetTint(_haloMat, valid ? new Color(1f, 1f, 1f, 0.9f) : new Color(1f, 0.25f, 0.2f, 0.95f));
+            if (!_halo.gameObject.activeSelf)
+            {
+                _halo.gameObject.SetActive(true);
+                _haloSince = Time.time;
+            }
+            // Under the striker: it covers the halo's middle.
+            _halo.localPosition = ToWorld(at, 0.0005f);
+            _haloValid = valid;
         }
 
-        public void HideStrikerHalo() => _halo.gameObject.SetActive(false);
+        void Update()
+        {
+            if (_built && Time.unscaledTime >= _qualityCheck)
+            {
+                _qualityCheck = Time.unscaledTime + 1f;
+                bool real = Settings.Quality != Quality.Low;
+                if (real != _realShadows)
+                {
+                    _realShadows = real;
+                    ApplyShadowQuality();
+                    ApplyLowLook();
+                }
+            }
+            if (_built && !Mathf.Approximately(Lighting.ViewYaw, _viewYaw)) FaceView(Lighting.ViewYaw);
+            if (_halo == null || !_halo.gameObject.activeSelf) return;
+            // The turn halo: fades in, then breathes slowly; steady red on a spot you may not use.
+            float age = Time.time - _haloSince;
+            float breath = 0.85f + 0.15f * Mathf.Cos(age * Mathf.PI * 2f / BreathSeconds);
+            float a = Mathf.Clamp01(age / 0.2f) * (_haloValid ? breath : 1f);
+            if (_power.gameObject.activeSelf) a *= HaloWhilePulling;
+            var c = _haloValid ? HaloGold : HaloRed;
+            Materials.SetTint(_haloMat, Grade.Paint(new Color(c.r, c.g, c.b, a)));
+            float swell = _haloValid ? 1f + 0.035f * (breath - 0.85f) / 0.15f : 1f;
+            _halo.localScale = new Vector3(swell, 1f, swell);
+        }
 
-        /// <summary>The aiming overlay: a line to the first contact, the struck coin's likely path, and a power arc.</summary>
+        public void HideStrikerHalo()
+        {
+            _halo.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// The aiming overlay: the shot arrow out of the striker, as long as the
+        /// shot is hard; a fine guide with a soft glow on to a ghost of the
+        /// striker where it first touches; white dots along where the striker
+        /// goes on from there (off the coin, or off the cushion), under the
+        /// pieces and stopping at the first; the struck coin's likely path in
+        /// gold with an arrowhead; and a power ring round the striker filling
+        /// round both sides from the pull, green through yellow to red.
+        /// <paramref name="contact"/> is the striker's centre at that touch.
+        /// </summary>
         public void ShowAim(Vector3 from, Vector3 contact, Vector3? deflectTo, float power01, bool guide)
         {
-            _guide.gameObject.SetActive(guide);
-            if (guide)
+            var up = Vector3.up * AimLift;
+            var shadeShift = new Vector3(Lighting.ShadowDirection.x * 0.0011f, -0.0002f, Lighting.ShadowDirection.y * 0.0011f);
+            var travel = contact - from;
+            travel.y = 0;
+            float length = travel.magnitude;
+            var dir = length > 1e-6f ? travel / length : Vector3.forward;
+
+            // The arrow: from just off the striker's edge, longer the harder the pull,
+            // never past the ghost.
+            float arrowStart = StrikerRadius * 1.12f;
+            float room = guide ? length - StrikerRadius * 2.1f - arrowStart : StrikerRadius * 7f;
+            float arrowLength = Mathf.Min(StrikerRadius * (1.5f + 4.8f * Mathf.Clamp01(power01)), Mathf.Max(StrikerRadius * 1.1f, room));
+            bool drawArrow = power01 > 0.01f;
+            ShowShotArrow(from + dir * arrowStart, dir, arrowLength, drawArrow);
+
+            float lineFrom = arrowStart + arrowLength;
+            bool drawLine = guide && length - StrikerRadius > lineFrom + StrikerRadius * 0.4f;
+            _guide.gameObject.SetActive(drawLine);
+            _guideGlow.gameObject.SetActive(drawLine);
+            _guideShade.gameObject.SetActive(drawLine);
+            bool ghost = guide && length > StrikerRadius * 1.5f;
+            _ghost.gameObject.SetActive(ghost);
+            _ghostFill.gameObject.SetActive(ghost);
+            if (drawLine)
             {
-                _guide.positionCount = 2;
-                _guide.SetPosition(0, from + Vector3.up * 0.001f);
-                _guide.SetPosition(1, contact + Vector3.up * 0.001f);
+                var a = from + dir * lineFrom + up;
+                var b = contact - dir * StrikerRadius + up;
+                SetLine(_guide, a, b);
+                SetLine(_guideGlow, a, b);
+                SetLine(_guideShade, a + shadeShift, b + shadeShift);
             }
-            _deflect.gameObject.SetActive(guide && deflectTo.HasValue);
-            if (guide && deflectTo.HasValue)
+            if (ghost)
             {
-                _deflect.positionCount = 2;
-                _deflect.SetPosition(0, contact + Vector3.up * 0.001f);
-                _deflect.SetPosition(1, deflectTo.Value + Vector3.up * 0.001f);
+                _ghost.localPosition = new Vector3(contact.x, AimLift + 0.0003f, contact.z);
+                _ghostFill.localPosition = new Vector3(contact.x, AimLift + 0.0002f, contact.z);
             }
-            _power.gameObject.SetActive(power01 > 0.01f);
-            _power.localPosition = new Vector3(from.x, 0.0008f, from.z);
-            float stepped = Mathf.Round(power01 * 40f) / 40f;
+
+            bool showDeflect = guide && deflectTo.HasValue;
+            _deflect.gameObject.SetActive(showDeflect);
+            _deflectGlow.gameObject.SetActive(showDeflect);
+            _arrow.gameObject.SetActive(showDeflect);
+            _deflectShade.gameObject.SetActive(showDeflect);
+            _arrowShade.gameObject.SetActive(showDeflect);
+            Vector3 onward = Vector3.zero;
+            int struck = -1;
+            if (showDeflect)
+            {
+                var path = deflectTo.Value - contact;
+                path.y = 0;
+                var d = path.normalized;
+                // The struck coin's centre, one striker-and-coin reach along the line of centres.
+                var coin = contact + d * (StrikerRadius + CoinRadius);
+                struck = NearestPiece(coin, CoinRadius);
+                var tip = deflectTo.Value;
+                tip.y = 0;
+                var start = coin + d * (CoinRadius * 1.15f) + up;
+                // The line stops inside the arrowhead, which carries it to the point.
+                var neck = tip - d * (CoinRadius * 0.85f) + up;
+                SetLine(_deflect, start, neck);
+                SetLine(_deflectGlow, start, neck);
+                SetLine(_deflectShade, start + shadeShift, neck + shadeShift);
+                var turn = Quaternion.LookRotation(d, Vector3.up);
+                _arrow.SetPositionAndRotation(transform.TransformPoint(tip + up + Vector3.up * 0.0002f), transform.rotation * turn);
+                _arrowShade.SetPositionAndRotation(transform.TransformPoint(tip + up + shadeShift + d * 0.0012f), transform.rotation * turn);
+                // The striker goes on: what is left of its speed after giving the coin its share
+                // along the line of centres (masses 15 and 5.5 g, restitution 0.85).
+                float share = (1f + 0.85f) * 5.5f / (15f + 5.5f);
+                onward = dir - d * (share * Vector3.Dot(dir, d));
+            }
+            else if (ghost)
+            {
+                // Off the cushion: the bounce, its square-on speed cut by the cushion.
+                float edge = Half - StrikerRadius - 0.0005f;
+                onward = dir;
+                if (Mathf.Abs(contact.x) >= edge) onward.x *= -0.65f;
+                if (Mathf.Abs(contact.z) >= edge) onward.z *= -0.65f;
+                if (Mathf.Abs(contact.x) < edge && Mathf.Abs(contact.z) < edge) onward = Vector3.zero;
+            }
+            ShowTail(ghost ? contact : Vector3.zero, onward, ghost, struck);
+
+            bool showPower = power01 > 0.01f;
+            _power.gameObject.SetActive(showPower);
+            _powerTrack.gameObject.SetActive(showPower);
+            _power.localPosition = new Vector3(from.x, 0.0009f, from.z);
+            _powerTrack.localPosition = new Vector3(from.x, 0.0008f, from.z);
+            float stepped = Mathf.Round(power01 * 48f) / 48f;
             if (!Mathf.Approximately(stepped, _lastPower))
             {
                 _lastPower = stepped;
                 if (_powerMesh.sharedMesh != null) Destroy(_powerMesh.sharedMesh);
-                _powerMesh.sharedMesh = ProceduralMeshes.Ring(StrikerRadius * 1.7f, StrikerRadius * 2.1f, 64, Mathf.Max(0.02f, stepped));
+                _powerMesh.sharedMesh = ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, Mathf.Max(0.02f, stepped));
             }
+            // GaugeArc is centred on +x: turn it so its middle sits on the pull, behind the striker.
+            var back = -dir;
+            _power.localRotation = Quaternion.Euler(0f, Mathf.Atan2(-back.z, back.x) * Mathf.Rad2Deg, 0f);
+        }
+
+        /// <summary>The shot arrow from <paramref name="tail"/> along <paramref name="dir"/>, <paramref name="length"/> to its tip.</summary>
+        void ShowShotArrow(Vector3 tail, Vector3 dir, float length, bool show)
+        {
+            _shot.gameObject.SetActive(show);
+            _shotEdge.gameObject.SetActive(show);
+            _shotShade.gameObject.SetActive(show);
+            if (!show) return;
+            float w = ArrowWidth;
+            ArrowMesh(_shotMesh, length, w, false);
+            ArrowMesh(_shotEdgeMesh, length, w, true);
+            var turn = Quaternion.LookRotation(dir, Vector3.up);
+            var at = new Vector3(tail.x, AimLift + 0.0004f, tail.z);
+            _shot.localPosition = at;
+            _shot.localRotation = turn;
+            _shotEdge.localPosition = at - Vector3.up * 0.0001f;
+            _shotEdge.localRotation = turn;
+            var shift = new Vector3(Lighting.ShadowDirection.x * 0.0016f, 0f, Lighting.ShadowDirection.y * 0.0016f);
+            var a = new Vector3(tail.x, AimLift - 0.0002f, tail.z) + shift;
+            SetLine(_shotShade, a, a + dir * length);
+        }
+
+        /// <summary>
+        /// The shot arrow's shape along +z from its tail (0) to its tip
+        /// (<paramref name="length"/>): a rounded tail, a shaft of
+        /// <paramref name="width"/>, and a head twice as wide. u runs along it
+        /// (the shaft over 0–0.8 of the texture, the head over the rest), v
+        /// across. <paramref name="edge"/>: the same shape grown by the outline.
+        /// </summary>
+        static void ArrowMesh(Mesh mesh, float length, float width, bool edge)
+        {
+            float o = edge ? ArrowOutline : 0f;
+            float headLength = width * 1.25f, headHalf = width * 1.05f;
+            float shaft = Mathf.Max(width * 0.3f, length - headLength);
+            float hw = width / 2f + o, hh = headHalf + o * 1.6f;
+            var v = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var tri = new List<int>();
+            const float neckU = 0.8f;
+            float total = shaft + hw;
+            float U(float z) => Mathf.Clamp01((z + hw) / total) * neckU;
+            // The rounded tail: a fan round (0, 0).
+            int centre = v.Count;
+            v.Add(Vector3.zero);
+            uv.Add(new Vector2(U(0f), 0.5f));
+            const int arc = 10;
+            for (int i = 0; i <= arc; i++)
+            {
+                float a = Mathf.PI + Mathf.PI * i / arc;
+                var p = new Vector3(Mathf.Cos(a) * hw, 0f, Mathf.Sin(a) * hw);
+                v.Add(p);
+                uv.Add(new Vector2(U(p.z), 0.5f + p.x / (2f * hw)));
+                if (i > 0) tri.AddRange(new[] { centre, centre + i + 1, centre + i });
+            }
+            // The shaft.
+            int s = v.Count;
+            v.Add(new Vector3(-hw, 0f, 0f)); uv.Add(new Vector2(U(0f), 0f));
+            v.Add(new Vector3(hw, 0f, 0f)); uv.Add(new Vector2(U(0f), 1f));
+            v.Add(new Vector3(hw, 0f, shaft)); uv.Add(new Vector2(neckU, 1f));
+            v.Add(new Vector3(-hw, 0f, shaft)); uv.Add(new Vector2(neckU, 0f));
+            tri.AddRange(new[] { s, s + 3, s + 2, s, s + 2, s + 1 });
+            // The head.
+            int h = v.Count;
+            float tip = shaft + headLength + o * 2.2f;
+            v.Add(new Vector3(-hh, 0f, shaft)); uv.Add(new Vector2(neckU, 0f));
+            v.Add(new Vector3(hh, 0f, shaft)); uv.Add(new Vector2(neckU, 1f));
+            v.Add(new Vector3(0f, 0f, tip)); uv.Add(new Vector2(1f, 0.5f));
+            tri.AddRange(new[] { h, h + 2, h + 1 });
+            mesh.Clear();
+            mesh.SetVertices(v);
+            mesh.SetUVs(0, uv);
+            var normals = new Vector3[v.Count];
+            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
+            mesh.normals = normals;
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+        }
+
+        /// <summary>The coin on the board nearest <paramref name="at"/>, within <paramref name="within"/> (-1: none).</summary>
+        int NearestPiece(Vector3 at, float within)
+        {
+            int best = -1;
+            float bestD = within * within;
+            for (int id = 1; id < Layout.BodyCount; id++)
+            {
+                var p = _pieces[id];
+                if (p == null || !p.gameObject.activeSelf) continue;
+                var d = p.localPosition - at;
+                d.y = 0;
+                if (d.sqrMagnitude < bestD)
+                {
+                    bestD = d.sqrMagnitude;
+                    best = id;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// The dotted tail: dots spaced along <paramref name="onward"/> from the
+        /// ghost's edge, fading out, on the board under the pieces, ending
+        /// where the striker would meet the next one (<paramref name="struck"/> is
+        /// the coin it hit, which it leaves).
+        /// </summary>
+        void ShowTail(Vector3 contact, Vector3 onward, bool show, int struck)
+        {
+            onward.y = 0;
+            float speed = onward.magnitude;
+            show &= speed > 0.12f;
+            var d = show ? onward / speed : Vector3.zero;
+            // Longer the more speed the striker keeps.
+            float spacing = 0.0125f;
+            int count = show ? Mathf.Clamp(Mathf.RoundToInt(TailDots * Mathf.Clamp01(speed * 1.2f)), 3, TailDots) : 0;
+            bool blocked = false;
+            for (int i = 0; i < TailDots; i++)
+            {
+                bool on = i < count && !blocked;
+                var p = contact + d * (StrikerRadius + 0.006f + i * spacing);
+                if (on && (Mathf.Abs(p.x) > Half - 0.004f || Mathf.Abs(p.z) > Half - 0.004f)) on = false;
+                if (on)
+                {
+                    // The striker's circle along here would touch another piece: the path ends.
+                    int hit = NearestPiece(p, StrikerRadius + CoinRadius);
+                    if (hit >= 0 && hit != struck)
+                    {
+                        on = false;
+                        blocked = true;
+                    }
+                }
+                _tail[i].gameObject.SetActive(on);
+                if (!on) continue;
+                _tail[i].localPosition = new Vector3(p.x, DotLift, p.z);
+                float fade = 1f - i / (float)count;
+                Materials.SetTint(_tailMats[i], Grade.Paint(new Color(1f, 1f, 1f, 0.3f + 0.7f * fade)));
+            }
+        }
+
+        static void SetLine(LineRenderer line, params Vector3[] points)
+        {
+            line.positionCount = points.Length;
+            line.SetPositions(points);
         }
 
         public void HideAim()
         {
+            _guideShade.gameObject.SetActive(false);
+            _guideGlow.gameObject.SetActive(false);
+            _deflectShade.gameObject.SetActive(false);
+            _deflectGlow.gameObject.SetActive(false);
+            _arrowShade.gameObject.SetActive(false);
             _guide.gameObject.SetActive(false);
             _deflect.gameObject.SetActive(false);
+            _arrow.gameObject.SetActive(false);
+            _ghost.gameObject.SetActive(false);
+            _ghostFill.gameObject.SetActive(false);
+            _shot.gameObject.SetActive(false);
+            _shotEdge.gameObject.SetActive(false);
+            _shotShade.gameObject.SetActive(false);
+            foreach (var t in _tail) t.gameObject.SetActive(false);
             _power.gameObject.SetActive(false);
-        }
-
-        public void SetStrikerSkin(Color32 body, Color32 inlay, Color32 accent)
-        {
-            var tex = ProceduralTextures.StrikerTop(256, body, inlay, accent).ToTexture("StrikerSkin");
-            Apply(_striker, tex);
+            _powerTrack.gameObject.SetActive(false);
         }
     }
 }
