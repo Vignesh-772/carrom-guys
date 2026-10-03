@@ -6,8 +6,10 @@
 // renderer, the HUD and the result screen.
 using System.Collections;
 using System.IO;
+using System.Linq;
 using Carrom.Game;
 using Carrom.Game.Career;
+using Carrom.Game.Net;
 using Carrom.Game.Play;
 using Carrom.Game.Progression;
 using NUnit.Framework;
@@ -19,29 +21,32 @@ namespace Carrom.Play.Tests
 {
     public class ProgressionSmokeTests
     {
-        // The services save to the editor's persistentDataPath, which is the developer's own
-        // progress there: put it back as it was, so a test's stage never reaches their account.
-        static readonly string[] Saved = { ProgressStore.FileName, CareerStore.FileName };
-        readonly byte[][] _before = new byte[2][];
+        // The services installed at start-up keep the developer's own progress and talk to
+        // their server. These tests swap in services over a scratch directory and a server
+        // that is never reached, so nothing a test plays is saved over that progress or
+        // sent to an account; the start-up ones come back afterwards.
+        string _dir;
+        bool _installedAtStart;
 
         [OneTimeSetUp]
-        public void KeepSavedProgress()
+        public void UseScratchServices()
         {
-            for (int i = 0; i < Saved.Length; i++)
-            {
-                string path = Path.Combine(Application.persistentDataPath, Saved[i]);
-                _before[i] = File.Exists(path) ? File.ReadAllBytes(path) : null;
-            }
+            _installedAtStart = Progress.Service is ProgressionService && CareerMode.Service is CareerService && App.StartStage != null;
+            _dir = Path.Combine(Application.temporaryCachePath, "progression-smoke-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dir);
+            ProgressionBoot.Install(ProgressApi.Unreachable, _dir);
         }
 
         [OneTimeTearDown]
-        public void RestoreSavedProgress()
+        public void PutTheStartUpServicesBack()
         {
-            for (int i = 0; i < Saved.Length; i++)
+            ProgressionBoot.Install(ProgressApi.Shared, Application.persistentDataPath);
+            try
             {
-                string path = Path.Combine(Application.persistentDataPath, Saved[i]);
-                if (_before[i] != null) File.WriteAllBytes(path, _before[i]);
-                else if (File.Exists(path)) File.Delete(path);
+                Directory.Delete(_dir, recursive: true);
+            }
+            catch (IOException)
+            {
             }
         }
 
@@ -55,6 +60,7 @@ namespace Carrom.Play.Tests
         public IEnumerator TheServicesAreInstalledBeforeTheFirstScene()
         {
             yield return Boot();
+            Assert.That(_installedAtStart, Is.True, "the real progression and career services and App.StartStage are installed at start-up");
             Assert.That(Progress.Service, Is.InstanceOf<ProgressionService>(), "the real progression service is installed at start-up");
             Assert.That(CareerMode.Service, Is.InstanceOf<CareerService>(), "the real career service is installed at start-up");
             Assert.That(App.StartStage, Is.Not.Null, "App can start a Journey stage");
@@ -89,6 +95,9 @@ namespace Carrom.Play.Tests
             for (float t = 0; t < 4f; t += Time.unscaledDeltaTime) yield return null;
             var cleared = Progress.Service.Chapters[0].Stages[0];
             Assert.That(cleared.Stars, Is.GreaterThan(0), "the stage's stars are on the map at once");
+            var service = (ProgressionService)Progress.Service;
+            Assert.That(service.Pending.Any(q => q.Type == ReportType.Stage && q.StageId == "1-1"), Is.True,
+                "the stage's report waits in the scratch queue: no server was reached");
             app.GoHome();
         }
 
