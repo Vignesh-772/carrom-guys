@@ -717,8 +717,8 @@ namespace Carrom.Game.Effects
                 _trailCore.SetPosition(i, points[i]);
             }
             float r = Play.BoardView.StrikerRadius;
-            _trailGlow.widthMultiplier = r * 2.2f;
-            _trailCore.widthMultiplier = r * 0.75f;
+            _trailGlow.widthMultiplier = r * 3f;
+            _trailCore.widthMultiplier = r * 1f;
             var taper = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.75f, 0.8f), new Keyframe(1f, 1f));
             _trailGlow.widthCurve = taper;
             _trailCore.widthCurve = taper;
