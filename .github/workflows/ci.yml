@@ -36,4 +36,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - run: dotnet test dotnet/Carrom.Core.Tests --nologo
+      # Release, as a phone runs optimised IL2CPP: the planner's CPU budget
+      # means nothing measured on unoptimised Debug code.
+      - run: dotnet test dotnet/Carrom.Core.Tests -c Release --nologo

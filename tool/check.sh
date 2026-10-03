@@ -11,7 +11,7 @@ echo "== core-rs: fmt, clippy, tests (incl. conformance corpus)"
 (cd core-rs && cargo fmt --check && cargo clippy -q --all-targets -- -D warnings && cargo test -q)
 
 echo "== Carrom.Core (C#): corpus replay, wire goldens, AI"
-"$DOTNET" test dotnet/Carrom.Core.Tests -v q --nologo
+"$DOTNET" test dotnet/Carrom.Core.Tests -c Release -v q --nologo
 
 echo "== Unity runtime and editor scripts compile against the engine"
 "$DOTNET" build dotnet/Carrom.UnityEditorCompile -v q --nologo
