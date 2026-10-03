@@ -111,6 +111,28 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
+        public void TodaysMissionsAreTheServersAndANewDayBringsTheTablesNext()
+        {
+            long today = ProgressionService.DayOf(Now);
+            var snapshot = FakeServer.Snapshot(missionDay: today);
+            snapshot["missions"]["list"] = new JArray(new JObject { ["id"] = "win_1", ["progress"] = 1, ["target"] = 1, ["claimed"] = true });
+            var server = new FakeServer { Progress = snapshot };
+            var clock = Now;
+            var p = new ProgressionService(Data, server.Api, _dir.Path, () => clock);
+            _services.Add(p);
+            p.Refresh();
+            Assert.That(p.Missions.Select(m => m.Id), Is.EqualTo(new[] { "win_1" }), "the server's list for today is shown as it is");
+            Assert.That(p.Missions[0].Claimed, Is.True, "with its claimed state");
+
+            server.Online = false;
+            clock = Now.AddDays(1);
+            p.Refresh();
+            Assert.That(p.Missions.Select(m => m.Id), Is.EqualTo(p.Table.MissionsForDay(today + 1).Select(m => m.Id)),
+                "after midnight UTC the next day's missions come from the table, offline too");
+            Assert.That(p.Missions.All(m => m.Progress == 0 && !m.Claimed), Is.True, "and start from nothing");
+        }
+
+        [Test]
         public void AWonStageShowsItsStarsAndXpAtOnceAndOpensTheNextStage()
         {
             var p = Service(new FakeServer { Online = false });

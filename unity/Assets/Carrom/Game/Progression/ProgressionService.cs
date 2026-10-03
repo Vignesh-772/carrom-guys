@@ -227,7 +227,14 @@ namespace Carrom.Game.Progression
                         Offline = Retryable(e);
                         if (!e.IsNetwork && !e.IsUnauthorized) Debug.LogWarning($"[progress] GET /progress failed: {e}");
                     }
+                    catch (Exception e)
+                    {
+                        Offline = true;
+                        Debug.LogWarning($"[progress] GET /progress failed: {e.Message}");
+                    }
                 }
+                // Even offline: a new UTC day brings new missions.
+                Recompute();
                 Changed?.Invoke();
             });
         }
@@ -291,6 +298,13 @@ namespace Carrom.Game.Progression
                 }
                 catch (ApiException e) when (Retryable(e))
                 {
+                    Offline = true;
+                    return false;
+                }
+                catch (Exception e) when (!(e is ApiException))
+                {
+                    // Not an answer at all (a request torn down mid-flight): keep the report for the next try.
+                    Debug.LogWarning($"[progress] sending {item.Type} {item.LocalId} failed: {e.Message}");
                     Offline = true;
                     return false;
                 }
