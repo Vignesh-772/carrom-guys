@@ -17,6 +17,8 @@ class Player
     public bool WantShot, ReplacedEvent;
     public int Shots, Resolved, Replaced, Skipped, AimsSeen, Turns;
     public GameOverInfo Over;
+    /// <summary>This player's own game_over, as OnlineSession.Settled raised it.</summary>
+    public ServerMsg.GameOver Settled;
     public List<string> Notices = new List<string>();
     public List<ServerMsg> Aside = new List<ServerMsg>();
 }
@@ -43,6 +45,9 @@ static class Program
         var a = await Http.Guest("NetCheckA");
         var b = await Http.Guest("NetCheckB");
         await Rest.Run(a, b, Check);
+        // On one thread, as in Unity: the progression service is main-thread only.
+        MainThread.Run(() => Progress.Run(Check));
+        MainThread.Run(() => Service.Run(Check));
 
         // ---- close codes ----
         var bad = new MatchSocket(() => Task.FromResult(Url("garbage")), () => Task.FromResult(false));

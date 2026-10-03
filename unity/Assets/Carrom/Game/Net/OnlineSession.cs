@@ -51,6 +51,13 @@ namespace Carrom.Game.Net
         /// <summary>Not in IMatchSession yet: (player, emote id) from someone else.</summary>
         public event Action<int, int> EmoteReceived;
 
+        /// <summary>
+        /// Every game_over, just before Ended: its grants and rating change go to the
+        /// progression service, which raises Granted and shows the new standing.
+        /// Static, so the service hears every match without knowing the lobby.
+        /// </summary>
+        public static event Action<ServerMsg.GameOver> Settled;
+
         readonly MatchSocket _socket;
         readonly Action<ServerMsg> _passThrough;
         readonly Stopwatch _clock = Stopwatch.StartNew();

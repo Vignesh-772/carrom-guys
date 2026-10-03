@@ -96,6 +96,19 @@ changing architecture; each ADR says what would make us reverse it.
   `false` in the config document before any client that knows it ships.
 - **Stake tables stay off** until legal advice on India's Online Gaming Act
   2025. Coins buy skins and room cards; they are never wagered by default.
+- **The progression parsers are lenient on purpose,** so a field the server
+  renames reads as zero instead of failing. Only `tool/netcheck.sh`'s strict
+  walk (`Shapes.cs`) catches it: run it against the server after changing
+  either side.
+- **The live check compiles the progression code without Unity.**
+  `Carrom.NetCheck` builds `ProgressApi`, `ProgressSnapshot`,
+  `ProgressionService`, `ProgressStore`, `SafeFile`, `GameData` and
+  `Contracts` over the stand-ins in `UnityStubs.cs` and `NetStubs.cs`. Any
+  other Unity API those files start to use needs a stand-in there.
+- **The projection credits only what the server will.** Pass and play counts
+  nothing, not even a game played, and a report holds one game's worth
+  (cushion pots up to the pieces, a multi-pot two pieces each, a clean sweep
+  only in a win). Both go through `GameReportBody.Credited*`.
 
 ## Working in this repo
 

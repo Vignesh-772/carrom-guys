@@ -4,6 +4,10 @@
 # server first, from the ChessMate worktree:
 #   ADS_SSV_MODE=insecure-dev cargo run -p server
 # Pass "offline" to run only the session-logic checks (no server needed).
+# The progression checks play fresh guests through every progression
+# endpoint. Set NETCHECK_SPARRING to the server's sparring bot binary
+# (cargo build -p server --example carrom_sparring, in that worktree:
+# target/debug/examples/carrom_sparring) to add a quick match against it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
