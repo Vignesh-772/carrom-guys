@@ -265,7 +265,7 @@ namespace Carrom.Progress.Tests
             p.ReportGame(new GameReport { Kind = "computer", Won = true, PiecesPocketed = 40, QueensCovered = 3, ShotsTaken = 900, ComputerLevel = 6 });
             var body = server.Requests[0].Body;
             Assert.That(body.Properties().Select(x => x.Name),
-                Is.EquivalentTo(new[] { "local_id", "kind", "won", "pieces", "queens", "cushion_pots", "multi_pots", "clean_sweep", "shots", "computer_level" }),
+                Is.EquivalentTo(new[] { "local_id", "kind", "won", "pieces", "queens", "cushion_pots", "multi_pots", "clean_sweep", "fouled", "shots", "computer_level" }),
                 "games/report sends exactly docs/api.md's fields (no name, nothing personal)");
             Assert.That((int)body["pieces"], Is.EqualTo(19), "pieces are clamped to 19 as the server clamps them");
             Assert.That((int)body["queens"], Is.EqualTo(1), "queens are clamped to 1");
