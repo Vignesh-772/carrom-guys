@@ -94,11 +94,28 @@ namespace Carrom.Game.UI
 
         public static async Awaitable Open(App app)
         {
+            if (await Connect(app)) ShowLobby(app);
+        }
+
+        /// <summary>
+        /// Joins a room by its code from outside the lobby (an invite in the inbox): signs in
+        /// and connects as Online does, then joins as Join room does.
+        /// </summary>
+        public static async Awaitable JoinByCode(App app, string code)
+        {
+            if (!await Connect(app)) return;
+            if (await _pump.Lobby.JoinRoom((code ?? "").Trim().ToUpperInvariant())) ShowRoom(app, _pump.Lobby);
+            else ShowLobby(app);
+        }
+
+        /// <summary>Signs in and opens the socket, behind a Connecting screen. False (back home) if either failed.</summary>
+        static async Awaitable<bool> Connect(App app)
+        {
             app.Ui.Show(ShopScreen.Loading("ONLINE", "Connecting…", app.GoHome));
             if (!await SignIn(app))
             {
                 app.GoHome();
-                return;
+                return false;
             }
             if (_pump == null)
             {
@@ -117,9 +134,9 @@ namespace Carrom.Game.UI
             {
                 app.Ui.Toast("Couldn't reach the server");
                 app.GoHome();
-                return;
+                return false;
             }
-            ShowLobby(app);
+            return true;
         }
 
         /// <summary>Leaves online play entirely: closes the socket.</summary>
@@ -683,7 +700,8 @@ namespace Carrom.Game.UI
                 () => { _ = lobby.LeaveRoom(); ShowLobby(app); },
                 room?.Scoreboard,
                 others,
-                publicId => _ = lobby.MakeHost(publicId)));
+                publicId => _ = lobby.MakeHost(publicId),
+                () => FriendsScreen.InviteToRoom(app, lobby.RoomId)));
         }
 
         /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
@@ -691,7 +709,8 @@ namespace Carrom.Game.UI
             Room(code, seats, isHost, start, leave, null, null, null);
 
         public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave,
-            IReadOnlyList<RoomScore> scoreboard, IReadOnlyList<(string name, string publicId)> handTo, Action<string> makeHost)
+            IReadOnlyList<RoomScore> scoreboard, IReadOnlyList<(string name, string publicId)> handTo, Action<string> makeHost,
+            Action inviteFriend = null)
         {
             var view = Page.Build("PRIVATE ROOM", leave);
             var body = view.Body;
@@ -727,6 +746,15 @@ namespace Carrom.Game.UI
             copy.style.marginLeft = 20;
             share.Add(copy);
             card.Add(share);
+            if (inviteFriend != null)
+            {
+                // A friend who is online gets the invite in their inbox, no code to type.
+                var friend = Ui.KitButton("Invite a friend", inviteFriend, Ui.Look.Secondary, "person_add", 130, 40);
+                friend.name = "room-invite-friend";
+                friend.style.marginTop = 20;
+                friend.style.alignSelf = Align.Stretch;
+                card.Add(friend);
+            }
             var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. Each match uses one of the host's room cards."), 30, Ui.Muted);
             hint.style.marginTop = 18;
             card.Add(hint);
