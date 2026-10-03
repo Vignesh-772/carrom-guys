@@ -1,4 +1,48 @@
-# Status — 30 September 2026 (overnight build)
+# Status — 3 October 2026 (overhaul integrated)
+
+## New since 30 September
+
+All of the following is merged on `main`, which is local only and not pushed.
+
+- **Career "From the Harbour":** Street, then District, State and National. Each tier past Street has 8 knockout tournaments, and 5 titles unlock its championship.
+  - Story scenes have generated portraits. The cast is original and checked against a denylist (`docs/design/name-denylist.txt`).
+  - The ladder, cast and dialogue live in `Resources/Carrom/Data/{career,characters,story}.json`.
+- **Training (Journey):** 72 practice stages, each proven solvable within its 3-star limit by `journey_tool`. The server verifies them by replaying the strikes.
+- **Computer opponent:** strength 1–10, with aggressive, defensive, trickster and steady styles.
+- **Progression:** levels and XP, a 7-day calendar, a free chest, daily missions, ranked divisions (Glicko-2) and 24 badges.
+  - The phone runs them offline and syncs with the server, which grants every reward.
+  - The live check passes 147 of 147 against the local server.
+- **Interface:** a drawn sprite kit, Baloo 2 and Poppins fonts, an icon font, and every screen: home, HUD, result, career map, bracket, opponent card, story, Training map, rewards, profile, shop, settings and online.
+- **Table:** top-down on photo-wood maps, a thin rail with gold caps, a themed arena glow, HDRI reflections, effects and recorded sounds.
+- **Quality bar (`overhaul.md` §0):** the critic needs 8/10 on every axis.
+
+| Area | Critic's last scores |
+|---|---|
+| Table | 8, 8, 7, 8, 7 |
+| Interface | 7, 7, 7, 6, 7 |
+
+- **Checks:**
+  - `tool/check.sh` passes: 136 Rust tests and 76 core C# tests.
+  - Unity EditMode: 123 tests (122 passed before the last field-name fix).
+  - The server's 336 tests pass in `../chessmate-platform`.
+- **Debug APK:** `build/carrom-dev.apk` (112 MB) runs on the Pixel 9 emulator through home, story, career ladder, Street, opponent card and a career match, with no exceptions.
+
+### Still short of the bar, or open
+- **Table:**
+  - Black coins are too warm.
+  - The power meter's colours run opposite to the aim arrow's.
+  - The trail has a fringe, and the confetti is flat.
+  - Coins are 43 px against Carrom Pool's 55 px. Reaching that needs a Params change, which means a gameplay and corpus decision.
+- **Interface:**
+  - Layout and hierarchy score 6.
+  - On a 1080×2424 phone, the story title overlaps the scene's sign.
+- **Server:**
+  - Room farming: one room card allows endless instant-resign rematches. It is documented; the fix needs a decision (`docs/carrom.md` on the server).
+  - Career results are trust-based by design.
+- **Data:** `board.chennai` is both Training chapter 1's board and the District Championship prize.
+- **Cushion pots** are counted on the phone only; the server can't see striker-first contact yet.
+
+## Earlier: 30 September 2026 (overnight build)
 
 ## What exists and is verified
 
