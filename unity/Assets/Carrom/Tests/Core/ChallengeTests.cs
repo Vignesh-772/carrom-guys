@@ -107,6 +107,8 @@ namespace Carrom.Core.Tests
             Assert.That(journey.Stage("1-4").IsCheckpoint, Is.True, "stage 4 of a chapter is a checkpoint");
             Assert.That(s.Difficulty, Is.InRange(1, 100), "difficulty is read from the file");
             Assert.That(s.Robustness, Is.InRange(30, 100), "robustness is read from the file");
+            Assert.That(s.Replay, Is.InRange(50, 100), "replay (plain wobbled replays that three-star the solution) is read from the file");
+            Assert.That(s.Stars, Is.EqualTo(new[] { s.Par, s.Par + 1, s.Par + 2 }), "three stars at par, two at par + 1, one at the limit");
             Assert.That(journey.Chapters.Select(c => c.Board),
                 Is.EqualTo(new[] { "board.chennai", "board.mumbai", "board.kolkata", "board.goa", "board.jaipur", "board.kerala" }),
                 "each chapter is played on its own board");

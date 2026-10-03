@@ -45,10 +45,10 @@
       },
       "name": "solution 1-2",
       "stage": "1-2",
-      "start_hash": "b1970f2accb84e0c",
+      "start_hash": "c350ee2a7fbd65e3",
       "steps": [
         {
-          "hash": "cbebe07783df21a5",
+          "hash": "bd33a4f9b4cd61f6",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -60,17 +60,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 758
+            "steps": 756
           },
           "shot": {
             "dir_x": -41710,
             "dir_y": 257249,
             "place": -56064000,
-            "power": 238
+            "power": 233
           }
         },
         {
-          "hash": "371ce00ad5a00fa3",
+          "hash": "76c3d76cb667235d",
           "outcome": {
             "cushion_first": false,
             "first_contact": 11,
@@ -83,13 +83,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 852
+            "steps": 730
           },
           "shot": {
-            "dir_x": 260710,
-            "dir_y": 257249,
-            "place": -56064000,
-            "power": 283
+            "dir_x": 59286,
+            "dir_y": 257405,
+            "place": 46720000,
+            "power": 265
           }
         }
       ],
@@ -103,10 +103,10 @@
       },
       "name": "solution 1-3",
       "stage": "1-3",
-      "start_hash": "824229fcfe532561",
+      "start_hash": "816c2164d56f3f71",
       "steps": [
         {
-          "hash": "6a4a31e7fc2dd310",
+          "hash": "2e7e258604132fee",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -119,13 +119,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 732
+            "steps": 726
           },
           "shot": {
             "dir_x": -65175,
-            "dir_y": 222725,
+            "dir_y": 220438,
             "place": -56064000,
-            "power": 226
+            "power": 227
           }
         }
       ],
@@ -142,7 +142,7 @@
       "start_hash": "559fa541cc35168f",
       "steps": [
         {
-          "hash": "e90fb563971720e1",
+          "hash": "3b6a737d1b5223dd",
           "outcome": {
             "cushion_first": false,
             "first_contact": 19,
@@ -154,17 +154,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 868
+            "steps": 866
           },
           "shot": {
-            "dir_x": 256072,
-            "dir_y": 254409,
+            "dir_x": 255850,
+            "dir_y": 254632,
             "place": -56064000,
-            "power": 276
+            "power": 271
           }
         },
         {
-          "hash": "35e474869e5d8b95",
+          "hash": "f10324747ea5cac9",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -197,29 +197,29 @@
       },
       "name": "solution 1-5",
       "stage": "1-5",
-      "start_hash": "ba26467c1dc39209",
+      "start_hash": "39963a6c4ab039cd",
       "steps": [
         {
-          "hash": "518ce3c4073a33b4",
+          "hash": "86e5ee3669849961",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 1,
+            "first_contact": 10,
             "foul": false,
             "pocketed": [
-              1
+              10
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 766
+            "steps": 773
           },
           "shot": {
-            "dir_x": -9334,
-            "dir_y": 222547,
-            "place": -56064000,
-            "power": 276
+            "dir_x": 168753,
+            "dir_y": 218682,
+            "place": -18688000,
+            "power": 286
           }
         }
       ],
@@ -233,29 +233,51 @@
       },
       "name": "solution 1-6",
       "stage": "1-6",
-      "start_hash": "ae6dcb2e70f1d6b5",
+      "start_hash": "26ef3c4939610a5a",
       "steps": [
         {
-          "hash": "f1a81c08203ee764",
+          "hash": "55943600a1ac26b1",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 10,
+            "first_contact": 1,
             "foul": false,
             "pocketed": [
-              10
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 760
+          },
+          "shot": {
+            "dir_x": -23713,
+            "dir_y": 234852,
+            "place": -56064000,
+            "power": 240
+          }
+        },
+        {
+          "hash": "713e23bee8f7b17e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 819
+            "steps": 772
           },
           "shot": {
-            "dir_x": 211483,
-            "dir_y": 224554,
-            "place": -46720000,
-            "power": 299
+            "dir_x": 175616,
+            "dir_y": 229647,
+            "place": -18688000,
+            "power": 287
           }
         }
       ],
@@ -269,10 +291,10 @@
       },
       "name": "solution 1-7",
       "stage": "1-7",
-      "start_hash": "fc7bf576b7acea7f",
+      "start_hash": "1c8f5438b10a6f9e",
       "steps": [
         {
-          "hash": "31d7f3e6e2c7cc4e",
+          "hash": "51ddc5c4d98c6aa6",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -284,36 +306,36 @@
             "status": {
               "state": "playing"
             },
-            "steps": 753
+            "steps": 732
           },
           "shot": {
-            "dir_x": -34314,
-            "dir_y": 246404,
+            "dir_x": -23515,
+            "dir_y": 226266,
             "place": -56064000,
-            "power": 238
+            "power": 232
           }
         },
         {
-          "hash": "8d6280f9f410479b",
+          "hash": "2364e16ebda9bf14",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 2,
+            "first_contact": 10,
             "foul": false,
             "pocketed": [
-              2
+              10
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 826
+            "steps": 795
           },
           "shot": {
-            "dir_x": 251810,
-            "dir_y": 247470,
-            "place": -56064000,
-            "power": 307
+            "dir_x": 187879,
+            "dir_y": 227520,
+            "place": -28032000,
+            "power": 291
           }
         }
       ],
@@ -330,7 +352,7 @@
       "start_hash": "47e9bdd95f14b217",
       "steps": [
         {
-          "hash": "e0fbadaa53d8cef3",
+          "hash": "407583798cbb63c6",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -343,13 +365,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 668
+            "steps": 812
           },
           "shot": {
-            "dir_x": -103531,
-            "dir_y": 183974,
-            "place": -28032000,
-            "power": 227
+            "dir_x": -104012,
+            "dir_y": 183702,
+            "place": -27456000,
+            "power": 409
           }
         }
       ],
@@ -363,29 +385,51 @@
       },
       "name": "solution 1-9",
       "stage": "1-9",
-      "start_hash": "da6ea85047f255f8",
+      "start_hash": "3f903db8edba9d29",
       "steps": [
         {
-          "hash": "7f37743ee9d45218",
+          "hash": "913f27f889a6de5e",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 1,
+            "first_contact": 10,
             "foul": false,
             "pocketed": [
               10
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 785
+          },
+          "shot": {
+            "dir_x": -12553,
+            "dir_y": 251033,
+            "place": -56064000,
+            "power": 252
+          }
+        },
+        {
+          "hash": "9d95a97dbd220ac1",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1337
+            "steps": 775
           },
           "shot": {
-            "dir_x": 73152,
-            "dir_y": 250521,
-            "place": 9344000,
-            "power": 533
+            "dir_x": 175663,
+            "dir_y": 231876,
+            "place": -18688000,
+            "power": 287
           }
         }
       ],
@@ -399,10 +443,10 @@
       },
       "name": "solution 1-10",
       "stage": "1-10",
-      "start_hash": "06555eda8e9f4581",
+      "start_hash": "37521473ee9f8769",
       "steps": [
         {
-          "hash": "c9df0ef185651a00",
+          "hash": "a104658983b4728b",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -414,17 +458,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 705
+            "steps": 756
           },
           "shot": {
-            "dir_x": -34390,
-            "dir_y": 228159,
+            "dir_x": -17330,
+            "dir_y": 224964,
             "place": -56064000,
-            "power": 235
+            "power": 234
           }
         },
         {
-          "hash": "7127fc3264e73f16",
+          "hash": "4a97f5d4c9368cec",
           "outcome": {
             "cushion_first": false,
             "first_contact": 11,
@@ -437,13 +481,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 815
+            "steps": 857
           },
           "shot": {
-            "dir_x": 216193,
-            "dir_y": 255282,
-            "place": -56064000,
-            "power": 307
+            "dir_x": 195985,
+            "dir_y": 211640,
+            "place": -19072000,
+            "power": 365
           }
         }
       ],
@@ -457,10 +501,10 @@
       },
       "name": "solution 1-11",
       "stage": "1-11",
-      "start_hash": "4dc348c5c27cdc90",
+      "start_hash": "8b2df6eb56134b03",
       "steps": [
         {
-          "hash": "2525d11f41a0d268",
+          "hash": "1ce0e155b485d5df",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -472,17 +516,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 699
+            "steps": 698
           },
           "shot": {
-            "dir_x": -30089,
-            "dir_y": 219769,
-            "place": -56064000,
-            "power": 235
+            "dir_x": -51300,
+            "dir_y": 235257,
+            "place": -55040000,
+            "power": 230
           }
         },
         {
-          "hash": "800cfb276867be77",
+          "hash": "04568c429afc5f84",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
@@ -495,13 +539,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 787
+            "steps": 1124
           },
           "shot": {
-            "dir_x": 153146,
-            "dir_y": 256315,
-            "place": -27648000,
-            "power": 300
+            "dir_x": -44910,
+            "dir_y": 251291,
+            "place": -9920000,
+            "power": 540
           }
         }
       ],
@@ -515,10 +559,10 @@
       },
       "name": "solution 1-12",
       "stage": "1-12",
-      "start_hash": "54e3e781e781b23b",
+      "start_hash": "346458ededdd352c",
       "steps": [
         {
-          "hash": "af071d35b6ad7282",
+          "hash": "235a11f31e2ff2c8",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -530,17 +574,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 689
+            "steps": 768
           },
           "shot": {
-            "dir_x": -51534,
-            "dir_y": 227692,
+            "dir_x": -29577,
+            "dir_y": 244452,
             "place": -56064000,
-            "power": 216
+            "power": 241
           }
         },
         {
-          "hash": "2847900c7917b83f",
+          "hash": "80cbf80ce1fc75df",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
@@ -550,16 +594,38 @@
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 856
+          },
+          "shot": {
+            "dir_x": 250136,
+            "dir_y": 236280,
+            "place": -56064000,
+            "power": 272
+          }
+        },
+        {
+          "hash": "7ac4fe17c5f49a33",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 3,
+            "foul": false,
+            "pocketed": [
+              3
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 851
+            "steps": 786
           },
           "shot": {
-            "dir_x": 223681,
-            "dir_y": 258794,
-            "place": -56064000,
-            "power": 282
+            "dir_x": -52237,
+            "dir_y": 229718,
+            "place": -9664000,
+            "power": 260
           }
         }
       ],
@@ -573,10 +639,10 @@
       },
       "name": "solution 2-1",
       "stage": "2-1",
-      "start_hash": "a0ac0a95a80bfe69",
+      "start_hash": "8236fa35e17b9be4",
       "steps": [
         {
-          "hash": "2e7e6bc4f7e7c950",
+          "hash": "e875a98911e0fb26",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -588,17 +654,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 842
+            "steps": 833
           },
           "shot": {
-            "dir_x": 246173,
-            "dir_y": 224145,
+            "dir_x": 239832,
+            "dir_y": 234819,
             "place": -56064000,
-            "power": 279
+            "power": 278
           }
         },
         {
-          "hash": "2c121c55cc0474a0",
+          "hash": "bfe182038be1c9f5",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -611,13 +677,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 759
+            "steps": 831
           },
           "shot": {
-            "dir_x": -21448,
-            "dir_y": 228424,
-            "place": -56064000,
-            "power": 268
+            "dir_x": -75574,
+            "dir_y": 257864,
+            "place": -18880000,
+            "power": 352
           }
         }
       ],
@@ -631,10 +697,10 @@
       },
       "name": "solution 2-2",
       "stage": "2-2",
-      "start_hash": "f80e4868902f7b65",
+      "start_hash": "5c0ddf8d834412c1",
       "steps": [
         {
-          "hash": "0dbf7c5a35fc57e2",
+          "hash": "1991672733a2f09f",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -647,13 +713,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 815
+            "steps": 723
           },
           "shot": {
-            "dir_x": 198839,
-            "dir_y": 252232,
-            "place": -56064000,
-            "power": 310
+            "dir_x": 160530,
+            "dir_y": 167602,
+            "place": -640000,
+            "power": 255
           }
         }
       ],
@@ -667,10 +733,10 @@
       },
       "name": "solution 2-3",
       "stage": "2-3",
-      "start_hash": "7c89119f4f8e8f3e",
+      "start_hash": "41a6a375161125c7",
       "steps": [
         {
-          "hash": "d2f40f7393547375",
+          "hash": "39e9ce38e880a421",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -682,17 +748,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 843
+            "steps": 855
           },
           "shot": {
-            "dir_x": 242589,
-            "dir_y": 228930,
+            "dir_x": 243907,
+            "dir_y": 215799,
             "place": -56064000,
-            "power": 276
+            "power": 272
           }
         },
         {
-          "hash": "31be1efa0fe5e6ec",
+          "hash": "895f08f11a18c04a",
           "outcome": {
             "cushion_first": false,
             "first_contact": 11,
@@ -705,13 +771,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 772
+            "steps": 684
           },
           "shot": {
-            "dir_x": -68547,
-            "dir_y": 249986,
-            "place": -18688000,
-            "power": 293
+            "dir_x": -49563,
+            "dir_y": 206450,
+            "place": -56064000,
+            "power": 258
           }
         }
       ],
@@ -725,10 +791,10 @@
       },
       "name": "solution 2-4",
       "stage": "2-4",
-      "start_hash": "16d4c5d05bf9d7df",
+      "start_hash": "17ca357baad37912",
       "steps": [
         {
-          "hash": "ec9fc9bc871781f5",
+          "hash": "628f22ed164ada5b",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -740,17 +806,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 843
+            "steps": 825
           },
           "shot": {
-            "dir_x": 244329,
-            "dir_y": 254635,
+            "dir_x": 231644,
+            "dir_y": 247081,
             "place": -56064000,
-            "power": 275
+            "power": 269
           }
         },
         {
-          "hash": "b3a8d06069d26456",
+          "hash": "b0f1048b3cf4fac1",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
@@ -763,13 +829,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 835
+            "steps": 944
           },
           "shot": {
-            "dir_x": 176230,
-            "dir_y": 266459,
-            "place": -56064000,
-            "power": 298
+            "dir_x": 174927,
+            "dir_y": 171458,
+            "place": -19456000,
+            "power": 451
           }
         }
       ],
@@ -783,10 +849,10 @@
       },
       "name": "solution 2-5",
       "stage": "2-5",
-      "start_hash": "e7f4e4a2ff1ef077",
+      "start_hash": "a7f193f4d891d4bc",
       "steps": [
         {
-          "hash": "e5e260b0da1ba760",
+          "hash": "9f193c40fc18730c",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -798,17 +864,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 857
+            "steps": 829
           },
           "shot": {
-            "dir_x": 218581,
-            "dir_y": 257910,
+            "dir_x": 211155,
+            "dir_y": 249574,
             "place": -56064000,
-            "power": 276
+            "power": 270
           }
         },
         {
-          "hash": "14c012e2dc453aca",
+          "hash": "4f6ecab4c791a334",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
@@ -821,13 +887,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1125
+            "steps": 965
           },
           "shot": {
-            "dir_x": -41900,
-            "dir_y": 258119,
-            "place": -37376000,
-            "power": 564
+            "dir_x": -72445,
+            "dir_y": 253987,
+            "place": -19008000,
+            "power": 435
           }
         }
       ],
@@ -841,32 +907,10 @@
       },
       "name": "solution 2-6",
       "stage": "2-6",
-      "start_hash": "e04c9315bf9d8c17",
+      "start_hash": "0ff3c5cfd45e32d0",
       "steps": [
         {
-          "hash": "ca940f47d3a9b637",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 836
-          },
-          "shot": {
-            "dir_x": 237609,
-            "dir_y": 215570,
-            "place": -55680000,
-            "power": 257
-          }
-        },
-        {
-          "hash": "6ae46fa1d157076a",
+          "hash": "027efc26f3304da4",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -876,16 +920,38 @@
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 796
+          },
+          "shot": {
+            "dir_x": 220539,
+            "dir_y": 209290,
+            "place": -56064000,
+            "power": 267
+          }
+        },
+        {
+          "hash": "e14fa1a44193227a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 640
+            "steps": 754
           },
           "shot": {
-            "dir_x": -47694,
-            "dir_y": 198248,
+            "dir_x": -17128,
+            "dir_y": 203754,
             "place": -56064000,
-            "power": 215
+            "power": 265
           }
         }
       ],
@@ -899,10 +965,54 @@
       },
       "name": "solution 2-7",
       "stage": "2-7",
-      "start_hash": "8edb8dfd0d518077",
+      "start_hash": "f5da90161f2d0e33",
       "steps": [
         {
-          "hash": "242d74ff38f3c490",
+          "hash": "117bd15bb63fff60",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 802
+          },
+          "shot": {
+            "dir_x": -18275,
+            "dir_y": 246278,
+            "place": -56064000,
+            "power": 240
+          }
+        },
+        {
+          "hash": "1f3cd29ce4618904",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 858
+          },
+          "shot": {
+            "dir_x": 275145,
+            "dir_y": 231155,
+            "place": -56064000,
+            "power": 286
+          }
+        },
+        {
+          "hash": "20767133c8210368",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -912,38 +1022,16 @@
             ],
             "returned": [],
             "status": {
-              "state": "playing"
-            },
-            "steps": 825
-          },
-          "shot": {
-            "dir_x": 247365,
-            "dir_y": 217932,
-            "place": -56064000,
-            "power": 281
-          }
-        },
-        {
-          "hash": "7e625fc0d5be023c",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 11,
-            "foul": false,
-            "pocketed": [
-              11
-            ],
-            "returned": [],
-            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 660
+            "steps": 730
           },
           "shot": {
-            "dir_x": -49341,
-            "dir_y": 210266,
+            "dir_x": -51372,
+            "dir_y": 179290,
             "place": -56064000,
-            "power": 215
+            "power": 312
           }
         }
       ],
@@ -957,10 +1045,10 @@
       },
       "name": "solution 2-8",
       "stage": "2-8",
-      "start_hash": "9aef00ca082b7cb5",
+      "start_hash": "4078920c3d244388",
       "steps": [
         {
-          "hash": "93d134e69ef632ac",
+          "hash": "b9b69c592f72e60e",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -972,17 +1060,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 835
+            "steps": 815
           },
           "shot": {
-            "dir_x": 219666,
-            "dir_y": 253572,
+            "dir_x": 186616,
+            "dir_y": 240070,
             "place": -56064000,
-            "power": 275
+            "power": 258
           }
         },
         {
-          "hash": "1cbee6a41d0b99a0",
+          "hash": "5786cd1210e72be6",
           "outcome": {
             "cushion_first": false,
             "first_contact": 11,
@@ -995,13 +1083,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 781
+            "steps": 641
           },
           "shot": {
-            "dir_x": -68647,
-            "dir_y": 257160,
-            "place": -19072000,
-            "power": 299
+            "dir_x": -50270,
+            "dir_y": 194952,
+            "place": -56064000,
+            "power": 215
           }
         }
       ],
@@ -1015,10 +1103,10 @@
       },
       "name": "solution 2-9",
       "stage": "2-9",
-      "start_hash": "0a6bfd3dac935cc5",
+      "start_hash": "b124ef3a5d5fed9c",
       "steps": [
         {
-          "hash": "9115a7c62dbf03e1",
+          "hash": "676e15a9a98c5463",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -1030,36 +1118,36 @@
             "status": {
               "state": "playing"
             },
-            "steps": 867
+            "steps": 931
           },
           "shot": {
-            "dir_x": 270576,
-            "dir_y": 218784,
+            "dir_x": 1326,
+            "dir_y": 273625,
             "place": -56064000,
-            "power": 296
+            "power": 328
           }
         },
         {
-          "hash": "6b42ce07f0282727",
+          "hash": "4e07630d17ff53c3",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 10,
+            "first_contact": 2,
             "foul": false,
             "pocketed": [
-              10
+              2
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 670
+            "steps": 740
           },
           "shot": {
-            "dir_x": -50401,
-            "dir_y": 216300,
-            "place": -56064000,
-            "power": 216
+            "dir_x": 120497,
+            "dir_y": 229294,
+            "place": 9344000,
+            "power": 273
           }
         }
       ],
@@ -1073,10 +1161,10 @@
       },
       "name": "solution 2-10",
       "stage": "2-10",
-      "start_hash": "54dae04fa5ea9dfb",
+      "start_hash": "52283236dbf5d59b",
       "steps": [
         {
-          "hash": "edab9edef14728af",
+          "hash": "3f611c491d4e8126",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -1088,17 +1176,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 846
+            "steps": 830
           },
           "shot": {
-            "dir_x": 245638,
-            "dir_y": 237155,
-            "place": -56064000,
-            "power": 276
+            "dir_x": -34859,
+            "dir_y": 284270,
+            "place": -46720000,
+            "power": 279
           }
         },
         {
-          "hash": "071650582b63bb06",
+          "hash": "6ef1176721df064f",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
@@ -1111,13 +1199,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 818
+            "steps": 857
           },
           "shot": {
-            "dir_x": 171213,
-            "dir_y": 232677,
-            "place": -56064000,
-            "power": 259
+            "dir_x": -40057,
+            "dir_y": 202618,
+            "place": -46464000,
+            "power": 502
           }
         }
       ],
@@ -1131,10 +1219,10 @@
       },
       "name": "solution 2-11",
       "stage": "2-11",
-      "start_hash": "fd2dd0a04c5fd484",
+      "start_hash": "3dddb160304001d3",
       "steps": [
         {
-          "hash": "6ca59c9c1ad5a1f9",
+          "hash": "c4dc5e928fae30c2",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -1146,17 +1234,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 839
+            "steps": 848
           },
           "shot": {
-            "dir_x": -3537,
-            "dir_y": 260631,
+            "dir_x": 267725,
+            "dir_y": 236804,
             "place": -56064000,
-            "power": 287
+            "power": 278
           }
         },
         {
-          "hash": "e9e942043319c764",
+          "hash": "8ea0a9614ecd437f",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
@@ -1166,16 +1254,38 @@
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 792
+          },
+          "shot": {
+            "dir_x": 184601,
+            "dir_y": 227157,
+            "place": -56064000,
+            "power": 266
+          }
+        },
+        {
+          "hash": "c3b5260dd257dd15",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 843
+            "steps": 901
           },
           "shot": {
-            "dir_x": 221435,
-            "dir_y": 260336,
-            "place": -56064000,
-            "power": 371
+            "dir_x": -67650,
+            "dir_y": 256036,
+            "place": -28032000,
+            "power": 422
           }
         }
       ],
@@ -1189,10 +1299,54 @@
       },
       "name": "solution 2-12",
       "stage": "2-12",
-      "start_hash": "fcf2ed19d95f79c2",
+      "start_hash": "dad627018b1b6bec",
       "steps": [
         {
-          "hash": "8ad8fa08cd7afa7c",
+          "hash": "5f452c82531f267e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 882
+          },
+          "shot": {
+            "dir_x": -72925,
+            "dir_y": 254375,
+            "place": -19904000,
+            "power": 415
+          }
+        },
+        {
+          "hash": "b986547beaf7e6c9",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 777
+          },
+          "shot": {
+            "dir_x": -77877,
+            "dir_y": 166164,
+            "place": -36864000,
+            "power": 397
+          }
+        },
+        {
+          "hash": "5e6c02f0f6c1f605",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -1202,38 +1356,16 @@
             ],
             "returned": [],
             "status": {
-              "state": "playing"
-            },
-            "steps": 802
-          },
-          "shot": {
-            "dir_x": -8579,
-            "dir_y": 256095,
-            "place": -56064000,
-            "power": 269
-          }
-        },
-        {
-          "hash": "7861a349dd46be6d",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 11,
-            "foul": false,
-            "pocketed": [
-              11
-            ],
-            "returned": [],
-            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 898
+            "steps": 931
           },
           "shot": {
-            "dir_x": 147151,
-            "dir_y": 257733,
-            "place": -18688000,
-            "power": 441
+            "dir_x": 174917,
+            "dir_y": 256566,
+            "place": -37376000,
+            "power": 452
           }
         }
       ],
@@ -1247,10 +1379,10 @@
       },
       "name": "solution 3-1",
       "stage": "3-1",
-      "start_hash": "6ff3a8f128b45495",
+      "start_hash": "caba47a13f4cc1b4",
       "steps": [
         {
-          "hash": "f41e0982db5507ca",
+          "hash": "fa16839a3b6e49e0",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1263,13 +1395,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1066
+            "steps": 1235
           },
           "shot": {
-            "dir_x": 284175,
-            "dir_y": 126694,
+            "dir_x": -65175,
+            "dir_y": 46282,
             "place": -56064000,
-            "power": 430
+            "power": 621
           }
         }
       ],
@@ -1283,10 +1415,10 @@
       },
       "name": "solution 3-2",
       "stage": "3-2",
-      "start_hash": "100897d4eb8ca535",
+      "start_hash": "1563a00d3b9135b0",
       "steps": [
         {
-          "hash": "da7e44bb5e6b27ea",
+          "hash": "153a48ba97838312",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1299,13 +1431,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1194
+            "steps": 1295
           },
           "shot": {
-            "dir_x": 284859,
-            "dir_y": 129916,
+            "dir_x": -65343,
+            "dir_y": 42674,
             "place": -56064000,
-            "power": 834
+            "power": 742
           }
         }
       ],
@@ -1319,10 +1451,10 @@
       },
       "name": "solution 3-3",
       "stage": "3-3",
-      "start_hash": "7adee2b3d7b564ee",
+      "start_hash": "bc93d9c630897ce8",
       "steps": [
         {
-          "hash": "bb4624fcd23b3b21",
+          "hash": "7bdcfedddf88e5ab",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1335,13 +1467,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1121
+            "steps": 1104
           },
           "shot": {
-            "dir_x": -83425,
-            "dir_y": 57689,
-            "place": -45952000,
-            "power": 502
+            "dir_x": -65175,
+            "dir_y": 45728,
+            "place": -56064000,
+            "power": 496
           }
         }
       ],
@@ -1355,29 +1487,29 @@
       },
       "name": "solution 3-4",
       "stage": "3-4",
-      "start_hash": "cf35176e71467dc7",
+      "start_hash": "82559ccd3bab1525",
       "steps": [
         {
-          "hash": "3a231f587304197b",
+          "hash": "190a81492f18229b",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
             "foul": false,
             "pocketed": [
-              2
+              1
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1233
+            "steps": 1081
           },
           "shot": {
-            "dir_x": 167560,
-            "dir_y": 300237,
-            "place": -46720000,
-            "power": 918
+            "dir_x": -83723,
+            "dir_y": 56761,
+            "place": -46784000,
+            "power": 606
           }
         }
       ],
@@ -1391,10 +1523,10 @@
       },
       "name": "solution 3-5",
       "stage": "3-5",
-      "start_hash": "4fb42e94951c7946",
+      "start_hash": "645c662386ae3a75",
       "steps": [
         {
-          "hash": "e44320c8a51fc06b",
+          "hash": "5de0f1b63a42391d",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1407,13 +1539,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1176
+            "steps": 1246
           },
           "shot": {
-            "dir_x": 185507,
-            "dir_y": 300675,
-            "place": -46720000,
-            "power": 435
+            "dir_x": -65175,
+            "dir_y": 44331,
+            "place": -56064000,
+            "power": 723
           }
         }
       ],
@@ -1427,10 +1559,10 @@
       },
       "name": "solution 3-6",
       "stage": "3-6",
-      "start_hash": "69be591656bd1bd7",
+      "start_hash": "929ec155b30cc81d",
       "steps": [
         {
-          "hash": "dbea87337f67cd75",
+          "hash": "15567411321f6974",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1440,16 +1572,38 @@
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 1000
+          },
+          "shot": {
+            "dir_x": -64674,
+            "dir_y": 42887,
+            "place": -55168000,
+            "power": 407
+          }
+        },
+        {
+          "hash": "08b4ae5c33094de6",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1184
+            "steps": 1134
           },
           "shot": {
-            "dir_x": -123536,
-            "dir_y": 300675,
-            "place": 9344000,
-            "power": 876
+            "dir_x": 229425,
+            "dir_y": 107682,
+            "place": -28032000,
+            "power": 620
           }
         }
       ],
@@ -1463,10 +1617,10 @@
       },
       "name": "solution 3-7",
       "stage": "3-7",
-      "start_hash": "7b27331ae7d117cc",
+      "start_hash": "382117f9c9552411",
       "steps": [
         {
-          "hash": "01420be6f38d6977",
+          "hash": "28868733e9a02d2b",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1479,13 +1633,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1158
+            "steps": 1069
           },
           "shot": {
-            "dir_x": 265925,
-            "dir_y": 125435,
-            "place": -46720000,
-            "power": 647
+            "dir_x": 283985,
+            "dir_y": 145574,
+            "place": -56064000,
+            "power": 454
           }
         }
       ],
@@ -1499,30 +1653,51 @@
       },
       "name": "solution 3-8",
       "stage": "3-8",
-      "start_hash": "0b4a44a97483e681",
+      "start_hash": "b34cc2d8d4167348",
       "steps": [
         {
-          "hash": "f4134c7982d205a3",
+          "hash": "288a92dd78dbfbc7",
           "outcome": {
             "cushion_first": true,
             "first_contact": 2,
             "foul": false,
             "pocketed": [
-              1,
               2
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1253
+          },
+          "shot": {
+            "dir_x": -83498,
+            "dir_y": 166672,
+            "place": -47104000,
+            "power": 715
+          }
+        },
+        {
+          "hash": "5e5305d20126e6fe",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1077
+            "steps": 1180
           },
           "shot": {
-            "dir_x": 283817,
-            "dir_y": 137200,
-            "place": -56064000,
-            "power": 849
+            "dir_x": 156211,
+            "dir_y": 82092,
+            "place": 9344000,
+            "power": 728
           }
         }
       ],
@@ -1536,10 +1711,10 @@
       },
       "name": "solution 3-9",
       "stage": "3-9",
-      "start_hash": "d33793789960df7e",
+      "start_hash": "1f4a122db87d8b49",
       "steps": [
         {
-          "hash": "f863a1b34534a98c",
+          "hash": "e40aca6b54ecdf9b",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1552,13 +1727,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1251
+            "steps": 1240
           },
           "shot": {
-            "dir_x": 196806,
-            "dir_y": 301710,
-            "place": -46720000,
-            "power": 415
+            "dir_x": 138175,
+            "dir_y": 82235,
+            "place": 20032000,
+            "power": 788
           }
         }
       ],
@@ -1572,10 +1747,10 @@
       },
       "name": "solution 3-10",
       "stage": "3-10",
-      "start_hash": "147c28b5ce3f1695",
+      "start_hash": "eaf233d1157ca668",
       "steps": [
         {
-          "hash": "56497b9c28fd193f",
+          "hash": "0e75862ebe3d05d8",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1585,16 +1760,38 @@
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 985
+          },
+          "shot": {
+            "dir_x": -65175,
+            "dir_y": 42647,
+            "place": -55040000,
+            "power": 421
+          }
+        },
+        {
+          "hash": "5d6c72e5b392dbe3",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1452
+            "steps": 771
           },
           "shot": {
-            "dir_x": -247675,
-            "dir_y": 257986,
-            "place": 37760000,
-            "power": 1000
+            "dir_x": -85094,
+            "dir_y": 211387,
+            "place": -47360000,
+            "power": 268
           }
         }
       ],
@@ -1608,10 +1805,10 @@
       },
       "name": "solution 3-11",
       "stage": "3-11",
-      "start_hash": "921cfe05ac76a8e3",
+      "start_hash": "f7d126a60fe5d328",
       "steps": [
         {
-          "hash": "8f5e9761a6e30f2d",
+          "hash": "1b259901f3233cdf",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1621,16 +1818,39 @@
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 936
+          },
+          "shot": {
+            "dir_x": -65381,
+            "dir_y": 39196,
+            "place": -56064000,
+            "power": 408
+          }
+        },
+        {
+          "hash": "c4968d58ca6f0751",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2,
+              11
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1567
+            "steps": 1199
           },
           "shot": {
-            "dir_x": 284175,
-            "dir_y": 131015,
-            "place": -56064000,
-            "power": 975
+            "dir_x": 139718,
+            "dir_y": 300797,
+            "place": -19904000,
+            "power": 902
           }
         }
       ],
@@ -1644,30 +1864,51 @@
       },
       "name": "solution 3-12",
       "stage": "3-12",
-      "start_hash": "c28b67cafa00d460",
+      "start_hash": "44bc2882886fadf9",
       "steps": [
         {
-          "hash": "c9441eaed14bba50",
+          "hash": "f8543237986615e9",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
             "foul": false,
             "pocketed": [
-              1,
-              3
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1014
+          },
+          "shot": {
+            "dir_x": 235790,
+            "dir_y": 304133,
+            "place": -56064000,
+            "power": 304
+          }
+        },
+        {
+          "hash": "f550cb973e65116b",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 972
+            "steps": 1117
           },
           "shot": {
-            "dir_x": 139047,
-            "dir_y": 300312,
-            "place": -46720000,
-            "power": 660
+            "dir_x": 174675,
+            "dir_y": 83333,
+            "place": 0,
+            "power": 472
           }
         }
       ],
@@ -1684,7 +1925,7 @@
       "start_hash": "66ba312255a01871",
       "steps": [
         {
-          "hash": "75fecfefdb087cfe",
+          "hash": "1529221225d9b9a2",
           "outcome": {
             "cushion_first": false,
             "first_contact": 19,
@@ -1696,17 +1937,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 660
+            "steps": 654
           },
           "shot": {
-            "dir_x": -929,
-            "dir_y": 156743,
+            "dir_x": -1339,
+            "dir_y": 156740,
             "place": -56064000,
             "power": 223
           }
         },
         {
-          "hash": "c15a006770c129ec",
+          "hash": "0053253ccf3ba67c",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -1739,10 +1980,10 @@
       },
       "name": "solution 4-2",
       "stage": "4-2",
-      "start_hash": "03effaf0f66f7d67",
+      "start_hash": "215d04edd750b3ac",
       "steps": [
         {
-          "hash": "04e631882393eb0d",
+          "hash": "0cf139e483d6184c",
           "outcome": {
             "cushion_first": false,
             "first_contact": 19,
@@ -1754,17 +1995,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 801
+            "steps": 871
           },
           "shot": {
-            "dir_x": 5935,
-            "dir_y": 212968,
-            "place": -56064000,
-            "power": 244
+            "dir_x": -24840,
+            "dir_y": 283007,
+            "place": -47616000,
+            "power": 309
           }
         },
         {
-          "hash": "2b318522f2b3fa9b",
+          "hash": "e32ab83a416dd0c2",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -1777,13 +2018,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 811
+            "steps": 814
           },
           "shot": {
-            "dir_x": 193688,
-            "dir_y": 239963,
-            "place": -56064000,
-            "power": 307
+            "dir_x": 236402,
+            "dir_y": 242249,
+            "place": -46720000,
+            "power": 303
           }
         }
       ],
@@ -1797,10 +2038,10 @@
       },
       "name": "solution 4-3",
       "stage": "4-3",
-      "start_hash": "7151b53de8256dbb",
+      "start_hash": "9ca3a85220b0fcb6",
       "steps": [
         {
-          "hash": "93c345af404a9944",
+          "hash": "84fb16f8f2d7ad53",
           "outcome": {
             "cushion_first": false,
             "first_contact": 19,
@@ -1812,17 +2053,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 776
+            "steps": 817
           },
           "shot": {
-            "dir_x": 164807,
-            "dir_y": 215635,
+            "dir_x": -917,
+            "dir_y": 257986,
             "place": -56064000,
-            "power": 255
+            "power": 268
           }
         },
         {
-          "hash": "42a82d95b1a2f750",
+          "hash": "9912292beb2be097",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -1835,13 +2076,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 846
+            "steps": 902
           },
           "shot": {
-            "dir_x": 9482,
-            "dir_y": 177664,
-            "place": -56064000,
-            "power": 342
+            "dir_x": 191497,
+            "dir_y": 228822,
+            "place": -18688000,
+            "power": 439
           }
         }
       ],
@@ -1855,10 +2096,10 @@
       },
       "name": "solution 4-4",
       "stage": "4-4",
-      "start_hash": "ceb19e2149c23295",
+      "start_hash": "af8773aeae38e1dd",
       "steps": [
         {
-          "hash": "f17291d31c766995",
+          "hash": "53ef2345912a67cd",
           "outcome": {
             "cushion_first": false,
             "first_contact": 19,
@@ -1870,17 +2111,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 819
+            "steps": 818
           },
           "shot": {
-            "dir_x": 247372,
-            "dir_y": 176045,
+            "dir_x": 226689,
+            "dir_y": 200365,
             "place": -56064000,
-            "power": 277
+            "power": 257
           }
         },
         {
-          "hash": "0e08d482839dac2a",
+          "hash": "be349db991bd0d9f",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -1893,707 +2134,11 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 655
+            "steps": 620
           },
           "shot": {
-            "dir_x": -40491,
-            "dir_y": 181797,
-            "place": -56064000,
-            "power": 256
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 4-5",
-      "stage": "4-5",
-      "start_hash": "1589a363869b896e",
-      "steps": [
-        {
-          "hash": "0ef53b06788d8e11",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 19,
-            "foul": false,
-            "pocketed": [
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 856
-          },
-          "shot": {
-            "dir_x": 193844,
-            "dir_y": 247318,
-            "place": -56064000,
-            "power": 279
-          }
-        },
-        {
-          "hash": "413fba1c70ac79e4",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 1179
-          },
-          "shot": {
-            "dir_x": -22117,
-            "dir_y": 235303,
-            "place": -37760000,
-            "power": 626
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 4-6",
-      "stage": "4-6",
-      "start_hash": "7c9eb5b2b256b15a",
-      "steps": [
-        {
-          "hash": "b1b1f212af088f06",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 19,
-            "foul": false,
-            "pocketed": [
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 834
-          },
-          "shot": {
-            "dir_x": 180727,
-            "dir_y": 174510,
-            "place": -56064000,
-            "power": 292
-          }
-        },
-        {
-          "hash": "0245cee6c807ef1e",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 730
-          },
-          "shot": {
-            "dir_x": -68536,
-            "dir_y": 154155,
-            "place": -28032000,
-            "power": 317
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 4-7",
-      "stage": "4-7",
-      "start_hash": "7a5b74e89fd0325a",
-      "steps": [
-        {
-          "hash": "3486876b796cfe76",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 19,
-            "foul": false,
-            "pocketed": [
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 830
-          },
-          "shot": {
-            "dir_x": 253474,
-            "dir_y": 192353,
-            "place": -56064000,
-            "power": 273
-          }
-        },
-        {
-          "hash": "f36346a203b625b9",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 760
-          },
-          "shot": {
-            "dir_x": -112438,
-            "dir_y": 235976,
-            "place": 17920000,
-            "power": 302
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 4-8",
-      "stage": "4-8",
-      "start_hash": "28374940e203a480",
-      "steps": [
-        {
-          "hash": "05c1b7e426f14e7d",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 19,
-            "foul": false,
-            "pocketed": [
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 711
-          },
-          "shot": {
-            "dir_x": 176069,
-            "dir_y": 173191,
-            "place": -56064000,
-            "power": 250
-          }
-        },
-        {
-          "hash": "2710c0223676a4f2",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 564
-          },
-          "shot": {
-            "dir_x": -26867,
-            "dir_y": 141765,
-            "place": -56064000,
-            "power": 211
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 4-9",
-      "stage": "4-9",
-      "start_hash": "7a8873a5a83ad40e",
-      "steps": [
-        {
-          "hash": "8469f8daa72b3add",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 19,
-            "foul": false,
-            "pocketed": [
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 870
-          },
-          "shot": {
-            "dir_x": 178606,
-            "dir_y": 252821,
-            "place": -56064000,
-            "power": 266
-          }
-        },
-        {
-          "hash": "9b551c56a4fdbe0f",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 1133
-          },
-          "shot": {
-            "dir_x": -37913,
-            "dir_y": 239491,
-            "place": -19456000,
-            "power": 490
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 4-10",
-      "stage": "4-10",
-      "start_hash": "d8eb9495eb4abf34",
-      "steps": [
-        {
-          "hash": "92b47f36f6d90e26",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 19,
-            "foul": false,
-            "pocketed": [
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 811
-          },
-          "shot": {
-            "dir_x": 202977,
-            "dir_y": 158106,
-            "place": -56064000,
-            "power": 280
-          }
-        },
-        {
-          "hash": "f9050343ee98914d",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 791
-          },
-          "shot": {
-            "dir_x": -6501,
-            "dir_y": 152469,
-            "place": -56064000,
-            "power": 394
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 4-11",
-      "stage": "4-11",
-      "start_hash": "c159fd7b8aa6b08c",
-      "steps": [
-        {
-          "hash": "8e361cea3c36ceb6",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 19,
-            "foul": false,
-            "pocketed": [
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 636
-          },
-          "shot": {
-            "dir_x": -14215,
-            "dir_y": 176889,
-            "place": -56064000,
-            "power": 218
-          }
-        },
-        {
-          "hash": "ae1148ede6d06b5e",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 829
-          },
-          "shot": {
-            "dir_x": 145597,
-            "dir_y": 256530,
-            "place": -55680000,
-            "power": 288
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 4-12",
-      "stage": "4-12",
-      "start_hash": "6a4aa941fdd97156",
-      "steps": [
-        {
-          "hash": "1b343d69dbace8e6",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 19,
-            "foul": false,
-            "pocketed": [
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 943
-          },
-          "shot": {
-            "dir_x": 273913,
-            "dir_y": 181990,
-            "place": -56064000,
-            "power": 329
-          }
-        },
-        {
-          "hash": "1da42337d42666a3",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 770
-          },
-          "shot": {
-            "dir_x": -46296,
-            "dir_y": 211396,
-            "place": -18688000,
-            "power": 290
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 5-1",
-      "stage": "5-1",
-      "start_hash": "21c73a79e5ce5ef5",
-      "steps": [
-        {
-          "hash": "0c5051804f3371d3",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 10,
-            "foul": false,
-            "pocketed": [
-              10
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 1267
-          },
-          "shot": {
-            "dir_x": 33053,
-            "dir_y": 253076,
-            "place": -56064000,
-            "power": 462
-          }
-        },
-        {
-          "hash": "b0c0ba40bc13d20b",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 11,
-            "foul": false,
-            "pocketed": [
-              11
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 947
-          },
-          "shot": {
-            "dir_x": 193672,
-            "dir_y": 192091,
-            "place": -28032000,
-            "power": 451
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 5-2",
-      "stage": "5-2",
-      "start_hash": "2f9255af883d3acd",
-      "steps": [
-        {
-          "hash": "4a36903719b556ab",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 10,
-            "foul": false,
-            "pocketed": [
-              10
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 931
-          },
-          "shot": {
-            "dir_x": 27393,
-            "dir_y": 244503,
-            "place": -56064000,
-            "power": 316
-          }
-        },
-        {
-          "hash": "b8863793f78f87fe",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 11,
-            "foul": false,
-            "pocketed": [
-              11
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 764
-          },
-          "shot": {
-            "dir_x": 181623,
-            "dir_y": 194195,
-            "place": -18688000,
-            "power": 247
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 5-3",
-      "stage": "5-3",
-      "start_hash": "62a4fcf3e6169587",
-      "steps": [
-        {
-          "hash": "81d6485218ce9f19",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 825
-          },
-          "shot": {
-            "dir_x": 170728,
-            "dir_y": 234267,
-            "place": -56064000,
-            "power": 260
-          }
-        },
-        {
-          "hash": "bdc225ba449d6bec",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 2,
-            "foul": false,
-            "pocketed": [
-              2
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 908
-          },
-          "shot": {
-            "dir_x": -70521,
-            "dir_y": 260305,
-            "place": 8960000,
-            "power": 337
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 5-4",
-      "stage": "5-4",
-      "start_hash": "e6a0c32be7436516",
-      "steps": [
-        {
-          "hash": "565f9d0a12aae604",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 2,
-            "foul": false,
-            "pocketed": [
-              10
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 628
-          },
-          "shot": {
-            "dir_x": 176211,
-            "dir_y": 191214,
-            "place": -37376000,
-            "power": 264
-          }
-        },
-        {
-          "hash": "495b02bb4476dea5",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 11,
-            "foul": false,
-            "pocketed": [
-              11
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 606
-          },
-          "shot": {
-            "dir_x": -52227,
-            "dir_y": 162300,
+            "dir_x": -49689,
+            "dir_y": 180452,
             "place": -56064000,
             "power": 215
           }
@@ -2607,12 +2152,519 @@
         "stars": 3,
         "state": "won"
       },
-      "name": "solution 5-5",
-      "stage": "5-5",
-      "start_hash": "1ce8ddba8fcb4058",
+      "name": "solution 4-5",
+      "stage": "4-5",
+      "start_hash": "5c52a168768622d9",
       "steps": [
         {
-          "hash": "c7083b05bc3aaf5b",
+          "hash": "11b300c5ddf0384e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 808
+          },
+          "shot": {
+            "dir_x": 7210,
+            "dir_y": 230911,
+            "place": -56064000,
+            "power": 260
+          }
+        },
+        {
+          "hash": "dd760c97ff35189c",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1017
+          },
+          "shot": {
+            "dir_x": 187701,
+            "dir_y": 245177,
+            "place": -55040000,
+            "power": 595
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-6",
+      "stage": "4-6",
+      "start_hash": "720a386306934afa",
+      "steps": [
+        {
+          "hash": "b7adc1bce781b7a0",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 820
+          },
+          "shot": {
+            "dir_x": 158274,
+            "dir_y": 257326,
+            "place": -56064000,
+            "power": 280
+          }
+        },
+        {
+          "hash": "4cab3eb690efd964",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 705
+          },
+          "shot": {
+            "dir_x": -33198,
+            "dir_y": 158067,
+            "place": -56064000,
+            "power": 302
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-7",
+      "stage": "4-7",
+      "start_hash": "7d359711e9c38bb3",
+      "steps": [
+        {
+          "hash": "8582061102f0af2b",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 780
+          },
+          "shot": {
+            "dir_x": 211933,
+            "dir_y": 192092,
+            "place": -56064000,
+            "power": 254
+          }
+        },
+        {
+          "hash": "b835fca5eed75ef6",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 697
+          },
+          "shot": {
+            "dir_x": -69535,
+            "dir_y": 207468,
+            "place": -18688000,
+            "power": 227
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-8",
+      "stage": "4-8",
+      "start_hash": "1641af93b34b3779",
+      "steps": [
+        {
+          "hash": "edeb82c8c8488111",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 805
+          },
+          "shot": {
+            "dir_x": -16316,
+            "dir_y": 257111,
+            "place": -55488000,
+            "power": 256
+          }
+        },
+        {
+          "hash": "c9af61f62901619e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 838
+          },
+          "shot": {
+            "dir_x": 195178,
+            "dir_y": 239869,
+            "place": -18688000,
+            "power": 292
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-9",
+      "stage": "4-9",
+      "start_hash": "301d125bcc10b504",
+      "steps": [
+        {
+          "hash": "ca4b29cc7a7b0e29",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 817
+          },
+          "shot": {
+            "dir_x": -40630,
+            "dir_y": 280172,
+            "place": -46720000,
+            "power": 256
+          }
+        },
+        {
+          "hash": "d717ca035f4b7487",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 889
+          },
+          "shot": {
+            "dir_x": 242986,
+            "dir_y": 275368,
+            "place": -56064000,
+            "power": 274
+          }
+        },
+        {
+          "hash": "16ac63f2c199e70a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 734
+          },
+          "shot": {
+            "dir_x": -45574,
+            "dir_y": 205944,
+            "place": -46464000,
+            "power": 391
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-10",
+      "stage": "4-10",
+      "start_hash": "9fdf51d34d10c581",
+      "steps": [
+        {
+          "hash": "243b38578da3672a",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 835
+          },
+          "shot": {
+            "dir_x": 25480,
+            "dir_y": 197217,
+            "place": -56064000,
+            "power": 268
+          }
+        },
+        {
+          "hash": "96155c5409475975",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1036
+          },
+          "shot": {
+            "dir_x": 104632,
+            "dir_y": 215900,
+            "place": -18240000,
+            "power": 566
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-11",
+      "stage": "4-11",
+      "start_hash": "9e1a15f57b7b896c",
+      "steps": [
+        {
+          "hash": "957ac935d888d2b4",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 724
+          },
+          "shot": {
+            "dir_x": -15373,
+            "dir_y": 180440,
+            "place": -46016000,
+            "power": 234
+          }
+        },
+        {
+          "hash": "356a315508ece292",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 810
+          },
+          "shot": {
+            "dir_x": 148371,
+            "dir_y": 230205,
+            "place": -46336000,
+            "power": 258
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 4-12",
+      "stage": "4-12",
+      "start_hash": "bb70d6f14bbdd3fb",
+      "steps": [
+        {
+          "hash": "d87df2dc421d53a8",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2,
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 677
+          },
+          "shot": {
+            "dir_x": -114696,
+            "dir_y": 210395,
+            "place": 9216000,
+            "power": 354
+          }
+        },
+        {
+          "hash": "d6d1ea514ad5e67f",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": null,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 872
+          },
+          "shot": {
+            "dir_x": 257035,
+            "dir_y": 246842,
+            "place": -56064000,
+            "power": 218
+          }
+        },
+        {
+          "hash": "e271d221f7ab02c8",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 832
+          },
+          "shot": {
+            "dir_x": 257035,
+            "dir_y": 246842,
+            "place": -56064000,
+            "power": 308
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-1",
+      "stage": "5-1",
+      "start_hash": "d2367777bdca1668",
+      "steps": [
+        {
+          "hash": "807417c2c45db87d",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -2624,17 +2676,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 574
+            "steps": 881
           },
           "shot": {
-            "dir_x": -13703,
-            "dir_y": 136414,
+            "dir_x": 268991,
+            "dir_y": 171442,
             "place": -56064000,
-            "power": 214
+            "power": 313
           }
         },
         {
-          "hash": "7a5028bc6be15201",
+          "hash": "efc44374486bd22b",
           "outcome": {
             "cushion_first": false,
             "first_contact": 11,
@@ -2647,13 +2699,223 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 909
+            "steps": 914
           },
           "shot": {
-            "dir_x": 159029,
-            "dir_y": 198169,
+            "dir_x": -33627,
+            "dir_y": 246861,
+            "place": -19456000,
+            "power": 347
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-2",
+      "stage": "5-2",
+      "start_hash": "c865f2a57a04a980",
+      "steps": [
+        {
+          "hash": "7d95996aa25afa79",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 820
+          },
+          "shot": {
+            "dir_x": 239965,
+            "dir_y": 150744,
             "place": -56064000,
-            "power": 454
+            "power": 295
+          }
+        },
+        {
+          "hash": "e3ceb7642b5c07bc",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1262
+          },
+          "shot": {
+            "dir_x": -24693,
+            "dir_y": 239488,
+            "place": -320000,
+            "power": 656
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-3",
+      "stage": "5-3",
+      "start_hash": "8462be8df0776387",
+      "steps": [
+        {
+          "hash": "16272036d57a9bbf",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 862
+          },
+          "shot": {
+            "dir_x": 165660,
+            "dir_y": 244269,
+            "place": -56064000,
+            "power": 266
+          }
+        },
+        {
+          "hash": "5bac9a6dfadef3cf",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1330
+          },
+          "shot": {
+            "dir_x": -54510,
+            "dir_y": 261899,
+            "place": -768000,
+            "power": 756
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-4",
+      "stage": "5-4",
+      "start_hash": "b922866efe83167d",
+      "steps": [
+        {
+          "hash": "06598c8ce5594c44",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 571
+          },
+          "shot": {
+            "dir_x": -28734,
+            "dir_y": 149356,
+            "place": -56064000,
+            "power": 212
+          }
+        },
+        {
+          "hash": "bedb073d3dd7de61",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 846
+          },
+          "shot": {
+            "dir_x": 126475,
+            "dir_y": 215668,
+            "place": -46720000,
+            "power": 379
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 5-5",
+      "stage": "5-5",
+      "start_hash": "4f267fbc69e3e533",
+      "steps": [
+        {
+          "hash": "4c259bc13cbf976e",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 1393
+          },
+          "shot": {
+            "dir_x": -65444,
+            "dir_y": 76870,
+            "place": -55936000,
+            "power": 1000
           }
         }
       ],
@@ -2667,10 +2929,10 @@
       },
       "name": "solution 5-6",
       "stage": "5-6",
-      "start_hash": "dfd56e8da7419113",
+      "start_hash": "d7d5e93126acc3e7",
       "steps": [
         {
-          "hash": "05da68a49e6a8855",
+          "hash": "47b64455999fa02c",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -2682,17 +2944,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 795
+            "steps": 1165
           },
           "shot": {
-            "dir_x": 224922,
-            "dir_y": 147655,
-            "place": -56064000,
-            "power": 277
+            "dir_x": 4243,
+            "dir_y": 253442,
+            "place": -28544000,
+            "power": 431
           }
         },
         {
-          "hash": "50494648c650e31b",
+          "hash": "490c73e0cd546891",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
@@ -2705,13 +2967,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 726
+            "steps": 749
           },
           "shot": {
-            "dir_x": -37270,
-            "dir_y": 180959,
-            "place": -18688000,
-            "power": 237
+            "dir_x": 155366,
+            "dir_y": 193697,
+            "place": -28032000,
+            "power": 287
           }
         }
       ],
@@ -2725,10 +2987,32 @@
       },
       "name": "solution 5-7",
       "stage": "5-7",
-      "start_hash": "8f5361300db17aab",
+      "start_hash": "98985ef8b44a49d0",
       "steps": [
         {
-          "hash": "21b964ac884537c9",
+          "hash": "5a10c7b1143f2e7d",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 19,
+            "foul": false,
+            "pocketed": [
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 929
+          },
+          "shot": {
+            "dir_x": -38788,
+            "dir_y": 270250,
+            "place": -19392000,
+            "power": 337
+          }
+        },
+        {
+          "hash": "25846e5c7ca87a5f",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -2738,38 +3022,16 @@
             ],
             "returned": [],
             "status": {
-              "state": "playing"
-            },
-            "steps": 832
-          },
-          "shot": {
-            "dir_x": 132902,
-            "dir_y": 253603,
-            "place": -55680000,
-            "power": 296
-          }
-        },
-        {
-          "hash": "c5e3b9115c1dfcb1",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 2,
-            "foul": false,
-            "pocketed": [
-              2
-            ],
-            "returned": [],
-            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 713
+            "steps": 869
           },
           "shot": {
-            "dir_x": -53708,
-            "dir_y": 176134,
-            "place": -384000,
-            "power": 242
+            "dir_x": 132378,
+            "dir_y": 253416,
+            "place": -27520000,
+            "power": 377
           }
         }
       ],
@@ -2783,10 +3045,10 @@
       },
       "name": "solution 5-8",
       "stage": "5-8",
-      "start_hash": "7bca364f6fe07910",
+      "start_hash": "1d7bea73686c9f60",
       "steps": [
         {
-          "hash": "ed212bc88701038e",
+          "hash": "b974f829c590b392",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -2798,17 +3060,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 807
+            "steps": 814
           },
           "shot": {
-            "dir_x": 159108,
-            "dir_y": 237278,
-            "place": -55680000,
-            "power": 286
+            "dir_x": 110592,
+            "dir_y": 210313,
+            "place": -36928000,
+            "power": 270
           }
         },
         {
-          "hash": "82717703f2df2f7c",
+          "hash": "8dcb49928ad643f7",
           "outcome": {
             "cushion_first": false,
             "first_contact": 11,
@@ -2821,13 +3083,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1306
+            "steps": 638
           },
           "shot": {
-            "dir_x": -51544,
-            "dir_y": 261661,
-            "place": 9344000,
-            "power": 851
+            "dir_x": -78278,
+            "dir_y": 141299,
+            "place": -9344000,
+            "power": 267
           }
         }
       ],
@@ -2841,51 +3103,51 @@
       },
       "name": "solution 5-9",
       "stage": "5-9",
-      "start_hash": "2711895b24917c8a",
+      "start_hash": "3852b7430d5711a5",
       "steps": [
         {
-          "hash": "6ebad13a24ea653d",
+          "hash": "6bb6c2b8f0e0dfff",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 10,
+            "first_contact": 3,
             "foul": false,
             "pocketed": [
-              10
+              3
             ],
             "returned": [],
             "status": {
               "state": "playing"
             },
-            "steps": 966
+            "steps": 805
           },
           "shot": {
-            "dir_x": -12557,
-            "dir_y": 268203,
-            "place": -28800000,
-            "power": 348
+            "dir_x": 93513,
+            "dir_y": 215020,
+            "place": -29120000,
+            "power": 381
           }
         },
         {
-          "hash": "38cfafd2f40128c8",
+          "hash": "1d1c32f5473fd9f6",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 11,
+            "first_contact": 2,
             "foul": false,
             "pocketed": [
-              11
+              2
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 819
+            "steps": 1268
           },
           "shot": {
-            "dir_x": 187369,
-            "dir_y": 246480,
-            "place": -56064000,
-            "power": 311
+            "dir_x": -9028,
+            "dir_y": 217433,
+            "place": -19648000,
+            "power": 706
           }
         }
       ],
@@ -2899,12 +3161,12 @@
       },
       "name": "solution 5-10",
       "stage": "5-10",
-      "start_hash": "25b9c0a8686ff3d0",
+      "start_hash": "3e64f736fda08ff8",
       "steps": [
         {
-          "hash": "ff3ec098744ce21b",
+          "hash": "015024def2c7f7ba",
           "outcome": {
-            "cushion_first": false,
+            "cushion_first": true,
             "first_contact": 1,
             "foul": false,
             "pocketed": [
@@ -2914,19 +3176,19 @@
             "status": {
               "state": "playing"
             },
-            "steps": 741
+            "steps": 916
           },
           "shot": {
-            "dir_x": 168029,
-            "dir_y": 192833,
+            "dir_x": 286765,
+            "dir_y": 240694,
             "place": -56064000,
-            "power": 270
+            "power": 305
           }
         },
         {
-          "hash": "e728468807c4e7fd",
+          "hash": "9954e8f701e71a28",
           "outcome": {
-            "cushion_first": false,
+            "cushion_first": true,
             "first_contact": 2,
             "foul": false,
             "pocketed": [
@@ -2937,13 +3199,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 819
+            "steps": 1143
           },
           "shot": {
-            "dir_x": -24631,
-            "dir_y": 211483,
-            "place": -9344000,
-            "power": 288
+            "dir_x": 265728,
+            "dir_y": 112872,
+            "place": -46720000,
+            "power": 500
           }
         }
       ],
@@ -2957,51 +3219,51 @@
       },
       "name": "solution 5-11",
       "stage": "5-11",
-      "start_hash": "5c5e551b3a207fb9",
+      "start_hash": "db98a548ed552026",
       "steps": [
         {
-          "hash": "40ad42ba1b49d4f7",
+          "hash": "7a38e256d5005691",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 10,
+            "first_contact": 1,
             "foul": false,
             "pocketed": [
-              10
+              1
             ],
             "returned": [],
             "status": {
               "state": "playing"
             },
-            "steps": 723
+            "steps": 754
           },
           "shot": {
-            "dir_x": 172888,
-            "dir_y": 185260,
+            "dir_x": 171314,
+            "dir_y": 201361,
             "place": -56064000,
-            "power": 250
+            "power": 269
           }
         },
         {
-          "hash": "3eaef542e200a8dd",
+          "hash": "2028a641d8681df4",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 11,
+            "first_contact": 2,
             "foul": false,
             "pocketed": [
-              11
+              2
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1083
+            "steps": 1128
           },
           "shot": {
-            "dir_x": -125099,
-            "dir_y": 226257,
-            "place": 56064000,
-            "power": 500
+            "dir_x": -51121,
+            "dir_y": 237820,
+            "place": 9088000,
+            "power": 559
           }
         }
       ],
@@ -3015,10 +3277,10 @@
       },
       "name": "solution 5-12",
       "stage": "5-12",
-      "start_hash": "cef91a520185d63b",
+      "start_hash": "9ed9382f1ff6a4f2",
       "steps": [
         {
-          "hash": "72847d6ba5f1334a",
+          "hash": "c7ad1297a7609128",
           "outcome": {
             "cushion_first": false,
             "first_contact": 10,
@@ -3030,17 +3292,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 724
+            "steps": 754
           },
           "shot": {
-            "dir_x": 175828,
-            "dir_y": 184267,
+            "dir_x": 178066,
+            "dir_y": 210266,
             "place": -56064000,
-            "power": 250
+            "power": 252
           }
         },
         {
-          "hash": "98e0d3865eaedcd7",
+          "hash": "c96262e49c07486f",
           "outcome": {
             "cushion_first": false,
             "first_contact": 11,
@@ -3050,16 +3312,38 @@
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 825
+          },
+          "shot": {
+            "dir_x": 18668,
+            "dir_y": 193640,
+            "place": -56064000,
+            "power": 261
+          }
+        },
+        {
+          "hash": "e72704ec5e662260",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 12,
+            "foul": false,
+            "pocketed": [
+              12
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1189
+            "steps": 1274
           },
           "shot": {
-            "dir_x": -8311,
-            "dir_y": 172754,
-            "place": -28032000,
-            "power": 578
+            "dir_x": 29638,
+            "dir_y": 248212,
+            "place": -18688000,
+            "power": 654
           }
         }
       ],
@@ -3073,30 +3357,30 @@
       },
       "name": "solution 6-1",
       "stage": "6-1",
-      "start_hash": "35c156d9053a1267",
+      "start_hash": "083aafa2a8df4e1b",
       "steps": [
         {
-          "hash": "619ea55a1510841a",
+          "hash": "c6e16d1ef6e478ae",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
             "foul": false,
             "pocketed": [
-              10,
-              2
+              2,
+              10
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1298
+            "steps": 1006
           },
           "shot": {
-            "dir_x": 40655,
-            "dir_y": 53589,
-            "place": -47104000,
-            "power": 1000
+            "dir_x": 16781,
+            "dir_y": 27548,
+            "place": -56064000,
+            "power": 476
           }
         }
       ],
@@ -3110,33 +3394,32 @@
       },
       "name": "solution 6-2",
       "stage": "6-2",
-      "start_hash": "20cc64576b9f4d50",
+      "start_hash": "864abed4148e0317",
       "steps": [
         {
-          "hash": "fccbeca70cb214c3",
+          "hash": "26a4da4f6480c66c",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 3,
+            "first_contact": 1,
             "foul": false,
             "pocketed": [
-              3,
               1
             ],
             "returned": [],
             "status": {
               "state": "playing"
             },
-            "steps": 765
+            "steps": 928
           },
           "shot": {
-            "dir_x": -65982,
-            "dir_y": 185890,
-            "place": -9344000,
-            "power": 415
+            "dir_x": -16455,
+            "dir_y": 280213,
+            "place": -47680000,
+            "power": 332
           }
         },
         {
-          "hash": "5db2b16e75218dc4",
+          "hash": "fb415dad33181490",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
@@ -3146,16 +3429,38 @@
             ],
             "returned": [],
             "status": {
+              "state": "playing"
+            },
+            "steps": 858
+          },
+          "shot": {
+            "dir_x": 250756,
+            "dir_y": 240707,
+            "place": -56064000,
+            "power": 280
+          }
+        },
+        {
+          "hash": "af687c369aaf1ed2",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 3,
+            "foul": false,
+            "pocketed": [
+              3
+            ],
+            "returned": [],
+            "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1132
+            "steps": 745
           },
           "shot": {
-            "dir_x": 204403,
-            "dir_y": 206773,
-            "place": -28032000,
-            "power": 579
+            "dir_x": -32586,
+            "dir_y": 182256,
+            "place": -56064000,
+            "power": 310
           }
         }
       ],
@@ -3169,30 +3474,51 @@
       },
       "name": "solution 6-3",
       "stage": "6-3",
-      "start_hash": "4425cb694d7f6519",
+      "start_hash": "014c4faceb15144b",
       "steps": [
         {
-          "hash": "eb5054bb99a23e31",
+          "hash": "49602f64d47065f1",
           "outcome": {
-            "cushion_first": false,
+            "cushion_first": true,
             "first_contact": 2,
             "foul": false,
             "pocketed": [
-              1,
               2
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1411
+          },
+          "shot": {
+            "dir_x": -62118,
+            "dir_y": 115674,
+            "place": -54272000,
+            "power": 741
+          }
+        },
+        {
+          "hash": "cc45050f8a5dd632",
+          "outcome": {
+            "cushion_first": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1359
+            "steps": 1196
           },
           "shot": {
-            "dir_x": -65600,
-            "dir_y": 123839,
-            "place": 46720000,
-            "power": 1000
+            "dir_x": 120021,
+            "dir_y": 73081,
+            "place": 28032000,
+            "power": 615
           }
         }
       ],
@@ -3206,12 +3532,12 @@
       },
       "name": "solution 6-4",
       "stage": "6-4",
-      "start_hash": "c23a0b9f89af6c88",
+      "start_hash": "7b0c5c64b7b11ce7",
       "steps": [
         {
-          "hash": "654cf3d869e29d73",
+          "hash": "ce1c73374db992aa",
           "outcome": {
-            "cushion_first": true,
+            "cushion_first": false,
             "first_contact": 1,
             "foul": false,
             "pocketed": [
@@ -3221,36 +3547,36 @@
             "status": {
               "state": "playing"
             },
-            "steps": 1016
+            "steps": 578
           },
           "shot": {
-            "dir_x": 224192,
-            "dir_y": 303695,
+            "dir_x": -24126,
+            "dir_y": 152309,
             "place": -56064000,
-            "power": 307
+            "power": 213
           }
         },
         {
-          "hash": "e1b21b2d7d973677",
+          "hash": "9d154501ad189d60",
           "outcome": {
-            "cushion_first": true,
-            "first_contact": 10,
+            "cushion_first": false,
+            "first_contact": 2,
             "foul": false,
             "pocketed": [
-              10
+              2
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1373
+            "steps": 1047
           },
           "shot": {
-            "dir_x": 247675,
-            "dir_y": 109554,
-            "place": -37376000,
-            "power": 792
+            "dir_x": 142399,
+            "dir_y": 231886,
+            "place": -56064000,
+            "power": 487
           }
         }
       ],
@@ -3264,10 +3590,10 @@
       },
       "name": "solution 6-5",
       "stage": "6-5",
-      "start_hash": "d5964e533a90a7a9",
+      "start_hash": "9e1edfe7525ade7c",
       "steps": [
         {
-          "hash": "cc00052fe4980568",
+          "hash": "bd82591db22bb922",
           "outcome": {
             "cushion_first": true,
             "first_contact": 10,
@@ -3281,13 +3607,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1086
+            "steps": 1170
           },
           "shot": {
-            "dir_x": 64754,
-            "dir_y": 160706,
-            "place": 55680000,
-            "power": 1000
+            "dir_x": 86208,
+            "dir_y": 197141,
+            "place": 47304219,
+            "power": 538
           }
         }
       ],
@@ -3301,52 +3627,72 @@
       },
       "name": "solution 6-6",
       "stage": "6-6",
-      "start_hash": "e13dd70dc28bd51c",
+      "start_hash": "de13dc14a1408723",
       "steps": [
         {
-          "hash": "a9954da84213fea2",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 3,
-            "foul": false,
-            "pocketed": [
-              3,
-              1
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 711
-          },
-          "shot": {
-            "dir_x": 174091,
-            "dir_y": 159244,
-            "place": -55296000,
-            "power": 392
-          }
-        },
-        {
-          "hash": "8209c39f2216b0a9",
+          "hash": "49c80b2353ec4aba",
           "outcome": {
             "cushion_first": false,
             "first_contact": 2,
             "foul": false,
             "pocketed": [
-              2
+              2,
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 752
+          },
+          "shot": {
+            "dir_x": -26434,
+            "dir_y": 147239,
+            "place": -37696000,
+            "power": 396
+          }
+        },
+        {
+          "hash": "362b42afb3a31015",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": null,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 867
+          },
+          "shot": {
+            "dir_x": 219547,
+            "dir_y": 198646,
+            "place": -56064000,
+            "power": 217
+          }
+        },
+        {
+          "hash": "3f16e5df17ffd571",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 769
+            "steps": 764
           },
           "shot": {
-            "dir_x": -7474,
-            "dir_y": 188268,
-            "place": -56064000,
-            "power": 268
+            "dir_x": 164797,
+            "dir_y": 198646,
+            "place": -28032000,
+            "power": 288
           }
         }
       ],
@@ -3360,30 +3706,51 @@
       },
       "name": "solution 6-7",
       "stage": "6-7",
-      "start_hash": "72a1c616ad8fe11f",
+      "start_hash": "87cf872e45bc1fba",
       "steps": [
         {
-          "hash": "68e50e26ba68a51b",
+          "hash": "cbe476c518ceb66a",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 2,
+            "first_contact": 19,
             "foul": false,
             "pocketed": [
-              1,
-              2
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 1044
+          },
+          "shot": {
+            "dir_x": 46770,
+            "dir_y": 184789,
+            "place": -56064000,
+            "power": 324
+          }
+        },
+        {
+          "hash": "50e8d9a133591382",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 3,
+            "foul": false,
+            "pocketed": [
+              3
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 1089
+            "steps": 1260
           },
           "shot": {
-            "dir_x": 49473,
-            "dir_y": 103870,
-            "place": -37376000,
-            "power": 508
+            "dir_x": -37104,
+            "dir_y": 151147,
+            "place": 46720000,
+            "power": 551
           }
         }
       ],
@@ -3397,35 +3764,12 @@
       },
       "name": "solution 6-8",
       "stage": "6-8",
-      "start_hash": "2ee7ed1c1b2188bd",
+      "start_hash": "72b2bbbc217da24e",
       "steps": [
         {
-          "hash": "3d4cf897fd4f1852",
+          "hash": "9a3895ee3624640d",
           "outcome": {
-            "cushion_first": false,
-            "first_contact": 2,
-            "foul": false,
-            "pocketed": [
-              2,
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 723
-          },
-          "shot": {
-            "dir_x": 169463,
-            "dir_y": 212412,
-            "place": -56064000,
-            "power": 457
-          }
-        },
-        {
-          "hash": "0d003549e16d8cfe",
-          "outcome": {
-            "cushion_first": false,
+            "cushion_first": true,
             "first_contact": 1,
             "foul": false,
             "pocketed": [
@@ -3435,36 +3779,36 @@
             "status": {
               "state": "playing"
             },
-            "steps": 672
+            "steps": 1124
           },
           "shot": {
-            "dir_x": -48165,
-            "dir_y": 216233,
-            "place": -55296000,
-            "power": 216
+            "dir_x": 166811,
+            "dir_y": 300675,
+            "place": -9344000,
+            "power": 508
           }
         },
         {
-          "hash": "559940e873bb8e0a",
+          "hash": "54905fa9b8707634",
           "outcome": {
-            "cushion_first": false,
-            "first_contact": 10,
+            "cushion_first": true,
+            "first_contact": 2,
             "foul": false,
             "pocketed": [
-              10
+              2
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 856
+            "steps": 953
           },
           "shot": {
-            "dir_x": 15326,
-            "dir_y": 199004,
-            "place": -46720000,
-            "power": 293
+            "dir_x": -86576,
+            "dir_y": 228777,
+            "place": -47488000,
+            "power": 322
           }
         }
       ],
@@ -3478,51 +3822,73 @@
       },
       "name": "solution 6-9",
       "stage": "6-9",
-      "start_hash": "a54f27640192cd49",
+      "start_hash": "31702fc691c97213",
       "steps": [
         {
-          "hash": "8194b00ecc9c87c6",
+          "hash": "3722c544211ced05",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 1,
+            "first_contact": 10,
             "foul": false,
             "pocketed": [
-              1
+              10
             ],
             "returned": [],
             "status": {
               "state": "playing"
             },
-            "steps": 1237
+            "steps": 840
           },
           "shot": {
-            "dir_x": 39049,
-            "dir_y": 252119,
+            "dir_x": 265309,
+            "dir_y": 198285,
             "place": -56064000,
-            "power": 618
+            "power": 291
           }
         },
         {
-          "hash": "5f0649bde6edac47",
+          "hash": "88d53f736a30ddf8",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 2,
+            "first_contact": 11,
             "foul": false,
             "pocketed": [
-              2
+              11
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 976
+          },
+          "shot": {
+            "dir_x": 8600,
+            "dir_y": 266801,
+            "place": -47360000,
+            "power": 342
+          }
+        },
+        {
+          "hash": "738d76214f09f7ad",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 12,
+            "foul": false,
+            "pocketed": [
+              12
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 613
+            "steps": 1095
           },
           "shot": {
-            "dir_x": 77566,
-            "dir_y": 159407,
-            "place": 9344000,
-            "power": 223
+            "dir_x": 153502,
+            "dir_y": 223259,
+            "place": -56064000,
+            "power": 602
           }
         }
       ],
@@ -3536,10 +3902,10 @@
       },
       "name": "solution 6-10",
       "stage": "6-10",
-      "start_hash": "0f8d8ab2f4af04af",
+      "start_hash": "b92f322fbf07dafb",
       "steps": [
         {
-          "hash": "818e32ab487ef8dc",
+          "hash": "42344e088995f307",
           "outcome": {
             "cushion_first": false,
             "first_contact": 19,
@@ -3551,113 +3917,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 853
+            "steps": 905
           },
           "shot": {
-            "dir_x": 230521,
-            "dir_y": 131998,
-            "place": -55680000,
-            "power": 316
+            "dir_x": -20723,
+            "dir_y": 270018,
+            "place": -28608000,
+            "power": 319
           }
         },
         {
-          "hash": "04ba601fb93dddb8",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 1,
-            "foul": false,
-            "pocketed": [
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 1203
-          },
-          "shot": {
-            "dir_x": -16185,
-            "dir_y": 224142,
-            "place": -9344000,
-            "power": 470
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 6-11",
-      "stage": "6-11",
-      "start_hash": "360f504d28899561",
-      "steps": [
-        {
-          "hash": "e5e98260bb5fe802",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 11,
-            "foul": false,
-            "pocketed": [
-              11,
-              1
-            ],
-            "returned": [],
-            "status": {
-              "stars": 3,
-              "state": "won"
-            },
-            "steps": 1631
-          },
-          "shot": {
-            "dir_x": -216645,
-            "dir_y": 80570,
-            "place": 46336000,
-            "power": 856
-          }
-        }
-      ],
-      "why": "The stage tool's solution must win, with three stars."
-    },
-    {
-      "final_stars": 3,
-      "final_status": {
-        "stars": 3,
-        "state": "won"
-      },
-      "name": "solution 6-12",
-      "stage": "6-12",
-      "start_hash": "f7133769271f6dcd",
-      "steps": [
-        {
-          "hash": "5a214ceb43f5d7a2",
-          "outcome": {
-            "cushion_first": false,
-            "first_contact": 2,
-            "foul": false,
-            "pocketed": [
-              2,
-              19
-            ],
-            "returned": [],
-            "status": {
-              "state": "playing"
-            },
-            "steps": 1038
-          },
-          "shot": {
-            "dir_x": -130468,
-            "dir_y": 188065,
-            "place": -9344000,
-            "power": 578
-          }
-        },
-        {
-          "hash": "2d3858b7dc612632",
+          "hash": "7f1d19c6e041a118",
           "outcome": {
             "cushion_first": false,
             "first_contact": 1,
@@ -3672,33 +3942,151 @@
             "steps": 848
           },
           "shot": {
-            "dir_x": 230148,
-            "dir_y": 275563,
+            "dir_x": 240441,
+            "dir_y": 213012,
             "place": -56064000,
-            "power": 280
+            "power": 272
           }
         },
         {
-          "hash": "f2df3d6cb3ddd8d4",
+          "hash": "fe4916c3eecaa7b9",
           "outcome": {
             "cushion_first": false,
-            "first_contact": 3,
+            "first_contact": 2,
             "foul": false,
             "pocketed": [
-              3
+              2
             ],
             "returned": [],
             "status": {
               "stars": 3,
               "state": "won"
             },
-            "steps": 806
+            "steps": 839
           },
           "shot": {
-            "dir_x": 222562,
-            "dir_y": 197190,
+            "dir_x": -51951,
+            "dir_y": 154219,
+            "place": -28032000,
+            "power": 502
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-11",
+      "stage": "6-11",
+      "start_hash": "b8f2e86804166950",
+      "steps": [
+        {
+          "hash": "d8916e329a13e33e",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11,
+              10
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 664
+          },
+          "shot": {
+            "dir_x": 86121,
+            "dir_y": 163118,
+            "place": 17058948,
+            "power": 511
+          }
+        }
+      ],
+      "why": "The stage tool's solution must win, with three stars."
+    },
+    {
+      "final_stars": 3,
+      "final_status": {
+        "stars": 3,
+        "state": "won"
+      },
+      "name": "solution 6-12",
+      "stage": "6-12",
+      "start_hash": "70dc2320e1fd93fa",
+      "steps": [
+        {
+          "hash": "9165e3e2a3d794ca",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2,
+              19
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 687
+          },
+          "shot": {
+            "dir_x": 205516,
+            "dir_y": 189889,
             "place": -56064000,
-            "power": 256
+            "power": 367
+          }
+        },
+        {
+          "hash": "b385ded7ce2957be",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "status": {
+              "state": "playing"
+            },
+            "steps": 692
+          },
+          "shot": {
+            "dir_x": 141073,
+            "dir_y": 175530,
+            "place": -55040000,
+            "power": 250
+          }
+        },
+        {
+          "hash": "5243d0572e820c04",
+          "outcome": {
+            "cushion_first": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "status": {
+              "stars": 3,
+              "state": "won"
+            },
+            "steps": 756
+          },
+          "shot": {
+            "dir_x": -46673,
+            "dir_y": 240235,
+            "place": -37376000,
+            "power": 276
           }
         }
       ],
@@ -3711,31 +4099,31 @@
       },
       "name": "foul 1-2",
       "stage": "1-2",
-      "start_hash": "b1970f2accb84e0c",
+      "start_hash": "c350ee2a7fbd65e3",
       "steps": [
         {
-          "hash": "af81a8284c9f594a",
+          "hash": "21ed6144c240df2f",
           "outcome": {
-            "cushion_first": false,
-            "first_contact": 2,
+            "cushion_first": true,
+            "first_contact": 1,
             "foul": true,
             "pocketed": [
-              0,
-              2
+              10,
+              0
             ],
             "returned": [
-              2
+              10
             ],
             "status": {
               "state": "playing"
             },
-            "steps": 1517
+            "steps": 856
           },
           "shot": {
-            "dir_x": 21520,
-            "dir_y": 300675,
-            "place": -9344000,
-            "power": 761
+            "dir_x": 284175,
+            "dir_y": 85405,
+            "place": -56064000,
+            "power": 699
           }
         }
       ],
@@ -3749,13 +4137,13 @@
       },
       "name": "forbidden 1-2",
       "stage": "1-2",
-      "start_hash": "b1970f2accb84e0c",
+      "start_hash": "c350ee2a7fbd65e3",
       "steps": [
         {
-          "hash": "d795c126b8eb58ef",
+          "hash": "3ecde19205ddb386",
           "outcome": {
-            "cushion_first": true,
-            "first_contact": 1,
+            "cushion_first": false,
+            "first_contact": 12,
             "foul": false,
             "pocketed": [
               1
@@ -3765,23 +4153,23 @@
               "reason": "forbidden",
               "state": "failed"
             },
-            "steps": 1183
+            "steps": 995
           },
           "shot": {
-            "dir_x": 63534,
+            "dir_x": 83141,
             "dir_y": 300675,
-            "place": -37376000,
-            "power": 490
+            "place": -56064000,
+            "power": 937
           }
         },
         {
-          "hash": "d795c126b8eb58ef",
+          "hash": "3ecde19205ddb386",
           "rejected": "game_over",
           "shot": {
             "dir_x": -41710,
             "dir_y": 257249,
             "place": -56064000,
-            "power": 238
+            "power": 233
           }
         }
       ],
@@ -4016,6 +4404,7 @@
             "y": 26000
           }
         ],
+        "replay": 0,
         "robustness": 0,
         "shots": 3,
         "solution": [],
@@ -4100,6 +4489,7 @@
             "y": -2000
           }
         ],
+        "replay": 0,
         "robustness": 0,
         "shots": 4,
         "solution": [],
@@ -4163,6 +4553,7 @@
             "y": 33198
           }
         ],
+        "replay": 0,
         "robustness": 0,
         "shots": 3,
         "solution": [],

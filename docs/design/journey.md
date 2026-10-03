@@ -7,7 +7,7 @@ Journey stages are solo puzzles: a fixed layout, a goal, and a strike limit, wit
 
 ## Data: `unity/Assets/Carrom/Resources/Carrom/Data/journey.json`
 
-There is one file, read by Unity through Resources and embedded into `carrom-core` with `include_str!`. Never hand-edit the `solution`, `stars`, `par`, `robustness` or `difficulty` fields: the stage tool (`core-rs/examples/journey_tool.rs`) computes them.
+There is one file, read by Unity through Resources and embedded into `carrom-core` with `include_str!`. Never hand-edit the `solution`, `stars`, `par`, `robustness`, `replay` or `difficulty` fields: the stage tool (`core-rs/examples/journey_tool.rs`) computes them.
 
 The example shows the shape only. Its layout, solution and measured numbers are illustrative, not the shipped stage 1-1.
 
@@ -31,6 +31,7 @@ The example shows the shape only. Its layout, solution and measured numbers are 
           "stars": [1, 2, 3],
           "par": 1,
           "robustness": 100,
+          "replay": 100,
           "difficulty": 5,
           "solution": [ { "place": 0, "dir_x": 120, "dir_y": 1000, "power": 420 } ]
         }
@@ -47,8 +48,9 @@ The example shows the shape only. Its layout, solution and measured numbers are 
 - **`kind`** is `white`, `black` or `queen`. Body ids are assigned in order of appearance: whites take 1..9, blacks 10..18, and the queen 19 (at most one).
 - **`stars`** is `[s3, s2, s1]`, the maximum number of strikes for 3, 2 and 1 stars, where `s3 ≤ s2 ≤ s1 = shots`. Three stars also require no foul.
 - **`solution`** is a sequence of shots that wins the stage within `s3`. It is found by the tool and replayed by both cores' tests.
-- **`par`** is the solution's length, which is also `s3`.
-- **`robustness`** (percent) and **`difficulty`** (1 to 100) are measured by the tool (see below). No rule reads them; they are there for the tool's checks, the tests and the map screen.
+- **`par`** is the solution's length, which is also `s3`. It is never fewer strikes than the goal takes at one piece a strike (a queen and its cover count as two; a score counts the fewest pieces worth the points), so three stars never demand a double. A layout that allows a double keeps it as a bonus.
+- **`stars`** are always `[par, par + 1, par + 2]`, so `shots = par + 2` and every star tier can be earned.
+- **`replay`** (percent), **`robustness`** (percent) and **`difficulty`** (1 to 100) are measured by the tool (see below). No rule reads them; they are there for the tool's checks, the tests and the map screen.
 - **Stages 4, 8 and 12** of each chapter are checkpoints. Their rewards live in `progression.json`, not here.
 
 ## Goals
@@ -121,47 +123,58 @@ Where the rules above left a choice, both cores take the simplest deterministic 
 
 ### The stage tool
 
-`cd core-rs && cargo run --release --example journey_tool` runs every stage in `journey.json` through the pipeline below and writes the computed fields back. Name stage ids after it to run only those; `-- --check` measures without writing. It prints a table of every stage, and warns about a stage under 30% robustness or a difficulty that falls.
+`cd core-rs && cargo run --release --example journey_tool` runs every stage in `journey.json` through the pipeline below and writes the computed fields back. Name stage ids after it to run only those; `-- --check` measures without writing; `--file <path>` works on another copy. It prints a table of every stage and warns about a stage under a floor or a ramp that does not hold.
 
 1. **Validate.** `Stage::check` (on the board, no overlaps, clear of the pockets and the baseline strip, ids within limits, a goal the layout can meet), plus a name of at most 24 characters, a brief of at most 60, and at most 6 strikes.
 2. **Solve** with a beam search over strikes, one strike deeper at a time:
    - **Aims:** the ghost-ball spot behind each coin the goal wants, for each pocket. Cushion goals also bank the striker off the left, right or top cushion; other goals bank only if no straight line wins.
    - **Placements:** 13 evenly along the baseline, plus the spot that lines the striker up with the coin and the pocket, and 15 mm and 40 mm either side of it.
    - **Powers:** six multiples (0.85 to 2.3) of the estimated power.
-   - **Pruning:** only clean (foul-free) boards go on, and the 32 with the most goal progress are kept at each depth.
-   - The first depth with a clean win is the shortest solution, `best`. Of up to 24 wins at that depth, the most forgiving is kept, then nudged (±0.3°, ±3 mm, ±8% power) toward the middle of the window of strikes that still win.
-3. **Measure robustness.** 50 attempts by a wobbly hand: every strike is moved by up to ±2 mm along the baseline, ±0.4° in direction and ±2% in power, uniformly. The hand plays the solution's strikes while each keeps up with it (no foul, at least the solution's progress so far). Once one falls behind, it chooses its own strikes from then on: of the 16 easiest-looking aims, the one whose clean result goes furthest toward the goal. `robustness` is the percentage of attempts that win, with any number of stars, within the strike limit. A stage under **30%** needs a kinder layout or more strikes.
-4. **Measure difficulty.** The same attempts with hands 1, 2, 3 and 4 times as wobbly. For each hand, count the attempts that fail and the attempts that miss three stars. `difficulty` is the total over the four hands as a percentage of the most it could be (400), clamped to 1..100.
-5. **Write back** `solution`, `par = best`, `stars = [best, min(best + 1, shots), shots]`, `robustness` and `difficulty`.
+   - **Pruning:** only clean (foul-free) boards go on, and the 32 with the most goal progress are kept at each depth. A pending queen that the goal counts already counts as progress (its cover is the next strike's job), and a board that can no longer cover a queen its goal needs counts nothing. Without that, boards that pot the coins first crowd out the ones that pot the queen, and the only lines left end on a lucky queen-and-coin double.
+   - The search keeps up to 24 clean wins at each depth from the shallowest win to `par`.
+3. **Choose.** `par` is the shortest win, but never fewer strikes than the goal takes at one piece a strike. Only wins of exactly `par` strikes are considered (a shorter line that leans on a double only if there is nothing else). Each is scored by how often plain wobbled replays (below) win it with three stars, summed over hands one, two and three times as wobbly, on the **tuning** attempts. The three best are centred: for each strike and each of placement (±8 mm in 0.25 mm steps), direction (±1.2° in 0.025° steps) and power (±15% in 0.5% steps), the tool scans the window of values that still win, and moves the strike to the middle of its window, or of the widest window, when that scores better. The best centred line is the solution.
+4. **Measure,** on attempts that took no part in choosing the solution. Every measured strike is moved by up to ±2 mm along the baseline, ±0.4° in direction and ±2% in power, uniformly (the hand), or by a multiple of that.
+   - **`replay`:** the percentage of plain replays of the solution (every strike wobbled, nothing re-aimed) that win with three stars. It measures how forgiving the three-star line itself is. A stage under **50%** has a knife-edge line.
+   - **`robustness`:** the percentage of attempts by a recovering hand that win with any stars. The hand plays the solution's strikes while each keeps up with it (no foul, at least the solution's progress so far). Once one falls behind, it picks its own strikes: of the 16 easiest-looking aims, the one whose exact result goes furthest toward the goal. It sees each result before it chooses, so it is a skilled player, and robustness is how often a skilled player clears the stage at all. A stage under **30%** needs a kinder layout.
+   - **`difficulty`:** the recovering hand at 1, 2, 3 and 4 times the wobble. For each, count the attempts that fail and the attempts that miss three stars. `difficulty` is the total as a percentage of the most it could be, clamped to 1..100.
+5. **Write back** `solution`, `par`, `stars = [par, par + 1, par + 2]`, `robustness`, `replay` and `difficulty`.
 
-The search and the wobbles use floats and a fixed integer generator (SplitMix64 seeded from the stage id), so the same machine always writes the same file. Only the integer core decides whether a strike wins. A different machine may find a different, still valid, solution; if it does, regenerate the corpus afterwards.
+**Seeds.** Every wobble comes from a fixed integer generator (SplitMix64) seeded from the stage id, the purpose and the hand. The purposes never share attempts: *tune* (choosing and centring the solution, 48 replays a hand), *select* (a drawn layout's numbers, which build the ramp, 200 attempts a hand), *confirm* (the numbers written to the file, 400 attempts a hand) and *audit*. So no published number comes from the attempts that chose what it measures. `-- --fresh` re-measures the file on the audit attempts and warns where the ramp would not hold on them; a fall of up to 3 within a chapter is noise there, and a finale need only stay its chapter's hardest stage.
+
+The search, the choice and the wobbles use floats, so the same machine always writes the same file. Only the integer core decides whether a strike wins. A different machine may find a different, still valid, solution; if it does, regenerate the corpus afterwards.
 
 After changing `journey.json`, run the tool and then `gen_journey_corpus`.
 
 ### Generating the Journey
 
-`cargo run --release --example journey_tool -- generate` rebuilds all 72 stages and writes `journey.json`; the committed file is its output. It keeps chapter 1's four hand-made stages, and builds every other stage from the chapter plans in the tool:
-1. **Plans.** Each chapter lists its stages as templates (a name and what the stage asks: coins to clear, cuts, decoys, guards beside the lanes, cushion pots, a queen and cover, a double, a score). Layouts are drawn around the top pockets: goal coins at a distance and angle from a pocket, clear of each other's lanes, with decoys away from every lane and guards close beside them. A hardness from 0 to 1 sets distances, cut angles and how close guards stand.
-2. **Survey.** Each planned stage is drawn twice at each of 9 hardness steps, and every draw goes through the pipeline. A draw is dropped if the search cannot win it, if it is won in fewer strikes than the stage asks for (one per coin, two for a queen and its cover; a lucky double teaches something else), if it needs every strike, or if its robustness is under 30%. The strike limit is the solution plus two strikes of slack (one for harder draws).
-3. **Refine.** Difficulty varies a lot between draws at one hardness, so a survey leaves gaps that a ramp which never falls cannot cross. While a stage holds fewer than 4 draws within 3 of its point on the ramp, the tool draws 8 more around the hardness of the two closest draws, stepping toward the ramp, for at most 10 rounds.
-4. **Select.** One draw per stage, by dynamic programming over the whole Journey: difficulty never falls, each chapter's stage 12 is harder than its stage 11, and the sum of squared distances from the ramp is as small as it can be. The ramp runs straight from the last hand-made stage's difficulty to 75 at stage 6-12. (A fall is allowed only at a prohibitive price, for when the pools leave no other way; the tool then warns, and the Rust tests fail.)
+`cargo run --release --example journey_tool -- generate` rebuilds all 72 stages and writes `journey.json`; the committed file is its output. It keeps chapter 1's four hand-made stages (re-solved, re-measured and re-briefed), and builds every other stage from the chapter plans in the tool:
+1. **Plans.** Each chapter lists its stages as templates: a name and what the stage asks (coins to clear, cuts, decoys, guards beside the lanes, cushion pots, a queen and cover, a double, a score). Layouts are drawn around the top pockets: goal coins at a distance and angle from a pocket, clear of each other's lanes, with decoys away from every lane and guards close beside them. A hardness from 0 to 1 sets distances, cut angles and how close guards stand. No plan asks for more than three pieces at one a strike, as four-strike lines almost never replayed cleanly half the time.
+2. **Brief.** The brief is worded from the goal and the layout, in at most 60 characters: what to pot and how many of how many ("Pot 2 of the 3 blacks", "Pot any 2 whites or blacks"), the point values of a score ("Score 90: white 20, black 10, covered queen 50"), that a potted queen must be covered on the next strike, and what to leave alone. A draw whose full brief does not fit is dropped rather than worded vaguely.
+3. **Survey.** Each planned stage is drawn twice at each of 9 hardness steps, and every draw goes through the pipeline with the *select* attempts. `par` is the plan's count of pieces at one a strike, or more if the search needs more; the strike limit is `par + 2`. A draw is dropped if the search cannot win it, if `par + 2` would pass 6 strikes, or if it falls under either floor (robustness 30%, replay 50%).
+4. **Refine.** Difficulty varies a lot between draws at one hardness, so a survey leaves gaps in the ramp. While a stage holds fewer than 4 draws within 3 of its point on the ramp, the tool draws 8 more around the hardness of the two closest draws, stepping toward the ramp, for at most 8 rounds.
+5. **Select.** One draw per stage, by dynamic programming over the whole Journey, so that the ramp holds and the sum of squared distances from its aims is as small as it can be. The ramp, chapter by chapter:
+   - within a chapter, difficulty never falls;
+   - each stage 12 stands at least **4** above every other stage of its chapter (a fresh re-measure moves a number by a point or two, so a one-point lead is a tie);
+   - each later chapter opens below the finale before it (a breather after the climax) and ends on a harder finale.
+   The aims run from the hand-made stages up through each chapter (stage 1 to stage 11 evenly), with stage 12 seven above stage 11. A broken ramp is priced so high that it breaks only when the pools leave no other way; the tool then warns, and the Rust tests fail.
+6. **Confirm.** Each pick is measured again on the *confirm* attempts, and those are the numbers written. A pick that falls under a floor there is dropped, and a pick whose confirmed difficulty breaks the ramp is judged by it: the selection runs again until the picks stop changing.
 
-Every draw is seeded from its stage id, step and round, so a run reproduces the committed file. `JT_CACHE=<file>` keeps the pools (and how many refine rounds made them) between runs while plans are tuned; a cached pool resumes refining where it stopped, so it ends as a run without the cache would. Delete the file after changing how layouts are drawn or measured.
+Every draw is seeded from its stage id, step and round, so a run reproduces the committed file. `JT_CACHE=<file>` keeps the pools (with their confirmed numbers and how many refine rounds made them) between runs while plans are tuned. A cached pool resumes refining where it stopped, so it ends as a run without the cache would. Delete the file after changing how layouts are drawn, solved or measured. A full run without the cache takes about an hour and a quarter on 14 cores.
 
 ### The six chapters
 
-The Journey is the mentor's training (docs/design/career.md): each chapter drills one technique, on its own board, and its stage 12 is its hardest.
+The Journey is the mentor's training (docs/design/career.md): each chapter drills one technique, on its own board, and its stage 12 is a finale at least 4 harder than any other stage of the chapter, asking for something no other stage of the chapter asks.
 
 | Chapter | Board | Technique |
 |---|---|---|
-| 1. Chennai Terrace | `board.chennai` | Straight pots and easy cuts: one and two coins near the top pockets, then cut angles and decoys. Opens with the four hand-made stages (a pot, blacks only, a cushion pot, the queen). |
-| 2. Mumbai Chawl | `board.mumbai` | Two-coin stages and cuts: both colours, deeper cuts, decoys, and "any 2 of 3". |
-| 3. Kolkata Para Club | `board.kolkata` | Cushion pots: coins on the rails, the striker banks first; decoys in the open tempt a straight pot that does not count. |
-| 4. Goa Shack | `board.goa` | Queen and cover: pot the queen, then cover it on the next strike, later with forbidden blacks guarding the lanes. |
-| 5. Jaipur Haveli | `board.jaipur` | Forbid stages ("blacks only", "whites only", "leave the queen") with blockers of the forbidden kind beside the lanes. |
-| 6. Kerala Houseboat | `board.kerala` | Mixed finals: two coins with one strike, score targets, two cushion pots, guarded clears and the queen, ending on Velu Anna's own board. |
+| 1. Chennai Terrace | `board.chennai` | Straight pots and easy cuts: one to three coins near the top pockets, "2 of the 3" and "any 2", a decoy or two. Opens with the four hand-made stages (a pot, blacks only, a cushion pot, the queen); ends on all 3 whites. |
+| 2. Mumbai Chawl | `board.mumbai` | Cuts and two- and three-coin stages: both colours, deeper cuts, decoys, "any 2 of 3", a first score. Ends on three coins, every one a cut. |
+| 3. Kolkata Para Club | `board.kolkata` | Cushion pots: coins on the rails, the striker banks first; one pot, then two; decoys in the open tempt a straight pot that does not count. Ends on two banked pots past forbidden blacks guarding the lanes. |
+| 4. Goa Shack | `board.goa` | Queen and cover: pot the queen, then cover it on the next strike, with forbidden blacks guarding the lanes, two score targets, and the queen with whites to clear. Ends on the queen, its cover and both whites. |
+| 5. Jaipur Haveli | `board.jaipur` | Forbid stages ("blacks only", "whites only", "leave the queen") with guards of the forbidden kind beside the lanes, a guarded cushion pot and a guarded queen. Ends on all 3 blacks past four white guards. |
+| 6. Kerala Houseboat | `board.kerala` | Mixed finals: two coins with one strike, scores with and without the queen, two cushion pots, guarded clears, the queen with whites. Ends on Velu Anna's own board: score 90, which needs the covered queen. |
 
-The four hand-made stages keep their names, goals, forbidden kinds and strike limits, but their pieces were moved closer to the pockets. Their first layouts measured 22, 52, 5 and 86, and 1-4 was under 30% robustness, so no ramp that never falls could start from them. They now measure 5, 8, 8 and 11.
+The four hand-made stages keep their names, goals, forbidden kinds and strike limits, but their pieces were moved so that a ramp could start from them. First they moved closer to the pockets (their first layouts measured 22, 52, 5 and 86, and 1-4 was under 30% robustness). Then, when the measurement moved to separate attempts, 1-2 measured 15 and 1-3 measured 3, so chapter 1 fell twice: 1-2's two whites moved to the middle of the board and 1-3's whites 6 mm down their rails. They now measure 4, 5, 6 and 8. The tool re-words their briefs like every other stage's.
 
 ### State hash and JSON (contract with the C# twin)
 

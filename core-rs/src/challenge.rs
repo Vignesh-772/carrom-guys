@@ -1475,9 +1475,8 @@ mod tests {
             let par = s.solution.len() as u32;
             assert!(par >= 1, "{}: the stage tool found a solution", s.id);
             assert_eq!(
-                (s.par, s.stars),
-                (par, [par, (par + 1).min(s.shots), s.shots]),
-                "{}: par and stars [best, best + 1, shots] come from the solution; rerun journey_tool",
+                s.par, par,
+                "{}: par is the solution's length; rerun journey_tool",
                 s.id
             );
             let end = replay(s, &s.solution)
@@ -1500,35 +1499,212 @@ mod tests {
                 s.id,
                 s.robustness
             );
+            assert!(
+                s.replay >= 50,
+                "{}: plain wobbled replays of the solution three-star it {}% of the time, under 50%: \
+                 the three-star line is a knife-edge; journey_tool must pick or draw a kinder one",
+                s.id,
+                s.replay
+            );
+        }
+    }
+
+    /// The fewest strikes the goal can take at one piece a strike: a queen
+    /// and the coin that covers it are two, and a score is reached with the
+    /// fewest pieces worth that much.
+    fn pieces_needed(s: &Stage) -> u32 {
+        let allowed = |k: PieceKind| !s.forbid.contains(&k);
+        let count = |k: PieceKind| s.pieces.iter().filter(|p| p.kind == k).count() as u32;
+        match &s.goal {
+            Goal::PocketAll { kinds } => kinds.iter().map(|&k| count(k)).sum(),
+            Goal::PocketCount { count, .. } | Goal::CushionPot { count } => *count,
+            Goal::QueenCover => 2,
+            Goal::SingleStrike { .. } => 1,
+            Goal::Score { points } => {
+                let whites = if allowed(PieceKind::White) {
+                    count(PieceKind::White)
+                } else {
+                    0
+                };
+                let blacks = if allowed(PieceKind::Black) {
+                    count(PieceKind::Black)
+                } else {
+                    0
+                };
+                let queen = u32::from(allowed(PieceKind::Queen) && count(PieceKind::Queen) > 0);
+                let mut best = u32::MAX;
+                for q in 0..=queen {
+                    for w in 0..=whites {
+                        for b in 0..=blacks {
+                            let worth = QUEEN_POINTS * q + 20 * w + 10 * b;
+                            if (q == 0 || w + b > 0) && worth >= *points {
+                                best = best.min(q + w + b);
+                            }
+                        }
+                    }
+                }
+                best
+            }
         }
     }
 
     #[test]
-    fn journey_difficulty_never_falls_and_each_chapter_ends_on_its_hardest_stage() {
-        let j = journey();
-        let mut last = 0;
-        for s in j.stages() {
+    fn three_stars_never_require_a_double() {
+        for s in journey().stages() {
+            let need = pieces_needed(s);
             assert!(
-                (1..=100).contains(&s.difficulty),
-                "{}: difficulty is measured, 1 to 100",
+                s.stars[0] >= need,
+                "{}: three stars allow {} strikes, but the goal takes {need} pieces; a stage \
+                 may allow a double as a bonus, never demand one (score stages count the fewest \
+                 pieces worth the points, the queen and its cover as two)",
+                s.id,
+                s.stars[0]
+            );
+        }
+    }
+
+    #[test]
+    fn every_stage_allows_two_strikes_beyond_par_so_every_star_tier_can_be_earned() {
+        for s in journey().stages() {
+            assert_eq!(
+                (s.stars, s.shots),
+                ([s.par, s.par + 1, s.par + 2], s.par + 2),
+                "{}: three stars at par, two at par + 1, one at par + 2 (the strike limit); \
+                 a limit of par + 1 would make s2 = s1 and leave one star unearnable",
                 s.id
             );
-            assert!(
-                s.difficulty >= last,
-                "{}: difficulty {} falls below the stage before ({last})",
-                s.id,
-                s.difficulty
-            );
-            last = s.difficulty;
         }
-        for c in &j.chapters {
-            let (finale, rest) = c.stages.split_last().expect("stages");
+    }
+
+    #[test]
+    fn every_brief_states_the_goal_as_the_rules_judge_it() {
+        let word = |k: PieceKind| match k {
+            PieceKind::White => "white",
+            PieceKind::Black => "black",
+            PieceKind::Queen => "queen",
+        };
+        for s in journey().stages() {
+            let b = s.brief.as_str();
+            let count = |k: PieceKind| s.pieces.iter().filter(|p| p.kind == k).count();
+            let queen_goal = match &s.goal {
+                Goal::QueenCover => true,
+                Goal::PocketAll { kinds } | Goal::PocketCount { kinds, .. } => {
+                    kinds.contains(&PieceKind::Queen)
+                }
+                _ => false,
+            };
             assert!(
-                rest.iter().all(|s| s.difficulty < finale.difficulty),
-                "chapter {}: stage {} must be the hardest",
-                c.number,
-                finale.id
+                !queen_goal || b.contains("next strike"),
+                "{}: {b:?} must say the cover comes on the next strike, or players lose the queen \
+                 without knowing why",
+                s.id
             );
+            if let Goal::Score { .. } = s.goal {
+                assert!(
+                    b.contains("white 20") && b.contains("black 10"),
+                    "{}: {b:?} must give the point values",
+                    s.id
+                );
+                if count(PieceKind::Queen) > 0 && !s.forbid.contains(&PieceKind::Queen) {
+                    assert!(
+                        b.contains("covered queen 50"),
+                        "{}: {b:?} must say the queen scores only once covered",
+                        s.id
+                    );
+                }
+            }
+            for &k in &s.forbid {
+                assert!(
+                    b.contains("alone") && b.contains(word(k)),
+                    "{}: {b:?} must name the forbidden {}s",
+                    s.id,
+                    word(k)
+                );
+            }
+            if let Goal::PocketCount { kinds, count: need } = &s.goal {
+                let placed: usize = kinds.iter().map(|&k| count(k)).sum();
+                if kinds.len() > 1 {
+                    assert!(
+                        b.contains(&format!("any {need}")),
+                        "{}: {b:?} must say any {need} of the kinds will do",
+                        s.id
+                    );
+                } else if (*need as usize) < placed {
+                    assert!(
+                        b.contains(&format!("{need} of the {placed}")),
+                        "{}: {b:?} must say {need} of the {placed}",
+                        s.id
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn each_chapter_finale_asks_for_something_no_other_stage_of_its_chapter_asks() {
+        for c in &journey().chapters {
+            let (finale, rest) = c.stages.split_last().expect("stages");
+            for s in rest {
+                assert_ne!(
+                    s.brief, finale.brief,
+                    "chapter {}: the finale {} repeats the brief of {}",
+                    c.number, finale.id, s.id
+                );
+            }
+        }
+    }
+
+    /// How far above every other stage of its chapter a finale stands. A
+    /// fresh re-measure of a stage moves its difficulty by a point or two,
+    /// so a finale one point ahead is a tie in all but name.
+    const FINALE_MARGIN: u32 = 4;
+
+    #[test]
+    fn journey_difficulty_climbs_through_each_chapter_to_a_finale_clearly_above_the_rest() {
+        let j = journey();
+        let mut last_finale: Option<(&str, u32)> = None;
+        for c in &j.chapters {
+            for s in &c.stages {
+                assert!(
+                    (1..=100).contains(&s.difficulty),
+                    "{}: difficulty is measured, 1 to 100",
+                    s.id
+                );
+            }
+            let (finale, rest) = c.stages.split_last().expect("stages");
+            for w in rest.windows(2) {
+                assert!(
+                    w[1].difficulty >= w[0].difficulty,
+                    "{}: difficulty {} falls below {} ({})",
+                    w[1].id,
+                    w[1].difficulty,
+                    w[0].id,
+                    w[0].difficulty
+                );
+            }
+            let peak = rest.iter().map(|s| s.difficulty).max().unwrap_or(0);
+            assert!(
+                finale.difficulty >= peak + FINALE_MARGIN,
+                "chapter {}: the finale {} ({}) must stand {FINALE_MARGIN} above every other stage \
+                 of its chapter (the hardest is {peak})",
+                c.number,
+                finale.id,
+                finale.difficulty
+            );
+            if let Some((id, prev)) = last_finale {
+                assert!(
+                    rest[0].difficulty < prev,
+                    "{}: a chapter opens below the finale before it ({id}, {prev}), a breather \
+                     after the climax",
+                    rest[0].id
+                );
+                assert!(
+                    finale.difficulty > prev,
+                    "{}: each finale is harder than the last ({id}, {prev})",
+                    finale.id
+                );
+            }
+            last_finale = Some((&finale.id, finale.difficulty));
         }
     }
 
