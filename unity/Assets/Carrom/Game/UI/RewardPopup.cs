@@ -50,16 +50,22 @@ namespace Carrom.Game.UI
             var rows = Rows(grant.Reward, 380);
             panel.Add(rows);
             Action close = null;
+            VisualElement collectRef = null;
             var collect = Ui.KitButton("COLLECT", () =>
             {
+                // The coins go where they belong: they fly to the counter as the popup leaves.
+                if (grant.Reward.Coins > 0) Fx.FlyCoins(ui, collectRef.worldBound.center);
                 close?.Invoke();
                 collected?.Invoke();
             }, Ui.Look.Claim, "check", 150, 56);
+            collectRef = collect;
             collect.style.marginTop = 40;
             panel.Add(collect);
             box.Add(panel);
             close = ui.Push(box);
 
+            Fx.Confetti(box.parent, 50, 0.18f, 100, seed: 9);
+            Fx.Sparkles(light, new Vector2(470, 160), 200, 6);
             Tween.Burst(chest, 60, 420);
             Tween.PopIn(panel, 160);
             Tween.Scale(ribbon, 0.4f, 1f, 360, Ease.OutBack, 260);

@@ -91,6 +91,12 @@ namespace Carrom.Game.UI
 
             if (stage) panel.Add(StageStars(info));
             else panel.Add(Players(info, session));
+            // A knockout shows where this result leaves the run: the rounds behind, the one ahead, the title.
+            if (!stage && session is ICareerSession careerSession)
+            {
+                var road = Road(careerSession, won);
+                if (road != null) panel.Add(road);
+            }
 
             var divider = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(Ui.Hex("#000000", 0.28f));
             divider.style.height = 3;
@@ -109,7 +115,10 @@ namespace Carrom.Game.UI
             none.style.marginTop = 16;
             rewards.Add(none);
 
+            // The XP bar fills toward the next level as the XP comes in.
+            var xp = XpBar(out var refreshXp);
             int delay = 600;
+            long xpGained = 0;
             void AddGrant(Grant g)
             {
                 if (g == null || g.Reward == null) return;
@@ -117,7 +126,18 @@ namespace Carrom.Game.UI
                 if (g.Source == "level_up") rewards.Add(LevelUp(g, delay));
                 var rows = RewardPopup.Rows(g.Reward, delay);
                 rewards.Add(rows);
+                xpGained += g.Reward.Xp;
+                if (xp != null && xpGained > 0)
+                {
+                    xp.style.display = DisplayStyle.Flex;
+                    refreshXp(xpGained, delay + 300);
+                }
                 delay = 200;
+            }
+            if (xp != null)
+            {
+                xp.style.display = DisplayStyle.None;
+                panel.Add(xp);
             }
             if (info.RewardCoins is long coins && coins > 0)
                 AddGrant(new Grant { Source = "match", Title = "Winnings", Reward = new Reward { Coins = coins } });
@@ -156,6 +176,7 @@ namespace Carrom.Game.UI
             box.Add(panel);
 
             close = ui.Push(box);
+            if (celebrate) Fx.Confetti(box.parent, 70, 0.16f, 250);
 
             ribbon.style.scale = new Scale(Vector3.zero);
             Tween.Scale(ribbon, 0.3f, 1f, 420, Ease.OutBack, 90);
@@ -312,6 +333,113 @@ namespace Carrom.Game.UI
         }
 
         static string PortraitOf(SeatInfo seat) => Portraits.ForSeat(seat);
+
+        /// <summary>
+        /// The run through a knockout after this match: rounds won ticked, the next one lit, the
+        /// final carrying the title and what it pays. Null outside a multi-round event.
+        /// </summary>
+        static VisualElement Road(ICareerSession session, bool won)
+        {
+            var career = CareerMode.Service;
+            CareerEvent ev = null;
+            if (career != null)
+                foreach (var tier in career.Tiers)
+                {
+                    ev = tier.Events.FirstOrDefault(e => e.Id == session.EventId) ?? (tier.Championship?.Id == session.EventId ? tier.Championship : null);
+                    if (ev != null) break;
+                }
+            if (ev == null || ev.Rounds.Count < 2) return null;
+            // The round just played: named at the end of the headline ("Tondiarpet Trophy · Semi-final").
+            string head = session.Headline ?? "";
+            int played = ev.Rounds.FindIndex(r => r.Name != null && head.EndsWith(r.Name, StringComparison.OrdinalIgnoreCase));
+            if (played < 0) played = Mathf.Clamp(ev.NextRound, 0, ev.Rounds.Count - 1);
+            int next = won ? played + 1 : -1;
+
+            var col = Ui.Column().NoPick();
+            col.style.alignItems = Align.Center;
+            col.style.marginTop = 26;
+            var row = Ui.Row().NoPick();
+            row.style.justifyContent = Justify.Center;
+            for (int i = 0; i < ev.Rounds.Count; i++)
+            {
+                if (i > 0)
+                {
+                    var link = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(i <= played && won ? Ui.Gold : new Color(0, 0, 0, 0.45f)).Round(3);
+                    link.Size(28, 6);
+                    row.Add(link);
+                }
+                bool done = won ? i <= played : i < played;
+                bool lost = !won && i == played;
+                bool isNext = i == next;
+                bool final = i == ev.Rounds.Count - 1;
+                var step = Ui.Row().NoPick();
+                step.style.height = isNext ? 80 : 68;
+                step.Pad(0, 22);
+                if (isNext) step.Skin("seg_on", 80f / 88f);
+                else step.Skin("well", 0.68f);
+                string icon = done ? "check_circle" : lost ? "close" : final ? "emoji_events" : "play_arrow";
+                var glyph = Ui.Icon(icon, 34, done ? Ui.Good : lost ? Ui.Bad : isNext ? Ui.AccentDark : Ui.Dim);
+                glyph.style.marginRight = 8;
+                glyph.style.marginBottom = isNext ? 6 : 0;
+                step.Add(glyph);
+                var name = Ui.Body(ev.Rounds[i].Name, 28, isNext ? Ui.Brown : done ? Ui.Ink : Ui.Dim, semibold: true);
+                name.style.whiteSpace = WhiteSpace.NoWrap;
+                name.style.marginBottom = isNext ? 6 : 0;
+                step.Add(name);
+                row.Add(step);
+            }
+            col.Add(row);
+            // What waits at the end of the road.
+            if (won && next >= 0 && next < ev.Rounds.Count)
+            {
+                var prize = Ui.Row().NoPick();
+                prize.style.marginTop = 16;
+                prize.style.justifyContent = Justify.Center;
+                prize.Add(Kit.ImageWidth("trophy_gold", 54));
+                var t = CareerWidgets.Caps(next == ev.Rounds.Count - 1 ? "Win the final for the title" : "The title waits in the final", 28, Ui.Gold);
+                t.style.marginLeft = 10;
+                t.style.marginRight = 10;
+                prize.Add(t);
+                prize.Add(CareerWidgets.RewardChips(new Reward { Coins = ev.Reward.Coins, Xp = ev.Reward.Xp }, 26));
+                col.Add(prize);
+            }
+            return col;
+        }
+
+        /// <summary>
+        /// The level bar under the rewards: the star, the bar filling from where the XP started to
+        /// where it is now, and the count. <paramref name="refresh"/>(gained, delay) animates it.
+        /// </summary>
+        static VisualElement XpBar(out Action<long, int> refresh)
+        {
+            refresh = (_, __) => { };
+            var level = Progress.Service?.Level;
+            if (level == null) return null;
+            var row = Ui.Row().NoPick();
+            row.style.marginTop = 22;
+            row.style.justifyContent = Justify.Center;
+            var star = Widgets.LevelBadge(level.Level, 92);
+            row.Add(star);
+            var col = Ui.Column().NoPick();
+            col.style.marginLeft = 16;
+            col.style.width = 560;
+            var bar = Widgets.Bar(level.Fraction, "blue", 34, out var fill, "bar_track_soft");
+            col.Add(bar);
+            var count = Ui.Body($"{level.XpIntoLevel:N0} / {level.XpForNext:N0} XP to level {level.Level + 1}", 28, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+            count.style.marginTop = 4;
+            col.Add(count);
+            row.Add(col);
+            refresh = (gained, delay) =>
+            {
+                var now = Progress.Service?.Level;
+                if (now == null) return;
+                float to = now.Fraction;
+                float from = now.XpForNext > 0 ? Mathf.Clamp01((now.XpIntoLevel - gained) / (float)now.XpForNext) : to;
+                Tween.Run(fill, "xp", 900, f => Widgets.SetBar(fill, Mathf.Lerp(from, to, f)), Ease.OutCubic, delay);
+                count.text = $"{now.XpIntoLevel:N0} / {now.XpForNext:N0} XP to level {now.Level + 1}";
+            };
+            return row;
+        }
 
         static string Score(GameState s, int p) =>
             s.Config.Mode == Mode.Freestyle ? s.Scores[p].ToString() : $"{s.OwnPocketed(s.TeamOf(p))}/9";

@@ -83,6 +83,7 @@ namespace Carrom.Game.UI
 
             void Shop() => app?.Open(App.OpenShop, "The shop");
             var coins = Widgets.CurrencyPill("coin", WalletView.Coins, Shop, out var coinLabel, 256);
+            coins.name = Fx.CoinTarget;
             coins.style.marginLeft = 34;
             bar.Add(coins);
             var cards = Widgets.CurrencyPill("card", WalletView.RoomCards, Shop, out var cardLabel, 150);

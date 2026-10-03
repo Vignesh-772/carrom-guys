@@ -128,6 +128,27 @@ namespace Carrom.Game.UI
             return m;
         }
 
+        /// <summary>
+        /// What opens something locked, on a dark chip with a padlock ("Win the District
+        /// Championship"). The one way the interface says "locked" in words.
+        /// </summary>
+        public static VisualElement LockChip(string text, float size = 28)
+        {
+            var chip = Ui.Row().NoPick().Bg(new Color(0, 0, 0, 0.42f)).Round(size);
+            chip.name = "lock-chip";
+            chip.style.alignSelf = Align.FlexStart;
+            chip.style.marginTop = 12;
+            chip.style.flexShrink = 1;
+            chip.Pad(size * 0.22f, size * 0.6f);
+            chip.Add(Ui.Icon("lock", size * 1.15f, Ui.Gold));
+            var l = Ui.Body(text ?? "", size, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft);
+            l.style.marginLeft = size * 0.3f;
+            l.style.flexShrink = 1;
+            l.style.whiteSpace = WhiteSpace.Normal;
+            chip.Add(l);
+            return chip;
+        }
+
         /// <summary>Small chips for what a reward holds: coins, room cards, XP and named items.</summary>
         public static VisualElement RewardChips(Reward r, float size = 30, bool light = false)
         {
@@ -588,8 +609,14 @@ namespace Carrom.Game.UI
                 box.Size(size, size);
                 box.style.alignItems = Align.Center;
                 box.style.justifyContent = Justify.Center;
-                var shield = Widgets.DivisionBadge(division, size * 0.86f);
-                if (!lit) shield.Skin("div_" + division, size * 0.86f / Kit.About("div_" + division).ShapeWidth, Ui.Hex("#6a625c"));
+                // The whole art (a champion's crown, a diamond's wings) fits the box, not just the shield.
+                string sprite = "div_" + division + (lit ? "" : "_off");
+                if (!Kit.Has(sprite)) sprite = "div_" + division;
+                var info = Kit.About(sprite);
+                float crown = Mathf.Max(0, info.PadTop - 24), wings = Mathf.Max(0, info.PadLeft - 24);
+                float scale = Mathf.Min(size * 0.86f / info.ShapeWidth, size * 0.98f / (info.ShapeHeight + crown), size * 1.12f / (info.ShapeWidth + 2 * wings));
+                var shield = Kit.ImageWidth(sprite, info.ShapeWidth * scale);
+                shield.style.marginTop = crown * scale;
                 box.Add(shield);
                 return box;
             }

@@ -309,9 +309,10 @@ namespace Carrom.Play.Tests
                 // 23–24. Celebrations: a level-up with an unlock, then a badge.
                 app.GoHome();
                 yield return Wait(0.6f);
-                var unlock = new Reward { Coins = 180 };
-                unlock.Items.Add("striker.ruby");
-                Popups.Celebrate(new Grant { Source = "level_up", Title = "Level 13!", Reward = unlock });
+                // Level 15 as progression.json has it: 200 coins, a room card (every fifth level) and the Teak Board.
+                var unlock = new Reward { Coins = 200, RoomCards = 1 };
+                unlock.Items.Add("board.teak");
+                Popups.Celebrate(new Grant { Source = "level_up", Title = "Level 15!", Reward = unlock });
                 yield return Wait(1.6f);
                 yield return Save("ui-23-level-up.png");
                 app.GoHome();
@@ -482,9 +483,9 @@ namespace Carrom.Play.Tests
 
                 app.GoHome();
                 yield return Wait(0.5f);
-                var unlock = new Reward { Coins = 200, RoomCards = 1 };
-                unlock.Items.Add("board.teak");
-                Popups.Celebrate(new Grant { Source = "level_up", Title = "Level 15!", Reward = unlock });
+                // The dev player's next level, 13: 180 coins and nothing to unlock (progression.json).
+                var unlock = new Reward { Coins = 180 };
+                Popups.Celebrate(new Grant { Source = "level_up", Title = "Level 13!", Reward = unlock });
                 yield return Wait(1.6f);
                 yield return Save("ui-s10-level-up.png");
                 app.GoHome();
@@ -518,8 +519,10 @@ namespace Carrom.Play.Tests
             return new MeInfo
             {
                 Wallet = new Wallet { Coins = 12450, RoomCards = 3 },
-                Inventory = new List<string> { "striker.copper", "striker.ruby", "board.teak" },
-                Equipped = new Equipped { Striker = "striker.ruby", Board = "board.teak" },
+                // What a level-12 player owns: the level 4, 8 and 10 unlocks, and the board Journey
+                // chapter 1 gave them (progression.json, journey.json).
+                Inventory = new List<string> { "striker.copper", "coins.sandalwood", "striker.ruby", "board.chennai" },
+                Equipped = new Equipped { Striker = "striker.ruby", Board = "board.chennai" },
             };
         }
 
@@ -535,16 +538,16 @@ namespace Carrom.Play.Tests
         static Catalog FakeCatalog()
         {
             var c = new Catalog { RoomCardPriceCoins = 100 };
-            void Item(string id, string kind, long price) => c.Items.Add(new CatalogItem { Id = id, Kind = kind, Name = Items.Name(id), PriceCoins = price });
-            Item("striker.copper", "striker", 500);
-            Item("striker.ruby", "striker", 800);
-            Item("striker.sapphire", "striker", 1200);
-            Item("striker.gold", "striker", 1500);
-            Item("board.teak", "board", 1000);
-            Item("board.rosewood", "board", 1200);
-            Item("board.ebony", "board", 1500);
-            Item("coins.sandalwood", "coin_set", 600);
-            Item("coins.marble", "coin_set", 900);
+            // Only skins no level or title gives: the level and career cosmetics are earned, never sold
+            // (progression.json), and show on the shelves with how to win them.
+            void Item(string id, string kind, string name, long price) => c.Items.Add(new CatalogItem { Id = id, Kind = kind, Name = name, PriceCoins = price });
+            Item("striker.ember", "striker", "Ember Striker", 600);
+            Item("striker.wave", "striker", "Wave Striker", 750);
+            Item("striker.frost", "striker", "Frost Striker", 900);
+            Item("striker.royal", "striker", "Royal Striker", 1500);
+            Item("board.midnight", "board", "Midnight Board", 1200);
+            Item("coins.neon", "coin_set", "Neon Coins", 800);
+            Item("coins.gilded", "coin_set", "Gilded Coins", 1500);
             c.IapProducts.Add(new IapProduct { ProductId = "coins_1000", Coins = 1000, Items = new List<string>() });
             c.IapProducts.Add(new IapProduct { ProductId = "coins_5000", Coins = 5000, RoomCards = 1, Items = new List<string>() });
             c.IapProducts.Add(new IapProduct { ProductId = "coins_12000", Coins = 12000, RoomCards = 3, Items = new List<string>() });

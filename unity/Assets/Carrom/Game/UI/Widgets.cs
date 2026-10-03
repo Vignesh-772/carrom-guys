@@ -130,16 +130,25 @@ namespace Carrom.Game.UI
     public static class Widgets
     {
         /// <summary>A round portrait in a rimmed frame (gold, silver, wood or blue).</summary>
-        public static VisualElement Portrait(string portraitId, float size, string frame = "gold")
+        /// <summary>The tint a locked face wears: darkened and drained of colour, never see-through.</summary>
+        public static readonly Color LockedTint = new Color(0.42f, 0.4f, 0.39f);
+
+        public static VisualElement Portrait(string portraitId, float size, string frame = "gold", bool locked = false)
         {
             var box = new VisualElement { pickingMode = PickingMode.Ignore };
             box.Size(size, size);
-            var img = new VisualElement { pickingMode = PickingMode.Ignore };
             float inner = size * 0.86f;
+            // An opaque disc under the face, so a road or a card behind never shows through it.
+            var back = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(Ui.Hex("#2a1a12")).Round(inner / 2);
+            back.style.position = Position.Absolute;
+            back.style.left = back.style.top = (size - inner) / 2;
+            back.Size(inner, inner);
+            box.Add(back);
+            var img = new VisualElement { pickingMode = PickingMode.Ignore };
             img.style.position = Position.Absolute;
             img.style.left = img.style.top = (size - inner) / 2;
             img.Size(inner, inner);
-            img.Picture(Portraits.Get(portraitId));
+            img.Picture(Portraits.Get(portraitId), locked ? LockedTint : (Color?)null);
             img.name = "portrait-image";
             box.Add(img);
             var rim = Kit.ImageWidth("frame_" + frame, size);
@@ -172,12 +181,12 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>A sunk track with a glossy fill; returns the fill so callers can tween it.</summary>
-        public static VisualElement Bar(float fraction, string fill, float height, out VisualElement fillElement)
+        public static VisualElement Bar(float fraction, string fill, float height, out VisualElement fillElement, string trackSprite = "bar_track")
         {
             var track = new VisualElement { pickingMode = PickingMode.Ignore };
             track.style.height = height;
             track.style.flexShrink = 0;
-            track.Skin("bar_track", height / 40f);
+            track.Skin(trackSprite, height / 40f);
             var f = new VisualElement { pickingMode = PickingMode.Ignore };
             f.style.position = Position.Absolute;
             f.style.left = 0;
@@ -234,7 +243,21 @@ namespace Carrom.Game.UI
             r.Size(width, 170 * s);
             r.Skin("ribbon_" + colour, s);
             // Every ribbon title is set in capitals, whatever the caller passes ("Day 3 reward").
-            var label = Ui.Title((text ?? "").ToUpperInvariant(), fontSize > 0 ? fontSize : 70 * s, Color.white, shadow: Ui.Hex("#000000", 0.45f));
+            string caps = (text ?? "").ToUpperInvariant();
+            // The title fits the band: a long one is set smaller rather than run onto the tails.
+            float room = width - 380 * s;
+            float size = fontSize > 0 ? fontSize : 70 * s;
+            if (caps.Length > 0) size = Mathf.Min(size, room / (caps.Length * 0.66f + 0.1f));
+            var label = Ui.Title(caps, size, Color.white, shadow: Ui.Hex("#000000", 0.45f));
+            // White on any ribbon, ringed in the ribbon's own dark edge so it reads on gold too.
+            label.style.unityTextOutlineWidth = 4f;
+            label.style.unityTextOutlineColor = colour switch
+            {
+                "gold" => Ui.Hex("#5a2a04"),
+                "blue" => Ui.Hex("#0a2a5e"),
+                "grey" => Ui.Hex("#2a2420"),
+                _ => Ui.Hex("#5a0a06"),
+            };
             label.style.position = Position.Absolute;
             label.style.left = 190 * s;
             label.style.right = 190 * s;

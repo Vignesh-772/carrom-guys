@@ -304,7 +304,7 @@ namespace Carrom.Game.UI
             return slot;
         }
 
-        /// <summary>A brass plate with the trophy's name engraved on one line, set smaller for a long name.</summary>
+        /// <summary>A brass plate with the trophy's name engraved at the type floor, on two lines when it is long.</summary>
         static VisualElement Plaque(string name)
         {
             var cell = Ui.Column().NoPick();
@@ -312,15 +312,18 @@ namespace Carrom.Game.UI
             cell.style.alignItems = Align.Center;
             if (string.IsNullOrEmpty(name)) return cell;
             var plate = Ui.Row().NoPick();
-            plate.Size(268, 64);
+            plate.style.width = 268;
+            plate.style.minHeight = 64;
+            plate.style.height = 96;
             plate.style.justifyContent = Justify.Center;
+            plate.style.alignItems = Align.Center;
+            plate.style.paddingLeft = plate.style.paddingRight = 18;
             plate.Skin("plaque", 0.8f);
-            float size = Mathf.Clamp(206f / (name.Length * 0.6f), 17, 28);
-            var text = Ui.Body(name, size, Ui.Hex("#3a1d0a"), semibold: true);
-            // Engraved to fit the plate, the one text allowed under the menus' type floor.
+            var text = Ui.Body(name, 28, Ui.Hex("#3a1d0a"), semibold: true);
             text.name = Engraving;
-            text.style.whiteSpace = WhiteSpace.NoWrap;
-            text.style.marginBottom = 4;
+            text.style.whiteSpace = WhiteSpace.Normal;
+            text.style.unityTextAlign = TextAnchor.MiddleCenter;
+            text.style.marginBottom = 6;
             text.style.textShadow = new TextShadow { offset = new Vector2(0, 1.5f), color = Ui.Hex("#fff3c0", 0.8f) };
             plate.Add(text);
             cell.Add(plate);
@@ -342,6 +345,22 @@ namespace Carrom.Game.UI
             return grid;
         }
 
+        /// <summary>
+        /// How far along a badge is: its own count, or for a division badge the rating toward
+        /// where that division starts (1,350 of 1,600 for Platinum).
+        /// </summary>
+        public static (int progress, int target) Goal(Badge b)
+        {
+            var division = BadgeArt.Division(b);
+            var ranked = CareerMode.Service?.Ranked;
+            if (division != null && !b.Earned && ranked != null)
+            {
+                int from = Divisions.From(division);
+                if (from > 0) return (Math.Min(ranked.Rating, from), from);
+            }
+            return (b.Progress, b.Target);
+        }
+
         static VisualElement BadgeCell(Badge b)
         {
             var cell = new Button(() =>
@@ -350,33 +369,66 @@ namespace Carrom.Game.UI
                 BadgeDetail(b);
             }) { text = "" };
             CareerMap.ResetButton(cell);
+            cell.name = "badge-cell";
             cell.style.width = new Length(25, LengthUnit.Percent);
-            // Every cell reserves the progress row, so the grid's rows line up whether or not it shows.
-            cell.style.height = 380;
+            // Every cell has the same three rows (medal, name, status), so the grid lines up.
+            cell.style.height = 386;
             cell.style.alignItems = Align.Center;
             cell.style.paddingTop = 8;
             Tween.Pressable(cell, 0.94f);
-            var medal = BadgeArt.Medal(b, 150, b.Earned);
-            if (!b.Earned) medal.style.opacity = 0.8f;
-            cell.Add(medal);
+            var medalBox = new VisualElement { pickingMode = PickingMode.Ignore };
+            medalBox.Size(170, 190);
+            medalBox.style.alignItems = Align.Center;
+            medalBox.style.justifyContent = Justify.FlexEnd;
+            medalBox.Add(BadgeArt.Medal(b, 150, b.Earned));
+            if (!b.Earned)
+            {
+                // The one locked look: struck in grey, with a padlock.
+                var l = Kit.ImageWidth("lock_badge", 56);
+                l.style.position = Position.Absolute;
+                l.style.right = 4;
+                l.style.bottom = -8;
+                medalBox.Add(l);
+            }
+            cell.Add(medalBox);
             var name = Ui.Body(b.Name ?? "", 28, b.Earned ? Ui.Ink : Ui.Dim, semibold: true);
-            name.style.marginTop = 66;
-            name.style.height = 76;
+            name.style.marginTop = 20;
+            name.style.height = 90;
             name.style.unityTextAlign = TextAnchor.UpperCenter;
             name.style.paddingLeft = name.style.paddingRight = 4;
             cell.Add(name);
-            var progress = Ui.Column().NoPick();
-            progress.style.height = 64;
-            progress.style.alignItems = Align.Center;
-            if (!b.Earned && b.Target > 1)
+            var status = Ui.Column().NoPick();
+            status.name = "badge-status";
+            status.style.height = 64;
+            status.style.alignItems = Align.Center;
+            status.style.justifyContent = Justify.FlexStart;
+            if (b.Earned)
             {
-                var bar = Widgets.Bar(b.Progress / (float)b.Target, "gold", 24, out _);
-                bar.style.width = 160;
-                progress.Add(bar);
-                var n = Ui.Body($"{b.Progress} / {b.Target}", 28, Ui.Dim, semibold: true);
-                progress.Add(n);
+                var row = Ui.Row().NoPick();
+                row.Add(Ui.Icon("check_circle", 30, Ui.Good));
+                var l = Ui.Body("Earned", 28, Ui.Good, semibold: true);
+                l.style.marginLeft = 6;
+                row.Add(l);
+                status.Add(row);
             }
-            cell.Add(progress);
+            else if (Goal(b).target > 1)
+            {
+                var (have, need) = Goal(b);
+                var bar = Widgets.Bar(have / (float)need, "gold", 22, out _, "bar_track_soft");
+                bar.style.width = 160;
+                status.Add(bar);
+                status.Add(Ui.Body($"{have:N0} / {need:N0}", 28, Ui.Dim, semibold: true));
+            }
+            else
+            {
+                var row = Ui.Row().NoPick();
+                row.Add(Ui.Icon("lock", 28, Ui.Dim));
+                var l = Ui.Body("To earn", 28, Ui.Dim, semibold: true);
+                l.style.marginLeft = 6;
+                row.Add(l);
+                status.Add(row);
+            }
+            cell.Add(status);
             return cell;
         }
 
@@ -450,17 +502,19 @@ namespace Carrom.Game.UI
                 l.style.marginLeft = 8;
                 status.Add(l);
             }
-            else if (b.Target > 1)
+            else if (Goal(b).target > 1)
             {
-                var bar = Widgets.Bar(b.Progress / (float)b.Target, "gold", 40, out _);
+                // The count above the bar, never on its fill.
+                var (have, need) = Goal(b);
+                var col = Ui.Column().NoPick();
+                col.style.alignItems = Align.Center;
+                bool division = BadgeArt.Division(b) != null;
+                col.Add(Ui.Body(division ? $"{have:N0} / {need:N0} rating points" : $"{have:N0} / {need:N0}", 30, Ui.Ink, semibold: true));
+                var bar = Widgets.Bar(have / (float)need, "gold", 34, out _, "bar_track_soft");
                 bar.style.width = 480;
-                var n = Ui.Body($"{b.Progress} / {b.Target}", 28, Color.white, semibold: true);
-                n.style.position = Position.Absolute;
-                n.style.left = n.style.right = 0;
-                n.style.top = 2;
-                n.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
-                bar.Add(n);
-                status.Add(bar);
+                bar.style.marginTop = 8;
+                col.Add(bar);
+                status.Add(col);
             }
             else status.Add(CareerWidgets.Caps("Not yet earned", 28, Ui.Dim));
             content.Add(status);

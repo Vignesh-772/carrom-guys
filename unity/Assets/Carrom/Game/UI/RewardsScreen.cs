@@ -74,6 +74,20 @@ namespace Carrom.Game.UI
             else Page.Enter(view);
         }
 
+        /// <summary>
+        /// The one claim that gets the green button: today's reward, else a ready chest, else the
+        /// first finished mission. Every other claim waits on a smaller gold button.
+        /// </summary>
+        public static string TopClaim(IProgression progress)
+        {
+            if (progress == null) return null;
+            if (progress.Daily.ClaimableNow) return "daily";
+            if (progress.Chest.Banked > 0) return "chest";
+            foreach (var m in progress.Missions)
+                if (m.Complete && !m.Claimed) return "mission:" + m.Id;
+            return null;
+        }
+
         // ---- the calendar ----------------------------------------------------------------------------
 
         static VisualElement Calendar(App app, IProgression progress)
@@ -206,8 +220,8 @@ namespace Carrom.Game.UI
         {
             var chest = progress.Chest;
             bool ready = chest.Banked > 0;
-            // One green button on screen at a time: while today's reward waits, the chest's is quieter.
-            bool dailyFirst = progress.Daily.ClaimableNow;
+            // One green button on screen at a time: while today's reward waits, the chest's is gold.
+            bool dailyFirst = TopClaim(progress) != "chest";
             var card = new Kit.Surface("card");
             card.style.paddingTop = 30;
             card.style.paddingBottom = 38;
@@ -260,14 +274,14 @@ namespace Carrom.Game.UI
             }
             row.Add(text);
             card.Add(row);
-            var look = !ready ? Ui.Look.Disabled : dailyFirst ? Ui.Look.Cream : Ui.Look.Claim;
+            var look = !ready ? Ui.Look.Disabled : dailyFirst ? Ui.Look.Primary : Ui.Look.Claim;
             var open = Ui.KitButton(ready ? "OPEN" : "NOT YET", () =>
             {
                 if (ready) progress.OpenFreeChest(g => Popups.Celebrate(g), e => app.Ui.Toast(e));
             }, look, ready ? "redeem" : "hourglass_top", dailyFirst ? 130 : 140, 50);
             open.style.marginTop = 24;
             card.Add(open);
-            if (ready && !dailyFirst) Tween.Pulse(open, 0.03f, 1200);
+            if (ready) Tween.Pulse(open, dailyFirst ? 0.02f : 0.03f, 1200);
             return card;
         }
 
@@ -321,25 +335,29 @@ namespace Carrom.Game.UI
             text.style.marginRight = 18;
             var t = Ui.Body(m.Text, 34, m.Claimed ? Ui.Dim : Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft);
             text.Add(t);
-            var bar = Widgets.Bar(m.Target > 0 ? m.Progress / (float)m.Target : 1, m.Complete ? "green" : "gold", 40, out _);
-            bar.style.marginTop = 10;
-            var count = Ui.Body($"{Math.Min(m.Progress, m.Target)} / {m.Target}", 28, Color.white, semibold: true);
-            count.style.position = Position.Absolute;
-            count.style.left = count.style.right = 0;
-            count.style.top = 2;
-            count.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
-            bar.Add(count);
-            text.Add(bar);
+            var barRow = Ui.Row().NoPick();
+            barRow.style.marginTop = 10;
+            var bar = Widgets.Bar(m.Target > 0 ? m.Progress / (float)m.Target : 1, m.Complete ? "green" : "gold", 30, out _, "bar_track_soft");
+            bar.style.flexGrow = 1;
+            barRow.Add(bar);
+            var count = Ui.Body($"{Math.Min(m.Progress, m.Target)} / {m.Target}", 28, m.Complete ? Ui.Good : Ui.Muted, semibold: true);
+            count.style.marginLeft = 12;
+            count.style.minWidth = 70;
+            barRow.Add(count);
+            text.Add(barRow);
             var chips = CareerWidgets.RewardChips(m.Reward, 28);
             chips.style.marginTop = 6;
             text.Add(chips);
             card.Add(text);
             if (ready)
             {
-                var claim = Ui.KitButton("CLAIM", () => progress.ClaimMission(m.Id, g => Popups.Celebrate(g), e => app.Ui.Toast(e)), Ui.Look.Claim, null, 120, 40);
-                claim.style.minWidth = 190;
+                bool top = TopClaim(progress) == "mission:" + m.Id;
+                var claim = Ui.KitButton("CLAIM", () => progress.ClaimMission(m.Id, g => Popups.Celebrate(g), e => app.Ui.Toast(e)),
+                    top ? Ui.Look.Claim : Ui.Look.Primary, null, 120, top ? 40 : 34);
+                claim.name = "mission-claim";
+                claim.style.minWidth = top ? 190 : 170;
                 card.Add(claim);
-                Tween.Pulse(claim, 0.04f, 1100);
+                if (top) Tween.Pulse(claim, 0.04f, 1100);
             }
             else if (m.Claimed)
             {

@@ -379,7 +379,8 @@ namespace Carrom.Game.UI
             float s = h / 88f;
             if (selected) b.Skin("seg_on", s);
             else b.Skin("well", h / 100f);
-            var t = Title(text, size * 1.05f, selected ? Color.white : Muted, shadow: selected ? Hex("#8a3a00", 0.9f) : new Color(0, 0, 0, 0));
+            // Selected is a cream pill with brown text: the orange bevel belongs to the screen's one call to action.
+            var t = Title(text, size * 1.05f, selected ? Brown : Muted, shadow: selected ? Hex("#ffffff", 0.5f) : new Color(0, 0, 0, 0));
             // Every label sits on the raised face (above its lip), selected or not, so a row's baselines match.
             t.style.marginBottom = 8 * s;
             t.style.whiteSpace = WhiteSpace.NoWrap;
@@ -405,8 +406,8 @@ namespace Carrom.Game.UI
                 {
                     bool on = i == index;
                     skins[i].style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-                    labels[i].style.color = on ? Color.white : Muted;
-                    labels[i].style.textShadow = new TextShadow { offset = new Vector2(0, 3), color = on ? Hex("#8a3a00", 0.9f) : new Color(0, 0, 0, 0) };
+                    labels[i].style.color = on ? Brown : Muted;
+                    labels[i].style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = on ? Hex("#ffffff", 0.5f) : new Color(0, 0, 0, 0) };
                     // The same lift for every segment: the selected pill's face sits above its lip,
                     // and unselected labels share that baseline instead of the track's centre.
                     labels[i].style.marginBottom = 8 * (height - 16) / 88f;

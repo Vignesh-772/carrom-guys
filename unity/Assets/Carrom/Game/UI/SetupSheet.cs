@@ -91,8 +91,10 @@ namespace Carrom.Game.UI
                     for (int i = 0; i < cards.Length; i++)
                     {
                         bool on = i == index;
-                        cards[i].Skin(on ? "tile_orange" : "card");
-                        cards[i].Q<Label>("strength-name").style.color = on ? Color.white : Ui.Muted;
+                        // Chosen is cream in gold, like a selected segment: orange is PLAY's alone.
+                        cards[i].Skin(on ? "seg_on" : "card", on ? 1.0f : 1f);
+                        cards[i].Q<Label>("strength-name").style.color = on ? Ui.Brown : Ui.Muted;
+                        cards[i].Q<Label>("strength-number").style.color = on ? Ui.Brown : Color.white;
                         if (on) Tween.Scale(cards[i], 0.94f, 1f, 220, Ease.OutBack);
                     }
                 }
@@ -116,6 +118,7 @@ namespace Carrom.Game.UI
                     c.style.alignItems = Align.Center;
                     c.style.justifyContent = Justify.SpaceBetween;
                     var n = Ui.Title(Strengths[i].ToString(), 76, Color.white);
+                    n.name = "strength-number";
                     c.Add(n);
                     c.Add(Pips(i + 1));
                     var name = Ui.Body(StrengthNames[i], 28, Ui.Muted, semibold: true);

@@ -128,7 +128,7 @@ namespace Carrom.Game.UI.Dev
             _stats.Games = 86;
             _stats.Wins = 51;
             _stats.PiecesPocketed = 612;
-            _stats.QueensCovered = 23;
+            _stats.QueensCovered = 27; // past Queen Hunter's 25, which the dev career has earned
             _stats.BestStreak = 7;
             foreach (var ch in _chapters) _stats.JourneyStars += ch.StarsEarned;
         }

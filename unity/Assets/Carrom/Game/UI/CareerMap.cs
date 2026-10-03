@@ -81,9 +81,9 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>The tier's medal: a drawn emblem (skyline, gopuram, map) or the harbour's anchor.</summary>
-        static VisualElement TierMedal(CareerTier t, IReadOnlyList<CareerTier> all, bool locked, float size)
+        static VisualElement TierMedal(CareerTier t, IReadOnlyList<CareerTier> all, bool locked, float size, bool grey = false)
         {
-            string kind = Medal(t, all) + (locked ? "_muted" : "");
+            string kind = grey ? "off" : Medal(t, all) + (locked ? "_muted" : "");
             if (!Kit.Has("medal_" + kind)) kind = locked ? "off" : Medal(t, all);
             string emblem = t.Id switch
             {
@@ -213,28 +213,24 @@ namespace Carrom.Game.UI
             if (current != null) view.Scroll.RevealWhenReady(current, 60);
         }
 
-        /// <summary>The step between two tiers: an arrow up, gold once the tier above is reached.</summary>
+        /// <summary>The climb between two tiers: a twisted rope, gold once the tier above is reached.</summary>
         static VisualElement Rung(bool reached)
         {
             var rung = Ui.Row().NoPick();
-            rung.style.height = 74;
+            rung.style.height = 64;
             rung.style.justifyContent = Justify.Center;
-            var bar = new VisualElement { pickingMode = PickingMode.Ignore }.Bg(reached ? Ui.Hex("#c98a2a") : Ui.Hex("#000000", 0.45f));
-            bar.style.position = Position.Absolute;
-            bar.style.top = -10;
-            bar.style.bottom = -10;
-            bar.style.width = 14;
-            bar.style.left = new Length(50, LengthUnit.Percent);
-            bar.style.marginLeft = -7;
-            rung.Add(bar);
-            var disc = Ui.Row().NoPick().Bg(reached ? Ui.Hex("#2a1206") : Ui.Hex("#1e1410")).Round(34);
-            disc.Size(68, 68);
-            disc.style.justifyContent = Justify.Center;
-            disc.style.borderTopWidth = disc.style.borderBottomWidth = disc.style.borderLeftWidth = disc.style.borderRightWidth = 4;
-            var edge = reached ? Ui.Hex("#ffd257") : Ui.Hex("#8a7c70");
-            disc.style.borderTopColor = disc.style.borderBottomColor = disc.style.borderLeftColor = disc.style.borderRightColor = edge;
-            disc.Add(Ui.Icon("keyboard_double_arrow_up", 44, reached ? Ui.Gold : Ui.Hex("#c0b0a0")));
-            rung.Add(disc);
+            var rope = new VisualElement { pickingMode = PickingMode.Ignore };
+            rope.style.position = Position.Absolute;
+            rope.style.top = -16;
+            rope.style.bottom = -16;
+            rope.style.width = 34;
+            rope.style.left = new Length(50, LengthUnit.Percent);
+            rope.style.marginLeft = -17;
+            rope.style.backgroundImage = new StyleBackground(Kit.Sprite("rope"));
+            rope.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.Repeat);
+            rope.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Auto());
+            rope.style.unityBackgroundImageTintColor = reached ? Color.white : Ui.Hex("#6a6058");
+            rung.Add(rope);
             return rung;
         }
 
@@ -257,6 +253,9 @@ namespace Carrom.Game.UI
         static VisualElement TierCard(App app, CareerTier t, IReadOnlyList<CareerTier> all, bool current)
         {
             bool locked = !t.Unlocked;
+            // The first locked tier is the next goal: muted but still in its colour. Beyond it, grey.
+            var firstLocked = all.FirstOrDefault(x => !x.Unlocked);
+            bool teased = locked && t == firstLocked;
             var card = new Button(() =>
             {
                 Feedback.Tap();
@@ -272,7 +271,7 @@ namespace Carrom.Game.UI
             card.style.paddingRight = 40;
             card.style.flexDirection = FlexDirection.Row;
             card.style.alignItems = Align.FlexStart;
-            card.Skin(current ? "panel" : "card");
+            card.Skin(current ? "panel" : "card", 1f, locked ? Ui.Hex(teased ? "#b0a49a" : "#8a807a") : (Color?)null);
             if (current)
             {
                 var glow = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("glow"), Ui.Hex("#ffb02e", 0.45f));
@@ -285,7 +284,7 @@ namespace Carrom.Game.UI
             Tween.Pressable(card, 0.98f);
 
             // The tier's colour across the top: where it is played and how much there is.
-            var band = Band(TierColour(t, all, locked), bandH, inset);
+            var band = Band(locked && !teased ? Ui.Hex("#5e5650") : TierColour(t, all, locked), bandH, inset);
             string count = t.Championship == null ? $"{t.Events.Count} matches" : $"{t.Events.Count} tournaments";
             var where = CareerWidgets.Caps($"{t.Place}  ·  {count}", 30, Color.white);
             where.style.flexGrow = 1;
@@ -297,7 +296,7 @@ namespace Carrom.Game.UI
 
             var medalBox = new VisualElement { pickingMode = PickingMode.Ignore };
             medalBox.Size(170, 170);
-            medalBox.Add(TierMedal(t, all, locked, 170));
+            medalBox.Add(TierMedal(t, all, locked, 170, grey: locked && !teased));
             card.Add(medalBox);
 
             var text = Ui.Column().NoPick();
@@ -322,28 +321,18 @@ namespace Carrom.Game.UI
             }
             else if (locked)
             {
-                var (lo, hi) = StrengthRange(t);
-                var goal = Ui.Body(Ui.NoOrphan(Previous(t, all) + " to move up."), 32, Ui.Muted, align: TextAnchor.MiddleLeft);
-                goal.style.marginTop = -2;
-                text.Add(goal);
-                var facts = Ui.Row().NoPick();
-                facts.style.marginTop = 14;
-                facts.style.flexWrap = Wrap.Wrap;
-                if (hi > 0) facts.Add(Widgets.Tag(CareerWidgets.StrengthText(lo, hi), new Color(0, 0, 0, 0.35f), Ui.Ink, 28));
-                if (t.Championship != null && t.Championship.Reward.Coins > 0)
+                // A lock chip says what opens it; the next tier also teases its championship prize.
+                text.Add(CareerWidgets.LockChip(Previous(t, all), 30));
+                if (teased && t.Championship != null && t.Championship.Reward.Coins > 0)
                 {
-                    var prize = Ui.Row().NoPick().Bg(new Color(0, 0, 0, 0.35f)).Round(28);
-                    prize.style.marginLeft = 10;
-                    prize.Pad(4, 16);
-                    prize.Add(Kit.ImageWidth("trophy_gold", 34));
-                    var pl = Ui.Body($"{t.Championship.Reward.Coins:N0}", 28, Ui.Gold, semibold: true);
-                    pl.style.marginLeft = 6;
-                    pl.style.marginRight = 6;
-                    prize.Add(pl);
-                    prize.Add(Kit.ImageWidth("icon_coin", 36));
-                    facts.Add(prize);
+                    var prize = Ui.Row().NoPick();
+                    prize.style.marginTop = 14;
+                    prize.Add(CareerWidgets.Caps("Champion's prize", 28, Ui.Dim));
+                    var chips = CareerWidgets.RewardChips(new Reward { Coins = t.Championship.Reward.Coins }, 28);
+                    chips.style.marginLeft = 10;
+                    prize.Add(chips);
+                    text.Add(prize);
                 }
-                text.Add(facts);
             }
             else
             {
@@ -373,6 +362,11 @@ namespace Carrom.Game.UI
                 }
             }
             card.Add(text);
+            if (locked)
+            {
+                medalBox.style.opacity = teased ? 0.85f : 0.7f;
+                text.style.opacity = teased ? 0.85f : 0.62f;
+            }
             return card;
         }
 
@@ -515,28 +509,33 @@ namespace Carrom.Game.UI
             Tween.Pressable(card, 0.97f);
 
             // The venue's colour and landmark across the top; the final's opponent waits on the right.
-            var band = Band(locked ? Muted(VenueTint(tier, e)) : VenueTint(tier, e), bandH, inset);
-            band.style.paddingLeft = 22;
-            var mark = Ui.Icon(VenueIcon(e.Venue), 58, new Color(1, 1, 1, 0.92f));
-            mark.style.textShadow = new TextShadow { offset = new Vector2(0, 3), color = new Color(0, 0, 0, 0.35f) };
-            band.Add(mark);
+            // The tier's own colour on every band; the venue's landmark on a small disc of its accent.
+            var band = Band(locked ? Ui.Hex("#5e5650") : TierColour(tier, CareerMode.Service?.Tiers ?? new List<CareerTier> { tier }), bandH, inset);
+            band.style.paddingLeft = 16;
+            var markDisc = Ui.Row().NoPick().Bg(locked ? Ui.Hex("#3e3834") : Color.Lerp(VenueTint(tier, e), Color.black, 0.15f)).Round(32);
+            markDisc.Size(64, 64);
+            markDisc.style.justifyContent = Justify.Center;
+            markDisc.style.borderTopWidth = markDisc.style.borderBottomWidth = markDisc.style.borderLeftWidth = markDisc.style.borderRightWidth = 3;
+            markDisc.style.borderTopColor = markDisc.style.borderBottomColor = markDisc.style.borderLeftColor = markDisc.style.borderRightColor = new Color(1, 1, 1, 0.75f);
+            var mark = Ui.Icon(VenueIcon(e.Venue), 40, Color.white);
+            markDisc.Add(mark);
+            band.Add(markDisc);
             card.Add(band);
             var final = e.Rounds.LastOrDefault();
             if (final != null && !e.Won)
             {
                 // The final's opponent waits on the band: "FINAL" and their face.
                 band.Add(Ui.Space(0).Grow());
-                var tag = CareerWidgets.Caps("Final", 28, Color.white, TextAnchor.MiddleRight);
+                var tag = CareerWidgets.Caps("Final vs", 28, Color.white, TextAnchor.MiddleRight);
                 tag.style.marginRight = 108;
                 tag.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.45f) };
                 band.Add(tag);
                 var who = career.Character(final.OpponentId);
                 bool named = who != null && who.Title != null && !who.Title.Contains("Circuit");
-                var face = Widgets.Portrait(final.OpponentId, 100, named ? "gold" : "silver");
+                var face = Widgets.Portrait(final.OpponentId, 100, locked ? "wood" : named ? "gold" : "silver", locked);
                 face.style.position = Position.Absolute;
                 face.style.right = 20;
                 face.style.top = inset + 14;
-                if (locked) face.style.opacity = 0.75f;
                 card.Add(face);
             }
 
@@ -596,8 +595,7 @@ namespace Carrom.Game.UI
             }
             else if (locked)
             {
-                status.Add(CareerWidgets.Caps("Locked", 28, Ui.Dim));
-                status.Add(Ui.Body("Win the one before", 30, Ui.Dim, semibold: true, align: TextAnchor.MiddleLeft));
+                status.Add(CareerWidgets.LockChip("Win the one before", 28));
             }
             else
             {
@@ -608,7 +606,13 @@ namespace Carrom.Game.UI
             card.Add(bottom);
 
             if (e.Won) card.Add(Sash("WON", "green"));
-            if (locked) card.style.opacity = 0.62f;
+            if (locked)
+            {
+                // The one locked look: the card greyed and darkened, not see-through.
+                card.Skin("card", 1f, Ui.Hex("#7e7670"));
+                name.style.opacity = 0.7f;
+                trophyBox.style.opacity = 0.8f;
+            }
             return card;
         }
 
@@ -679,7 +683,7 @@ namespace Carrom.Game.UI
 
             // The trophy under a spotlight, rays turning behind it; a lock until qualified.
             var stageLight = new VisualElement { pickingMode = PickingMode.Ignore };
-            stageLight.style.height = 330;
+            stageLight.style.height = 350;
             stageLight.style.alignItems = Align.Center;
             stageLight.style.justifyContent = Justify.FlexEnd;
             var rays = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("rays"), Ui.Hex("#ffcf5a", locked ? 0.28f : 0.5f));
@@ -696,22 +700,43 @@ namespace Carrom.Game.UI
             spot.style.marginLeft = -230;
             spot.style.top = -60;
             stageLight.Add(spot);
+            // The cup itself, in full gold, waiting in a glass case until the player qualifies.
             var art = new VisualElement { pickingMode = PickingMode.Ignore };
-            art.Size(250, 300);
+            art.Size(300, 330);
             art.style.alignItems = Align.Center;
             art.style.justifyContent = Justify.FlexEnd;
-            var crown = Ui.Icon("crown", 66, locked ? Ui.Hex("#b89a6a") : Ui.Gold);
+            var cup = Ui.Column().NoPick();
+            cup.style.position = Position.Absolute;
+            cup.style.left = 0;
+            cup.style.right = 0;
+            cup.style.bottom = 64;
+            cup.style.alignItems = Align.Center;
+            var crown = Ui.Icon("crown", 56, Ui.Gold);
             crown.style.textShadow = new TextShadow { offset = new Vector2(0, 4), color = Ui.Hex("#3a1a02") };
             crown.style.marginBottom = -8;
-            art.Add(crown);
-            var trophy = Kit.ImageWidth(ch.Won || !locked ? "trophy_gold" : "trophy_empty", 220);
-            art.Add(trophy);
+            cup.Add(crown);
+            cup.Add(Kit.ImageWidth("trophy_gold", 190));
+            art.Add(cup);
+            if (!ch.Won)
+            {
+                var glass = Kit.ImageWidth("glass_case", 300);
+                glass.style.position = Position.Absolute;
+                glass.style.left = 0;
+                glass.style.bottom = 0;
+                art.Add(glass);
+                var glint = Kit.ImageWidth("fx_sparkle", 70);
+                glint.style.position = Position.Absolute;
+                glint.style.left = 52;
+                glint.style.top = 70;
+                art.Add(glint);
+                Tween.Pulse(glint, 0.25f, 1600);
+            }
             if (locked)
             {
-                var l = Kit.ImageWidth("lock_badge", 104);
+                var l = Kit.ImageWidth("lock_badge", 96);
                 l.style.position = Position.Absolute;
-                l.style.right = -6;
-                l.style.bottom = 20;
+                l.style.right = -18;
+                l.style.top = 10;
                 art.Add(l);
             }
             stageLight.Add(art);
@@ -728,14 +753,12 @@ namespace Carrom.Game.UI
                 card.Add(b);
             }
 
-            var progress = Widgets.Bar(tier.TitlesNeeded > 0 ? tier.TitlesWon / (float)tier.TitlesNeeded : 1, "gold", 44, out _);
-            progress.style.marginTop = 26;
-            var label = Ui.Body(ch.Won ? "Champion!" : locked ? $"{Math.Min(tier.TitlesWon, tier.TitlesNeeded)} / {tier.TitlesNeeded} titles to qualify" : "Qualified!", 28, Color.white, semibold: true);
-            label.style.position = Position.Absolute;
-            label.style.left = label.style.right = 0;
-            label.style.top = 3;
-            label.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.7f) };
-            progress.Add(label);
+            // The words above the bar, never on its gold fill.
+            var label = Ui.Body(ch.Won ? "Champion!" : locked ? $"{Math.Min(tier.TitlesWon, tier.TitlesNeeded)} of {tier.TitlesNeeded} titles to qualify" : "Qualified!", 30, Ui.Ink, semibold: true);
+            label.style.marginTop = 24;
+            card.Add(label);
+            var progress = Widgets.Bar(tier.TitlesNeeded > 0 ? tier.TitlesWon / (float)tier.TitlesNeeded : 1, "gold", 36, out _, "bar_track_soft");
+            progress.style.marginTop = 8;
             card.Add(progress);
 
             // What the champion takes home, as pictures with captions.
@@ -745,8 +768,11 @@ namespace Carrom.Game.UI
             prizes.style.marginTop = 16;
             prizes.style.justifyContent = Justify.SpaceAround;
             prizes.style.alignItems = Align.FlexStart;
-            if (ch.Reward.Coins > 0) prizes.Add(Prize(Kit.ImageWidth("pack_pile", 170), $"{ch.Reward.Coins:N0} coins"));
-            foreach (var item in ch.Reward.Items) prizes.Add(Prize(Items.Art(item, 150), Items.Name(item)));
+            if (ch.Reward.Coins > 0) prizes.Add(Prize(Kit.ImageWidth("pack_pile", 150), $"{ch.Reward.Coins:N0} coins"));
+            foreach (var item in ch.Reward.Items) prizes.Add(Prize(Items.Art(item, 130), Items.Name(item)));
+            // The champion's badge goes home too.
+            var badge = CareerMode.Service?.Badges.FirstOrDefault(b => b.Id == tier.Id + "_champion");
+            if (badge != null) prizes.Add(Prize(BadgeArt.Medal(badge, 130, true), badge.Name + " badge"));
             card.Add(prizes);
 
             if (locked && toNextTitle != null && tier.TitlesWon < tier.TitlesNeeded)
@@ -770,16 +796,19 @@ namespace Carrom.Game.UI
         {
             var col = Ui.Column().NoPick();
             col.style.alignItems = Align.Center;
-            col.style.width = 270;
+            col.style.flexGrow = 1;
+            col.style.flexBasis = 0;
+            col.style.paddingLeft = col.style.paddingRight = 4;
             var holder = new VisualElement { pickingMode = PickingMode.Ignore };
-            holder.Size(190, 160);
+            holder.Size(170, 150);
             holder.style.alignItems = Align.Center;
             holder.style.justifyContent = Justify.Center;
             holder.Add(art);
             col.Add(holder);
-            var l = Ui.Body(caption, 30, Ui.Ink, semibold: true);
+            var l = Ui.Body(caption, 28, Ui.Ink, semibold: true);
             l.style.marginTop = 6;
             l.style.unityTextAlign = TextAnchor.UpperCenter;
+            l.style.whiteSpace = WhiteSpace.Normal;
             col.Add(l);
             return col;
         }
@@ -796,7 +825,10 @@ namespace Carrom.Game.UI
             var bossName = boss != null && boss.Rounds.Count > 0 ? career.Character(boss.Rounds[0].OpponentId)?.Name : null;
             body.Add(Page.Section(bossName != null ? $"THE ROAD TO {bossName.ToUpperInvariant()}" : "THE ROAD", "route"));
 
-            const float rowH = 360, bossRowH = 470;
+            const float rowH = 360;
+            // The boss's card is taller while its prize (the next tier, the badge) is still to win.
+            var bossEvent = tier.Events.FirstOrDefault(e => e.Boss);
+            float bossRowH = bossEvent != null && !bossEvent.Won ? 640 : 470;
             var events = tier.Events;
             var path = new VisualElement();
             float height = 30;
@@ -875,7 +907,7 @@ namespace Carrom.Game.UI
             }) { text = "" };
             ResetButton(node);
             node.style.alignItems = Align.Center;
-            node.style.height = e.Boss ? 410 : 300;
+            node.style.height = e.Boss ? (e.Won ? 410 : 580) : 300;
             node.style.paddingLeft = node.style.paddingRight = 10;
 
             var faceBox = new VisualElement { name = "street-face", pickingMode = PickingMode.Ignore };
@@ -889,8 +921,7 @@ namespace Carrom.Game.UI
                 faceBox.Add(ring);
                 Tween.Pulse(ring, 0.12f, 1100);
             }
-            var face = Widgets.Portrait(round?.OpponentId, size, e.Won || current ? "gold" : e.Boss ? "gold" : "wood");
-            if (locked) face.style.opacity = 0.6f;
+            var face = Widgets.Portrait(round?.OpponentId, size, locked ? "wood" : e.Won || current || e.Boss ? "gold" : "wood", locked);
             faceBox.Add(face);
             if (e.Won)
             {
@@ -921,6 +952,9 @@ namespace Carrom.Game.UI
             node.Add(faceBox);
 
             var label = new Kit.Surface(e.Boss ? "panel_boss" : current ? "panel" : "card");
+            label.name = "street-card";
+            // Locked: the card itself greyed and darkened, not just a chip on a bright card.
+            if (locked) label.Skin(e.Boss ? "panel_boss" : "card", 1f, Ui.Hex(e.Boss ? "#9a8a86" : "#7e7670"));
             label.style.flexGrow = 1;
             label.style.flexShrink = 1;
             label.style.marginLeft = label.style.marginRight = 26;
@@ -955,28 +989,11 @@ namespace Carrom.Game.UI
                 vs.Add(PlayStyles.Chip(opponent.Style, 28));
                 label.Add(vs);
             }
-            if (e.Boss && !e.Won)
-            {
-                var prize = Ui.Row().NoPick();
-                prize.style.marginTop = 12;
-                prize.Add(CareerWidgets.Caps("Prize", 28, Ui.Gold));
-                var chips = CareerWidgets.RewardChips(new Reward { Coins = e.Reward.Coins, Xp = e.Reward.Xp }, 28);
-                chips.style.marginLeft = 10;
-                prize.Add(chips);
-                label.Add(prize);
-            }
+            if (e.Boss && !e.Won) label.Add(BossPrize(career, FindTier(e), e));
             if (locked)
             {
-                var chip = Ui.Row().NoPick().Bg(new Color(0, 0, 0, 0.4f)).Round(28);
-                chip.style.alignSelf = Align.FlexStart;
-                chip.style.marginTop = 12;
-                chip.Pad(6, 18);
-                chip.Add(Ui.Icon("lock", 32, Ui.Ink));
-                var cl = CareerWidgets.Caps($"Beat match {index}", 28, Ui.Ink);
-                cl.style.marginLeft = 8;
-                chip.Add(cl);
-                label.Add(chip);
-                label.style.opacity = 0.62f;
+                label.Add(CareerWidgets.LockChip($"Beat match {index}", 28));
+                label.Content.style.opacity = 0.7f;
             }
             node.Add(label);
             if (current)
@@ -992,6 +1009,48 @@ namespace Carrom.Game.UI
                 Tween.Pulse(play, 0.06f, 1100);
             }
             return node;
+        }
+
+        /// <summary>
+        /// What beating the boss wins, led by the big things: the next tier opening, the boss's
+        /// badge, then the coins and XP.
+        /// </summary>
+        static VisualElement BossPrize(ICareer career, CareerTier tier, CareerEvent e)
+        {
+            var box = Ui.Column().NoPick();
+            box.style.marginTop = 16;
+            box.Add(CareerWidgets.Caps("Beat him to win", 28, Ui.Gold));
+            var row = Ui.Row().NoPick();
+            row.style.marginTop = 10;
+            row.style.alignItems = Align.FlexStart;
+            var tiers = career.Tiers;
+            int at = tier == null ? -1 : tiers.ToList().IndexOf(tier);
+            var next = at >= 0 && at + 1 < tiers.Count ? tiers[at + 1] : null;
+            if (next != null)
+                row.Add(PrizeItem(TierMedal(next, tiers, false, 96), $"{next.Name} opens"));
+            var badge = career.Badges.FirstOrDefault(b => b.Id == "street_king") ?? career.Badges.FirstOrDefault(b => b.Group == "career" && b.Target <= 1 && !b.Earned);
+            if (badge != null)
+                row.Add(PrizeItem(BadgeArt.Medal(badge, 96, true), badge.Name + " badge"));
+            box.Add(row);
+            var chips = CareerWidgets.RewardChips(new Reward { Coins = e.Reward.Coins, Xp = e.Reward.Xp }, 28);
+            chips.style.marginTop = 6;
+            box.Add(chips);
+            return box;
+        }
+
+        static VisualElement PrizeItem(VisualElement art, string caption)
+        {
+            var item = Ui.Column().NoPick();
+            item.style.alignItems = Align.Center;
+            item.style.width = 190;
+            item.style.marginRight = 8;
+            item.Add(art);
+            var l = Ui.Body(caption, 28, Ui.Ink, semibold: true);
+            l.style.marginTop = 4;
+            l.style.whiteSpace = WhiteSpace.Normal;
+            l.style.unityTextAlign = TextAnchor.UpperCenter;
+            item.Add(l);
+            return item;
         }
 
         static CareerTier FindTier(CareerEvent e)

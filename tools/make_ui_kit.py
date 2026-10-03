@@ -656,10 +656,11 @@ def seg_track():
 
 @sprite("seg_on")
 def seg_on():
+    """The selected segment: a cream pill in a gold rim, raised a little. Never orange: one primary per screen."""
     W, H, P, PB = 200, 88, 10, 14
     c = Canvas(W + 2 * P, H + P + PB)
-    raised(c, (P, P, P + W, P + H), 34, BUTTONS["primary"][0], BUTTONS["primary"][1], BUTTONS["primary"][2],
-           lip=8, outline=4, gloss=0.45, shadow=(4, 5, 0.4))
+    raised(c, (P, P, P + W, P + H), 34, BUTTONS["cream"][0], C("#c8902e"), C("#7a4a10"),
+           lip=6, outline=5, gloss=0.5, shadow=(4, 5, 0.4))
     return spec(c, (P + 40, P + 38, P + 40, PB + 38), (P, P, P, PB))
 
 
@@ -772,9 +773,9 @@ def level_star():
 
 DIVISIONS = {
     "bronze": ([(0, C("#ffd2a1")), (0.4, C("#d98a4b")), (1, C("#7c3c14"))], C("#3d1a06"), 1),
-    "silver": ([(0, C("#ffffff")), (0.45, C("#c6d0dc")), (1, C("#6e7d8f"))], C("#2a323d"), 2),
+    "silver": ([(0, C("#ffffff")), (0.4, C("#e2ebf6")), (1, C("#8aa2c2"))], C("#26384f"), 2),
     "gold": ([(0, C("#fff3a6")), (0.45, C("#ffc93a")), (1, C("#c0700a"))], C("#5a2d02"), 3),
-    "platinum": ([(0, C("#ecfffb")), (0.45, C("#8ee6d8")), (1, C("#24857f"))], C("#0d3b38"), 4),
+    "platinum": ([(0, C("#ffffff")), (0.45, C("#d2eef6")), (1, C("#6ea2b8"))], C("#143444"), 4),
     "diamond": ([(0, C("#eef8ff")), (0.45, C("#7cc6ff")), (1, C("#2556d9"))], C("#0d2160"), 5),
     "champion": ([(0, C("#ffc4ec")), (0.45, C("#d655d8")), (1, C("#5d1c96"))], C("#2a0846"), 6),
 }
@@ -853,11 +854,30 @@ def make_division(kind):
             c.paint(c.circle(gx, gy, 9), C("#ff3b6b"))
             c.paint(c.circle(gx - 2, gy - 3, 3.5), WHITE, 0.8)
     c.gloss(x0 + 30, y0 + 12, x1 - 30, y0 + H * 0.3, 30, 0.22, 0.0)
+    if kind in ("silver", "platinum", "diamond"):
+        # a glint on the polished metal
+        gx, gy = x1 - 52, y0 + 40
+        c.glow(c.circle(gx, gy, 10), 10, WHITE, 0.8)
+        c.paint(c.soften(c.poly(star_points(gx, gy, 26, 4.5, n=4, rot=-90)), 0.8), WHITE)
     return spec(c, (0, 0, 0, 0), (P + side_extra, P + top_extra, P + side_extra, P + bottom_extra))
 
 
 for _k in DIVISIONS:
     sprite(f"div_{_k}")(lambda k=_k: make_division(k))
+
+
+def grey_twin(src):
+    """A sprite struck in warm grey and a little darker: how anything locked looks, everywhere."""
+    def make():
+        c, sl, pad = SPRITES[src]()
+        lum = c.rgb[..., 0] * 0.3 + c.rgb[..., 1] * 0.59 + c.rgb[..., 2] * 0.11
+        c.rgb = np.stack([lum * 0.86, lum * 0.82, lum * 0.79], -1).astype(np.float32)
+        return c, sl, pad
+    return make
+
+
+for _k in DIVISIONS:
+    sprite(f"div_{_k}_off")(grey_twin(f"div_{_k}"))
 
 
 def make_trophy(metal):
@@ -2593,6 +2613,79 @@ def prop_bunting():
     return spec(c, (0, 0, 0, 0), (P, P, P, P))
 
 
+
+
+@sprite("rope")
+def rope():
+    """A twisted rope, tiling downward: the climb between two tiers."""
+    W, Hh = 34, 96
+    c = Canvas(W, Hh, ss=4)
+    body = np.ones((c.H, c.W), np.float32) * (np.abs(c.x - W / 2) < 13)
+    c.paint(body, c.hgrad(W / 2 - 13, W / 2 + 13, [(0, C("#7a4a1a")), (0.45, C("#e8b860")), (1, C("#6a3a12"))]))
+    for k in range(-1, 5):
+        y = k * 24
+        strand = c.poly([(W / 2 - 13, y + 4), (W / 2 + 13, y - 10), (W / 2 + 13, y + 2), (W / 2 - 13, y + 16)])
+        c.paint(strand * body, C("#3a1e08"), 0.55)
+        hi = c.poly([(W / 2 - 9, y + 20), (W / 2 + 9, y + 10), (W / 2 + 9, y + 13), (W / 2 - 9, y + 23)])
+        c.paint(hi * body, C("#fff0c0"), 0.35)
+    return spec(c)
+
+
+@sprite("bar_track_soft")
+def bar_track_soft():
+    """An empty progress track that does not shout: translucent brown, sunk, with a faint lit rim."""
+    W, Hh, P = 300, 40, 6
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    x0, y0, x1, y1 = P, P, P + W, P + Hh
+    c.paint(c.rrect(x0, y0 + 2, x1, y1 + 2, Hh / 2), C("#ffd9a0"), 0.12)
+    m = c.rrect(x0, y0, x1, y1, Hh / 2)
+    c.paint(m, C("#2a1408"), 0.45)
+    c.inner_shadow(m, dy=3, blur=3, opacity=0.35)
+    return spec(c, (P + 22, P + 20, P + 22, P + 20), (P, P, P, P))
+
+
+@sprite("panel_velvet")
+def panel_velvet():
+    """A coin pack's frame: gold-rimmed deep velvet, one look for every pack."""
+    return make_framed([(0, C("#fff2b0")), (0.3, C("#ffcf4a")), (0.7, C("#c8861a")), (1, C("#8a5410"))],
+                       [(0, C("#7a1838")), (0.55, C("#4e0c26")), (1, C("#2a0614"))], False, C("#2a1002"), C("#ffe9a0"))
+
+
+@sprite("glass_case")
+def glass_case():
+    """A display case: a wooden plinth, glass walls catching the light, a gold-trimmed lid."""
+    W, Hh, P = 300, 360, 16
+    c = Canvas(W + 2 * P, Hh + 2 * P)
+    x0, y0, x1, y1 = P, P, P + W, P + Hh
+    base = c.rrect(x0, y1 - 64, x1, y1, 10)
+    c.shadow(base, dy=8, blur=10, opacity=0.5)
+    c.paint(base, c.vgrad(y1 - 64, y1, [(0, C("#8a4a22")), (1, C("#3a1a08"))]))
+    c.bevel(base, 5, strength=0.4, dark=0.3)
+    c.paint(c.rrect(x0 + 6, y1 - 64, x1 - 6, y1 - 54, 3), C("#ffd257"), 0.9)
+    glass = c.rrect(x0 + 14, y0 + 40, x1 - 14, y1 - 64, 6)
+    c.paint(glass, C("#cfe8ff"), 0.10)
+    c.paint(np.clip(glass - c.rrect(x0 + 20, y0 + 46, x1 - 20, y1 - 70, 4), 0, 1), C("#e8f6ff"), 0.55)
+    for x in (x0 + 52, x0 + 70):
+        c.paint(c.poly([(x, y0 + 50), (x + 14, y0 + 50), (x - 30, y1 - 72), (x - 44, y1 - 72)]), WHITE, 0.16 if x == x0 + 52 else 0.08)
+    c.paint(c.poly([(x1 - 60, y0 + 50), (x1 - 50, y0 + 50), (x1 - 80, y0 + 170), (x1 - 90, y0 + 170)]), WHITE, 0.12)
+    lid = c.rrect(x0 + 4, y0 + 20, x1 - 4, y0 + 46, 6)
+    c.paint(lid, c.vgrad(y0 + 20, y0 + 46, GOLD))
+    c.bevel(lid, 4, strength=0.5, dark=0.3)
+    c.paint(c.rrect(x0 + 40, y0 + 6, x1 - 40, y0 + 24, 6), c.vgrad(y0 + 6, y0 + 24, GOLD))
+    return spec(c, (0, 0, 0, 0), (P, P, P, P))
+
+
+@sprite("fx_sparkle")
+def fx_sparkle():
+    """A four-point sparkle with a soft halo, for celebrations."""
+    S = 96
+    c = Canvas(S, S)
+    m = c.circle(S / 2, S / 2, 10)
+    c.glow(m, 12, WHITE, 0.7)
+    c.paint(c.soften(c.poly(star_points(S / 2, S / 2, 44, 7, n=4, rot=-90)), 0.8), WHITE)
+    return spec(c)
+
+
 # =====================================================================================
 # Story scenes: sharp illustrations, one per place, drawn as SVG and rendered by resvg
 # =====================================================================================
@@ -2926,14 +3019,16 @@ def board_persp(s, cx, top, w_top, w_bot, depth, frame="#4a2210", surface=("#f6d
 
 
 def stool(s, x, floor, col, h=120, w=110):
+    """A moulded plastic stool: a round seat, splayed sides and an arch cut between the legs."""
     dark = "#000"
     s.ellipse(x, floor, w * 0.6, 12, dark, opacity=0.4, filter=s.blur(6))
-    s.poly([(x - w / 2, floor - h), (x + w / 2, floor - h), (x + w * 0.42, floor), (x + w * 0.3, floor), (x, floor - h * 0.45),
-            (x - w * 0.3, floor), (x - w * 0.42, floor)], col)
-    s.poly([(x - w / 2, floor - h), (x + w / 2, floor - h), (x + w * 0.42, floor), (x + w * 0.3, floor), (x, floor - h * 0.45),
-            (x - w * 0.3, floor), (x - w * 0.42, floor)], s.vlin(floor - h, floor, [(0, dark, 0), (1, dark, 0.45)]))
-    s.ellipse(x, floor - h, w * 0.56, 16, col)
-    s.ellipse(x, floor - h - 2, w * 0.5, 11, "#fff", opacity=0.25)
+    body = (f"M{x - w * 0.46},{floor - h} L{x + w * 0.46},{floor - h} L{x + w * 0.56},{floor} L{x + w * 0.3},{floor} "
+            f"A{w * 0.3},{h * 0.42} 0 0 0 {x - w * 0.3},{floor} L{x - w * 0.56},{floor} Z")
+    s.path(body, col)
+    s.path(body, s.lin([(0, "#fff", 0.18), (0.4, "#fff", 0), (1, dark, 0.35)], 0, 0, 1, 0))
+    s.path(body, s.vlin(floor - h, floor, [(0, dark, 0), (1, dark, 0.3)]))
+    s.ellipse(x, floor - h, w * 0.52, 15, col)
+    s.ellipse(x, floor - h - 2, w * 0.44, 10, "#fff", opacity=0.28)
 
 
 def crates(s, x, floor, n, col="#1f6fd0"):
@@ -3402,17 +3497,24 @@ def scene_lane():
     a, b = P(3, 3.0, 5.0), P(3, 3.0, 6.4)
     s.line(a[0], a[1], b[0], b[1], "#f4fbff", 12)
     s.glow((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 260, "#cfe8ff", 0.55)
-    kc = P(-1.2, 0, 4.2)
-    for ring_r, n in ((0.5, 12), (0.9, 18), (1.3, 24)):
+    KX, KZ = -1.3, 6.2
+    kc = P(KX, 0, KZ)
+    for ring_r, n in ((0.5, 12), (1.05, 24)):
         for i in range(n):
             ang = i / n * math.tau
-            p = P(-1.2 + ring_r * math.cos(ang), 0, 4.2 + ring_r * math.sin(ang) * 0.9)
-            s.circle(p[0], p[1], 5, "#fff8ec", opacity=0.85)
+            p = P(KX + ring_r * math.cos(ang), 0, KZ + ring_r * math.sin(ang))
+            s.circle(p[0], p[1], 4, "#fff8ec", opacity=0.85)
+    # eight lotus petals lying on the road, each an ellipse in the ground's own plane
     for i in range(8):
         ang = i / 8 * math.tau
-        pts = [P(-1.2 + 1.1 * math.cos(ang + d), 0, 4.2 + 1.1 * math.sin(ang + d) * 0.9) for d in np.linspace(-0.32, 0.32, 7)]
-        pts += [P(-1.2 + 0.45 * math.cos(ang), 0, 4.2 + 0.45 * math.sin(ang) * 0.9)]
-        s.curve(smooth(pts, closed=True), "#fff8ec", 4, opacity=0.8)
+        cxp, czp = KX + 0.72 * math.cos(ang), KZ + 0.72 * math.sin(ang)
+        pts = []
+        for k in range(16):
+            u = k / 16 * math.tau
+            lx, lz = 0.42 * math.cos(u), 0.17 * math.sin(u)
+            pts.append(P(cxp + lx * math.cos(ang) - lz * math.sin(ang), 0, czp + (lx * math.sin(ang) + lz * math.cos(ang))))
+        s.path(smooth(pts, closed=True), ["#e8453a", "#ffcf3a", "#3fae62", "#ff7ab0"][i % 4], opacity=0.55)
+        s.curve(smooth(pts, closed=True), "#fff8ec", 3, opacity=0.85)
     s.circle(kc[0], kc[1], 10, "#e8453a")
     s.glow(P(-3, 2.2, 8)[0] + 40, P(-3, 2.2, 8)[1], 300, "#ffcf7a", 0.35)
     board_persp(s, 780, 1290, 300, 380, 130, floor=1560)

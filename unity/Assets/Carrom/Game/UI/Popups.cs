@@ -216,16 +216,21 @@ namespace Carrom.Game.UI
             foreach (var item in g.Reward.Items) panel.Add(Unlock(item));
 
             Action close = null;
+            VisualElement okRef = null;
             var ok = Ui.KitButton("AWESOME!", () =>
             {
+                if (g.Reward.Coins > 0) Fx.FlyCoins(ui, okRef.worldBound.center);
                 close?.Invoke();
                 collected?.Invoke();
             }, Ui.Look.Claim, "check", 150, 54);
+            okRef = ok;
             ok.style.marginTop = 38;
             panel.Add(ok);
             box.Add(panel);
             close = ui.Push(box);
 
+            Fx.Confetti(box.parent, 70, 0.2f, 120);
+            Fx.Sparkles(star, new Vector2(165, 165), 210, 7);
             Tween.Burst(star, 80, 520);
             Tween.Rotate(star, -30, 0, 520, Ease.OutBack, 80);
             Tween.PopIn(panel, 220);
@@ -296,16 +301,21 @@ namespace Carrom.Game.UI
             }
             Action close = null;
             // Acknowledging a reward is green everywhere; orange is kept for play and progress.
+            VisualElement okRef = null;
             var ok = Ui.KitButton("NICE!", () =>
             {
+                if (g.Reward.Coins > 0) Fx.FlyCoins(ui, okRef.worldBound.center);
                 close?.Invoke();
                 collected?.Invoke();
             }, Ui.Look.Claim, "check", 150, 54);
+            okRef = ok;
             ok.style.marginTop = 38;
             panel.Add(ok);
             box.Add(panel);
             close = ui.Push(box);
 
+            Fx.Confetti(box.parent, 50, 0.2f, 120, seed: 5);
+            Fx.Sparkles(medal, new Vector2(150, 150), 190, 6);
             Tween.Burst(medal, 80, 560);
             Tween.Rotate(medal, 25, 0, 640, Ease.OutBack, 80);
             Tween.PopIn(panel, 240);

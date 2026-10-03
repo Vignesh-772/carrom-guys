@@ -324,8 +324,9 @@ namespace Carrom.Game.UI
                     art.Add(g);
                     Tween.Pulse(g, 0.1f, 1300);
                 }
-                var badge = Widgets.DivisionBadge(ids[i], i == mine ? 118 : 96);
-                if (i > mine) badge.Skin("div_" + ids[i], 96f / Kit.About("div_" + ids[i]).ShapeWidth, Ui.Hex("#7a706a"));
+                // Divisions above the player's are struck in grey: the one locked look.
+                string sprite = "div_" + ids[i] + (i > mine && Kit.Has("div_" + ids[i] + "_off") ? "_off" : "");
+                var badge = Kit.ImageWidth(sprite, i == mine ? 118 : 96);
                 art.Add(badge);
                 cell.Add(art);
                 var name = Ui.Body(Divisions.Name(ids[i]), 28, i == mine ? Ui.Gold : i < mine ? Ui.Ink : Ui.Dim, semibold: true);
@@ -378,11 +379,10 @@ namespace Carrom.Game.UI
             mode2.Add(rankedTag);
             body.Add(mode2);
 
-            // You against whoever the server finds.
-            // The versus, the clock and a tip sit centred between the header and Cancel.
-            body.Add(Ui.Space(0).Grow());
+            // You against whoever the server finds, high on the screen; the clock and a tip
+            // right under it, and the room left over goes above Cancel.
             var stage = Ui.Row().NoPick();
-            stage.style.marginTop = 0;
+            stage.style.marginTop = 150;
             stage.style.justifyContent = Justify.SpaceBetween;
             stage.style.alignItems = Align.Center;
             var rays = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("rays"), Ui.Hex("#ffcf5a", 0.28f));
@@ -404,7 +404,7 @@ namespace Carrom.Game.UI
 
             // The loader: a turning striker and the time spent looking.
             var loader = Ui.Row().NoPick();
-            loader.style.marginTop = 80;
+            loader.style.marginTop = 70;
             loader.style.justifyContent = Justify.Center;
             var striker = Kit.ImageWidth("striker", 120);
             Tween.Spin(striker, 200);
@@ -428,7 +428,7 @@ namespace Carrom.Game.UI
 
             // A tip, changing every few seconds.
             var tip = new Kit.Surface("card_cream");
-            tip.style.marginTop = 70;
+            tip.style.marginTop = 56;
             tip.style.paddingTop = 28;
             tip.style.paddingBottom = 36;
             tip.style.paddingLeft = tip.style.paddingRight = 34;
@@ -508,7 +508,10 @@ namespace Carrom.Game.UI
             return card;
         }
 
-        /// <summary>The opponent's place: faces shuffle through it while the search runs.</summary>
+        /// <summary>
+        /// The opponent's place: a reel of faces spinning in a round window, blurred at its edges,
+        /// with a ring pulsing round it, until the server finds someone.
+        /// </summary>
         static VisualElement OpponentSlot(SearchMe me)
         {
             var card = new Kit.Surface("card");
@@ -516,19 +519,42 @@ namespace Carrom.Game.UI
             card.style.paddingTop = 34;
             card.style.paddingBottom = 34;
             card.Content.style.alignItems = Align.Center;
-            var face = Widgets.Portrait(Portraits.ForComputer("a"), 220, "silver");
-            face.style.opacity = 0.85f;
-            card.Add(face);
+            const float size = 220;
+            var slot = new VisualElement { pickingMode = PickingMode.Ignore };
+            slot.Size(size, size);
+            var ring = Widgets.Glow(size * 1.6f, Ui.Hex("#9fd8ff", 0.7f));
+            ring.style.position = Position.Absolute;
+            ring.style.left = ring.style.top = -size * 0.3f;
+            slot.Add(ring);
+            Tween.Pulse(ring, 0.12f, 900);
+            // A reel: each face drops in from above and on out below, quickly, like a slot machine
+            // still spinning (no clipping mask, so it draws the same on every device).
             string[] faces = { "arul", "prakash", "nisha", "gopi", "divya", "imran", "lakshmi", "farhan" };
+            var face = Widgets.Portrait(faces[0], size, "silver");
+            var image = face.Q("portrait-image");
+            slot.Add(face);
             int k = 0;
-            face.schedule.Execute(() =>
+            long start = (long)(Time.realtimeSinceStartupAsDouble * 1000);
+            const int tick = 130;
+            image.schedule.Execute(() =>
             {
-                k = (k + 1) % faces.Length;
-                Widgets.SetPortrait(face, faces[k]);
-                Tween.Scale(face, 0.94f, 1f, 120, Ease.OutQuad);
-            }).Every(160);
+                long t = (long)(Time.realtimeSinceStartupAsDouble * 1000) - start;
+                int step = (int)(t / tick);
+                if (step != k)
+                {
+                    k = step;
+                    Widgets.SetPortrait(face, faces[k % faces.Length]);
+                }
+                float u = (t % tick) / (float)tick;
+                image.style.translate = new Translate(0, Mathf.Lerp(-12, 12, u));
+                image.style.opacity = 1 - Mathf.Abs(u - 0.5f) * 1.6f;
+            }).Every(16);
+            card.Add(slot);
             var searching = Ui.Title("Searching", 46, Ui.Ink);
             searching.style.marginTop = 10;
+            searching.style.width = 260;
+            searching.style.unityTextAlign = TextAnchor.MiddleLeft;
+            searching.style.paddingLeft = 24;
             card.Add(searching);
             int dots = 0;
             searching.schedule.Execute(() =>
@@ -536,9 +562,9 @@ namespace Carrom.Game.UI
                 dots = (dots + 1) % 4;
                 searching.text = "Searching" + new string('.', dots);
             }).Every(400);
-            var near = Ui.Body(me.Ranked != null ? $"Near {me.Ranked.Rating:N0}" : "Any level", 32, Ui.Muted, semibold: true);
-            near.style.marginTop = 4;
-            card.Add(near);
+            var who = Ui.Body(me.Ranked != null ? "A player like you" : "Any level", 30, Ui.Muted, semibold: true);
+            who.style.marginTop = 4;
+            card.Add(who);
             Tween.Move(card, new Vector2(420, 0), Vector2.zero, 420, Ease.OutBack, 80);
             return card;
         }
@@ -689,48 +715,8 @@ namespace Carrom.Game.UI
             body.Add(card);
 
             body.Add(Page.Section("PLAYERS", "groups"));
-            foreach (var (name, host) in seats)
-            {
-                var row = new Kit.Surface("card");
-                row.style.marginBottom = 18;
-                row.style.paddingTop = 20;
-                row.style.paddingBottom = 26;
-                row.style.paddingLeft = row.style.paddingRight = 28;
-                row.Content.style.flexDirection = FlexDirection.Row;
-                row.Content.style.alignItems = Align.Center;
-                if (name != null)
-                {
-                    bool me = name == Settings.PlayerName || name == Session.Shared.User?.Name;
-                    row.Add(Widgets.Portrait(me ? Portraits.Player : Portraits.ForComputer(name), 110, host ? "gold" : "wood"));
-                    var n = Ui.Title(name, 46, Ui.Ink, TextAnchor.MiddleLeft);
-                    n.style.marginLeft = 24;
-                    n.style.flexGrow = 1;
-                    row.Add(n);
-                    if (host)
-                    {
-                        row.Add(Ui.Icon("crown", 48, Ui.Gold));
-                        var h = CareerWidgets.Caps("Host", 28, Ui.Gold);
-                        h.style.marginLeft = 6;
-                        row.Add(h);
-                    }
-                }
-                else
-                {
-                    var empty = new VisualElement { pickingMode = PickingMode.Ignore };
-                    empty.Size(110, 110);
-                    empty.Skin("ring_track", 110f / 248f);
-                    empty.style.alignItems = Align.Center;
-                    empty.style.justifyContent = Justify.Center;
-                    empty.Add(Ui.Icon("person_add", 56, Ui.Dim));
-                    row.Add(empty);
-                    var w = Ui.Body("Waiting for a player…", 34, Ui.Dim, semibold: true, align: TextAnchor.MiddleLeft);
-                    w.style.marginLeft = 24;
-                    row.Add(w);
-                    Tween.Pulse(empty, 0.06f, 1200);
-                }
-                body.Add(row);
-            }
-            body.Add(Ui.Space(240));
+            body.Add(Table(seats));
+            body.Add(Ui.Space(260));
 
             // Leave and Start stay at the bottom of the screen, over a fade.
             var dock = Ui.Row();
@@ -746,7 +732,9 @@ namespace Carrom.Game.UI
             fade.style.position = Position.Absolute;
             fade.style.left = fade.style.right = fade.style.top = fade.style.bottom = 0;
             dock.Add(fade);
-            var leaveButton = Ui.KitButton("Leave", leave, Ui.Look.Danger, "logout", 150, 44);
+            // Leaving is quiet: a cream button with a red door, so Start is the only loud one.
+            var leaveButton = Ui.KitButton("Leave", leave, Ui.Look.Cream, "logout", 150, 44);
+            leaveButton.Query<Label>().First().style.color = Ui.Hex("#c7261b");
             leaveButton.style.flexGrow = 1;
             leaveButton.style.flexBasis = 0;
             dock.Add(leaveButton);
@@ -762,6 +750,83 @@ namespace Carrom.Game.UI
             view.Screen.Add(dock);
             Page.Enter(view);
             return view.Screen;
+        }
+
+        /// <summary>
+        /// The room as a table: the board in the middle and a seat on each side it is played
+        /// from (you at the bottom, then round the board), each taken by a face or waiting.
+        /// </summary>
+        static VisualElement Table(IReadOnlyList<(string name, bool host)> seats)
+        {
+            var table = new VisualElement { name = "room-table", pickingMode = PickingMode.Ignore };
+            table.style.height = 900;
+            table.style.marginTop = 10;
+            var felt = Widgets.Glow(900, Ui.Hex("#ffcf6a", 0.18f));
+            felt.style.position = Position.Absolute;
+            felt.style.left = new Length(50, LengthUnit.Percent);
+            felt.style.marginLeft = -450;
+            felt.style.top = 0;
+            table.Add(felt);
+            var board = Kit.ImageWidth(Items.Thumbnail("board.classic") ?? "board_classic", 380);
+            board.style.position = Position.Absolute;
+            board.style.left = new Length(50, LengthUnit.Percent);
+            board.style.marginLeft = -190;
+            board.style.top = 260;
+            table.Add(board);
+            // Bottom, then round the board as the turns go: right, top, left. Two players face each other.
+            var spots = seats.Count <= 2
+                ? new[] { new Vector2(0.5f, 0.86f), new Vector2(0.5f, 0.11f) }
+                : new[] { new Vector2(0.5f, 0.86f), new Vector2(0.86f, 0.5f), new Vector2(0.5f, 0.11f), new Vector2(0.14f, 0.5f) };
+            for (int i = 0; i < seats.Count && i < spots.Length; i++)
+            {
+                var (name, host) = seats[i];
+                var seat = Ui.Column().NoPick();
+                seat.name = "room-seat";
+                seat.style.position = Position.Absolute;
+                seat.style.width = 260;
+                seat.style.alignItems = Align.Center;
+                seat.style.left = new Length(spots[i].x * 100f, LengthUnit.Percent);
+                seat.style.top = new Length(spots[i].y * 100f, LengthUnit.Percent);
+                seat.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent));
+                if (name != null)
+                {
+                    bool me = name == Settings.PlayerName || name == Session.Shared.User?.Name;
+                    var face = new VisualElement { pickingMode = PickingMode.Ignore };
+                    face.Size(150, 150);
+                    face.Add(Widgets.Portrait(me ? Portraits.Player : Portraits.ForComputer(name), 150, host ? "gold" : "wood"));
+                    if (host)
+                    {
+                        var crown = Ui.Icon("crown", 56, Ui.Gold);
+                        crown.style.position = Position.Absolute;
+                        crown.style.top = -44;
+                        crown.style.left = 47;
+                        crown.style.textShadow = new TextShadow { offset = new Vector2(0, 3), color = Ui.Hex("#5e2503") };
+                        face.Add(crown);
+                    }
+                    seat.Add(face);
+                    var n = Ui.Title(name, 40, Ui.Ink);
+                    n.style.marginTop = 4;
+                    n.style.whiteSpace = WhiteSpace.NoWrap;
+                    seat.Add(n);
+                    seat.Add(CareerWidgets.Caps(host ? "Host" : me ? "You" : "Ready", 28, host ? Ui.Gold : Ui.Good, TextAnchor.MiddleCenter));
+                }
+                else
+                {
+                    var empty = new VisualElement { pickingMode = PickingMode.Ignore };
+                    empty.Size(150, 150);
+                    empty.Skin("ring_track", 150f / 248f);
+                    empty.style.alignItems = Align.Center;
+                    empty.style.justifyContent = Justify.Center;
+                    empty.Add(Ui.Icon("person_add", 70, Ui.Dim));
+                    seat.Add(empty);
+                    var w = Ui.Body("Waiting…", 32, Ui.Dim, semibold: true);
+                    w.style.marginTop = 8;
+                    seat.Add(w);
+                    Tween.Pulse(empty, 0.06f, 1200);
+                }
+                table.Add(seat);
+            }
+            return table;
         }
 
         /// <summary>The phone's share sheet with the room code (on a computer, the invite is copied instead).</summary>

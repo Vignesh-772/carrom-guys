@@ -238,7 +238,9 @@ namespace Carrom.Game.UI
             }
 
             var head = Ui.Row().NoPick();
-            var roundName = Ui.Title(round.Name, 46, state == RoundState.Next ? Ui.Gold : Ui.Ink, TextAnchor.MiddleLeft);
+            // The round's name from the data, set in the heading style's capitals (as ribbons and buttons are).
+            var roundName = Ui.Title((round.Name ?? "").ToUpperInvariant(), 42, state == RoundState.Next ? Ui.Gold : Ui.Ink, TextAnchor.MiddleLeft);
+            roundName.style.letterSpacing = 1;
             roundName.style.flexGrow = 1;
             head.Add(roundName);
             if (round.Boards > 1) head.Add(Widgets.Tag($"Best of {round.Boards}", Ui.Hex("#6a36d4"), Color.white, 28));

@@ -232,8 +232,11 @@ namespace Carrom.Game.UI
             _hint.style.marginTop = 14;
             _hint.style.minHeight = 44;
             _bottom.Add(_hint);
+            // What is left on the board and the road sit at a fixed rhythm under the hint, not
+            // floated in the middle of the band.
             var context = Ui.Column().NoPick().Grow();
-            context.style.justifyContent = Justify.Center;
+            context.style.justifyContent = Justify.FlexStart;
+            context.style.paddingTop = 34;
             context.style.alignItems = Align.Center;
             _tray = _road = _chapterTrack = null;
             if (_challenge != null)
@@ -248,7 +251,7 @@ namespace Carrom.Game.UI
                 _road = career != null ? RoundTracker(career.EventId) : null;
                 if (_road != null)
                 {
-                    _road.style.marginTop = 44;
+                    _road.style.marginTop = 36;
                     context.Add(_road);
                 }
             }
@@ -263,6 +266,21 @@ namespace Carrom.Game.UI
         }
 
         int Viewer() => _session.Viewer >= 0 ? _session.Viewer : 0;
+
+        /// <summary>
+        /// A seat's name as the panel shows it: a computer named "Guddu (5)" is shown as "Guddu",
+        /// since the panel already says its strength on the line below.
+        /// </summary>
+        public static string DisplayName(SeatInfo seat)
+        {
+            string n = seat?.Name ?? "";
+            if (seat != null && seat.Kind == SeatKind.Computer && n.EndsWith(")"))
+            {
+                int open = n.LastIndexOf(" (", StringComparison.Ordinal);
+                if (open > 0 && int.TryParse(n.Substring(open + 2, n.Length - open - 3), out _)) n = n.Substring(0, open);
+            }
+            return n;
+        }
 
         /// <summary>Fit the bands around the board square (framing contract).</summary>
         void Layout()
@@ -322,7 +340,7 @@ namespace Carrom.Game.UI
             who.style.marginLeft = who.style.marginRight = 14;
             who.style.justifyContent = Justify.Center;
             var align = mirrored ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
-            var name = Ui.Body(seat.Name, 32, Ui.Ink, semibold: true, align: align);
+            var name = Ui.Body(DisplayName(seat), 32, Ui.Ink, semibold: true, align: align);
             name.style.whiteSpace = WhiteSpace.NoWrap;
             name.style.overflow = Overflow.Hidden;
             name.style.textOverflow = TextOverflow.Ellipsis;
@@ -369,7 +387,7 @@ namespace Carrom.Game.UI
             sp.Face = Face(seat, 118, out sp.Ring, out sp.RingTrack);
             AddLevelStar(sp.Face, seat, you, 50, false);
             panel.Add(sp.Face);
-            var name = Ui.Body(seat.Name, 24, Ui.Ink, semibold: true);
+            var name = Ui.Body(DisplayName(seat), 24, Ui.Ink, semibold: true);
             name.style.whiteSpace = WhiteSpace.NoWrap;
             name.style.overflow = Overflow.Hidden;
             name.style.textOverflow = TextOverflow.Ellipsis;
@@ -552,15 +570,14 @@ namespace Carrom.Game.UI
                 if (now) step.Skin("seg_on", 84f / 88f);
                 else step.Skin("well", 0.72f);
                 string icon = done ? "check_circle" : now ? "play_arrow" : i == ev.Rounds.Count - 1 ? "emoji_events" : "lock";
-                var glyph = Icons.Icon(icon, now ? 38 : 32, done ? Ui.Good : now ? Color.white : Ui.Dim);
+                var glyph = Icons.Icon(icon, now ? 36 : 32, done ? Ui.Good : now ? Ui.AccentDark : Ui.Dim);
                 glyph.style.marginRight = 10;
-                glyph.style.marginBottom = now ? 8 : 0;
+                glyph.style.marginBottom = now ? 6 : 0;
                 step.Add(glyph);
-                var name = now
-                    ? Ui.Title(ev.Rounds[i].Name, 32, Color.white, shadow: Ui.Hex("#8a3a00", 0.9f))
-                    : Ui.Body(ev.Rounds[i].Name, 25, done ? Ui.Ink : Ui.Dim, semibold: true);
+                // One face for every round's name (the data's own sentence case); only the colour says which is now.
+                var name = Ui.Body(ev.Rounds[i].Name, now ? 28 : 26, now ? Ui.Brown : done ? Ui.Ink : Ui.Dim, semibold: true);
                 name.style.whiteSpace = WhiteSpace.NoWrap;
-                name.style.marginBottom = now ? 8 : 0;
+                name.style.marginBottom = now ? 6 : 0;
                 step.Add(name);
                 row.Add(step);
             }

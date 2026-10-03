@@ -39,9 +39,10 @@ namespace Carrom.Game.UI
             var top = TopBar.Build(act.Settings);
             screen.Add(top);
 
-            // The lobby is designed to fit a 20:9 phone; on shorter screens the content
-            // scales down as a whole rather than scrolling (UI Toolkit's ScrollView has no
-            // look of its own without a theme).
+            // The lobby is designed for a 20:9 phone. On a shorter one it keeps its width and
+            // its gutters and gives up height instead: a smaller logo, shorter tiles, tighter
+            // gaps. Only if that is still too tall does it scale down as a last resort. It
+            // always keeps clear of the bottom bar's raised tab.
             var frame = Ui.Column();
             frame.style.flexGrow = 1;
             frame.style.flexShrink = 1;
@@ -49,23 +50,40 @@ namespace Carrom.Game.UI
             frame.style.paddingLeft = frame.style.paddingRight = 24;
             frame.pickingMode = PickingMode.Ignore;
             var body = Ui.Column();
+            body.name = "home-body";
             body.style.flexShrink = 0;
             body.pickingMode = PickingMode.Ignore;
             frame.Add(body);
-            frame.RegisterCallback<GeometryChangedEvent>(_ =>
+            bool compact = false;
+            void Fill()
             {
-                float need = body.layout.height, room = frame.layout.height - 16;
+                body.Clear();
+                body.Add(Logo(compact));
+                var career = CareerMode.Service;
+                if (career != null) body.Add(CareerCard(career, compact));
+                body.Add(ModeGrid(act, compact));
+                var banner = RewardBanner(compact);
+                if (banner != null) body.Add(banner);
+            }
+            // Either changing size re-fits: the frame on a new screen, the body once it is compact.
+            void Fit()
+            {
+                float need = body.layout.height, room = frame.layout.height - NavClearance;
+                if (!compact && need > room && need > 0)
+                {
+                    compact = true;
+                    Fill();
+                    Tween.Stagger(body, 70, 0);
+                    return;
+                }
                 float k = need > room && need > 0 ? room / need : 1f;
                 body.style.scale = new Scale(new Vector3(k, k, 1));
-            });
+                body.style.translate = new Translate(0, -NavClearance / 2f + 8);
+            }
+            frame.RegisterCallback<GeometryChangedEvent>(_ => Fit());
+            body.RegisterCallback<GeometryChangedEvent>(_ => Fit());
             screen.Add(frame);
-
-            body.Add(Logo());
-            var career = CareerMode.Service;
-            if (career != null) body.Add(CareerCard(career));
-            body.Add(ModeGrid(act));
-            var banner = RewardBanner();
-            if (banner != null) body.Add(banner);
+            Fill();
 
             var nav = BottomNav.Build(BottomNav.Tab.Home);
             screen.Add(nav);
@@ -77,39 +95,43 @@ namespace Carrom.Game.UI
             return screen;
         }
 
-        static VisualElement Logo()
+        /// <summary>Room kept free above the bottom bar: its raised tab and a 24 px gap.</summary>
+        const float NavClearance = 72;
+
+        static VisualElement Logo(bool compact)
         {
+            float k = compact ? 0.76f : 1f;
             var box = Ui.Column().NoPick();
             box.style.alignItems = Align.Center;
-            box.style.marginTop = 6;
-            box.style.marginBottom = 42;
+            box.style.marginTop = 6 * k;
+            box.style.marginBottom = compact ? 18 : 42;
             var word = Ui.Row().NoPick();
-            var striker = Kit.ImageWidth("striker", 96);
+            var striker = Kit.ImageWidth("striker", 96 * k);
             striker.style.marginRight = 18;
             striker.style.rotate = new Rotate(new Angle(-14));
             word.Add(striker);
-            var carrom = Ui.Title("CARROM", 118, Ui.Hex("#fff1d2"), shadow: Ui.Hex("#5e2503"));
+            var carrom = Ui.Title("CARROM", 118 * k, Ui.Hex("#fff1d2"), shadow: Ui.Hex("#5e2503"));
             carrom.style.unityTextOutlineWidth = 4;
             carrom.style.unityTextOutlineColor = Ui.Hex("#5e2503");
             carrom.style.letterSpacing = 4;
             word.Add(carrom);
             box.Add(word);
-            var guys = Widgets.Ribbon("GUYS", "red", 430, 54);
-            guys.style.marginTop = -40;
+            var guys = Widgets.Ribbon("GUYS", "red", 430 * k, 54 * k);
+            guys.style.marginTop = -40 * k;
             box.Add(guys);
             return box;
         }
 
         // ---- career hero ------------------------------------------------------------------
 
-        static VisualElement CareerCard(ICareer career)
+        static VisualElement CareerCard(ICareer career, bool compact)
         {
             var tier = career.Current;
             var card = new Kit.Surface("panel");
-            card.style.marginTop = 34;
-            card.style.marginBottom = 34;
-            card.style.paddingTop = 74;
-            card.style.paddingBottom = 44;
+            card.style.marginTop = compact ? 30 : 34;
+            card.style.marginBottom = compact ? 22 : 34;
+            card.style.paddingTop = compact ? 66 : 74;
+            card.style.paddingBottom = compact ? 32 : 44;
             card.style.paddingLeft = card.style.paddingRight = 44;
 
             var plate = Widgets.Plate("CAREER", 104, 48);
@@ -125,7 +147,7 @@ namespace Carrom.Game.UI
             var opponent = round != null ? career.Character(round.OpponentId) : career.Character("mentor");
 
             var row = Ui.Row();
-            var portrait = Widgets.Portrait(opponent?.Id ?? "mentor", 214, "gold");
+            var portrait = Widgets.Portrait(opponent?.Id ?? "mentor", compact ? 176 : 214, "gold");
             row.Add(portrait);
             var text = Ui.Column();
             text.style.marginLeft = 34;
@@ -218,8 +240,9 @@ namespace Carrom.Game.UI
 
         // ---- mode tiles -----------------------------------------------------------------------
 
-        static VisualElement ModeGrid(Actions act)
+        static VisualElement ModeGrid(Actions act, bool compact)
         {
+            float tileH = compact ? 250 : 320;
             var grid = Ui.Column();
             var progress = Progress.Service;
             var career = CareerMode.Service;
@@ -227,11 +250,11 @@ namespace Carrom.Game.UI
 
             var row1 = Ui.Row();
             row1.style.alignItems = Align.Stretch;
-            row1.Add(Tile("teal", "art_break", "VS COMPUTER", "Offline · 5 levels", act.VsComputer));
-            var online = Tile("blue", null, "ONLINE", ranked != null ? $"{ranked.DivisionName} · {ranked.Rating:N0}" : "Quick match & rooms", act.Online);
+            row1.Add(Tile("teal", "art_break", "VS COMPUTER", "Offline · 5 levels", act.VsComputer, tileH));
+            var online = Tile("blue", null, "ONLINE", ranked != null ? $"{ranked.DivisionName} · {ranked.Rating:N0}" : "Quick match & rooms", act.Online, tileH);
             if (ranked != null)
             {
-                var shield = Widgets.DivisionBadge(ranked.Division, 128);
+                var shield = Widgets.DivisionBadge(ranked.Division, compact ? 104 : 128);
                 shield.style.position = Position.Absolute;
                 shield.style.right = 22;
                 shield.style.top = 22;
@@ -243,17 +266,17 @@ namespace Carrom.Game.UI
 
             var row2 = Ui.Row();
             row2.style.alignItems = Align.Stretch;
-            row2.style.marginTop = 26;
-            row2.Add(Tile("green", "art_duo", "PASS & PLAY", "2–4 players, one phone", act.PassAndPlay));
+            row2.style.marginTop = compact ? 20 : 26;
+            row2.Add(Tile("green", "art_duo", "PASS & PLAY", "2–4 players, one phone", act.PassAndPlay, tileH));
             int stars = progress?.Stats.JourneyStars ?? 0;
             int total = progress?.Chapters.Sum(c => c.StarsTotal) ?? 0;
             row2.Add(Tile("purple", "art_target", "TRAINING", total > 0 ? $"Journey · {stars} / {total} ★" : "Trick-shot drills",
-                () => App.Instance?.Open(App.OpenJourney, "Training")));
+                () => App.Instance?.Open(App.OpenJourney, "Training"), tileH));
             grid.Add(row2);
             return grid;
         }
 
-        static VisualElement Tile(string colour, string art, string title, string sub, Action onClick)
+        static VisualElement Tile(string colour, string art, string title, string sub, Action onClick, float height = 320)
         {
             var tile = new Button(() =>
             {
@@ -266,16 +289,16 @@ namespace Carrom.Game.UI
             tile.style.marginTop = tile.style.marginBottom = 0;
             tile.style.flexGrow = 1;
             tile.style.flexBasis = 0;
-            tile.style.height = 320;
+            tile.style.height = height;
             tile.style.paddingLeft = 34;
             tile.style.paddingRight = 24;
-            tile.style.paddingBottom = 40;
+            tile.style.paddingBottom = height < 300 ? 30 : 40;
             tile.style.justifyContent = Justify.FlexEnd;
             tile.style.alignItems = Align.FlexStart;
             tile.style.overflow = Overflow.Visible;
             tile.Skin("tile_" + colour);
 
-            if (art != null) tile.Add(TileArt(Kit.ImageWidth(art, 236)));
+            if (art != null) tile.Add(TileArt(Kit.ImageWidth(art, height < 300 ? 190 : 236)));
             var t = Ui.Title(title, 50, Color.white, TextAnchor.MiddleLeft, Ui.Hex("#000000", 0.35f));
             t.style.whiteSpace = WhiteSpace.NoWrap;
             tile.Add(t);
@@ -298,7 +321,7 @@ namespace Carrom.Game.UI
 
         // ---- the daily banner --------------------------------------------------------------------
 
-        static VisualElement RewardBanner()
+        static VisualElement RewardBanner(bool compact = false)
         {
             var progress = Progress.Service;
             if (progress == null) return null;
@@ -333,8 +356,8 @@ namespace Carrom.Game.UI
             }
 
             var banner = new Kit.Surface("card_cream");
-            banner.style.marginTop = 30;
-            banner.style.height = 196;
+            banner.style.marginTop = compact ? 22 : 30;
+            banner.style.height = compact ? 168 : 196;
             banner.Content.style.flexDirection = FlexDirection.Row;
             banner.Content.style.alignItems = Align.Center;
             banner.style.paddingLeft = 214;

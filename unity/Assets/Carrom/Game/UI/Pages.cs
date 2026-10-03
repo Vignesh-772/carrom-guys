@@ -620,17 +620,19 @@ namespace Carrom.Game.UI
             panel.style.paddingTop = 112;
             panel.style.paddingBottom = 52;
             panel.style.paddingLeft = panel.style.paddingRight = 52;
-            var rib = Widgets.Ribbon(title, ribbon, width - 20, title.Length > 14 ? 52 : 62);
+            // With a close disc the ribbon stops short of the corner, so the two never touch.
+            float ribW = closeButton ? width - 300 : width - 20;
+            var rib = Widgets.Ribbon(title, ribbon, ribW, title.Length > 14 ? 52 : 62);
             rib.style.position = Position.Absolute;
             rib.style.top = -80;
-            rib.style.left = -10;
+            rib.style.left = (width - 40 - ribW) / 2;
             panel.hierarchy.Add(rib);
             if (closeButton)
             {
                 var x = Ui.IconButton("close", () => Close(box, null), "danger", 120);
                 x.style.position = Position.Absolute;
-                x.style.right = -26;
-                x.style.top = -136;
+                x.style.right = -30;
+                x.style.top = -50;
                 panel.hierarchy.Add(x);
             }
             box.Add(panel);

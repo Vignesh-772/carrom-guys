@@ -529,7 +529,7 @@ namespace Carrom.Play.Tests
                     var small = new List<string>();
                     app.Ui.Overlay.Query<Label>().ForEach(l =>
                     {
-                        if (string.IsNullOrEmpty(l.text) || l.name == ProfileScreen.Engraving) return;
+                        if (string.IsNullOrEmpty(l.text)) return;
                         if (l.resolvedStyle.display == DisplayStyle.None || l.resolvedStyle.unityFontDefinition.Equals(Fonts.Icons)) return;
                         if (l.resolvedStyle.fontSize < Ui.CapsFloor - 0.5f) small.Add($"'{l.text}' at {l.resolvedStyle.fontSize:0}px");
                     });
@@ -746,6 +746,136 @@ namespace Carrom.Play.Tests
                     Assert.That(Portraits.Bust(card.Speaker, listening: true), Is.Not.EqualTo(Portraits.Bust(card.Speaker)), $"{card.Speaker} has a greyed twin for listening");
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator ALockedFaceIsOpaqueSoTheRoadNeverShowsThroughIt()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                var street = career.Tiers[0];
+                street.Completed = false;
+                for (int i = 0; i < street.Events.Count; i++)
+                {
+                    street.Events[i].Won = i < 3;
+                    street.Events[i].Unlocked = i <= 3;
+                }
+                CareerMap.ShowTier(app, street);
+                // Past the page's entrance, when everything has faded in.
+                for (float waited = 0; waited < 1.2f; waited += Time.unscaledDeltaTime) yield return null;
+                var faces = app.Ui.Overlay.Query("street-face").ToList();
+                Assert.That(faces.Count, Is.EqualTo(street.Events.Count), "every match has a face on the road");
+                foreach (var face in faces)
+                {
+                    for (var e = face; e != null && e != app.Ui.Overlay; e = e.hierarchy.parent)
+                        Assert.That(e.resolvedStyle.opacity, Is.EqualTo(1f).Within(0.001f), $"{e.name} under a face is not see-through, or the road draws across it");
+                    var image = face.Q("portrait-image");
+                    var back = image.hierarchy.parent.hierarchy[0];
+                    Assert.That(back.resolvedStyle.backgroundColor.a, Is.EqualTo(1f).Within(0.001f), "an opaque disc sits under every face");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheRewardsHubShowsOneGreenButtonAtATime()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                var progress = Progress.Service;
+                Assert.That(progress.Daily.ClaimableNow && progress.Chest.Banked > 0 && progress.Missions.Any(m => m.Complete && !m.Claimed), Is.True,
+                    "the dev player has a daily reward, a chest and a mission all waiting");
+                RewardsScreen.Show(app);
+                for (int i = 0; i < 4; i++) yield return null;
+                var green = Kit.Sprite("btn_claim");
+                int count = 0;
+                app.Ui.Overlay.Query<Button>().ForEach(b =>
+                {
+                    var skin = Kit.SkinOf(b);
+                    if (skin != null && b.resolvedStyle.display != DisplayStyle.None && skin.resolvedStyle.backgroundImage.texture == green) count++;
+                });
+                Assert.That(count, Is.EqualTo(1), "only the top claim (today's reward) is green; the chest and missions wait on gold");
+                Assert.That(RewardsScreen.TopClaim(progress), Is.EqualTo("daily"), "today's reward comes first");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryBadgeCellHasTheSameRowsSoTheGridLinesUp()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                ProfileScreen.Show(app);
+                for (int i = 0; i < 4; i++) yield return null;
+                var cells = app.Ui.Overlay.Query("badge-cell").ToList();
+                Assert.That(cells.Count, Is.EqualTo(career.Badges.Count), "every badge has a cell");
+                float h = cells[0].layout.height;
+                foreach (var c in cells)
+                {
+                    Assert.That(c.layout.height, Is.EqualTo(h).Within(0.5f), "cells are one height, so rows line up");
+                    Assert.That(c.Q("badge-status").childCount, Is.GreaterThan(0), "every cell says where its badge stands: earned, a count, or still to earn");
+                }
+            }
+        }
+
+        [Test]
+        public void TheStoryPlaysInManyPlacesNotOneBackdropPerTier()
+        {
+            var career = new FakeCareer();
+            var scenes = career.BeatIds.Select(Story.Scene).Distinct().ToList();
+            Assert.That(scenes.Count, Is.GreaterThanOrEqualTo(6), $"the story moves between places ({string.Join(", ", scenes)})");
+            Assert.That(Story.Scene("intro"), Is.EqualTo("scene_teashop"), "the story opens at the tea shop before sunrise, as its title card says");
+            Assert.That(Story.Scene("street.boss.before"), Is.EqualTo("scene_harbour"), "Harbour Raja waits in the harbour shed");
+            Assert.That(Story.Scene("district.final.before"), Is.Not.EqualTo(Story.Scene("district.start")), "a final is staged, not played in the tournament hall");
+            foreach (var s in scenes)
+            {
+                var info = Kit.About(s);
+                Assert.That(info.Width >= 1080 && info.Height >= 2400, Is.True, $"{s} is painted at full phone size, not blown up");
+            }
+        }
+
+        [Test]
+        public void EachJourneyChapterIsAPlaceOfItsOwn()
+        {
+            var grounds = new HashSet<string>();
+            foreach (var chapter in new FakeProgression().Chapters)
+            {
+                var place = JourneyScreen.PlaceOf(chapter);
+                Assert.That(Kit.Has(place.Ground), Is.True, $"chapter {chapter.Number}'s ground {place.Ground} ships in the kit");
+                Assert.That(grounds.Add(place.Ground), Is.True, $"chapter {chapter.Number} has a ground of its own");
+                Assert.That(place.Props.Length, Is.GreaterThanOrEqualTo(4), $"chapter {chapter.Number} has things to stand beside its road");
+                foreach (var prop in place.Props) Assert.That(Kit.Has(prop), Is.True, $"{prop} ships in the kit");
+            }
+            Assert.That(Kit.Has("map_gate"), Is.True, "each chapter begins under a gateway");
+        }
+
+        [Test]
+        public void DevDataAgreesWithTheTablesItStandsIn()
+        {
+            var progress = new FakeProgression();
+            var career = new FakeCareer();
+            int level = progress.Level.Level;
+            var levelTen = career.Badges.First(b => b.Id == "level_10");
+            Assert.That(levelTen.Earned, Is.EqualTo(level >= 10), $"the level 10 badge agrees with level {level}");
+            var queens = career.Badges.First(b => b.Id == "queen_hunter");
+            if (queens.Earned) Assert.That(progress.Stats.QueensCovered, Is.GreaterThanOrEqualTo(queens.Target), "Queen Hunter is earned only past its count of covers");
+            foreach (var (at, id) in Items.LevelUnlocks())
+                Assert.That(Items.Name(id), Is.Not.Empty, $"the level {at} unlock {id} has a name in progression.json");
+            Assert.That(Items.LevelUnlocks().Any(u => u.level == 10 && u.id == "striker.ruby"), Is.True, "Ruby Striker is the level 10 unlock the profile and popups both show");
+        }
+
+        [Test]
+        public void ARibbonTitleFitsItsBand()
+        {
+            var ribbon = Widgets.Ribbon("Through to the semi-final", "gold", 640, 62);
+            var label = ribbon.Q<Label>();
+            float s = 640 / 900f, room = 640 - 380 * s;
+            Assert.That(label.style.fontSize.value.value * (label.text.Length * 0.66f + 0.1f), Is.LessThanOrEqualTo(room + 0.5f), "a long title is set smaller rather than run onto the ribbon's tails");
+            Assert.That(label.style.unityTextOutlineWidth.value, Is.GreaterThan(0), "ribbon titles are outlined, so white reads on the gold ribbon");
         }
 
         [Test]

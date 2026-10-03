@@ -193,9 +193,16 @@ namespace Carrom.Game.UI
                     bool owned = me.Inventory != null && me.Inventory.Contains(item.Id);
                     shelf.Add(ItemCard(item.Id, item.Name, owned, IsEquipped(me.Equipped, item), item.PriceCoins, null, () => act.Item?.Invoke(item, owned)));
                 }
+                // Things the player has won rather than bought sit on the shelf too, to equip.
+                var won = (me.Inventory ?? new List<string>()).Where(id => Items.Kind(id) == kind && sold.All(s => s.Id != id)).ToList();
+                foreach (var id in won)
+                {
+                    var item = new CatalogItem { Id = id, Kind = kind, Name = Items.Name(id), PriceCoins = 0 };
+                    shelf.Add(ItemCard(id, item.Name, true, IsEquipped(me.Equipped, item), 0, null, () => act.Item?.Invoke(item, true)));
+                }
                 foreach (var (id, how) in earned) shelf.Add(ItemCard(id, null, false, false, 0, how, null));
                 // Three or fewer fill the row between them rather than leave a hole.
-                int count = sold.Count + earned.Count;
+                int count = sold.Count + won.Count + earned.Count;
                 if (count <= 3)
                 {
                     float w = (1016 - 24 * (count - 1)) / (float)count;
@@ -303,38 +310,48 @@ namespace Carrom.Game.UI
             return card;
         }
 
-        static readonly string[] PackTiles = { "tile_teal", "tile_blue", "tile_purple", "tile_orange" };
         static readonly string[] PackArt = { "pack_stack", "pack_pile", "pack_sack", "pack_chest" };
 
         static VisualElement Pack(IapProduct p, int index, string price, int bonus, string tag, Action<IapProduct> buy)
         {
-            var card = new Kit.Surface(PackTiles[index % PackTiles.Length]);
+            // One premium frame for every pack (gold round velvet): the art and its light grow with the value.
+            var card = new Kit.Surface("panel_velvet");
             card.style.width = new Length(48.5f, LengthUnit.Percent);
             card.style.marginBottom = 30;
-            card.style.paddingTop = 26;
-            card.style.paddingBottom = 32;
-            card.style.paddingLeft = card.style.paddingRight = 26;
+            card.style.paddingTop = 34;
+            card.style.paddingBottom = 38;
+            card.style.paddingLeft = card.style.paddingRight = 34;
             card.Content.style.alignItems = Align.Center;
             // Bigger packs, bigger piles: a stack, a heap, a sack, a chest.
             var art = new VisualElement { pickingMode = PickingMode.Ignore };
             art.Size(330, 250);
             art.style.alignItems = Align.Center;
             art.style.justifyContent = Justify.Center;
-            var glow = Widgets.Glow(380, new Color(1, 1, 1, 0.35f));
+            float shine = 0.25f + 0.12f * Math.Min(index, 3);
+            var glow = Widgets.Glow(380 + 40 * Math.Min(index, 3), Ui.Hex("#ffcf6a", shine));
             glow.style.position = Position.Absolute;
-            glow.style.left = -25;
-            glow.style.top = -65;
+            glow.style.left = -25 - 20 * Math.Min(index, 3);
+            glow.style.top = -65 - 20 * Math.Min(index, 3);
             art.Add(glow);
             string sprite = PackArt[Math.Min(index, PackArt.Length - 1)];
             art.Add(Kit.ImageWidth(sprite, sprite == "pack_chest" ? 250 : 290));
             card.Add(art);
-            if (p.Coins > 0) card.Add(Ui.Title(p.Coins.ToString("N0"), 64, Color.white, shadow: Ui.Hex("#000000", 0.35f)));
+            // Every pack reads the same way: "N coins", then what comes with it on a line of its own.
+            var amount = Ui.Row().NoPick();
+            amount.style.justifyContent = Justify.Center;
+            amount.style.alignItems = Align.FlexEnd;
+            amount.Add(Ui.Title(p.Coins.ToString("N0"), 64, Ui.Gold, shadow: Ui.Hex("#000000", 0.45f)));
+            var unit = Ui.Title("coins", 36, Ui.Ink, shadow: Ui.Hex("#000000", 0.45f));
+            unit.style.marginLeft = 10;
+            unit.style.marginBottom = 8;
+            amount.Add(unit);
+            card.Add(amount);
             var extras = new List<string>();
             if (p.RoomCards > 0) extras.Add(p.RoomCards == 1 ? "+1 room card" : $"+{p.RoomCards} room cards");
             if (p.Items != null)
                 foreach (var item in p.Items) extras.Add("+ " + Items.Name(item));
-            var sub = Ui.Body(extras.Count > 0 ? string.Join("\n", extras) : "coins", 30, Color.white, semibold: true);
-            sub.style.marginTop = -8;
+            var sub = Ui.Body(extras.Count > 0 ? string.Join("\n", extras) : "", 30, Ui.Ink, semibold: true);
+            sub.style.marginTop = -6;
             sub.style.minHeight = 84;
             sub.style.unityTextAlign = TextAnchor.UpperCenter;
             sub.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.35f) };

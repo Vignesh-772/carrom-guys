@@ -258,10 +258,13 @@ namespace Carrom.Game.UI
             medal.Size(82, 82);
             medal.style.alignItems = Align.Center;
             medal.style.justifyContent = Justify.Center;
-            medal.Skin("disc_primary", 82f / 120f);
-            var glyph = Ui.Icon(ToastIcon(text), 46, Color.white);
+            // Good news on a green disc with a star, trouble on red, anything else on the primary gold.
+            string icon = ToastIcon(text);
+            string disc = icon == "star" ? "disc_claim" : icon == "error" ? "disc_danger" : "disc_primary";
+            medal.Skin(disc, 82f / 120f);
+            var glyph = Ui.Icon(icon, 46, Color.white);
             glyph.style.marginBottom = 6;
-            glyph.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = Ui.Hex("#8a3a00", 0.9f) };
+            glyph.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = icon == "star" ? Ui.Hex("#1c6614", 0.9f) : icon == "error" ? Ui.Hex("#80140b", 0.9f) : Ui.Hex("#8a3a00", 0.9f) };
             medal.Add(glyph);
             box.Add(medal);
             var label = Ui.Title(text, 44, Ui.Ink, TextAnchor.MiddleLeft);
@@ -281,6 +284,7 @@ namespace Carrom.Game.UI
         {
             string t = (text ?? "").ToLowerInvariant();
             if (t.Contains("queen")) return "crown";
+            if (t.Contains("nice") || t.Contains("great") || t.Contains("again!") || t.Contains("shoot again") || t.Contains("well played") || t.Contains("perfect")) return "star";
             if (t.Contains("foul") || t.Contains("fail") || t.Contains("couldn't") || t.Contains("error") || t.Contains("no ad")) return "error";
             if (t.Contains("copied")) return "content_copy";
             if (t.Contains("unlock") || t.Contains("win ") || t.Contains("clear")) return "lock";
