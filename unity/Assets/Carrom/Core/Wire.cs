@@ -81,11 +81,35 @@ namespace Carrom.Core
             public string MatchId; public int You; public List<PlayerView> Players; public GameState State;
             public int TurnSeconds; public long RemainingMs;
         }
-        public sealed class GameOver : ServerMsg { public string MatchId; public List<int> Winners; public EndReason Reason; public long? RewardCoins; }
+        public sealed class GameOver : ServerMsg
+        {
+            public string MatchId; public List<int> Winners; public EndReason Reason; public long? RewardCoins;
+            /// <summary>Ranked games only; null from older servers.</summary>
+            public RatingChange Rating;
+            /// <summary>XP, level-ups, badges and divisions the game earned; empty from older servers.</summary>
+            public List<WireGrant> Grants = new List<WireGrant>();
+        }
         public sealed class WalletUpdate : ServerMsg { public long Coins; public long RoomCards; }
         public sealed class OfferBotGame : ServerMsg { }
         public sealed class Pong : ServerMsg { }
         public sealed class Error : ServerMsg { public string Code; public string Message; }
+    }
+
+    public sealed class RatingChange
+    {
+        public int Before;
+        public int After;
+        public string Division;
+    }
+
+    /// <summary>The REST <c>Grant</c> shape (docs/api.md), as sent on the socket.</summary>
+    public sealed class WireGrant
+    {
+        public string Source;
+        public string Title;
+        public long Coins, RoomCards, Xp;
+        public List<string> Items = new List<string>();
+        public string Badge;
     }
 
     public static class Wire
@@ -195,6 +219,8 @@ namespace Carrom.Core
                 Winners = o["winners"].Select(x => (int)x).ToList(),
                 Reason = ParseReason((string)o["reason"]),
                 RewardCoins = o["rewards"].Type == JTokenType.Null ? (long?)null : (long)o["rewards"]["coins"],
+                Rating = o["rating"] is JObject r ? new RatingChange { Before = (int)r["before"], After = (int)r["after"], Division = (string)r["division"] } : null,
+                Grants = o["grants"] is JArray g ? g.Select(ParseGrant).ToList() : new List<WireGrant>(),
             },
             "wallet_update" => new ServerMsg.WalletUpdate { Coins = (long)o["coins"], RoomCards = (long)o["room_cards"] },
             "offer_bot_game" => new ServerMsg.OfferBotGame(),
@@ -245,13 +271,50 @@ namespace Carrom.Core
             {
                 ["match_id"] = x.MatchId, ["winners"] = new JArray(x.Winners), ["reason"] = ReasonName(x.Reason),
                 ["rewards"] = x.RewardCoins.HasValue ? new JObject { ["coins"] = x.RewardCoins.Value } : (JToken)JValue.CreateNull(),
-            }),
+            }.Also(o =>
+            {
+                // Optional fields are omitted when empty, exactly as the server's serde does.
+                if (x.Rating != null) o["rating"] = new JObject { ["before"] = x.Rating.Before, ["after"] = x.Rating.After, ["division"] = x.Rating.Division };
+                if (x.Grants != null && x.Grants.Count > 0) o["grants"] = new JArray(x.Grants.Select(GrantJson));
+            })),
             ServerMsg.WalletUpdate x => Tag("wallet_update", new JObject { ["coins"] = x.Coins, ["room_cards"] = x.RoomCards }),
             ServerMsg.OfferBotGame _ => Tag("offer_bot_game"),
             ServerMsg.Pong _ => Tag("pong"),
             ServerMsg.Error x => Tag("error", new JObject { ["code"] = x.Code, ["message"] = x.Message }),
             _ => throw new ArgumentException($"unknown server message {m.GetType().Name}"),
         };
+
+        public static WireGrant ParseGrant(JToken t)
+        {
+            var r = t["reward"];
+            return new WireGrant
+            {
+                Source = (string)t["source"],
+                Title = (string)t["title"],
+                Coins = (long)r["coins"],
+                RoomCards = (long)r["room_cards"],
+                Xp = (long)r["xp"],
+                Items = r["items"].Select(i => (string)i).ToList(),
+                Badge = t["badge"] == null || t["badge"].Type == JTokenType.Null ? null : (string)t["badge"],
+            };
+        }
+
+        static JObject GrantJson(WireGrant g)
+        {
+            var o = new JObject
+            {
+                ["source"] = g.Source, ["title"] = g.Title,
+                ["reward"] = new JObject { ["coins"] = g.Coins, ["room_cards"] = g.RoomCards, ["xp"] = g.Xp, ["items"] = new JArray(g.Items) },
+            };
+            if (g.Badge != null) o["badge"] = g.Badge;
+            return o;
+        }
+
+        static JObject Also(this JObject o, Action<JObject> edit)
+        {
+            edit(o);
+            return o;
+        }
 
         static JObject Tag(string t, JObject body = null)
         {

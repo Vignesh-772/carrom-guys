@@ -1,5 +1,33 @@
 {
+  "grants": [
+    {
+      "reward": {
+        "coins": 0,
+        "items": [],
+        "room_cards": 0,
+        "xp": 145
+      },
+      "source": "match",
+      "title": "Victory"
+    },
+    {
+      "badge": "division_gold",
+      "reward": {
+        "coins": 250,
+        "items": [],
+        "room_cards": 0,
+        "xp": 0
+      },
+      "source": "division",
+      "title": "Gold Division"
+    }
+  ],
   "match_id": "m_01HZX",
+  "rating": {
+    "after": 1306,
+    "before": 1290,
+    "division": "gold"
+  },
   "reason": "finished",
   "rewards": {
     "coins": 50

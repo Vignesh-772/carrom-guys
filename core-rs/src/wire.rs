@@ -57,6 +57,35 @@ pub struct Rewards {
     pub coins: i64,
 }
 
+/// A ranked game's rating change, sent with `game_over`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RatingChange {
+    pub before: i32,
+    pub after: i32,
+    /// Division id after the game, e.g. "gold".
+    pub division: String,
+}
+
+/// Something granted by the server, to celebrate on screen. Same shape as
+/// the REST `Grant` in docs/api.md.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Grant {
+    /// "match", "level_up", "division", "badge", "mission", ...
+    pub source: String,
+    pub title: String,
+    pub reward: GrantReward,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GrantReward {
+    pub coins: i64,
+    pub room_cards: i64,
+    pub xp: i64,
+    pub items: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum ClientMsg {
@@ -161,6 +190,12 @@ pub enum ServerMsg {
         winners: Vec<u8>,
         reason: EndReason,
         rewards: Option<Rewards>,
+        /// Ranked games only. Absent from older servers, so it stays optional.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rating: Option<RatingChange>,
+        /// XP, level-ups, badges and divisions this game earned.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        grants: Vec<Grant>,
     },
     WalletUpdate {
         coins: i64,

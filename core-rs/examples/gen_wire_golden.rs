@@ -8,7 +8,10 @@
 
 use std::path::PathBuf;
 
-use carrom_core::wire::{ClientMsg, EndReason, PlayerView, Rewards, SeatView, ServerMsg};
+use carrom_core::wire::{
+    ClientMsg, EndReason, Grant, GrantReward, PlayerView, RatingChange, Rewards, SeatView,
+    ServerMsg,
+};
 use carrom_core::{GameConfig, GameState, Mode, ShotInput, apply_shot, state_hash};
 use serde::Serialize;
 
@@ -143,6 +146,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             winners: vec![0],
             reason: EndReason::Finished,
             rewards: Some(Rewards { coins: 50 }),
+            rating: Some(RatingChange {
+                before: 1290,
+                after: 1306,
+                division: "gold".into(),
+            }),
+            grants: vec![
+                Grant {
+                    source: "match".into(),
+                    title: "Victory".into(),
+                    reward: GrantReward {
+                        coins: 0,
+                        room_cards: 0,
+                        xp: 145,
+                        items: vec![],
+                    },
+                    badge: None,
+                },
+                Grant {
+                    source: "division".into(),
+                    title: "Gold Division".into(),
+                    reward: GrantReward {
+                        coins: 250,
+                        ..GrantReward::default()
+                    },
+                    badge: Some("division_gold".into()),
+                },
+            ],
         },
         ServerMsg::WalletUpdate {
             coins: 1_250,
