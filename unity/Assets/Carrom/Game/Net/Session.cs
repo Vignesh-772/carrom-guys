@@ -83,10 +83,31 @@ namespace Carrom.Game.Net
             }
             var body = new JObject { ["provider"] = "device", ["token"] = DeviceId };
             if (!string.IsNullOrEmpty(ageBracket)) body["age_bracket"] = ageBracket;
+            string fingerprint = DeviceFingerprint();
+            if (fingerprint != null) body["device_fingerprint"] = fingerprint;
             displayName = string.IsNullOrWhiteSpace(displayName) ? PreferredName() : displayName.Trim();
             if (displayName != null) body["display_name"] = displayName;
             Adopt(await Api.Post("/auth/exchange", body));
             return User;
+        }
+
+        /// <summary>
+        /// A salted SHA-256 of the phone's device identifier, for device binding (the
+        /// welcome reward is paid once per phone). Unlike DeviceId it survives a
+        /// reinstall. The identifier itself never leaves the phone. Null where the
+        /// platform has none.
+        /// </summary>
+        public static string DeviceFingerprint()
+        {
+            string id = SystemInfo.deviceUniqueIdentifier;
+            if (string.IsNullOrEmpty(id) || id == SystemInfo.unsupportedIdentifier) return null;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                var hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes("carrom-guys/device:" + id));
+                var sb = new System.Text.StringBuilder(64);
+                foreach (var b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
         }
 
         /// <summary>Rotates the refresh token. Concurrent callers share one request.</summary>
