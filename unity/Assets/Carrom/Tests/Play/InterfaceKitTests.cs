@@ -290,6 +290,23 @@ namespace Carrom.Play.Tests
             Assert.That(app.Ui.Overlay.Query<TextField>().ToList().Count, Is.EqualTo(1), "one box to describe the problem");
         }
 
+        [Test]
+        public void EveryAvatarTheServerAcceptsShipsAndThePlayersFaceFollowsTheChoice()
+        {
+            for (int n = 1; n <= Portraits.AvatarCount; n++)
+                Assert.That(Portraits.Avatar(Portraits.AvatarId(n)), Is.Not.Null, $"{Portraits.AvatarId(n)} ships (the server accepts avatar_01..avatar_24)");
+            string before = Carrom.Game.Services.Settings.Avatar;
+            try
+            {
+                Carrom.Game.Services.Settings.Avatar = "avatar_07";
+                Assert.That(Portraits.Get(Portraits.Player), Is.SameAs(Portraits.Avatar("avatar_07")), "the owner's face is the avatar they picked");
+            }
+            finally
+            {
+                Carrom.Game.Services.Settings.Avatar = before;
+            }
+        }
+
         [UnityTest]
         public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
         {

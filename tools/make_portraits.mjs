@@ -215,6 +215,31 @@ for (const id of BUSTS) {
   if (id !== 'player' && !c) continue;
   renderBust(id, c ? c.portrait_seed : 'player', id === 'player' ? 'player' : c.id === 'mentor' ? 'mentor' : c.style);
 }
+// ---- player avatars --------------------------------------------------------------
+// avatar_01..avatar_24, picked on the profile. The server accepts exactly these ids
+// (carrom/profile.rs), so the count is contract: change both together.
+const AVATAR_BACKS = [['ffcf6a', 'ef7d1a'], ['64b5f6', '1e5fb4'], ['8fd982', '2f8f45'], ['ba8cff', '6a3fc8'], ['ff8a65', 'd84315'], ['4dd0e1', '00838f']];
+const AVATAR_HAIR = [4, 22, 27, 5, 45, 24, 39, 10, 30, 13, 17, 35];
+const skins = Object.keys(SKIN);
+fs.mkdirSync(path.join(out, 'Avatars'), { recursive: true });
+for (let i = 1; i <= 24; i++) {
+  const id = 'avatar_' + String(i).padStart(2, '0');
+  const look = {
+    hair: AVATAR_HAIR[(i - 1) % AVATAR_HAIR.length],
+    skin: skins[(i * 3) % skins.length],
+    hairColor: i % 7 === 0 ? 'soft' : 'black',
+    beard: i % 5 === 0 && i !== 5 ? 1 : 0,
+    glasses: i % 6 === 0 ? 5 : 0,
+    flowers: i === 5 || i === 17,
+    earrings: [5, 11, 17, 23].includes(i) ? 1 : 0,
+    mouth: MOUTHS[i % MOUTHS.length],
+  };
+  const o = options('player-' + id, look, 'steady');
+  o.backgroundColor = AVATAR_BACKS[(i - 1) % AVATAR_BACKS.length];
+  const svg = createAvatar(lorelei, o).toString();
+  fs.writeFileSync(path.join(out, 'Avatars', `${id}.png`), new Resvg(svg, { fitTo: { mode: 'width', value: 256 } }).render().asPng());
+}
+
 for (const f of fs.readdirSync(out)) {
   if (f.endsWith('.png') && !written.has(f.slice(0, -4))) fs.unlinkSync(path.join(out, f));
 }

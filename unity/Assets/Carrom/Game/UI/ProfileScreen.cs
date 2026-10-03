@@ -92,6 +92,10 @@ namespace Carrom.Game.UI
             }
             row.Add(text);
             card.Add(row);
+            var edit = Ui.KitButton("Edit profile", () => ProfileEdit.Show(() => Show(app)), Ui.Look.Cream, "edit", 120, 38);
+            edit.style.marginTop = 26;
+            edit.style.alignSelf = Align.FlexStart;
+            card.Add(edit);
             if (level != null)
             {
                 var xpRow = Ui.Row().NoPick();
