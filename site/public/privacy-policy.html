@@ -8,8 +8,6 @@
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<!-- DRAFT written overnight from what the app and server actually do. Review every
-     statement (and fill in [contact email]) before this is published or linked from Play. -->
 <header><div class="shell">
   <a class="mark" href="/">CARROM GUYS</a>
   <nav>
@@ -20,7 +18,7 @@
 </div></header>
 <main><div class="shell">
 <h1>Privacy policy</h1>
-<p class="stamp">Last updated 30 September 2026</p>
+<p class="stamp">Last updated 3 October 2026</p>
 <p class="lede">What Carrom Guys records about you, why, and who else can see it — written against what the app and its server actually do.</p>
 
 <h2>Playing offline</h2>
@@ -37,8 +35,12 @@
   <tr><td>Coins, room cards, items you own, and a record of every change to them</td><td>So your purchases and rewards are never lost or applied twice</td></tr>
   <tr><td>Purchase order numbers from Google Play</td><td>To check a purchase is real before granting it, and to handle refunds</td></tr>
   <tr><td>Rewarded-ad tickets and the ad network's confirmation</td><td>To credit a reward only for an ad actually watched</td></tr>
+  <tr><td>A one-way fingerprint of your phone (a salted hash of its device identifier, never the identifier itself)</td><td>To stop reward farming and cheating: the welcome reward is given once per phone</td></tr>
+  <tr><td>Your avatar choice, and your friends list and friend requests</td><td>So friends can find you by your player code, see when you are online, and invite you to a room</td></tr>
+  <tr><td>Notifications for you, and a push token from Firebase Cloud Messaging if you allow notifications</td><td>To tell you about friend requests, room invites and game updates</td></tr>
+  <tr><td>Problem reports you send, with the game's recent log if you leave that box ticked</td><td>To fix the problem you reported</td></tr>
 </table>
-<p>We never record your voice, contacts, photos, files or precise location. There is no free-text chat: players can only send preset emotes.</p>
+<p>We never record your voice, contacts, photos, files or precise location. There is no free-text chat: players can only send preset emotes. When voice chat with friends arrives in rooms, your voice is relayed live (through LiveKit) to the players in that room and is never recorded; the microphone is off until you turn it on.</p>
 
 <h2>Who else sees it</h2>
 <ul>
@@ -56,7 +58,7 @@
 <p>You can delete your account at any time from <b>Settings → Account → Delete account</b>, or as described on the <a href="/delete-account">delete account</a> page. Deletion removes your account, games, wallet and items after a 24-hour grace period (signing in again within 24 hours cancels it). Purchase records needed for tax and refund law may be kept as long as the law requires.</p>
 
 <h2>Contact</h2>
-<p>Questions: [contact email].</p>
+<p>Questions, or to ask what we hold about you: <a href="mailto:vigneshsrinivasan772@gmail.com">vigneshsrinivasan772@gmail.com</a>, or Settings → Help and support → Report a problem in the app.</p>
 </div></main>
 </body>
 </html>
