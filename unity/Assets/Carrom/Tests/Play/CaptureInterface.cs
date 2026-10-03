@@ -551,7 +551,8 @@ namespace Carrom.Play.Tests
             c.IapProducts.Add(new IapProduct { ProductId = "coins_1000", Coins = 1000, Items = new List<string>() });
             c.IapProducts.Add(new IapProduct { ProductId = "coins_5000", Coins = 5000, RoomCards = 1, Items = new List<string>() });
             c.IapProducts.Add(new IapProduct { ProductId = "coins_12000", Coins = 12000, RoomCards = 3, Items = new List<string>() });
-            c.IapProducts.Add(new IapProduct { ProductId = "coins_25000", Coins = 25000, RoomCards = 5, Items = new List<string> { "striker.gold" } });
+            // Nothing earned-only comes in a pack either: coins and room cards.
+            c.IapProducts.Add(new IapProduct { ProductId = "coins_25000", Coins = 25000, RoomCards = 5, Items = new List<string>() });
             return c;
         }
 

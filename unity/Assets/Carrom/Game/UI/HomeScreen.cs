@@ -54,11 +54,15 @@ namespace Carrom.Game.UI
             body.style.flexShrink = 0;
             body.pickingMode = PickingMode.Ignore;
             frame.Add(body);
+            // 0: as designed; 1: tighter; 2: tighter still, the logo left to the top bar's room.
+            int level = 0;
             bool compact = false;
             void Fill()
             {
                 body.Clear();
-                body.Add(Logo(compact));
+                compact = level > 0;
+                if (level < 2) body.Add(Logo(compact));
+                else body.Add(Ui.Space(24));
                 var career = CareerMode.Service;
                 if (career != null) body.Add(CareerCard(career, compact));
                 body.Add(ModeGrid(act, compact));
@@ -69,9 +73,9 @@ namespace Carrom.Game.UI
             void Fit()
             {
                 float need = body.layout.height, room = frame.layout.height - NavClearance;
-                if (!compact && need > room && need > 0)
+                if (level < 2 && need > room && need > 0)
                 {
-                    compact = true;
+                    level++;
                     Fill();
                     Tween.Stagger(body, 70, 0);
                     return;

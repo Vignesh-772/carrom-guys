@@ -552,9 +552,11 @@ namespace Carrom.Game.UI
             card.Add(slot);
             var searching = Ui.Title("Searching", 46, Ui.Ink);
             searching.style.marginTop = 10;
-            searching.style.width = 260;
+            // A fixed width for the longest form ("Searching..."), so the dots never wrap or shift it.
+            searching.style.width = 300;
+            searching.style.whiteSpace = WhiteSpace.NoWrap;
             searching.style.unityTextAlign = TextAnchor.MiddleLeft;
-            searching.style.paddingLeft = 24;
+            searching.style.paddingLeft = 46;
             card.Add(searching);
             int dots = 0;
             searching.schedule.Execute(() =>
