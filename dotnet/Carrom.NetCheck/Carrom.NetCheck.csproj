@@ -6,6 +6,10 @@
     the close codes. Run it with dotnet run on this project against a server on
     :8080 started with ADS_SSV_MODE=insecure-dev; the argument "offline" runs
     only the session-logic checks. See tool/netcheck.sh.
+
+    Progression runs the same way: the game's ProgressApi, ProgressSnapshot and
+    ProgressionService, unchanged, over UnityStubs.cs (Awaitable, Debug) and
+    NetStubs.cs (Economy.Publish, Session), on one thread as in Unity.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -20,7 +24,9 @@
     <Compile Include="$(Repo)/Core/**/*.cs" />
     <Compile Include="$(Repo)/Game/Play/IMatchSession.cs" />
     <Compile Include="$(Repo)/Game/Net/MatchSocket.cs;$(Repo)/Game/Net/MatchSocket.Loops.cs;$(Repo)/Game/Net/OnlineSession.cs;$(Repo)/Game/Net/OnlineSession.Handle.cs;$(Repo)/Game/Net/Friendly.cs;$(Repo)/Game/Net/ApiException.cs;$(Repo)/Game/Net/Models.cs" />
-    <Compile Include="NetLogStub.cs;Program.cs;Http.cs;Rest.cs;Match.cs;Offline.cs" />
+    <Compile Include="$(Repo)/Game/Net/ProgressApi.cs" />
+    <Compile Include="$(Repo)/Game/Progression/Contracts.cs;$(Repo)/Game/Progression/GameData.cs;$(Repo)/Game/Progression/ProgressSnapshot.cs;$(Repo)/Game/Progression/ProgressStore.cs;$(Repo)/Game/Progression/SafeFile.cs;$(Repo)/Game/Progression/ProgressionService.cs" />
+    <Compile Include="NetLogStub.cs;UnityStubs.cs;NetStubs.cs;MainThread.cs;LiveApi.cs;Shapes.cs;Program.cs;Http.cs;Rest.cs;Match.cs;Offline.cs;Progress.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

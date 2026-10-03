@@ -12,14 +12,20 @@ static class Http
 
     public static async Task<(int Status, JToken Body)> Send(string method, string path, JObject body = null, string bearer = null)
     {
+        var (status, text) = await SendText(method, path, body, bearer);
+        return (status, string.IsNullOrWhiteSpace(text) ? null : JToken.Parse(text));
+    }
+
+    /// <summary>The answer's body as it came, for callers that parse it as the game does.</summary>
+    public static async Task<(int Status, string Text)> SendText(string method, string path, JObject body = null, string bearer = null)
+    {
         var req = new HttpRequestMessage(new HttpMethod(method), Root + path);
         req.Headers.Add("x-client-platform", "android");
         req.Headers.Add("x-client-build", "1");
         if (bearer != null) req.Headers.Add("Authorization", "Bearer " + bearer);
         if (body != null) req.Content = new StringContent(body.ToString(), Encoding.UTF8, "application/json");
         var res = await Client.SendAsync(req);
-        string text = await res.Content.ReadAsStringAsync();
-        return ((int)res.StatusCode, string.IsNullOrWhiteSpace(text) ? null : JToken.Parse(text));
+        return ((int)res.StatusCode, await res.Content.ReadAsStringAsync());
     }
 
     public static string RandomId() => Guid.NewGuid().ToString("N");

@@ -43,6 +43,8 @@ static class Program
         var a = await Http.Guest("NetCheckA");
         var b = await Http.Guest("NetCheckB");
         await Rest.Run(a, b, Check);
+        // On one thread, as in Unity: the progression service is main-thread only.
+        MainThread.Run(() => Progress.Run(Check));
 
         // ---- close codes ----
         var bad = new MatchSocket(() => Task.FromResult(Url("garbage")), () => Task.FromResult(false));
