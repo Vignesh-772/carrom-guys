@@ -737,8 +737,8 @@ namespace Carrom.Play.Tests
                 var (place, moment) = Story.Caption(beat, career);
                 Assert.That(place, Is.Not.Empty, $"beat '{beat}' names where it happens on its title card");
                 Assert.That(moment, Is.Not.Empty, $"beat '{beat}' says when");
-                string scene = Story.Scene(Story.TierOf(beat));
-                Assert.That(Kit.Has(scene), Is.True, $"beat '{beat}' plays in front of its tier's backdrop ({scene})");
+                string scene = Story.Scene(beat);
+                Assert.That(Kit.Has(scene), Is.True, $"beat '{beat}' plays in front of its own place ({scene})");
                 foreach (var card in career.Story(beat))
                 {
                     if (card.Speaker == "narrator" || card.Speaker == "you") continue;

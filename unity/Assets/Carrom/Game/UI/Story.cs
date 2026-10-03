@@ -1,10 +1,11 @@
-// Story beats as scenes: the place behind (a blurred illustration of the
-// tier's city, pushed in a little as speakers change), a title card naming
-// where and when, the speakers as large busts standing on the dialogue box
-// (whoever is listening dimmed and greyed), a name plate in the speaker's
-// colour, and the line typed out at 40 characters a second. A tap finishes
-// the line, the next tap moves on; Skip ends the beat. The narrator speaks
-// from a dark panel while the busts step back.
+// Story beats as scenes: the place behind (an illustration of where the beat
+// happens, at the hour the title card names, pushed in a little as speakers
+// change), a title card naming where and when, the speakers as large busts
+// sitting at a table in front of the box (whoever is listening dimmed and
+// greyed), a name plate in the speaker's colour, and the line typed out at 40
+// characters a second. A tap finishes the line, the next tap moves on; Skip
+// ends the beat. The narrator speaks from a dark panel, in italics, while the
+// busts step back.
 //
 // Beats queue: Show() while another beat is up waits its turn, so callers
 // (the career map, the bracket, a result) never have to coordinate. The
@@ -109,11 +110,27 @@ namespace Carrom.Game.UI
             return dot > 0 ? b.Substring(0, dot) : b;
         }
 
-        /// <summary>The backdrop for a tier: its city, blurred like a shallow depth of field.</summary>
-        public static string Scene(string tierId)
+        /// <summary>
+        /// The place a beat plays in, matching its title card: the tea shop before sunrise, a
+        /// lane at dusk for the old rival, the harbour shed on match night, a community hall for
+        /// the district, a temple town for the state, the stage for a championship final and an
+        /// arena for the nationals; the epilogue goes home at sunrise.
+        /// </summary>
+        public static string Scene(string beatId)
         {
-            string s = "scene_" + (tierId ?? "");
-            return Kit.Has(s) ? s : "scene_street";
+            string b = beatId ?? "";
+            string tier = TierOf(b);
+            string s = b == "intro" ? "scene_teashop"
+                : b == "epilogue" ? "scene_sunrise"
+                : b == "rival.street" ? "scene_lane"
+                : b.StartsWith("street.boss") ? "scene_harbour"
+                : tier == "street" ? "scene_teashop"
+                : tier == "national" ? "scene_arena"
+                : b.Contains(".final.") ? "scene_final"
+                : tier == "district" ? "scene_hall"
+                : tier == "state" ? "scene_temple"
+                : "scene_teashop";
+            return Kit.Has(s) ? s : "scene_teashop";
         }
 
         /// <summary>The title card: where (from the career's own venues) and the moment in the story.</summary>
@@ -124,7 +141,9 @@ namespace Carrom.Game.UI
             string place = tier?.Place ?? "";
             if (tier != null)
             {
+                var before = tier.Events.FirstOrDefault(e => e.Rounds.Any(r => r.BeatBefore == b));
                 if (b == "intro" && tier.Events.Count > 0) place = tier.Events[0].Venue ?? place;
+                else if (before != null && !b.Contains(".final.")) place = before.Venue ?? place;
                 else if (b.Contains(".boss.")) place = tier.Events.FirstOrDefault(e => e.Boss)?.Venue ?? place;
                 else if ((b.Contains(".final.") || b.EndsWith(".qualified")) && tier.Championship != null) place = tier.Championship.Venue ?? place;
             }
@@ -272,17 +291,19 @@ namespace Carrom.Game.UI
             // The place, pushed in a little whenever the speaker changes.
             var tierId = TierOf(beatId);
             var scene = new VisualElement { pickingMode = PickingMode.Ignore };
+            scene.name = "story-scene";
             scene.style.position = Position.Absolute;
             scene.style.left = scene.style.right = -60;
             scene.style.top = scene.style.bottom = -60;
-            scene.style.backgroundImage = new StyleBackground(Kit.Sprite(Scene(tierId)));
+            scene.style.backgroundImage = new StyleBackground(Kit.Sprite(Scene(beatId)));
             scene.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
             root.Add(scene);
-            root.Add(new VisualElement { pickingMode = PickingMode.Ignore }.Fill().Bg(Ui.Hex("#0a0503", 0.18f)));
+            // Only the bottom darkens, so the busts and the box stand out; the place stays sharp.
             var shade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_up"));
             shade.style.position = Position.Absolute;
             shade.style.left = shade.style.right = shade.style.bottom = 0;
-            shade.style.height = new Length(62, LengthUnit.Percent);
+            shade.style.height = new Length(40, LengthUnit.Percent);
+            shade.style.opacity = 0.8f;
             root.Add(shade);
 
             // The title card: where and when, in the sky above the speakers.
@@ -291,7 +312,7 @@ namespace Carrom.Game.UI
             var card = Ui.Column().NoPick();
             card.style.position = Position.Absolute;
             card.style.left = card.style.right = 40;
-            card.style.top = safeTop + Mathf.Clamp(screenH * 0.1f, 170, 260);
+            card.style.top = safeTop + Mathf.Clamp(screenH * 0.06f, 110, 180);
             card.style.alignItems = Align.Center;
             var kicker = Ui.Row().NoPick();
             kicker.Add(Rule());
@@ -352,6 +373,13 @@ namespace Carrom.Game.UI
             }
             var left = MakeSlot(false);
             var right = MakeSlot(true);
+            // The speakers sit at a table: tea glasses, coins and the powder tin in front of them.
+            var table = Kit.Image("scene_front", 1f);
+            table.name = "story-table";
+            table.style.position = Position.Absolute;
+            table.style.left = -60;
+            table.style.bottom = -58;
+            bustLayer.Add(table);
             var (castLeft, castRight) = Cast(cards);
             if (castLeft != null) left.Set(castLeft);
             if (castRight != null) right.Set(castRight);
@@ -380,10 +408,6 @@ namespace Carrom.Game.UI
             plate.Add(roleLabel);
             box.hierarchy.Add(plate);
 
-            var narratorIcon = Ui.Icon("history_edu", 64, Ui.Gold);
-            narratorIcon.style.alignSelf = Align.Center;
-            narratorIcon.style.marginBottom = 10;
-            box.Add(narratorIcon);
             // At least three lines tall, so a short line does not make the box jump.
             var text = Ui.Body("", 44, Ui.Brown, align: TextAnchor.UpperLeft);
             text.enableRichText = true;
@@ -520,10 +544,10 @@ namespace Carrom.Game.UI
                 more.style.color = who.Narrator ? Ui.Gold : Ui.AccentDark;
                 hint.style.color = who.Narrator ? Ui.Dim : Ui.BrownMuted;
                 plate.style.display = who.Narrator ? DisplayStyle.None : DisplayStyle.Flex;
-                narratorIcon.style.display = who.Narrator ? DisplayStyle.Flex : DisplayStyle.None;
                 text.style.unityTextAlign = who.Narrator ? TextAnchor.UpperCenter : TextAnchor.UpperLeft;
                 text.style.color = who.Narrator ? Ui.Ink : Ui.Brown;
                 text.style.unityFontDefinition = who.Narrator ? Fonts.Bold : Fonts.Body;
+                text.style.unityFontStyleAndWeight = who.Narrator ? FontStyle.Italic : FontStyle.Normal;
 
                 if (who.Narrator)
                 {

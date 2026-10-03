@@ -372,6 +372,8 @@ namespace Carrom.Game.UI
         readonly List<Vector2> _points = new List<Vector2>();
         public int Done;
         public float Width = 30;
+        /// <summary>A paved road (edge shading, slabs, the walked part golden) instead of a dotted path.</summary>
+        public bool Paved;
 
         public Trail()
         {
@@ -395,6 +397,11 @@ namespace Carrom.Game.UI
             var p = ctx.painter2D;
             p.lineJoin = LineJoin.Round;
             p.lineCap = LineCap.Round;
+            if (Paved)
+            {
+                DrawPaved(p);
+                return;
+            }
             Stroke(p, 0, _points.Count - 1, Width + 10, new Color(0, 0, 0, 0.35f));
             Stroke(p, 0, _points.Count - 1, Width, Ui.Hex("#3a1d0c", 0.95f));
             if (Done > 0) Stroke(p, 0, Mathf.Min(Done, _points.Count - 1), Width, Ui.Hex("#8a5a1c", 0.95f));
@@ -420,21 +427,88 @@ namespace Carrom.Game.UI
             }
         }
 
-        void Stroke(Painter2D p, int from, int to, float width, Color colour)
+        /// <summary>
+        /// A stone road: a soft shadow, a dark kerb, the paving (grey ahead, warm gold where the
+        /// player has already walked), a rounded crown of light, and the joints between slabs.
+        /// </summary>
+        void DrawPaved(Painter2D p)
+        {
+            int last = _points.Count - 1;
+            int done = Mathf.Clamp(Done, 0, last);
+            Stroke(p, 0, last, Width + 22, new Color(0, 0, 0, 0.28f), new Vector2(0, 10));
+            Stroke(p, 0, last, Width + 12, Ui.Hex("#2a1608"));
+            Stroke(p, 0, last, Width, Ui.Hex("#a8977c"));
+            if (done > 0) Stroke(p, 0, done, Width, Ui.Hex("#e0b45c"));
+            Stroke(p, 0, last, Width * 0.42f, new Color(1, 1, 1, 0.13f));
+            // slab joints across the road, every 30 px along it
+            var line = Sample(0, last);
+            float step = 30, carry = step / 2;
+            p.lineCap = LineCap.Butt;
+            for (int i = 0; i + 1 < line.Count; i++)
+            {
+                var a = line[i];
+                var b = line[i + 1];
+                float len = Vector2.Distance(a, b);
+                if (len < 0.001f) continue;
+                var dir = (b - a) / len;
+                var n = new Vector2(-dir.y, dir.x) * (Width * 0.48f);
+                for (float d = carry; d < len; d += step)
+                {
+                    var c = a + dir * d;
+                    p.strokeColor = new Color(0.16f, 0.09f, 0.03f, 0.38f);
+                    p.lineWidth = 3;
+                    p.BeginPath();
+                    p.MoveTo(c - n);
+                    p.LineTo(c + n);
+                    p.Stroke();
+                }
+                carry = (carry - len) % step;
+                if (carry < 0) carry += step;
+            }
+            p.lineCap = LineCap.Round;
+        }
+
+        /// <summary>The same curve Stroke draws, as a dense polyline.</summary>
+        List<Vector2> Sample(int from, int to)
+        {
+            var outPts = new List<Vector2> { _points[from] };
+            var start = _points[from];
+            for (int i = from + 1; i <= to; i++)
+            {
+                if (i < to)
+                {
+                    var ctrl = _points[i];
+                    var end = (_points[i] + _points[i + 1]) / 2;
+                    for (int k = 1; k <= 16; k++)
+                    {
+                        float u = k / 16f;
+                        outPts.Add((1 - u) * (1 - u) * start + 2 * u * (1 - u) * ctrl + u * u * end);
+                    }
+                    start = end;
+                }
+                else
+                {
+                    outPts.Add(_points[i]);
+                }
+            }
+            return outPts;
+        }
+
+        void Stroke(Painter2D p, int from, int to, float width, Color colour, Vector2 offset = default)
         {
             p.lineWidth = width;
             p.strokeColor = colour;
             p.BeginPath();
-            p.MoveTo(_points[from]);
+            p.MoveTo(_points[from] + offset);
             for (int i = from + 1; i <= to; i++)
             {
                 // round the corners with a quadratic through each midpoint
                 if (i < to)
                 {
                     var mid = (_points[i] + _points[i + 1]) / 2;
-                    p.QuadraticCurveTo(_points[i], mid);
+                    p.QuadraticCurveTo(_points[i] + offset, mid + offset);
                 }
-                else p.LineTo(_points[i]);
+                else p.LineTo(_points[i] + offset);
             }
             p.Stroke();
         }

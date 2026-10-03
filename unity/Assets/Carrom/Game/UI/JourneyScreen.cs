@@ -1,8 +1,12 @@
 // Training: the Journey map. Chapters run down the screen, each under a
 // header with its venue and the board it is played on (and unlocks), and
-// each a winding road of twelve stage nodes: the number, 0–3 stars, a lock,
-// or a pulse and the player's face on the current stage. Checkpoint chests
-// stand beside stages 4, 8 and 12, locked, ready to claim, or opened.
+// each a place of its own: the chapter's ground seen from above (a Chennai
+// terrace, a Mumbai chawl's corridor, a Kolkata lane...), a gateway where it
+// begins, a paved road winding through twelve stage nodes, and the place's
+// things standing beside the road with their shadows. A node shows its
+// number, 0–3 stars, a lock, or a pulse and the player's face on the current
+// stage. Checkpoint chests stand beside stages 4, 8 and 12, locked, ready to
+// claim, or opened.
 // Tapping a stage opens its intro (the brief, strikes, star thresholds and
 // Play, which hands the stage id to App.StartStage).
 using System;
@@ -31,13 +35,38 @@ namespace Carrom.Game.UI
         // An S-curve across the whole column: the road swings right, back through the middle, left, and home.
         static readonly float[] Lane = { 0.5f, 0.74f, 0.85f, 0.74f, 0.5f, 0.26f, 0.15f, 0.26f, 0.5f, 0.74f, 0.85f, 0.74f };
 
-        // Scenery beside the road, on the side it leaves empty, a different set per chapter.
-        static readonly string[][] Props =
+        /// <summary>
+        /// A chapter's place: its ground (tiled down the road) and the things that stand beside the
+        /// road there. Chosen by the board the chapter plays on, so the data names the place.
+        /// </summary>
+        public sealed class Place
         {
-            new[] { "prop_palm", "prop_boat", "prop_palm" },
-            new[] { "prop_lamp", "prop_palm", "prop_lamp" },
-            new[] { "prop_lamp", "prop_boat", "prop_palm" },
+            public string Ground;
+            public string[] Props;
+        }
+
+        static readonly Dictionary<string, Place> Places = new Dictionary<string, Place>
+        {
+            ["board.chennai"] = new Place { Ground = "ground_terrace", Props = new[] { "prop_tank", "prop_clothesline", "prop_pot", "prop_kite", "prop_dish", "prop_bucket" } },
+            ["board.mumbai"] = new Place { Ground = "ground_chawl", Props = new[] { "prop_clothesline", "prop_scooter", "prop_bucket", "prop_lamp", "prop_pot", "prop_kite" } },
+            ["board.kolkata"] = new Place { Ground = "ground_para", Props = new[] { "prop_taxi", "prop_football", "prop_chai", "prop_lamp", "prop_scooter", "prop_pot" } },
+            ["board.goa"] = new Place { Ground = "ground_sand", Props = new[] { "prop_palm", "prop_umbrella", "prop_boat", "prop_football", "prop_bucket", "prop_palm" } },
+            ["board.jaipur"] = new Place { Ground = "ground_courtyard", Props = new[] { "prop_elephant", "prop_pot", "prop_kite", "prop_lamp", "prop_bunting", "prop_pot" } },
+            ["board.kerala"] = new Place { Ground = "ground_paddy", Props = new[] { "prop_houseboat", "prop_palm", "prop_boat", "prop_pot", "prop_palm", "prop_houseboat" } },
         };
+
+        static readonly string[] PlaceOrder = { "board.chennai", "board.mumbai", "board.kolkata", "board.goa", "board.jaipur", "board.kerala" };
+
+        /// <summary>The place a chapter is set in (its board's, or by its number for a board without one).</summary>
+        public static Place PlaceOf(ChapterInfo chapter)
+        {
+            if (chapter?.Board != null && Places.TryGetValue(chapter.Board, out var p)) return p;
+            int n = Math.Max(0, (chapter?.Number ?? 1) - 1) % PlaceOrder.Length;
+            return Places[PlaceOrder[n]];
+        }
+
+        // Where the road leaves room: each stage's prop stands on the far side from its node.
+        const float GateHeight = 230;
 
         public static void Show(App app)
         {
@@ -202,16 +231,43 @@ namespace Carrom.Game.UI
 
         static VisualElement Road(App app, ChapterInfo chapter, ref VisualElement current)
         {
-            var road = new VisualElement();
+            var place = PlaceOf(chapter);
+            var road = new VisualElement { name = "journey-road" };
             int count = chapter.Stages.Count;
-            road.style.height = RowHeight * count + 60;
+            road.style.height = GateHeight + RowHeight * count + 40;
             road.style.marginTop = 20;
-            var trail = new Trail { Width = 30 };
+            // The ground runs the full width of the screen, under the page's gutters.
+            road.style.marginLeft = road.style.marginRight = -32;
+            road.style.backgroundImage = new StyleBackground(Kit.Sprite(place.Ground));
+            road.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.Repeat);
+            road.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Auto());
+            road.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+            road.style.overflow = Overflow.Hidden;
+            // Its ends melt into the page, so the place has no hard edge.
+            foreach (bool top in new[] { true, false })
+            {
+                var fade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite(top ? "fade_down" : "fade_up"));
+                fade.style.position = Position.Absolute;
+                fade.style.left = fade.style.right = 0;
+                if (top) fade.style.top = 0;
+                else fade.style.bottom = 0;
+                fade.style.height = 160;
+                fade.style.opacity = 0.85f;
+                road.Add(fade);
+            }
+            // The gateway the chapter begins under.
+            var gate = Kit.ImageWidth("map_gate", 1080);
+            gate.style.position = Position.Absolute;
+            gate.style.left = 0;
+            gate.style.top = 0;
+            road.Add(gate);
+
+            var trail = new Trail { Width = 60, Paved = true };
             road.Add(trail);
             var centres = new List<Vector2>();
             int cleared = 0;
             for (int i = 0; i < count; i++) if (chapter.Stages[i].Status == StageStatus.Cleared) cleared = i + 1;
-            var progress = Progress.Service;
+            float Row(int i) => GateHeight + i * RowHeight;
             for (int i = 0; i < count; i++)
             {
                 var stage = chapter.Stages[i];
@@ -219,7 +275,7 @@ namespace Carrom.Game.UI
                 bool isCurrent = chapter.Unlocked && stage.Status == StageStatus.Open && current == null;
                 var node = Node(app, stage, isCurrent);
                 node.style.position = Position.Absolute;
-                node.style.top = 30 + i * RowHeight;
+                node.style.top = Row(i);
                 node.style.left = new Length(lane * 100f, LengthUnit.Percent);
                 node.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
                 road.Add(node);
@@ -229,35 +285,45 @@ namespace Carrom.Game.UI
                     // On the road's inner side, well clear of the node and its name.
                     var chest = Chest(app, stage);
                     chest.style.position = Position.Absolute;
-                    chest.style.top = 30 + i * RowHeight - 20;
+                    chest.style.top = Row(i) - 20;
                     float side = lane >= 0.5f ? lane - 0.34f : lane + 0.34f;
                     chest.style.left = new Length(Mathf.Clamp(side, 0.12f, 0.88f) * 100f, LengthUnit.Percent);
                     chest.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
                     road.Add(chest);
                 }
-                else if (i % 4 == 1)
-                {
-                    var set = Props[(chapter.Number - 1) % Props.Length];
-                    string name = set[(i / 4) % set.Length];
-                    var prop = Kit.ImageWidth(name, name == "prop_boat" ? 230 : 190);
-                    prop.style.position = Position.Absolute;
-                    prop.style.top = 30 + i * RowHeight - 50;
-                    float side = lane >= 0.5f ? 0.16f : 0.84f;
-                    prop.style.left = new Length(side * 100f, LengthUnit.Percent);
-                    prop.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
-                    prop.style.opacity = chapter.Unlocked ? 0.95f : 0.5f;
-                    road.Insert(1, prop);
-                }
+                // Every stage has something standing on the far side of the road from it.
+                road.Insert(2, Prop(place, chapter, i, lane, Row(i)));
             }
             road.RegisterCallback<GeometryChangedEvent>(_ =>
             {
                 centres.Clear();
                 float w = road.layout.width;
-                for (int i = 0; i < count; i++) centres.Add(new Vector2(Lane[i % Lane.Length] * w, 30 + i * RowHeight + NodeSize / 2));
+                for (int i = 0; i < count; i++) centres.Add(new Vector2(Lane[i % Lane.Length] * w, Row(i) + NodeSize / 2));
                 trail.SetPoints(centres, Math.Max(0, cleared));
             });
             if (!chapter.Unlocked) road.style.opacity = 0.6f;
             return road;
+        }
+
+        /// <summary>One of the place's things beside stage i, on the side the road leaves empty, with its shadow.</summary>
+        static VisualElement Prop(Place place, ChapterInfo chapter, int i, float lane, float rowTop)
+        {
+            string name = place.Props[(i + chapter.Number) % place.Props.Length];
+            if (!Kit.Has(name)) name = "prop_palm";
+            var info = Kit.About(name);
+            // Wide things (a taxi, a houseboat, washing) at their size; tall ones a little smaller.
+            float width = Mathf.Clamp(info.ShapeWidth * 0.82f, 120, 250);
+            var prop = Kit.ImageWidth(name, width);
+            prop.name = "journey-prop";
+            prop.pickingMode = PickingMode.Ignore;
+            prop.style.position = Position.Absolute;
+            float x = lane > 0.55f ? 0.15f : lane < 0.45f ? 0.85f : (i % 2 == 0 ? 0.13f : 0.87f);
+            prop.style.left = new Length(x * 100f, LengthUnit.Percent);
+            prop.style.top = rowTop + 30;
+            // Mirrored now and then, so a set of six never reads as a pattern.
+            prop.style.translate = new Translate(new Length(-50, LengthUnit.Percent), 0);
+            if ((i / 2) % 2 == 1) prop.style.scale = new Scale(new Vector3(-1, 1, 1));
+            return prop;
         }
 
         static VisualElement Node(App app, StageInfo stage, bool current)

@@ -13,9 +13,13 @@ kit.json records, per sprite, its size, its 9-slice borders and the padding
 the drop shadow needs outside the shape ("pad"), all in texture pixels. Kit.cs
 lays the shape box out like any element and lets the shadow spill past it.
 
-  python3 tools/make_ui_kit.py [--preview sheet.png] [--only name,name]
+  python3 tools/make_ui_kit.py [--preview sheet.png] [--only name,name] [--resvg DIR]
 
-Needs Pillow, numpy and scipy (a venv is fine).
+Needs Pillow, numpy and scipy (a venv is fine). The story scenes are SVG
+illustrations rendered by resvg, the build-time package make_portraits.mjs
+uses too: pass the node_modules directory holding @resvg/resvg-js as --resvg
+(npm install --prefix <dir> @resvg/resvg-js; node must be on PATH). Without it
+the scenes already in the kit are left as they are.
 """
 import argparse
 import json
@@ -581,7 +585,8 @@ def ribbon_red():
 
 @sprite("ribbon_gold")
 def ribbon_gold():
-    return make_ribbon(C("#ffe680"), C("#f0a21c"), C("#e5a43a"), C("#a8650c"), C("#5a2d02"))
+    # A deep amber band, so a white title with a brown outline reads on it.
+    return make_ribbon(C("#ffc43d"), C("#d47a0a"), C("#d88a1c"), C("#8e4a06"), C("#4a2202"))
 
 
 @sprite("ribbon_blue")
@@ -1544,13 +1549,18 @@ def glow():
 
 @sprite("rays")
 def rays():
+    """Feathered light rays fanning from a soft core: no hard wedge edges, fading out with distance."""
     S = 512
     c = Canvas(S, S, ss=2)
     ang = np.arctan2(c.y - S / 2, c.x - S / 2)
     d = np.sqrt((c.x - S / 2) ** 2 + (c.y - S / 2) ** 2) / (S / 2)
-    wedge = (np.sin(ang * 12) > 0.15).astype(np.float32)
-    fade = np.clip(1 - d, 0, 1) ** 1.3 * np.clip(d * 4, 0, 1)
-    c.paint(wedge * fade, WHITE, 0.9)
+    # 12 rays, alternately long and short, each a smooth lobe (no hard edge)
+    lobes = np.clip(np.cos(ang * 12), 0, 1) ** 2.5
+    lengths = 0.78 + 0.22 * (np.cos(ang * 6) > 0)
+    ray = lobes * np.clip(1 - d / lengths, 0, 1) ** 1.6 * np.clip(d * 3, 0, 1)
+    core = np.clip(1 - d / 0.55, 0, 1) ** 2.0
+    a = np.clip(ray * 0.85 + core * 0.75, 0, 1)
+    c.paint(a, WHITE)
     return spec(c)
 
 
@@ -2584,189 +2594,1744 @@ def prop_bunting():
 
 
 # =====================================================================================
-# Story backdrops: one blurred place per tier, behind the dialogue
+# Story scenes: sharp illustrations, one per place, drawn as SVG and rendered by resvg
 # =====================================================================================
+#
+# The story's places are drawn as vector illustrations (paths, gradients, glows) and
+# rendered at full phone resolution by resvg, the renderer make_portraits.mjs already
+# uses (build-time only: --resvg <node_modules dir>). A fine noise layer dithers every
+# gradient so skies never band, and only the farthest layer is softened.
 
-def scene_canvas():
-    W, Hh = 540, 960
-    return Canvas(W, Hh, ss=1), W, Hh
+RESVG = None  # the directory holding node_modules/@resvg/resvg-js, from --resvg
 
-
-def scene_finish(c, W, Hh, blur=3.0):
-    """Soften the drawing like a shallow depth of field, then vignette it."""
-    rgb = c.rgb.copy()
-    for ch in range(3):
-        rgb[..., ch] = ndimage.gaussian_filter(rgb[..., ch], blur)
-    c.rgb = rgb
-    c.a = np.ones_like(c.a)
-    v = np.sqrt(((c.x - W / 2) / (W * 0.62)) ** 2 + ((c.y - Hh * 0.42) / (Hh * 0.62)) ** 2)
-    c.paint(np.clip(v - 0.45, 0, 1) * 1.6, BLACK, 0.75)
-    c.paint(np.clip((c.y - Hh * 0.55) / (Hh * 0.45), 0, 1) ** 1.2, C("#0c0502"), 0.9)
-    return spec(c)
-
-
-def sky(c, W, Hh, stops, horizon):
-    c.paint(np.ones((c.H, c.W), np.float32), c.vgrad(0, horizon, stops))
+RENDER_JS = r"""
+import fs from 'node:fs'; import path from 'node:path';
+import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url';
+const [modules, svgPath, pngPath] = process.argv.slice(1);
+const req = createRequire(path.join(path.resolve(modules), 'package.json'));
+const { Resvg } = await import(pathToFileURL(req.resolve('@resvg/resvg-js')).href);
+const r = new Resvg(fs.readFileSync(svgPath), { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } });
+fs.writeFileSync(pngPath, r.render().asPng());
+"""
 
 
-def sun(c, x, y, r, col, glow_col):
-    c.paint(c.blur(c.circle(x, y, r * 3), r * 1.2), glow_col, 0.6)
-    c.paint(c.circle(x, y, r), col)
+def fmt(v):
+    if isinstance(v, float):
+        s = f"{v:.2f}".rstrip("0").rstrip(".")
+        return s if s not in ("", "-0") else "0"
+    return str(v)
 
 
-@sprite("scene_street")
-def scene_street():
-    """Kasimedu before sunrise: a pale sun over the sea, fishing boats, the harbour cranes."""
-    c, W, Hh = scene_canvas()
-    horizon = 560
-    sky(c, W, Hh, [(0, C("#1a2448")), (0.45, C("#5a3a6a")), (0.75, C("#e0785a")), (1, C("#ffcf8a"))], horizon)
-    sun(c, W * 0.66, horizon - 34, 34, C("#fff2c8"), C("#ffb070"))
-    # the sea, with the sun's path
-    sea = (c.y > horizon).astype(np.float32)
-    c.paint(sea, c.vgrad(horizon, Hh, [(0, C("#3a4a78")), (0.5, C("#1a2448")), (1, C("#0a1020"))]))
-    for k in range(60):
-        y = horizon + 6 + k * 7 + (k * k) * 0.08
-        if y > Hh:
-            break
-        w = 20 + k * 3
-        c.paint(c.ellipse(W * 0.66 - w, y, W * 0.66 + w, y + 2.5), C("#ffcf8a"), 0.45 * (1 - k / 60))
-    # cranes and a lighthouse on the far shore
-    for x, h in ((60, 120), (140, 150)):
-        c.paint(c.rrect(x, horizon - h, x + 8, horizon, 0), C("#1a1830"))
-        c.paint(c.poly([(x - 30, horizon - h), (x + 70, horizon - h - 6), (x + 70, horizon - h + 4), (x - 30, horizon - h + 8)]), C("#1a1830"))
-    c.paint(c.poly([(W - 70, horizon), (W - 60, horizon - 110), (W - 48, horizon - 110), (W - 38, horizon)]), C("#1a1830"))
-    c.paint(c.blur(c.circle(W - 54, horizon - 116, 10), 6), C("#ffe9a0"), 0.9)
-    # boats on the water, nearer ones larger
-    for x, y, s in ((110, horizon + 60, 0.6), (330, horizon + 100, 0.8), (190, horizon + 190, 1.2), (420, horizon + 230, 1.0)):
-        hull = c.poly([(x - 60 * s, y - 14 * s), (x + 64 * s, y - 18 * s), (x + 44 * s, y + 6 * s), (x - 46 * s, y + 6 * s)])
-        c.paint(hull, C("#120c18"))
-        c.paint(c.rrect(x - 2 * s, y - 90 * s, x + 2 * s, y - 14 * s, 0), C("#120c18"))
-        c.paint(c.poly([(x + 3 * s, y - 84 * s), (x + 44 * s, y - 24 * s), (x + 3 * s, y - 22 * s)]), C("#2a2030"))
-    # the quay in front
-    c.paint((c.y > Hh - 170).astype(np.float32), C("#140a06"))
-    return scene_finish(c, W, Hh)
+def smooth(pts, closed=False, t=0.5):
+    """A Catmull-Rom curve through pts as an SVG path."""
+    if len(pts) < 3:
+        return "M" + " L".join(f"{fmt(x)},{fmt(y)}" for x, y in pts)
+    P = list(pts)
+    if closed:
+        P = [P[-1]] + P + [P[0], P[1]]
+    else:
+        P = [P[0]] + P + [P[-1]]
+    d = f"M{fmt(P[1][0])},{fmt(P[1][1])}"
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        c1 = (p1[0] + (p2[0] - p0[0]) * t / 3, p1[1] + (p2[1] - p0[1]) * t / 3)
+        c2 = (p2[0] - (p3[0] - p1[0]) * t / 3, p2[1] - (p3[1] - p1[1]) * t / 3)
+        d += f" C{fmt(c1[0])},{fmt(c1[1])} {fmt(c2[0])},{fmt(c2[1])} {fmt(p2[0])},{fmt(p2[1])}"
+    return d + (" Z" if closed else "")
 
 
-@sprite("scene_district")
-def scene_district():
-    """Chennai at dusk: a temple tower, a domed hall, office blocks with lit windows, palms."""
-    c, W, Hh = scene_canvas()
-    horizon = 640
-    sky(c, W, Hh, [(0, C("#1c1440")), (0.5, C("#6a2c5a")), (0.85, C("#ff8a4a")), (1, C("#ffc070"))], horizon)
-    sun(c, W * 0.3, horizon - 60, 28, C("#ffe0a0"), C("#ff8a4a"))
-    rng = np.random.default_rng(4)
-    ink = C("#1a0e1e")
-    # far blocks
-    x = 0
-    while x < W:
-        w = rng.uniform(30, 70)
-        h = rng.uniform(80, 200)
-        c.paint(c.rrect(x, horizon - h, x + w, horizon + 10, 0), C("#3a2040"))
-        x += w + rng.uniform(2, 10)
-    # near skyline
-    blocks = [(20, 90, 230), (120, 60, 160), (330, 70, 300), (410, 50, 210), (470, 70, 260)]
-    for bx, w, h in blocks:
-        c.paint(c.rrect(bx, horizon - h, bx + w, horizon + 10, 0), ink)
-        for wy in range(int(horizon - h + 14), int(horizon), 22):
-            for wx in range(int(bx + 8), int(bx + w - 8), 16):
-                if rng.random() < 0.55:
-                    c.paint(c.rrect(wx, wy, wx + 7, wy + 10, 1), C("#ffcf6a"), 0.85)
-    # a gopuram
-    gx = 250
-    for k in range(7):
-        w = 110 - k * 13
-        c.paint(c.rrect(gx - w / 2, horizon - 40 - k * 34, gx + w / 2, horizon - k * 34 + 2, 2), ink)
-    c.paint(c.ellipse(gx - 18, horizon - 290, gx + 18, horizon - 262), ink)
-    # a domed hall
-    hx = 170
-    c.paint(c.rrect(hx - 50, horizon - 90, hx + 50, horizon + 10, 0), ink)
-    c.paint(c.circle(hx, horizon - 92, 30) * (c.y < horizon - 90), ink)
-    # palms in silhouette
-    for px, ph in ((60, 220), (480, 250)):
-        c.paint(c.rrect(px - 4, horizon - ph, px + 4, horizon + 20, 3), ink)
-        for ang in (-160, -120, -60, -20, -90):
-            a = math.radians(ang)
-            c.paint(c.oval(px + 40 * math.cos(a), horizon - ph + 40 * math.sin(a) + 8, 46, 9, ang), ink)
-    c.paint((c.y > horizon).astype(np.float32), C("#120a0c"))
-    for k in range(18):
-        x = rng.uniform(0, W)
-        c.paint(c.blur(c.circle(x, horizon + rng.uniform(30, 260), rng.uniform(4, 10)), 4), C("#ffb050"), 0.6)
-    return scene_finish(c, W, Hh)
+class Svg:
+    def __init__(self, w, h, seed=1):
+        self.w, self.h = w, h
+        self.defs, self.parts = [], []
+        self.n = 0
+        self.rng = np.random.default_rng(seed)
+        self._blurs = {}
+
+    def uid(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    @staticmethod
+    def attrs(kw):
+        out = []
+        for k, v in kw.items():
+            if v is None:
+                continue
+            k = k.rstrip("_").replace("_", "-")
+            out.append(f'{k}="{fmt(v)}"')
+        return " ".join(out)
+
+    def add(self, tag, **kw):
+        self.parts.append(f"<{tag} {self.attrs(kw)}/>")
+
+    def open(self, **kw):
+        self.parts.append(f"<g {self.attrs(kw)}>")
+
+    def close(self):
+        self.parts.append("</g>")
+
+    # ---- paint servers ----------------------------------------------------------------
+    @staticmethod
+    def stops(stops):
+        out = []
+        for s in stops:
+            off, col = s[0], s[1]
+            op = s[2] if len(s) > 2 else 1
+            out.append(f'<stop offset="{fmt(float(off))}" stop-color="{col}" stop-opacity="{fmt(float(op))}"/>')
+        return "".join(out)
+
+    def lin(self, stops, x1=0, y1=0, x2=0, y2=1, user=False):
+        i = self.uid("l")
+        units = ' gradientUnits="userSpaceOnUse"' if user else ""
+        self.defs.append(f'<linearGradient id="{i}" x1="{fmt(x1)}" y1="{fmt(y1)}" x2="{fmt(x2)}" y2="{fmt(y2)}"{units}>{self.stops(stops)}</linearGradient>')
+        return f"url(#{i})"
+
+    def vlin(self, y0, y1, stops):
+        return self.lin(stops, 0, y0, 0, y1, user=True)
+
+    def rad(self, stops, cx=0.5, cy=0.5, r=0.5, fx=None, fy=None, user=False, transform=None):
+        i = self.uid("r")
+        a = f'cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(r)}"'
+        if fx is not None:
+            a += f' fx="{fmt(fx)}" fy="{fmt(fy)}"'
+        if user:
+            a += ' gradientUnits="userSpaceOnUse"'
+        if transform:
+            a += f' gradientTransform="{transform}"'
+        self.defs.append(f'<radialGradient id="{i}" {a}>{self.stops(stops)}</radialGradient>')
+        return f"url(#{i})"
+
+    def blur(self, sd):
+        key = round(sd, 2)
+        if key not in self._blurs:
+            i = self.uid("b")
+            self.defs.append(f'<filter id="{i}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="{fmt(float(sd))}"/></filter>')
+            self._blurs[key] = f"url(#{i})"
+        return self._blurs[key]
+
+    def clip(self, inner):
+        i = self.uid("c")
+        self.defs.append(f'<clipPath id="{i}">{inner}</clipPath>')
+        return f"url(#{i})"
+
+    # ---- shapes ----------------------------------------------------------------------------
+    def rect(self, x, y, w, h, fill, rx=None, **kw):
+        self.add("rect", x=x, y=y, width=w, height=h, rx=rx, fill=fill, **kw)
+
+    def circle(self, cx, cy, r, fill, **kw):
+        self.add("circle", cx=cx, cy=cy, r=r, fill=fill, **kw)
+
+    def ellipse(self, cx, cy, rx, ry, fill, **kw):
+        self.add("ellipse", cx=cx, cy=cy, rx=rx, ry=ry, fill=fill, **kw)
+
+    def path(self, d, fill, **kw):
+        self.add("path", d=d, fill=fill, **kw)
+
+    def poly(self, pts, fill, **kw):
+        self.add("polygon", points=" ".join(f"{fmt(float(x))},{fmt(float(y))}" for x, y in pts), fill=fill, **kw)
+
+    def line(self, x1, y1, x2, y2, stroke, width, **kw):
+        self.add("line", x1=x1, y1=y1, x2=x2, y2=y2, stroke=stroke, stroke_width=width, stroke_linecap="round", **kw)
+
+    def curve(self, d, stroke, width, **kw):
+        self.add("path", d=d, fill="none", stroke=stroke, stroke_width=width, stroke_linecap="round", stroke_linejoin="round", **kw)
+
+    # ---- light -------------------------------------------------------------------------------
+    def glow(self, cx, cy, r, color, opacity=1.0, sy=1.0):
+        fill = self.rad([(0, color, 1), (0.35, color, 0.45), (1, color, 0)])
+        self.ellipse(cx, cy, r, r * sy, fill, opacity=opacity)
+
+    def cone(self, x, y, top_w, bottom_w, h, color, opacity=0.3):
+        """A soft beam of light falling from (x, y)."""
+        fill = self.lin([(0, color, 1), (1, color, 0)])
+        pts = [(x - top_w / 2, y), (x + top_w / 2, y), (x + bottom_w / 2, y + h), (x - bottom_w / 2, y + h)]
+        self.poly(pts, fill, opacity=opacity, filter=self.blur(10))
+
+    def bulb(self, x, y, wire_top, r=13, color="#ffd98a", glow=320, opacity=0.85):
+        self.line(x, wire_top, x, y - r, "#140c10", 3)
+        self.glow(x, y, glow, color, opacity * 0.55)
+        self.glow(x, y, glow * 0.3, "#fff2c8", opacity)
+        self.rect(x - r * 0.5, y - r * 1.5, r, r * 0.8, "#3a3030")
+        self.circle(x, y, r, "#fff8e0")
+
+    def stars(self, n, y0, y1, seed=3):
+        rng = np.random.default_rng(seed)
+        for _ in range(n):
+            x, y = rng.uniform(0, self.w), rng.uniform(y0, y1)
+            fade = 1 - (y - y0) / max(1, (y1 - y0))
+            r = rng.uniform(1.2, 3.2)
+            op = rng.uniform(0.35, 0.95) * (0.3 + 0.7 * fade)
+            self.circle(x, y, r, "#fff6e6", opacity=op)
+            if r > 2.8:
+                self.glow(x, y, r * 6, "#cfe0ff", op * 0.5)
+
+    def grain(self, opacity=0.07, freq=0.9, seed=7):
+        i = self.uid("g")
+        self.defs.append(f'<filter id="{i}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="{freq}" numOctaves="2" seed="{seed}"/><feColorMatrix type="saturate" values="0"/></filter>')
+        self.rect(0, 0, self.w, self.h, "#808080", filter=f"url(#{i})", opacity=opacity, style="mix-blend-mode:overlay")
+
+    def vignette(self, opacity=0.6, cy=0.42):
+        fill = self.rad([(0, "#000", 0), (0.55, "#000", 0), (1, "#000", 1)], cx=0.5, cy=cy, r=0.75)
+        self.rect(0, 0, self.w, self.h, fill, opacity=opacity)
+
+    def svg(self):
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" viewBox="0 0 {self.w} {self.h}">'
+                f'<defs>{"".join(self.defs)}</defs>{"".join(self.parts)}</svg>')
+
+    def render(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = os.path.join(tmp, "s.svg"), os.path.join(tmp, "s.png")
+            with open(src, "w") as f:
+                f.write(self.svg())
+            subprocess.run(["node", "--input-type=module", "-e", RENDER_JS, RESVG, src, dst], check=True)
+            return Image.open(dst).convert("RGBA").copy()
 
 
-@sprite("scene_state")
-def scene_state():
-    """A Tamil Nadu temple town at golden hour: towering gopurams, hills and palms."""
-    c, W, Hh = scene_canvas()
-    horizon = 620
-    sky(c, W, Hh, [(0, C("#2a2a5a")), (0.5, C("#c06a4a")), (0.85, C("#ffb060")), (1, C("#ffe0a0"))], horizon)
-    sun(c, W * 0.72, horizon - 90, 40, C("#fff2c8"), C("#ffb060"))
-    # hills
-    hill = np.zeros((c.H, c.W), np.float32)
-    ys = horizon - 60 - 50 * np.sin(c.x[0] / W * math.pi * 1.6) - 20 * np.sin(c.x[0] / W * 9)
-    hill = (c.y > ys[None, :]).astype(np.float32)
-    c.paint(hill, C("#6a3a4a"))
-    ink = C("#2a1418")
-    for gx, base_w, tiers in ((150, 150, 9), (390, 120, 8)):
-        for k in range(tiers):
-            w = base_w - k * (base_w / tiers) * 0.75
-            c.paint(c.rrect(gx - w / 2, horizon - 46 - k * 40, gx + w / 2, horizon - k * 40 + 2, 2), ink)
-            c.paint(c.rrect(gx - w / 2 + 4, horizon - 36 - k * 40, gx + w / 2 - 4, horizon - 30 - k * 40, 1), C("#5a2a2a"), 0.7)
-        top = horizon - tiers * 40
-        c.paint(c.ellipse(gx - base_w * 0.18, top - 30, gx + base_w * 0.18, top + 4), ink)
-        for dx in (-0.12, 0, 0.12):
-            c.paint(c.rrect(gx + dx * base_w - 2, top - 42, gx + dx * base_w + 2, top - 26, 1), ink)
-    c.paint(c.rrect(0, horizon - 70, W, horizon + 10, 0), ink)
-    for px, ph in ((30, 190), (270, 160), (510, 210)):
-        c.paint(c.rrect(px - 4, horizon - ph, px + 4, horizon + 20, 3), ink)
-        for ang in (-165, -125, -55, -15, -90):
-            a = math.radians(ang)
-            c.paint(c.oval(px + 40 * math.cos(a), horizon - ph + 40 * math.sin(a) + 8, 46, 9, ang), ink)
-    c.paint((c.y > horizon).astype(np.float32), C("#1a0c0c"))
-    return scene_finish(c, W, Hh)
+SW, SH = 1200, 2600  # a scene covers the story's frame (the screen plus 60 px each side) at 1:1
+SCENES = set()
 
 
-@sprite("scene_national")
-def scene_national():
-    """A national final at night: floodlights over packed stands."""
-    c, W, Hh = scene_canvas()
-    horizon = 600
-    sky(c, W, Hh, [(0, C("#060a1e")), (0.6, C("#141c48")), (1, C("#2a3a7a"))], horizon)
-    rng = np.random.default_rng(8)
-    # light beams from two towers
-    for tx in (70, W - 70):
-        top = 170
-        beam = c.poly([(tx - 20, top), (tx + 20, top), (W / 2 + (W / 2 - tx) * -0.2 + 160, horizon + 200), (W / 2 + (W / 2 - tx) * -0.2 - 160, horizon + 200)])
-        c.paint(c.blur(beam, 18), C("#bcd4ff"), 0.22)
-        c.paint(c.rrect(tx - 5, top, tx + 5, horizon, 1), C("#0a0c1a"))
-        panel = c.rrect(tx - 44, top - 40, tx + 44, top, 4)
-        c.paint(panel, C("#0a0c1a"))
+def scene(name):
+    """Register an SVG scene as a kit sprite: rendered by resvg, saved as JPEG (opaque) or PNG."""
+    def reg(fn):
+        SCENES.add(name)
+        SPRITES[name] = lambda: (fn().render(), [0, 0, 0, 0], [0, 0, 0, 0])
+        return fn
+    return reg
+
+
+# ---- shared props -----------------------------------------------------------------------
+
+def awning(s, x0, x1, y_back, y_front, colors=("#d8322a", "#f6efe2"), stripes=9):
+    """A striped tin awning sloping toward the viewer, with a scalloped fringe."""
+    w = (x1 - x0) / stripes
+    for k in range(stripes):
+        col = colors[k % 2]
+        a, b = x0 + k * w, x0 + (k + 1) * w
+        s.poly([(a + 6, y_back), (b + 6, y_back), (b, y_front), (a, y_front)], col)
+    # shading toward the back and a lit front lip
+    s.poly([(x0 + 6, y_back), (x1 + 6, y_back), (x1, y_front), (x0, y_front)], s.vlin(y_back, y_front, [(0, "#000", 0.45), (1, "#000", 0)]))
+    for k in range(stripes * 2):
+        cx = x0 + (k + 0.5) * w / 2
+        s.path(f"M{cx - w / 4},{y_front} A{w / 4},{w / 5} 0 0 0 {cx + w / 4},{y_front} Z", colors[(k // 2) % 2])
+    s.rect(x0 - 4, y_front - 6, x1 - x0 + 8, 8, "#000", opacity=0.25)
+    # its shadow on the wall below
+    s.rect(x0, y_front + 4, x1 - x0, 60, s.vlin(y_front, y_front + 64, [(0, "#000", 0.5), (1, "#000", 0)]))
+
+
+def sachets(s, x, y, n, seed=1, w=34, h=40):
+    """A hanging strip of snack and shampoo sachets, the petty shop's bunting."""
+    rng = np.random.default_rng(seed)
+    cols = ["#e8453a", "#2f86e0", "#ffcf3a", "#3fae62", "#9a5ae0", "#ff7a2a", "#f2f2f2"]
+    s.line(x, y - 20, x, y + n * (h + 3), "#2a1a12", 2)
+    for i in range(n):
+        c = cols[rng.integers(len(cols))]
+        yy = y + i * (h + 3)
+        s.rect(x - w / 2, yy, w, h, c, rx=3)
+        s.rect(x - w / 2, yy, w, h * 0.35, "#fff", opacity=0.25, rx=3)
+        s.rect(x - w / 2 + 6, yy + h * 0.45, w - 12, 6, "#fff", opacity=0.55, rx=2)
+
+
+def jar(s, x, y, w, h, fill_col, lid="#d8322a"):
+    s.rect(x, y, w, h, "#bfe0ff", rx=10, opacity=0.35)
+    s.rect(x + 4, y + h * 0.3, w - 8, h * 0.66, fill_col, rx=7)
+    for k in range(3):
+        s.circle(x + w * (0.3 + 0.2 * k), y + h * 0.42, w * 0.11, "#fff", opacity=0.25)
+    s.rect(x + 6, y + 6, 5, h - 14, "#fff", opacity=0.45, rx=2)
+    s.rect(x - 2, y - 12, w + 4, 16, lid, rx=4)
+
+
+def tea_glass(s, x, y, h=46, lit=0.6):
+    w0, w1 = h * 0.62, h * 0.48
+    s.poly([(x - w0 / 2, y - h), (x + w0 / 2, y - h), (x + w1 / 2, y), (x - w1 / 2, y)], "#e8f2ff", opacity=0.35)
+    s.poly([(x - w0 / 2 + 3, y - h * 0.7), (x + w0 / 2 - 3, y - h * 0.7), (x + w1 / 2 - 2, y - 2), (x - w1 / 2 + 2, y - 2)], "#b8742e")
+    s.rect(x - w0 / 2 + 3, y - h * 0.74, w0 - 6, h * 0.12, "#f2d6a8", opacity=0.9)
+    s.rect(x - w0 / 2 + 5, y - h + 4, 4, h - 8, "#fff", opacity=lit)
+
+
+def kettle(s, x, y, r=78):
+    """The big aluminium tea boiler on a stove, steam rising."""
+    s.rect(x - r * 0.9, y + r * 0.62, r * 1.8, r * 0.36, "#2a2a30", rx=6)
+    s.ellipse(x, y + r * 0.62, r * 0.72, r * 0.12, "#3a8cff", opacity=0.9)
+    s.glow(x, y + r * 0.62, r * 0.9, "#4aa0ff", 0.5, sy=0.3)
+    body = s.lin([(0, "#5a6270"), (0.35, "#e6ebf2"), (0.55, "#b8c0cc"), (1, "#4a525e")], 0, 0, 1, 0)
+    s.path(f"M{x - r},{y + r * 0.6} C{x - r * 1.1},{y - r * 0.2} {x - r * 0.7},{y - r * 0.85} {x},{y - r * 0.85} "
+           f"C{x + r * 0.7},{y - r * 0.85} {x + r * 1.1},{y - r * 0.2} {x + r},{y + r * 0.6} Z", body)
+    s.path(f"M{x + r * 0.9},{y} L{x + r * 1.55},{y - r * 0.55} L{x + r * 1.62},{y - r * 0.45} L{x + r * 0.98},{y + r * 0.28} Z", "#9aa2ae")
+    s.rect(x - r * 0.3, y - r * 1.02, r * 0.6, r * 0.2, "#6a727e", rx=6)
+    s.ellipse(x, y - r * 1.06, r * 0.14, r * 0.08, "#2a2a30")
+    s.curve(f"M{x - r * 0.75},{y - r * 0.5} Q{x},{y - r * 1.6} {x + r * 0.75},{y - r * 0.5}", "#3a3a44", 6)
+    s.ellipse(x - r * 0.35, y - r * 0.35, r * 0.12, r * 0.35, "#fff", opacity=0.55)
+    for k, (dx, h) in enumerate(((-10, 260), (25, 320), (-30, 220))):
+        d = smooth([(x + dx, y - r * 1.1), (x + dx + 30, y - r * 1.1 - h * 0.3), (x + dx - 20, y - r * 1.1 - h * 0.6), (x + dx + 25, y - r * 1.1 - h)])
+        s.curve(d, "#ffffff", 30 - k * 5, opacity=0.32, filter=s.blur(8))
+
+
+def board_face(s, outer, frame="#4a2210", surface=("#f6dcaa", "#e8c088"), coins=True, sheen=True, lw=2.5):
+    """The top of a carrom board given its four projected corners (far-left, far-right, near-right, near-left)."""
+    tl, tr, br, bl = outer
+
+    def lerp(a, b, t):
+        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+    def P(u, v):
+        return lerp(lerp(tl, tr, u), lerp(bl, br, u), v)
+
+    s.poly(outer, s.lin([(0, "#7a4020"), (0.5, frame), (1, "#2a1206")], 0, 0, 1, 1))
+    inner = [P(0.07, 0.07), P(0.93, 0.07), P(0.93, 0.93), P(0.07, 0.93)]
+    s.poly(inner, s.lin([(0, surface[0]), (1, surface[1])], 0, 0, 0.3, 1))
+    ink = "#7a2a14"
+    for v0, v1 in ((0.2, 0.235), (0.765, 0.8)):
+        s.poly([P(0.2, v0), P(0.8, v0), P(0.8, v1), P(0.2, v1)], "none", stroke=ink, stroke_width=lw, opacity=0.8)
+    for u0, u1 in ((0.2, 0.235), (0.765, 0.8)):
+        s.poly([P(u0, 0.2), P(u1, 0.2), P(u1, 0.8), P(u0, 0.8)], "none", stroke=ink, stroke_width=lw, opacity=0.8)
+    c = P(0.5, 0.5)
+    sx = abs(P(1, 0.5)[0] - P(0, 0.5)[0])
+    sy = abs(P(0.5, 1)[1] - P(0.5, 0)[1])
+    s.ellipse(c[0], c[1], sx * 0.13, sy * 0.13, "none", stroke=ink, stroke_width=lw, opacity=0.8)
+    s.ellipse(c[0], c[1], sx * 0.035, sy * 0.035, "#c8102e")
+    for u, v in ((0.075, 0.075), (0.925, 0.075), (0.925, 0.925), (0.075, 0.925)):
+        p = P(u, v)
+        s.ellipse(p[0], p[1], sx * 0.045, sy * 0.05, "#0c0604")
+    if coins:
+        for k in range(9):
+            a = k / 9 * math.tau
+            p = P(0.5 + 0.075 * math.cos(a), 0.5 + 0.075 * math.sin(a))
+            col = "#f2e8d5" if k % 2 == 0 else "#2b2522"
+            s.ellipse(p[0], p[1] + sy * 0.006, sx * 0.024, sy * 0.024, "#000", opacity=0.3)
+            s.ellipse(p[0], p[1], sx * 0.024, sy * 0.024, col)
+        st = P(0.5, 0.79)
+        s.ellipse(st[0], st[1] + sy * 0.006, sx * 0.034, sy * 0.034, "#000", opacity=0.3)
+        s.ellipse(st[0], st[1], sx * 0.034, sy * 0.034, "#f4f1ea")
+        s.ellipse(st[0], st[1], sx * 0.02, sy * 0.02, "none", stroke="#1e3c78", stroke_width=lw * 0.8)
+    if sheen:
+        s.poly([P(0.1, 0.1), P(0.6, 0.1), P(0.35, 0.6), P(0.1, 0.6)], "#fff", opacity=0.12, filter=s.blur(max(2, sx * 0.03)))
+    return P
+
+
+def board_persp(s, cx, top, w_top, w_bot, depth, frame="#4a2210", surface=("#f6dcaa", "#e8c088"), legs=True, floor=None):
+    """A carrom board on its stand, seen from the front and a little above."""
+    yb = top + depth
+    if legs and floor:
+        for lx, ang in ((cx - w_bot * 0.38, -0.04), (cx + w_bot * 0.38, 0.04)):
+            s.poly([(lx - 10, yb + 30), (lx + 10, yb + 30), (lx + 10 + ang * 300, floor), (lx - 10 + ang * 300, floor)], "#5a3418")
+        s.rect(cx - w_bot * 0.4, yb + 120, w_bot * 0.8, 14, "#4a2810")
+        s.ellipse(cx, floor, w_bot * 0.55, 18, "#000", opacity=0.45, filter=s.blur(8))
+    s.poly([(cx - w_bot / 2, yb), (cx + w_bot / 2, yb), (cx + w_bot / 2 - 4, yb + 34), (cx - w_bot / 2 + 4, yb + 34)],
+           s.vlin(yb, yb + 34, [(0, "#6a3418"), (1, "#2a1206")]))
+    board_face(s, [(cx - w_top / 2, top), (cx + w_top / 2, top), (cx + w_bot / 2, yb), (cx - w_bot / 2, yb)], frame, surface)
+
+
+def stool(s, x, floor, col, h=120, w=110):
+    dark = "#000"
+    s.ellipse(x, floor, w * 0.6, 12, dark, opacity=0.4, filter=s.blur(6))
+    s.poly([(x - w / 2, floor - h), (x + w / 2, floor - h), (x + w * 0.42, floor), (x + w * 0.3, floor), (x, floor - h * 0.45),
+            (x - w * 0.3, floor), (x - w * 0.42, floor)], col)
+    s.poly([(x - w / 2, floor - h), (x + w / 2, floor - h), (x + w * 0.42, floor), (x + w * 0.3, floor), (x, floor - h * 0.45),
+            (x - w * 0.3, floor), (x - w * 0.42, floor)], s.vlin(floor - h, floor, [(0, dark, 0), (1, dark, 0.45)]))
+    s.ellipse(x, floor - h, w * 0.56, 16, col)
+    s.ellipse(x, floor - h - 2, w * 0.5, 11, "#fff", opacity=0.25)
+
+
+def crates(s, x, floor, n, col="#1f6fd0"):
+    for i in range(n):
+        y = floor - (i + 1) * 64
+        s.rect(x, y, 150, 62, col, rx=4)
+        s.rect(x, y, 150, 14, "#fff", opacity=0.18, rx=4)
         for k in range(4):
-            for j in range(2):
-                lx, ly = tx - 30 + k * 20, top - 30 + j * 18
-                c.paint(c.blur(c.circle(lx, ly, 8), 6), C("#ffffff"), 0.9)
-                c.paint(c.circle(lx, ly, 5), C("#ffffff"))
-    # stands: tiers of crowd bokeh
-    stands = (c.y > horizon - 140).astype(np.float32) * (c.y < horizon + 120).astype(np.float32)
-    c.paint(stands, C("#141838"))
-    for k in range(260):
-        x = rng.uniform(0, W)
-        y = rng.uniform(horizon - 130, horizon + 110)
-        col = [C("#ff8a4a"), C("#ffd257"), C("#7cc6ff"), C("#ffffff"), C("#ff5a8a")][k % 5]
-        c.paint(c.circle(x, y, rng.uniform(1.5, 3.5)), col, rng.uniform(0.3, 0.8))
-    c.paint(c.rrect(0, horizon - 150, W, horizon - 138, 0), C("#0a0c1a"))
-    c.paint((c.y > horizon + 120).astype(np.float32), C("#0e3a2a"))
-    c.paint((c.y > horizon + 120).astype(np.float32) * c.alpha_v(horizon + 120, Hh, 0.0, 1.0), C("#060a08"))
-    return scene_finish(c, W, Hh)
+            s.rect(x + 14 + k * 34, y + 22, 22, 28, "#000", opacity=0.3, rx=3)
+
+
+def pole(s, x, top, floor, col="#1a1a2a"):
+    s.rect(x - 7, top, 14, floor - top, col)
+    s.rect(x - 46, top + 30, 92, 9, col)
+    for dx in (-38, -12, 12, 38):
+        s.rect(x + dx - 3, top + 18, 6, 14, "#b8b8c8", opacity=0.6)
+
+
+def wires(s, pts_list, col="#0c0c18", width=3):
+    for (x0, y0), (x1, y1), sag in pts_list:
+        s.curve(f"M{x0},{y0} Q{(x0 + x1) / 2},{max(y0, y1) + sag} {x1},{y1}", col, width)
+
+
+def boat(s, x, y, sc, col, sail=None, light=None, mast=True):
+    s.path(f"M{x - 90 * sc},{y - 18 * sc} L{x + 96 * sc},{y - 26 * sc} L{x + 66 * sc},{y + 12 * sc} L{x - 66 * sc},{y + 12 * sc} Z", col)
+    if mast:
+        s.rect(x - 2 * sc, y - 130 * sc, 4 * sc, 112 * sc, col)
+        s.line(x, y - 128 * sc, x + 80 * sc, y - 24 * sc, col, 1.5 * sc)
+        s.line(x, y - 128 * sc, x - 80 * sc, y - 18 * sc, col, 1.5 * sc)
+    if sail:
+        s.path(f"M{x + 4 * sc},{y - 120 * sc} L{x + 60 * sc},{y - 34 * sc} L{x + 4 * sc},{y - 30 * sc} Z", sail)
+    if light:
+        s.glow(x, y - 132 * sc, 26 * sc, light, 0.9)
+        s.circle(x, y - 132 * sc, 3.5 * sc, "#fff6d8")
+
+
+def lighthouse(s, x, base, h, col, band, lamp="#fff3c4", beam_to=-1):
+    s.poly([(x - 34, base), (x + 34, base), (x + 20, base - h), (x - 20, base - h)], col)
+    for k in range(3):
+        y0 = base - h * (0.2 + 0.25 * k)
+        s.poly([(x - 30 + k * 4, y0), (x + 30 - k * 4, y0), (x + 28 - k * 4, y0 - h * 0.1), (x - 28 + k * 4, y0 - h * 0.1)], band)
+    s.rect(x - 24, base - h - 14, 48, 14, col)
+    s.rect(x - 16, base - h - 50, 32, 38, lamp)
+    s.path(f"M{x - 22},{base - h - 50} L{x},{base - h - 74} L{x + 22},{base - h - 50} Z", col)
+    s.glow(x, base - h - 32, 110, lamp, 0.8)
+    beam = s.lin([(0, lamp, 0.55), (1, lamp, 0)], 1 if beam_to < 0 else 0, 0, 0 if beam_to < 0 else 1, 0)
+    bx = x + beam_to * 700
+    s.poly([(x, base - h - 38), (bx, base - h - 120), (bx, base - h + 50), (x, base - h - 26)], beam, filter=s.blur(6))
+
+
+def crane(s, x, base, h, col):
+    s.rect(x - 8, base - h, 16, h, col)
+    for k in range(int(h // 40)):
+        y = base - k * 40
+        s.line(x - 8, y, x + 8, y - 40, col, 3)
+    s.poly([(x - 120, base - h - 10), (x + 260, base - h - 22), (x + 260, base - h - 10), (x - 120, base - h + 4)], col)
+    s.line(x, base - h - 70, x + 250, base - h - 18, col, 3)
+    s.line(x, base - h - 70, x - 110, base - h - 6, col, 3)
+    s.rect(x - 6, base - h - 74, 12, 64, col)
+    s.line(x + 200, base - h - 14, x + 200, base - h + 140, col, 2)
+    s.rect(x + 186, base - h + 140, 28, 22, col)
+
+
+def sheds(s, x0, x1, base, h, col, windows="#ffcf7a", seed=2, lit=0.35):
+    rng = np.random.default_rng(seed)
+    x = x0
+    while x < x1:
+        w = rng.uniform(160, 280)
+        hh = h * rng.uniform(0.75, 1.15)
+        s.poly([(x, base), (x, base - hh), (x + w * 0.5, base - hh - 46), (x + w, base - hh), (x + w, base)], col)
+        for k in range(int(w // 60)):
+            if rng.random() < lit:
+                wx = x + 22 + k * 58
+                s.rect(wx, base - hh * 0.62, 26, 30, windows, opacity=0.85)
+                s.glow(wx + 13, base - hh * 0.62 + 15, 50, windows, 0.25)
+        x += w + rng.uniform(-30, 10)
+
+
+def bicycle(s, x, y, sc, col, rim=None):
+    """A parked bicycle in silhouette, its near edges caught by the light."""
+    r = 70 * sc
+    for wx in (x - 95 * sc, x + 95 * sc):
+        s.circle(wx, y, r, "none", stroke=col, stroke_width=9 * sc)
+        s.circle(wx, y, 8 * sc, col)
+        if rim:
+            s.path(f"M{wx - r * 0.7},{y - r * 0.7} A{r},{r} 0 0 1 {wx + r * 0.7},{y - r * 0.7}", "none", stroke=rim, stroke_width=3 * sc, opacity=0.7)
+    pts = [(x - 95 * sc, y), (x - 10 * sc, y - 4 * sc), (x + 40 * sc, y - 100 * sc), (x - 50 * sc, y - 100 * sc), (x - 95 * sc, y)]
+    s.curve("M" + " L".join(f"{fmt(a)},{fmt(b)}" for a, b in pts), col, 10 * sc)
+    s.curve(f"M{x - 10 * sc},{y - 4 * sc} L{x - 60 * sc},{y - 120 * sc}", col, 10 * sc)
+    s.curve(f"M{x + 40 * sc},{y - 100 * sc} L{x + 95 * sc},{y} M{x + 40 * sc},{y - 100 * sc} L{x + 30 * sc},{y - 140 * sc} L{x + 70 * sc},{y - 150 * sc}", col, 10 * sc)
+    s.rect(x - 90 * sc, y - 132 * sc, 60 * sc, 14 * sc, col, rx=6 * sc)
+    s.rect(x - 150 * sc, y - 110 * sc, 70 * sc, 12 * sc, col, rx=4 * sc)
+
+
+def baskets(s, x, y, sc, col, rim=None):
+    for k, (dx, dy, w) in enumerate(((0, 0, 1.0), (40, -70, 0.9), (-30, -130, 0.8))):
+        cx, cy, rr = x + dx * sc, y + dy * sc, 90 * sc * w
+        s.path(f"M{cx - rr},{cy - 50 * sc * w} L{cx + rr},{cy - 50 * sc * w} L{cx + rr * 0.8},{cy + 20 * sc * w} L{cx - rr * 0.8},{cy + 20 * sc * w} Z", col)
+        s.ellipse(cx, cy - 50 * sc * w, rr, 16 * sc * w, col)
+        if rim:
+            s.ellipse(cx, cy - 52 * sc * w, rr * 0.96, 13 * sc * w, "none", stroke=rim, stroke_width=3 * sc, opacity=0.6)
+
+
+def finish(s, floor_dark=1950, vignette=0.55):
+    """The bottom of every scene darkens into the dialogue box; edges vignette; grain dithers."""
+    s.rect(0, floor_dark - 300, s.w, s.h - floor_dark + 300, s.vlin(floor_dark - 300, s.h, [(0, "#06030a", 0), (0.45, "#06030a", 0.55), (1, "#06030a", 0.96)]))
+    s.vignette(vignette)
+    s.grain(0.08)
+
+
+# ---- the places -------------------------------------------------------------------------
+
+def teashop(dawn=False):
+    """Kasimedu tea shop: the stall's bulbs, the kettle on the boil, a board under its own light."""
+    s = Svg(SW, SH, seed=11)
+    W, H = SW, SH
+    horizon = 1330
+    floor = 1720
+    if dawn:
+        sky = [(0, "#2a3a7a"), (0.35, "#5a6aa8"), (0.62, "#e89a8a"), (0.82, "#ffc488"), (1, "#ffe2a8")]
+    else:
+        sky = [(0, "#060a20"), (0.3, "#0f1a46"), (0.55, "#26386e"), (0.75, "#58568e"), (0.88, "#b0708a"), (1, "#f0a888")]
+    s.rect(0, 0, W, horizon + 10, s.vlin(0, horizon, sky))
+    s.open(transform="translate(0,-110)")
+    if not dawn:
+        s.stars(110, 30, 900, seed=4)
+        # a thin moon, setting
+        m = s.uid("m")
+        s.defs.append(f'<mask id="{m}"><rect width="{W}" height="{H}" fill="black"/><circle cx="230" cy="420" r="50" fill="white"/><circle cx="252" cy="404" r="46" fill="black"/></mask>')
+        s.glow(222, 424, 150, "#cfdcff", 0.35)
+        s.circle(230, 420, 50, "#f6f0dc", mask=f"url(#{m})")
+    s.glow(760, horizon, 820, "#ffb08a" if not dawn else "#fff0b8", 0.55, sy=0.42)
+    if dawn:
+        s.glow(760, horizon - 40, 140, "#fff6d0", 0.95)
+        s.circle(760, horizon - 30, 70, "#fff6dc")
+    # long low clouds lit from below
+    for cx, cy, rx, ry in ((300, 980, 420, 26), (900, 1060, 380, 22), (620, 1150, 520, 18), (140, 1210, 300, 14)):
+        s.ellipse(cx, cy, rx, ry, s.vlin(cy - ry, cy + ry, [(0, "#3a3a6e" if not dawn else "#8a7ab0"), (1, "#e09a96" if not dawn else "#ffd0a0")]), opacity=0.7)
+    # the sea and the far harbour
+    s.rect(0, horizon, W, 180, s.vlin(horizon, horizon + 180, [(0, "#3a406e" if not dawn else "#8a90c0"), (1, "#141a38" if not dawn else "#3a4a7a")]))
+    s.rect(0, horizon - 1, W, 3, "#ffcf9a", opacity=0.6)
+    for k in range(14):
+        y = horizon + 12 + k * 12
+        w = 60 + k * 26
+        s.ellipse(760, y, w, 2.2, "#ffc89a", opacity=0.5 * (1 - k / 14))
+    far = "#1c2148" if not dawn else "#4a4a7a"
+    crane(s, 120, horizon + 4, 300, far)
+    crane(s, 420, horizon + 4, 240, far)
+    lighthouse(s, 1080, horizon + 6, 260, far, "#3a2a4a" if not dawn else "#c86a6a", beam_to=-1)
+    for x, y, sc in ((560, horizon + 40, 0.55), (690, horizon + 70, 0.75), (930, horizon + 56, 0.62)):
+        boat(s, x, y, sc, "#0e1028" if not dawn else "#2a2a4a", light="#ffd68a" if not dawn else None)
+    # the fish market's roofs behind the street
+    sheds(s, -40, W + 40, horizon + 190, 150, "#120f26" if not dawn else "#3a3050", seed=5, lit=0.45 if not dawn else 0.1)
+    s.rect(0, horizon + 186, W, floor - horizon - 180, s.vlin(horizon + 186, floor, [(0, "#100c1e"), (1, "#1a1424")]))
+    # poles and wires across the sky
+    pole(s, 1150, 860, floor + 20)
+    pole(s, 40, 820, floor)
+    wires(s, [((40, 860), (1150, 900), 120), ((40, 880), (1150, 920), 150), ((-40, 700), (1150, 880), 60)])
+
+    # the wet street: pools of bulb light, the sky in the puddles
+    s.rect(0, floor, W, H - floor + 200, s.vlin(floor, floor + 700, [(0, "#2e2436" if not dawn else "#6a5060"), (1, "#0c0810")]))
+    s.ellipse(360, floor + 40, 520, 120, "#ffc870", opacity=0.28, filter=s.blur(30))
+    s.ellipse(900, floor + 30, 360, 90, "#fff0c0", opacity=0.24, filter=s.blur(26))
+    for x in (360, 900):
+        s.ellipse(x, floor + 220, 40, 190, "#ffd98a", opacity=0.2, filter=s.blur(16))
+    for cx, cy, rx in ((240, floor + 170, 170), (720, floor + 300, 240), (1060, floor + 150, 130)):
+        s.ellipse(cx, cy, rx, rx * 0.11, "#6a6aa8" if not dawn else "#ffc890", opacity=0.4)
+
+    # ---- the stall ----------------------------------------------------------------------
+    wall = s.vlin(960, 1650, [(0, "#2f5e9e"), (1, "#1c3a68")])
+    s.rect(50, 950, 600, 700, wall)
+    s.rect(50, 950, 600, 700, s.rad([(0, "#ffcf7a", 0.45), (1, "#ffcf7a", 0)], cx=0.55, cy=0.15, r=0.7))
+    # the painted sign
+    s.rect(60, 690, 580, 150, "#2a1a10", rx=8)
+    s.rect(70, 700, 560, 130, s.vlin(700, 830, [(0, "#ffd84a"), (1, "#f2b42a")]), rx=6)
+    s.rect(82, 712, 536, 106, "none", stroke="#c8202a", stroke_width=6, rx=4)
+    # a cup with steam, then 'lettering' in the sign-painter's strokes
+    s.path("M118,770 h66 v18 q0,26 -33,26 q-33,0 -33,-26 Z", "#c8202a")
+    s.curve("M184,778 q20,2 14,18 q-4,10 -14,8", "#c8202a", 7)
+    for dx in (0, 22, 44):
+        s.curve(f"M{132 + dx},752 q-10,-14 0,-26", "#c8202a", 5)
+    # a painted tea glass, a striker and the sign-painter's flourishes
+    s.poly([(262, 722), (318, 722), (310, 806), (270, 806)], "#fff6e6")
+    s.poly([(266, 748), (314, 748), (310, 804), (270, 804)], "#b8742e")
+    s.rect(266, 744, 48, 8, "#f6dcaa")
+    s.circle(560, 765, 38, "#fff6e6")
+    s.circle(560, 765, 38, "none", stroke="#1a3a8a", stroke_width=6)
+    s.path("M560,737 l8,20 l20,8 l-20,8 l-8,20 l-8,-20 l-20,-8 l20,-8 Z", "#c8202a")
+    for k, y in enumerate((742, 788)):
+        s.curve(f"M350,{y} q40,-26 80,0 t80,0", "#1a3a8a" if k == 0 else "#c8202a", 9)
+    s.circle(345, 765, 7, "#c8202a")
+    s.circle(515, 765, 7, "#1a3a8a")
+    for x in (90, 610):
+        s.rect(x - 5, 830, 10, 130, "#2a1a10")
+    # shelves of jars and tins
+    s.rect(70, 1080, 560, 14, "#5a3416")
+    s.rect(70, 1230, 560, 14, "#5a3416")
+    for k, (col, lid) in enumerate((("#e8902a", "#d8322a"), ("#f2c84a", "#2f86e0"), ("#d8452a", "#3fae62"), ("#f4e0b0", "#d8322a"), ("#e8902a", "#ffcf3a"))):
+        jar(s, 96 + k * 108, 1000, 74, 80, col, lid)
+    for k in range(7):
+        col = ["#c8202a", "#2f86e0", "#3fae62", "#ffcf3a"][k % 4]
+        s.rect(92 + k * 76, 1160, 60, 70, col, rx=6)
+        s.rect(92 + k * 76, 1172, 60, 22, "#fff", opacity=0.6)
+    # the counter, a glass box of snacks, glasses and the kettle
+    s.rect(30, 1420, 640, 40, s.vlin(1420, 1460, [(0, "#b07a44"), (1, "#7a4a22")]))
+    s.rect(44, 1460, 612, 230, s.vlin(1460, 1690, [(0, "#6a3a1a"), (1, "#3a1e0c")]))
+    for k in range(5):
+        s.rect(44, 1500 + k * 40, 612, 3, "#2a1206", opacity=0.6)
+    s.rect(44, 1470, 612, 30, "#c8202a", opacity=0.85)
+    s.rect(44, 1470, 612, 8, "#fff", opacity=0.2)
+    s.rect(360, 1290, 260, 130, "#cfe6ff", opacity=0.22, rx=8)
+    s.rect(360, 1290, 260, 130, "none", stroke="#e8f4ff", stroke_width=3, opacity=0.6, rx=8)
+    for k in range(4):
+        s.path(f"M{385 + k * 58},1400 l24,-44 l24,44 Z", "#e09a3a")
+        s.path(f"M{385 + k * 58},1400 l24,-44 l6,11 l-14,33 Z", "#fff", opacity=0.25)
+    for k in range(3):
+        s.ellipse(410 + k * 80, 1336, 30, 18, "#c8782e")
+    s.rect(368, 1300, 10, 110, "#fff", opacity=0.35)
+    kettle(s, 190, 1330, 82)
+    for k in range(5):
+        tea_glass(s, 112 + k * 46 + (300 if k > 2 else 0), 1420, 46)
+    for x, n, seed in ((120, 6, 1), (176, 5, 2), (560, 6, 3), (612, 4, 4)):
+        sachets(s, x, 972, n, seed)
+    # a hand of bananas
+    for k in range(5):
+        s.path(f"M{462 + k * 12},970 q-30,40 -6,92 q10,4 12,-4 q-14,-46 8,-88 Z", "#f2c42a")
+    s.rect(484, 952, 12, 22, "#5a3a10")
+    awning(s, 20, 700, 850, 960)
+    s.bulb(360, 1012, 960, glow=420)
+    s.cone(360, 1020, 60, 760, 700, "#ffd98a", 0.22)
+
+    # ---- the board under its own light -------------------------------------------------
+    s.line(900, 900, 900, 1120, "#140c10", 3)
+    s.cone(900, 1140, 50, 640, 600, "#fff0c0", 0.26)
+    board_persp(s, 900, 1400, 400, 500, 170, floor=floor + 10)
+    s.bulb(900, 1140, 1100, r=14, glow=380)
+    # powder in the light
+    rng = np.random.default_rng(9)
+    for _ in range(40):
+        px, py = rng.normal(900, 90), rng.uniform(1260, 1420)
+        s.circle(px, py, rng.uniform(1.5, 4), "#fffaf0", opacity=rng.uniform(0.2, 0.7))
+    s.ellipse(900, 1440, 160, 40, "#fffaf0", opacity=0.18, filter=s.blur(16))
+    stool(s, 640, floor + 40, "#d8322a")
+    stool(s, 1150, floor + 30, "#2f6ad8")
+    crates(s, 1060, floor - 20, 2)
+    # nearer things on the street, in silhouette
+    bicycle(s, 190, floor + 330, 1.25, "#07050c", rim="#ffcf8a")
+
+    s.close()
+    finish(s)
+    return s
+
+
+@scene("scene_teashop")
+def scene_teashop():
+    return teashop()
+
+
+@scene("scene_sunrise")
+def scene_sunrise():
+    return teashop(dawn=True)
+
+
+def hanging_lamp(s, x, y, wire_top, color="#ffe2a0", cone_h=640, cone_w=700, opacity=0.3):
+    """An enamel shade on a wire, pouring a cone of light."""
+    s.line(x, wire_top, x, y - 40, "#0a0a12", 4)
+    s.cone(x, y + 6, 120, cone_w, cone_h, color, opacity)
+    s.glow(x, y + 10, 260, color, 0.5)
+    s.path(f"M{x - 70},{y + 8} Q{x},{y - 70} {x + 70},{y + 8} Z", "#1f5a4a")
+    s.path(f"M{x - 70},{y + 8} Q{x},{y - 70} {x + 70},{y + 8} Z", s.lin([(0, "#000", 0.4), (0.5, "#fff", 0.15), (1, "#000", 0.5)], 0, 0, 1, 0))
+    s.ellipse(x, y + 8, 70, 12, "#fff6d8")
+    s.circle(x, y + 12, 16, "#ffffff")
+
+
+def net(s, x0, y0, x1, y1, sag, col="#2a8a7a", rows=9, opacity=0.8):
+    """A fishing net draped from a beam: hanging folds with a mesh."""
+    w = x1 - x0
+    for k in range(rows + 1):
+        u = k / rows
+        x = x0 + w * u
+        drop = (y1 - y0) * (0.6 + 0.4 * math.sin(u * math.pi))
+        s.curve(f"M{x},{y0} Q{x + 18 * math.sin(k)},{y0 + drop * 0.6} {x + 6},{y0 + drop}", col, 3, opacity=opacity)
+    for j in range(1, 8):
+        v = j / 8
+        pts = []
+        for k in range(rows + 1):
+            u = k / rows
+            drop = (y1 - y0) * (0.6 + 0.4 * math.sin(u * math.pi))
+            pts.append((x0 + w * u + 6 * v, y0 + drop * v + sag * math.sin(u * math.pi) * v))
+        s.curve(smooth(pts), col, 2, opacity=opacity * 0.8)
+    for k in range(rows + 1):
+        u = k / rows
+        drop = (y1 - y0) * (0.6 + 0.4 * math.sin(u * math.pi))
+        s.circle(x0 + w * u + 6, y0 + drop, 6, "#e8a43a")
+
+
+def lantern(s, x, y, glow=200):
+    s.line(x, y - 70, x, y - 40, "#0a0a12", 3)
+    s.glow(x, y, glow, "#ffb85a", 0.6)
+    s.path(f"M{x - 26},{y - 40} L{x + 26},{y - 40} L{x + 20},{y - 30} L{x - 20},{y - 30} Z", "#3a2a20")
+    s.ellipse(x, y, 22, 32, "#ffe2a0", opacity=0.9)
+    s.ellipse(x, y + 2, 8, 14, "#ffffff")
+    s.rect(x - 24, y + 28, 48, 12, "#3a2a20", rx=4)
+    for dx in (-22, 22):
+        s.line(x + dx, y - 32, x + dx, y + 30, "#3a2a20", 3)
+
+
+@scene("scene_harbour")
+def scene_harbour():
+    """Kasimedu harbour shed at night: one lamp over the board, nets and crates, boats under the moon."""
+    s = Svg(SW, SH, seed=21)
+    W, H = SW, SH
+    horizon, floor = 1240, 1600
+    s.rect(0, 0, W, horizon + 10, s.vlin(0, horizon, [(0, "#04081a"), (0.5, "#0c1838"), (1, "#24305e")]))
+    s.stars(90, 20, 700, seed=8)
+    s.glow(920, 300, 380, "#9ab4ff", 0.35)
+    s.circle(920, 300, 70, "#f4f2e6")
+    s.circle(900, 285, 16, "#d8d6cc", opacity=0.6)
+    s.circle(945, 320, 10, "#d8d6cc", opacity=0.5)
+    s.rect(0, horizon, W, floor - horizon, s.vlin(horizon, floor, [(0, "#1c2650"), (1, "#0a0e24")]))
+    for k in range(22):
+        y = horizon + 8 + k * 14
+        s.ellipse(920, y, 30 + k * 10, 2.5, "#dfe6ff", opacity=0.55 * (1 - k / 22))
+    # moored boats, their masts against the sky
+    for x, y, sc, col, sail in ((240, horizon + 120, 1.0, "#123a2a", None), (560, horizon + 90, 0.8, "#4a1414", None),
+                                (860, horizon + 150, 1.15, "#0e2a4a", None), (1110, horizon + 80, 0.7, "#2a2a12", None)):
+        boat(s, x, y, sc, col, light="#ffd68a")
+        s.path(f"M{x - 80 * sc},{y - 14 * sc} L{x + 86 * sc},{y - 22 * sc} L{x + 84 * sc},{y - 14 * sc} L{x - 78 * sc},{y - 6 * sc} Z", "#e8453a", opacity=0.7)
+    # the shed: a corrugated roof on steel posts, open to the sea
+    s.open(transform="translate(0,-60)")
+    roof = s.vlin(560, 820, [(0, "#3a4252"), (1, "#1a1e28")])
+    s.poly([(-20, 560), (W + 20, 700), (W + 20, 830), (-20, 760)], roof)
+    for k in range(26):
+        x = -20 + k * 50
+        s.line(x, 560 + k * 5.6, x, 760 + k * 2.7, "#0a0c12", 3, opacity=0.6)
+    s.poly([(-20, 760), (W + 20, 830), (W + 20, 850), (-20, 782)], "#0a0c12")
+    for x in (60, 1140):
+        s.rect(x - 16, 770, 32, floor + 60 - 770, s.lin([(0, "#2a3040"), (0.5, "#4a5468"), (1, "#1a1e28")], 0, 0, 1, 0))
+    s.line(-20, 900, W + 20, 960, "#14161e", 14)
+    net(s, 90, 905, 470, 1240, 60, "#2a9a8a")
+    lantern(s, 1000, 1080)
+    s.close()
+    # the floor: wet concrete, lamp light pooling
+    s.rect(0, floor, W, H - floor, s.vlin(floor, floor + 800, [(0, "#2a2c38"), (1, "#0a0a10")]))
+    s.ellipse(600, floor + 80, 560, 150, "#ffe2a0", opacity=0.25, filter=s.blur(30))
+    crates(s, 860, floor + 40, 3, "#1f6fd0")
+    crates(s, 1010, floor + 40, 2, "#d8322a")
+    s.rect(70, floor - 140, 220, 160, "#e8eef4", rx=10)
+    s.rect(70, floor - 140, 220, 40, "#2f86e0", rx=10)
+    s.rect(90, floor - 90, 180, 8, "#000", opacity=0.15)
+    for k in range(3):
+        s.ellipse(110 + k * 20, floor - 150, 60, 18, "#d8a43a" if k % 2 else "#c8902a", opacity=0.9)
+    # the lamp and the board under it
+    hanging_lamp(s, 600, 930, 560, cone_h=560, cone_w=760, opacity=0.34)
+    board_persp(s, 600, 1330, 420, 520, 170, floor=floor + 70)
+    stool(s, 330, floor + 90, "#2f6ad8")
+    stool(s, 880, floor + 100, "#3fae62")
+    rng = np.random.default_rng(3)
+    for _ in range(14):
+        a = rng.uniform(0, math.tau)
+        rr = rng.uniform(40, 160)
+        s.circle(600 + rr * math.cos(a), 960 + rr * 0.6 * math.sin(a), 2.5, "#fff6d8", opacity=0.8)
+    for x in (600,):
+        s.ellipse(x, floor + 260, 50, 220, "#ffe2a0", opacity=0.14, filter=s.blur(18))
+    s.curve(smooth([(150, floor + 300), (260, floor + 260), (380, floor + 320), (260, floor + 360), (170, floor + 330)], closed=True), "#c8a060", 10, opacity=0.6)
+    finish(s)
+    return s
+
+
+@scene("scene_lane")
+def scene_lane():
+    """A North Chennai lane at dusk: painted houses closing in, washing on the lines, a kolam at a door."""
+    s = Svg(SW, SH, seed=31)
+    W, H = SW, SH
+    vx, vy, f, cam = 600.0, 1180.0, 900.0, 1.6
+
+    def P(X, Y, Z):
+        return (vx + X * f / Z, vy - (Y - cam) * f / Z)
+
+    s.rect(0, 0, W, H, s.vlin(0, vy + 40, [(0, "#2a2058"), (0.35, "#7a3a6a"), (0.7, "#f07a4a"), (1, "#ffc070")]))
+    s.glow(600, vy - 60, 520, "#ffd08a", 0.6, sy=0.6)
+    for cx, cy, rx in ((280, 520, 380), (860, 640, 300), (520, 800, 420)):
+        s.ellipse(cx, cy, rx, 20, s.vlin(cy - 20, cy + 20, [(0, "#5a2a5a"), (1, "#ff9a6a")]), opacity=0.6)
+    # the road, darkening toward us
+    near, far = 0.55, 60.0
+    road = [P(-3, 0, far), P(3, 0, far), P(3, 0, near), P(-3, 0, near)]
+    s.poly(road, s.vlin(vy, H, [(0, "#8a6a6a"), (0.25, "#4a3640"), (1, "#140c12")]))
+    # a drain along each side and the edge of the step
+    rng = np.random.default_rng(4)
+    palette = ["#e86a8a", "#3ab0a8", "#f2c84a", "#8ac24a", "#5a8ae0", "#f08a3a", "#c87ad8", "#e8e0c8"]
+
+    def wall(side, z0, z1, h, col, seed):
+        r = np.random.default_rng(seed)
+        X = -3 if side < 0 else 3
+        quad = [P(X, 0, z0), P(X, h, z0), P(X, h, z1), P(X, 0, z1)]
+        shade = 0.25 if side < 0 else 0.42
+        s.poly(quad, col)
+        s.poly(quad, "#1a0a20", opacity=shade)
+        # weathering: a damp plinth and streaks under the sills
+        plinth = [P(X, 0, z0), P(X, 0.7, z0), P(X, 0.7, z1), P(X, 0, z1)]
+        s.poly(plinth, "#1a0a14", opacity=0.35)
+        # floors: windows, a balcony rail, a tube light on one
+        for fl, y0 in enumerate((0.9, 3.6, 6.3)):
+            if y0 + 2 > h:
+                break
+            n = max(1, int((z1 - z0) / 2.4))
+            for k in range(n):
+                za = z0 + (k + 0.3) * (z1 - z0) / n
+                zb = za + (z1 - z0) / n * 0.4
+                frame = [P(X, y0 + 0.2, za - 0.12), P(X, y0 + 1.9, za - 0.12), P(X, y0 + 1.9, zb + 0.12), P(X, y0 + 0.2, zb + 0.12)]
+                s.poly(frame, "#fff6e6", opacity=0.55)
+                win = [P(X, y0 + 0.3, za), P(X, y0 + 1.8, za), P(X, y0 + 1.8, zb), P(X, y0 + 0.3, zb)]
+                lit = r.random() < 0.45
+                s.poly(win, "#ffc864" if lit else "#24182a", opacity=0.92)
+                mid = (za + zb) / 2
+                a_, b_ = P(X, y0 + 0.3, mid), P(X, y0 + 1.8, mid)
+                s.line(a_[0], a_[1], b_[0], b_[1], "#3a2a2a", max(1, 5 / mid))
+                if not lit and r.random() < 0.6:
+                    sh = "#2f8a5a" if r.random() < 0.5 else "#2a6aa8"
+                    for zz0, zz1 in ((za - 0.45, za - 0.1), (zb + 0.1, zb + 0.45)):
+                        s.poly([P(X, y0 + 0.3, zz0), P(X, y0 + 1.8, zz0), P(X, y0 + 1.8, zz1), P(X, y0 + 0.3, zz1)], sh, opacity=0.9)
+                if fl == 0 and r.random() < 0.4:
+                    # a door with its step
+                    door = [P(X, 0, za), P(X, 2.1, za), P(X, 2.1, zb), P(X, 0, zb)]
+                    s.poly(door, "#3a1e14")
+            if fl > 0:
+                rail = [P(X, y0 - 0.1, z0), P(X, y0 + 0.9, z0), P(X, y0 + 0.9, z1), P(X, y0 - 0.1, z1)]
+                s.poly(rail, "none", stroke="#1a1018", stroke_width=max(1.5, 8 / ((z0 + z1) / 2) * 3))
+                for k in range(int((z1 - z0) * 3)):
+                    z = z0 + k / 3
+                    a, b = P(X, y0 - 0.1, z), P(X, y0 + 0.9, z)
+                    s.line(a[0], a[1], b[0], b[1], "#1a1018", max(1, 6 / z))
+        # the roofline parapet
+        top = [P(X, h, z0), P(X, h + 0.35, z0), P(X, h + 0.35, z1), P(X, h, z1)]
+        s.poly(top, "#fff", opacity=0.25)
+
+    for side in (-1, 1):
+        z = near
+        k = 0
+        while z < far:
+            length = rng.uniform(4, 9)
+            h = rng.uniform(5.5, 9.5)
+            wall(side, z, min(far, z + length), h, palette[(k * 3 + (2 if side > 0 else 0)) % len(palette)], k * 7 + side + 2)
+            z += length
+            k += 1
+    # washing lines across the lane
+    cloth = ["#e8453a", "#ffcf3a", "#2f86e0", "#f2f2f2", "#3fae62", "#e86ab0"]
+    for zl, yl in ((6, 5.2), (11, 6.0), (18, 5.4)):
+        a, b = P(-3, yl, zl), P(3, yl, zl)
+        sag = 120 / zl * 3
+        s.curve(f"M{a[0]},{a[1]} Q{(a[0] + b[0]) / 2},{a[1] + sag} {b[0]},{b[1]}", "#1a1018", max(1.5, 10 / zl))
+        n = 9
+        for i in range(1, n):
+            u = i / n
+            x = a[0] + (b[0] - a[0]) * u
+            y = a[1] + (b[1] - a[1]) * u + sag * 2 * u * (1 - u) * 2 * 0.5
+            w = 160 / zl * rng.uniform(0.7, 1.2)
+            hh = 260 / zl * rng.uniform(0.7, 1.3)
+            s.rect(x - w / 2, y, w, hh, cloth[(i + zl) % len(cloth)], rx=2)
+            s.rect(x - w / 2, y, w, hh * 0.2, "#fff", opacity=0.25)
+    # power lines
+    for zl, yl in ((4, 7.2), (9, 7.6), (16, 7.8), (26, 8.2)):
+        a, b = P(-3.2, yl, zl), P(3.2, yl - 0.4, zl + 3)
+        s.curve(f"M{a[0]},{a[1]} Q{(a[0] + b[0]) / 2},{(a[1] + b[1]) / 2 + 60 / zl * 4} {b[0]},{b[1]}", "#120a14", max(1.5, 8 / zl))
+    # a tube light on the right wall, the kolam at a doorstep, the board on the step
+    a, b = P(3, 3.0, 5.0), P(3, 3.0, 6.4)
+    s.line(a[0], a[1], b[0], b[1], "#f4fbff", 12)
+    s.glow((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 260, "#cfe8ff", 0.55)
+    kc = P(-1.2, 0, 4.2)
+    for ring_r, n in ((0.5, 12), (0.9, 18), (1.3, 24)):
+        for i in range(n):
+            ang = i / n * math.tau
+            p = P(-1.2 + ring_r * math.cos(ang), 0, 4.2 + ring_r * math.sin(ang) * 0.9)
+            s.circle(p[0], p[1], 5, "#fff8ec", opacity=0.85)
+    for i in range(8):
+        ang = i / 8 * math.tau
+        pts = [P(-1.2 + 1.1 * math.cos(ang + d), 0, 4.2 + 1.1 * math.sin(ang + d) * 0.9) for d in np.linspace(-0.32, 0.32, 7)]
+        pts += [P(-1.2 + 0.45 * math.cos(ang), 0, 4.2 + 0.45 * math.sin(ang) * 0.9)]
+        s.curve(smooth(pts, closed=True), "#fff8ec", 4, opacity=0.8)
+    s.circle(kc[0], kc[1], 10, "#e8453a")
+    s.glow(P(-3, 2.2, 8)[0] + 40, P(-3, 2.2, 8)[1], 300, "#ffcf7a", 0.35)
+    board_persp(s, 780, 1290, 300, 380, 130, floor=1560)
+    stool(s, 980, 1570, "#e8453a", h=100, w=96)
+    # the sun just gone: warm light down the far end
+    s.glow(600, vy, 260, "#fff0c0", 0.5, sy=0.5)
+    finish(s)
+    return s
+
+
+class Cam:
+    """A pinhole camera: world metres (X right, Y up, Z ahead) to scene pixels."""
+
+    def __init__(self, vx, vy, f, height):
+        self.vx, self.vy, self.f, self.h = vx, vy, f, height
+
+    def __call__(self, X, Y, Z):
+        return (self.vx + X * self.f / Z, self.vy - (Y - self.h) * self.f / Z)
+
+    def quad(self, pts):
+        return [self(*p) for p in pts]
+
+
+def table_board(s, cam, X, Z, size=0.95, top=0.8, frame="#4a2210", chairs=("#d8322a", "#2f6ad8"), lit=True):
+    """A carrom table in the room: legs, the board's edge and face, a chair at two sides."""
+    h = size / 2
+    for dx, dz in ((-h + 0.06, -h + 0.06), (h - 0.06, -h + 0.06), (h - 0.06, h - 0.06), (-h + 0.06, h - 0.06)):
+        a, b = cam(X + dx, top, Z + dz), cam(X + dx, 0, Z + dz)
+        s.line(a[0], a[1], b[0], b[1], "#2a140a", max(2, 60 / Z))
+    sh = [cam(X - h * 1.2, 0, Z - h * 1.2), cam(X + h * 1.2, 0, Z - h * 1.2), cam(X + h * 1.2, 0, Z + h * 1.2), cam(X - h * 1.2, 0, Z + h * 1.2)]
+    s.poly(sh, "#000", opacity=0.3, filter=s.blur(max(2, 30 / Z)))
+    if lit:
+        c = cam(X, 0, Z)
+        s.ellipse(c[0], c[1], 900 / Z, 200 / Z, "#fff4d0", opacity=0.18, filter=s.blur(max(3, 40 / Z)))
+    edge = [cam(X - h, top, Z - h), cam(X + h, top, Z - h), cam(X + h, top - 0.05, Z - h), cam(X - h, top - 0.05, Z - h)]
+    near = [cam(X - h, top, Z - h), cam(X + h, top, Z - h), cam(X + h, top - 0.06, Z - h), cam(X - h, top - 0.06, Z - h)]
+    s.poly(near, "#2a1206")
+    face = [cam(X - h, top, Z + h), cam(X + h, top, Z + h), cam(X + h, top, Z - h), cam(X - h, top, Z - h)]
+    board_face(s, face, frame, coins=Z < 14, sheen=True, lw=max(0.8, 18 / Z))
+    for k, (cx_, cz_) in enumerate(((X - h - 0.35, Z), (X + h + 0.35, Z))):
+        col = chairs[k % len(chairs)]
+        seat = [cam(cx_ - 0.22, 0.45, cz_ + 0.22), cam(cx_ + 0.22, 0.45, cz_ + 0.22), cam(cx_ + 0.22, 0.45, cz_ - 0.22), cam(cx_ - 0.22, 0.45, cz_ - 0.22)]
+        back_x = cx_ - 0.22 if k == 0 else cx_ + 0.22
+        back = [cam(back_x, 0.45, cz_ + 0.22), cam(back_x, 0.95, cz_ + 0.22), cam(back_x, 0.95, cz_ - 0.22), cam(back_x, 0.45, cz_ - 0.22)]
+        for dx, dz in ((-0.2, -0.2), (0.2, -0.2), (0.2, 0.2), (-0.2, 0.2)):
+            a, b = cam(cx_ + dx, 0.45, cz_ + dz), cam(cx_ + dx, 0, cz_ + dz)
+            s.line(a[0], a[1], b[0], b[1], col, max(1.5, 30 / Z))
+        s.poly(back, col)
+        s.poly(back, "#000", opacity=0.25)
+        s.poly(seat, col)
+
+
+def tube(s, a, b, width, glow=True):
+    s.line(a[0], a[1], b[0], b[1], "#f6fbff", width)
+    if glow:
+        cx, cy = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        s.glow(cx, cy, abs(b[0] - a[0]) * 0.9 + 60, "#dff0ff", 0.35, sy=0.6)
+
+
+def fan(s, cam, X, Y, Z):
+    c = cam(X, Y, Z)
+    top = cam(X, Y + 0.6, Z)
+    s.line(top[0], top[1], c[0], c[1], "#2a2a30", max(2, 30 / Z))
+    r = 1.1 * cam.f / Z
+    for k in range(3):
+        a = k / 3 * math.tau + 0.4
+        s.ellipse(c[0] + math.cos(a) * r * 0.5, c[1] + math.sin(a) * r * 0.08, r * 0.5, r * 0.06, "#3a3a44",
+                  transform=f"rotate({fmt(math.degrees(math.atan2(math.sin(a) * 0.16, math.cos(a))))} {fmt(c[0] + math.cos(a) * r * 0.5)} {fmt(c[1] + math.sin(a) * r * 0.08)})")
+    s.ellipse(c[0], c[1], r * 0.12, r * 0.06, "#4a4a54")
+
+
+def bunting(s, a, b, sag, n, cols=("#e8453a", "#ffcf3a", "#3fae62", "#2f86e0", "#e86ab0", "#ff8a2a"), size=1.0, opacity=1.0):
+    s.curve(f"M{a[0]},{a[1]} Q{(a[0] + b[0]) / 2},{(a[1] + b[1]) / 2 + sag * 2} {b[0]},{b[1]}", "#2a1a12", max(1.2, 3 * size), opacity=opacity)
+    for i in range(1, n):
+        u0, u1 = (i - 0.4) / n, (i + 0.4) / n
+
+        def at(u):
+            x = (1 - u) ** 2 * a[0] + 2 * u * (1 - u) * (a[0] + b[0]) / 2 + u * u * b[0]
+            y = (1 - u) ** 2 * a[1] + 2 * u * (1 - u) * ((a[1] + b[1]) / 2 + sag * 2) + u * u * b[1]
+            return x, y
+        p0, p1 = at(u0), at(u1)
+        mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + abs(p1[0] - p0[0]) * 1.1)
+        s.poly([p0, p1, mid], cols[i % len(cols)], opacity=opacity)
+
+
+@scene("scene_hall")
+def scene_hall():
+    """A Chennai community hall on tournament night: tube lights, fans, rows of boards, a banner."""
+    s = Svg(SW, SH, seed=41)
+    W, H = SW, SH
+    cam = Cam(600, 880, 900, 2.7)
+    Zb, Xw, Yc = 13.0, 5.0, 4.6
+    # back wall, side walls, ceiling and floor as one room
+    s.rect(0, 0, W, H, "#1a2a24")
+    ceil = cam.quad([(-Xw, Yc, 1.0), (Xw, Yc, 1.0), (Xw, Yc, Zb), (-Xw, Yc, Zb)])
+    s.poly(ceil, s.vlin(0, cam(0, Yc, Zb)[1], [(0, "#3a4a44"), (1, "#7a8a7e")]))
+    for side in (-1, 1):
+        wall = cam.quad([(side * Xw, 0, 1.0), (side * Xw, Yc, 1.0), (side * Xw, Yc, Zb), (side * Xw, 0, Zb)])
+        s.poly(wall, s.lin([(0, "#6a9a82"), (1, "#a8c8b0")], 0 if side < 0 else 1, 0, 1 if side < 0 else 0, 0))
+        dado = cam.quad([(side * Xw, 0, 1.0), (side * Xw, 1.3, 1.0), (side * Xw, 1.3, Zb), (side * Xw, 0, Zb)])
+        s.poly(dado, "#2e5a46")
+        # tall windows onto the evening
+        for z in (2.5, 5.5, 8.5):
+            win = cam.quad([(side * Xw, 1.8, z), (side * Xw, 4.2, z), (side * Xw, 4.2, z + 1.6), (side * Xw, 1.8, z + 1.6)])
+            s.poly(win, s.vlin(min(p[1] for p in win), max(p[1] for p in win), [(0, "#1c2a6a"), (1, "#e08a6a")]))
+            s.poly(win, "none", stroke="#e8efe6", stroke_width=max(2, 40 / z))
+            m0, m1 = cam(side * Xw, 3.0, z), cam(side * Xw, 3.0, z + 1.6)
+            s.line(m0[0], m0[1], m1[0], m1[1], "#e8efe6", max(1.5, 24 / z))
+            c0, c1 = cam(side * Xw, 1.8, z + 0.8), cam(side * Xw, 4.2, z + 0.8)
+            s.line(c0[0], c0[1], c1[0], c1[1], "#e8efe6", max(1.5, 24 / z))
+    back = cam.quad([(-Xw, 0, Zb), (Xw, 0, Zb), (Xw, Yc, Zb), (-Xw, Yc, Zb)])
+    s.poly(back, "#b4d0b8")
+    bd = cam.quad([(-Xw, 0, Zb), (Xw, 0, Zb), (Xw, 1.3, Zb), (-Xw, 1.3, Zb)])
+    s.poly(bd, "#2e5a46")
+    # the banner: maroon cloth, a gold border, the carrom rosette
+    bn = cam.quad([(-3.2, 2.2, Zb - 0.05), (3.2, 2.2, Zb - 0.05), (3.2, 3.9, Zb - 0.05), (-3.2, 3.9, Zb - 0.05)])
+    s.poly(bn, s.vlin(bn[2][1], bn[0][1], [(0, "#a81a2a"), (1, "#6a0c18")]))
+    s.poly(bn, "none", stroke="#e8b84a", stroke_width=6)
+    c = cam(0, 3.05, Zb - 0.06)
+    s.circle(c[0], c[1], 40, "#f6dcaa")
+    s.circle(c[0], c[1], 40, "none", stroke="#e8b84a", stroke_width=5)
+    s.path(f"M{c[0]},{c[1] - 30} l7,22 l23,8 l-23,8 l-7,22 l-7,-22 l-23,-8 l23,-8 Z", "#c8102e")
+    for side in (-1, 1):
+        for k in range(3):
+            x0 = c[0] + side * (70 + k * 40)
+            s.rect(min(x0, x0 + side * 26), c[1] - 14, 26, 28, "#e8b84a", rx=13, opacity=0.9 - k * 0.2)
+    # the floor: red oxide, polished
+    fl = cam.quad([(-Xw, 0, 1.0), (Xw, 0, 1.0), (Xw, 0, Zb), (-Xw, 0, Zb)])
+    s.poly(fl, s.vlin(cam(0, 0, Zb)[1], H, [(0, "#a85a3a"), (0.3, "#7a3420"), (1, "#2a0e08")]))
+    for z in np.arange(2.0, Zb, 1.0):
+        a, b = cam(-Xw, 0, z), cam(Xw, 0, z)
+        s.line(a[0], a[1], b[0], b[1], "#000", 1.2, opacity=0.18)
+    # tube lights in rows on the ceiling, fans between
+    for z in (2.4, 5.0, 8.0, 11.5):
+        for x in (-2.4, 0.0, 2.4):
+            tube(s, cam(x - 0.6, Yc - 0.05, z), cam(x + 0.6, Yc - 0.05, z), max(3, 70 / z))
+    for z in (6.5, 10.0):
+        for x in (-2.0, 2.0):
+            fan(s, cam, x, Yc - 0.6, z)
+    bunting(s, cam(-Xw, 4.0, 4.2), cam(Xw, 4.0, 4.2), 50, 14)
+    bunting(s, cam(-Xw, 4.1, 9), cam(Xw, 4.1, 9), 24, 18, size=0.6)
+    # reflections of the tubes on the floor
+    for z in (2.4, 5.0, 8.0):
+        for x in (-2.4, 0.0, 2.4):
+            p = cam(x, 0, z + 1.2)
+            s.ellipse(p[0], p[1], 90 / z * 3, 14 / z * 3, "#fff", opacity=0.12, filter=s.blur(4))
+    # a trophy table up front
+    tt = cam.quad([(-1.4, 0.85, 12.4), (1.4, 0.85, 12.4), (1.4, 0.85, 11.6), (-1.4, 0.85, 11.6)])
+    front = cam.quad([(-1.4, 0.85, 11.6), (1.4, 0.85, 11.6), (1.4, 0.0, 11.6), (-1.4, 0.0, 11.6)])
+    s.poly(front, s.vlin(front[0][1], front[2][1], [(0, "#1f6a3a"), (1, "#0e3a1e")]))
+    s.poly(tt, "#2f8a4a")
+    for k, (x, h) in enumerate(((-0.8, 0.5), (0.0, 0.75), (0.8, 0.5))):
+        base = cam(x, 0.85, 12.0)
+        top = cam(x, 0.85 + h, 12.0)
+        hh = base[1] - top[1]
+        w = hh * 0.55
+        s.rect(base[0] - w * 0.35, base[1] - hh * 0.18, w * 0.7, hh * 0.18, "#3a2414")
+        s.rect(base[0] - w * 0.08, base[1] - hh * 0.45, w * 0.16, hh * 0.3, "#d8a432")
+        s.path(f"M{base[0] - w / 2},{top[1]} L{base[0] + w / 2},{top[1]} Q{base[0] + w * 0.45},{top[1] + hh * 0.5} {base[0]},{top[1] + hh * 0.56} Q{base[0] - w * 0.45},{top[1] + hh * 0.5} {base[0] - w / 2},{top[1]} Z",
+               s.lin([(0, "#8a5a10"), (0.4, "#ffe08a"), (0.6, "#f2b82a"), (1, "#8a5a10")], 0, 0, 1, 0))
+        s.circle(base[0] - w * 0.18, top[1] + hh * 0.15, hh * 0.05, "#fff", opacity=0.8)
+        s.glow(base[0], top[1] + hh * 0.2, hh * 0.9, "#ffd257", 0.35)
+    # the boards, far rows first
+    for z in (10.0, 7.0, 4.4):
+        for x in (-1.7, 1.7):
+            table_board(s, cam, x, z, chairs=("#d8322a", "#2f6ad8") if x < 0 else ("#3fae62", "#ffcf3a"))
+    finish(s, floor_dark=2050)
+    return s
+
+
+def trophy_cup(s, x, base, h, glow=True):
+    """A tall gold cup on a plinth, lit."""
+    w = h * 0.55
+    if glow:
+        s.glow(x, base - h * 0.6, h * 1.2, "#ffd257", 0.45)
+    s.rect(x - w * 0.42, base - h * 0.16, w * 0.84, h * 0.16, "#2a1608", rx=4)
+    s.rect(x - w * 0.36, base - h * 0.2, w * 0.72, h * 0.05, "#d8a432")
+    s.path(f"M{x - w * 0.1},{base - h * 0.2} L{x + w * 0.1},{base - h * 0.2} L{x + w * 0.05},{base - h * 0.42} L{x - w * 0.05},{base - h * 0.42} Z", "#c89428")
+    gold = s.lin([(0, "#7a4a08"), (0.35, "#ffe9a0"), (0.5, "#f6c23a"), (1, "#7a4a08")], 0, 0, 1, 0)
+    top = base - h
+    s.path(f"M{x - w / 2},{top} L{x + w / 2},{top} Q{x + w * 0.48},{top + h * 0.48} {x},{top + h * 0.58} Q{x - w * 0.48},{top + h * 0.48} {x - w / 2},{top} Z", gold)
+    for side in (-1, 1):
+        s.curve(f"M{x + side * w * 0.46},{top + h * 0.08} q{side * w * 0.36},{h * 0.02} {side * w * 0.18},{h * 0.3} q-{side * w * 0.08},{h * 0.08} -{side * w * 0.24},{h * 0.06}", "#d8a432", max(3, h * 0.035))
+    s.ellipse(x, top, w / 2, h * 0.05, "#ffe9a0")
+    s.ellipse(x, top + 2, w * 0.42, h * 0.035, "#8a5a10")
+    s.path(f"M{x - w * 0.3},{top + h * 0.08} Q{x - w * 0.32},{top + h * 0.35} {x - w * 0.12},{top + h * 0.48}", "none", stroke="#fff", stroke_width=max(2, h * 0.03), opacity=0.7)
+    # a glint
+    gx, gy = x + w * 0.22, top + h * 0.14
+    s.path(f"M{gx},{gy - h * 0.12} L{gx + h * 0.02},{gy - h * 0.02} L{gx + h * 0.12},{gy} L{gx + h * 0.02},{gy + h * 0.02} L{gx},{gy + h * 0.12} L{gx - h * 0.02},{gy + h * 0.02} L{gx - h * 0.12},{gy} L{gx - h * 0.02},{gy - h * 0.02} Z", "#fffbe8")
+
+
+def crowd(s, y0, rows, rng, col="#08050a", rim="#ffcf8a", scale=1.0, rim_op=0.5):
+    """Rows of heads and shoulders in silhouette, the nearest largest."""
+    for r in range(rows):
+        y = y0 + r * 120 * scale
+        sz = (0.8 + r * 0.25) * scale
+        x = -40 + rng.uniform(0, 60)
+        while x < SW + 60:
+            hw = 34 * sz
+            s.path(f"M{x - hw * 2.2},{y + 160 * sz} Q{x - hw * 2},{y + 60 * sz} {x},{y + 50 * sz} Q{x + hw * 2},{y + 60 * sz} {x + hw * 2.2},{y + 160 * sz} Z", col)
+            s.ellipse(x, y, hw, hw * 1.15, col)
+            if rim:
+                s.path(f"M{x - hw * 0.8},{y - hw * 0.8} A{hw},{hw * 1.15} 0 0 1 {x + hw * 0.8},{y - hw * 0.8}", "none", stroke=rim, stroke_width=3 * sz, opacity=rim_op)
+            x += hw * 3.4 * rng.uniform(0.9, 1.25)
+
+
+def beam(s, x0, y0, x1, y1, w0, w1, color, opacity):
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy)
+    nx, ny = -dy / L, dx / L
+    pts = [(x0 + nx * w0 / 2, y0 + ny * w0 / 2), (x1 + nx * w1 / 2, y1 + ny * w1 / 2), (x1 - nx * w1 / 2, y1 - ny * w1 / 2), (x0 - nx * w0 / 2, y0 - ny * w0 / 2)]
+    s.poly(pts, s.lin([(0, color, 1), (1, color, 0.1)], x0, y0, x1, y1, user=True), opacity=opacity, filter=s.blur(14))
+
+
+@scene("scene_final")
+def scene_final():
+    """A championship final: a red-curtained stage, spotlights on one board, the cup waiting, the crowd."""
+    s = Svg(SW, SH, seed=51)
+    W, H = SW, SH
+    s.rect(0, 0, W, H, "#0a0406")
+    # the curtain: deep red folds, darker at the edges
+    for k in range(16):
+        x = k * W / 15 - 40
+        s.rect(x, 0, W / 15 + 2, 1500, s.lin([(0, "#3a0610"), (0.5, "#9a1424"), (1, "#3a0610")], 0, 0, 1, 0))
+    s.rect(0, 0, W, 1500, s.rad([(0, "#000", 0), (0.6, "#000", 0.35), (1, "#000", 0.85)], cx=0.5, cy=0.65, r=0.7))
+    # the valance with its gold fringe
+    s.rect(0, 0, W, 190, s.vlin(0, 190, [(0, "#4a0810"), (1, "#8a1020")]))
+    for k in range(20):
+        cx = k * W / 19
+        s.path(f"M{cx - 34},190 Q{cx},250 {cx + 34},190 Z", "#8a1020")
+    s.rect(0, 186, W, 8, "#e8b84a")
+    for k in range(60):
+        s.line(k * 20 + 6, 194, k * 20 + 6, 222, "#e8b84a", 3, opacity=0.9)
+    # the emblem on the backdrop
+    ex, ey = 600, 820
+    s.glow(ex, ey, 420, "#ffcf6a", 0.4)
+    s.circle(ex, ey, 210, "none", stroke="#e8b84a", stroke_width=14)
+    s.circle(ex, ey, 180, "#3a0810", opacity=0.7)
+    s.circle(ex, ey, 170, "none", stroke="#e8b84a", stroke_width=4)
+    for k in range(8):
+        a = k / 8 * math.tau
+        tip = (ex + 150 * math.cos(a), ey + 150 * math.sin(a))
+        l = (ex + 48 * math.cos(a + 0.35), ey + 48 * math.sin(a + 0.35))
+        r = (ex + 48 * math.cos(a - 0.35), ey + 48 * math.sin(a - 0.35))
+        s.poly([l, tip, r, (ex, ey)], "#e8b84a" if k % 2 == 0 else "#c8102e")
+    s.circle(ex, ey, 40, "#f6dcaa")
+    s.circle(ex, ey, 16, "#c8102e")
+    # laurels either side
+    for side in (-1, 1):
+        for k in range(7):
+            a = math.radians(110 + k * 18) if side < 0 else math.radians(70 - k * 18)
+            lx, ly = ex + 250 * math.cos(a), ey + 250 * math.sin(a) * 0.95
+            s.ellipse(lx, ly, 26, 11, "#e8b84a", transform=f"rotate({fmt(math.degrees(a) + 90)} {fmt(lx)} {fmt(ly)})")
+    # the stage
+    stage_y = 1420
+    s.rect(0, stage_y, W, 260, s.vlin(stage_y, stage_y + 260, [(0, "#3a1a10"), (1, "#140806")]))
+    for k in range(12):
+        s.line(0, stage_y + 10 + k * 20 * (1 + k * 0.1), W, stage_y + 10 + k * 20 * (1 + k * 0.1), "#000", 2, opacity=0.25)
+    s.rect(0, stage_y + 250, W, 22, "#e8b84a")
+    s.rect(0, stage_y + 272, W, 60, "#2a0a08")
+    # spotlights converging on the board
+    for x0, op in ((-80, 0.32), (1280, 0.32), (600, 0.24)):
+        beam(s, x0, -40, 600, 1380, 60, 560, "#fff4d8", op)
+    s.ellipse(600, 1470, 420, 90, "#fff4d8", opacity=0.3, filter=s.blur(24))
+    board_persp(s, 600, 1240, 380, 470, 150, floor=1500)
+    for x, col in ((330, "#c8102e"), (870, "#c8102e")):
+        s.rect(x - 60, 1270, 120, 150, s.vlin(1270, 1420, [(0, col), (1, "#4a0610")]), rx=14)
+        s.rect(x - 70, 1400, 140, 26, "#3a0610", rx=8)
+    trophy_cup(s, 1010, 1440, 230)
+    s.rect(930, 1440, 160, 120, s.vlin(1440, 1560, [(0, "#4a1a14"), (1, "#1a0806")]))
+    s.rect(930, 1440, 160, 12, "#e8b84a")
+    rng = np.random.default_rng(6)
+    for _ in range(50):
+        s.circle(rng.uniform(100, 1100), rng.uniform(300, 1400), rng.uniform(1, 3), "#fff6d8", opacity=rng.uniform(0.2, 0.6))
+    crowd(s, 1790, 3, rng, rim="#ffcf8a", scale=1.1, rim_op=0.45)
+    finish(s, floor_dark=2100, vignette=0.5)
+    return s
+
+
+@scene("scene_arena")
+def scene_arena():
+    """The national final's arena: stands of phone lights, a screen overhead, beams on one board."""
+    s = Svg(SW, SH, seed=61)
+    W, H = SW, SH
+    s.rect(0, 0, W, H, s.vlin(0, 1500, [(0, "#04040e"), (1, "#0e0a2a")]))
+    rng = np.random.default_rng(12)
+    # the stands: curved tiers, thousands of lights
+    for tier in range(7):
+        y = 620 + tier * 110
+        rx = 900 + tier * 120
+        s.path(f"M{600 - rx},{y + 160} Q600,{y - 70} {600 + rx},{y + 160} L{600 + rx},{y + 220} Q600,{y - 10} {600 - rx},{y + 220} Z",
+               "#120e2e" if tier % 2 else "#18123a")
+        for _ in range(140):
+            u = rng.uniform(-1, 1)
+            x = 600 + u * rx
+            yy = y + 160 - (1 - u * u) * 230 + rng.uniform(0, 50)
+            col = ["#ffffff", "#ffd257", "#7cc6ff", "#ff6aa8", "#ffa64a"][rng.integers(5)]
+            s.circle(x, yy, rng.uniform(1.2, 3.2), col, opacity=rng.uniform(0.3, 0.95))
+    # the screen cube overhead
+    s.rect(400, 170, 400, 250, "#0a0a14", rx=10)
+    s.rect(414, 184, 372, 222, s.vlin(184, 406, [(0, "#1c3a8a"), (1, "#3a1a6a")]), rx=6)
+    board_face(s, [(520, 210), (680, 210), (700, 380), (500, 380)], coins=True, lw=1.5)
+    s.glow(600, 300, 360, "#5a7aff", 0.35)
+    s.line(600, 0, 600, 170, "#1a1a2a", 8)
+    # the truss with its lamps
+    s.rect(0, 470, W, 26, "#14141e")
+    for k in range(13):
+        x = 40 + k * 94
+        s.line(x, 470, x + 47, 496, "#2a2a3a", 3)
+        s.line(x + 47, 470, x + 94, 496, "#2a2a3a", 3)
+    beams = [(150, "#7cc6ff", -0.25), (380, "#ff6aa8", 0.15), (820, "#ffd257", -0.12), (1050, "#a07aff", 0.25)]
+    for x, col, lean in beams:
+        s.circle(x, 506, 16, col)
+        s.glow(x, 506, 70, col, 0.8)
+        beam(s, x, 510, x + lean * 1600 + (600 - x) * 0.6, 1600, 30, 420, col, 0.22)
+    # the floor and the round stage in the middle
+    s.rect(0, 1380, W, H - 1380, s.vlin(1380, 2200, [(0, "#1a1440"), (1, "#06040e")]))
+    s.ellipse(600, 1470, 520, 130, "#2a2060")
+    s.ellipse(600, 1470, 520, 130, "none", stroke="#7cc6ff", stroke_width=6, opacity=0.9)
+    s.glow(600, 1470, 560, "#7cc6ff", 0.25, sy=0.3)
+    s.ellipse(600, 1490, 520, 130, "none", stroke="#1a1440", stroke_width=30, opacity=0.6)
+    beam(s, 600, -40, 600, 1400, 60, 520, "#ffffff", 0.3)
+    s.ellipse(600, 1450, 360, 80, "#ffffff", opacity=0.25, filter=s.blur(24))
+    board_persp(s, 600, 1250, 360, 440, 140, floor=1470)
+    # confetti in the air
+    cols = ["#ffd257", "#ff6aa8", "#7cc6ff", "#7ae07a", "#ffffff"]
+    for _ in range(90):
+        x, y = rng.uniform(0, W), rng.uniform(250, 1500)
+        w = rng.uniform(6, 14)
+        s.rect(x, y, w, w * 0.45, cols[rng.integers(5)], opacity=rng.uniform(0.5, 0.95), transform=f"rotate({fmt(float(rng.uniform(0, 180)))} {fmt(x)} {fmt(y)})")
+    crowd(s, 1830, 3, rng, col="#05040c", rim="#7cc6ff", scale=1.1, rim_op=0.4)
+    finish(s, floor_dark=2100, vignette=0.5)
+    return s
+
+
+def gopuram(s, x, base, w, tiers, h_tier, body="#c87a4a", shade="#7a3a2a", seed=1, detail=True, op=1.0):
+    """A temple gateway tower: tiers of painted figures narrowing to a vaulted crown and finials."""
+    rng = np.random.default_rng(seed)
+    cols = ["#e8453a", "#2f86e0", "#3fae62", "#ffcf3a", "#e86ab0", "#f2f2f2", "#ff8a2a"]
+    s.open(opacity=op)
+    s.rect(x - w / 2, base - h_tier * 1.6, w, h_tier * 1.6, body)
+    s.rect(x - w * 0.12, base - h_tier * 1.3, w * 0.24, h_tier * 1.3, "#2a1008")
+    s.path(f"M{x - w * 0.12},{base - h_tier * 1.3} Q{x},{base - h_tier * 1.6} {x + w * 0.12},{base - h_tier * 1.3} Z", "#2a1008")
+    y = base - h_tier * 1.6
+    for k in range(tiers):
+        ww = w * (1 - 0.62 * k / tiers)
+        wn = w * (1 - 0.62 * (k + 1) / tiers)
+        s.poly([(x - ww / 2, y), (x + ww / 2, y), (x + wn / 2, y - h_tier), (x - wn / 2, y - h_tier)], body)
+        s.poly([(x, y), (x + ww / 2, y), (x + wn / 2, y - h_tier), (x, y - h_tier)], shade, opacity=0.45)
+        s.rect(x - ww / 2 - 4, y - 8, ww + 8, 10, "#f2d6a0", opacity=0.9)
+        if detail:
+            n = max(3, int(ww / 30))
+            for i in range(n):
+                fx = x - wn / 2 + (i + 0.5) * wn / n
+                c = cols[rng.integers(len(cols))]
+                s.rect(fx - 7, y - h_tier * 0.8, 14, h_tier * 0.55, c, rx=6)
+                s.circle(fx, y - h_tier * 0.85, 6, "#f2c89a")
+        y -= h_tier
+    crown_w = w * 0.38
+    s.path(f"M{x - crown_w / 2},{y} Q{x - crown_w / 2},{y - h_tier * 1.4} {x},{y - h_tier * 1.4} Q{x + crown_w / 2},{y - h_tier * 1.4} {x + crown_w / 2},{y} Z", body)
+    s.path(f"M{x},{y} L{x + crown_w / 2},{y} Q{x + crown_w / 2},{y - h_tier * 1.4} {x},{y - h_tier * 1.4} Z", shade, opacity=0.4)
+    for dx in (-0.3, -0.1, 0.1, 0.3):
+        fx = x + dx * crown_w
+        s.rect(fx - 3, y - h_tier * 1.75, 6, h_tier * 0.45, "#e8b84a")
+        s.circle(fx, y - h_tier * 1.78, 7, "#ffd257")
+    s.close()
+
+
+@scene("scene_temple")
+def scene_temple():
+    """Madurai at golden hour: the temple's towers over a street of flower stalls and a board under a neem."""
+    s = Svg(SW, SH, seed=71)
+    W, H = SW, SH
+    s.rect(0, 0, W, 1500, s.vlin(0, 1400, [(0, "#3a3a7a"), (0.35, "#a85a6a"), (0.7, "#ffa860"), (1, "#ffdca0")]))
+    s.glow(250, 1000, 520, "#fff0b0", 0.7, sy=0.8)
+    s.circle(250, 1000, 70, "#fff6d8")
+    for cx, cy, rx in ((780, 420, 420), (300, 600, 360), (900, 760, 300)):
+        s.ellipse(cx, cy, rx, 24, s.vlin(cy - 24, cy + 24, [(0, "#8a4a6a"), (1, "#ffc890")]), opacity=0.7)
+    # far towers in haze, the great tower near
+    gopuram(s, 180, 1260, 260, 7, 62, body="#c88a7a", shade="#8a5a6a", seed=2, detail=False, op=0.55)
+    gopuram(s, 1080, 1240, 220, 6, 58, body="#c88a7a", shade="#8a5a6a", seed=3, detail=False, op=0.5)
+    s.rect(0, 1150, W, 200, s.vlin(1150, 1350, [(0, "#ffd8a0", 0), (1, "#ffd8a0", 0.6)]))
+    gopuram(s, 720, 1330, 420, 9, 78, body="#d88a52", shade="#7a3a2a", seed=4)
+    # the street: shop fronts and a flower stall in front of the wall
+    s.rect(0, 1250, W, 120, "#e8c89a")
+    for k in range(8):
+        s.rect(k * 160, 1250, 80, 120, "#c8102e" if k % 2 == 0 else "#f6efe2", opacity=0.9)
+    s.rect(0, 1360, W, H - 1360, s.vlin(1360, 2200, [(0, "#8a5a3a"), (1, "#1a0c08")]))
+    for x0, col in ((0, "#2f86e0"), (300, "#3fae62"), (820, "#e8453a")):
+        awning(s, x0 + 20, x0 + 340, 1290, 1370, colors=(col, "#f6efe2"), stripes=6)
+    # jasmine strings and marigold heaps
+    for k in range(10):
+        s.curve(f"M{360 + k * 22},1380 q-6,60 4,120", "#fffaf0", 6, opacity=0.9)
+    for k, (x, col) in enumerate(((340, "#ff9a1a"), (430, "#ffcf3a"), (520, "#ff7a1a"))):
+        s.ellipse(x, 1560, 60, 34, col)
+        for _ in range(12):
+            s.circle(x + np.random.default_rng(k * 9 + _).uniform(-48, 48), 1550 + np.random.default_rng(k * 7 + _).uniform(-20, 14), 7, "#ffd84a" if col != "#ffcf3a" else "#ffa31a")
+    s.rect(300, 1580, 280, 70, "#5a3418")
+    # a neem's shade, a bulb and the board
+    for cx, cy, r in ((980, 1080, 200), (860, 1160, 160), (1100, 1180, 170), (980, 1220, 150)):
+        s.circle(cx, cy, r, "#2a4a1a")
+        s.circle(cx - r * 0.3, cy - r * 0.3, r * 0.6, "#4a7a2a", opacity=0.8)
+    s.rect(960, 1200, 40, 450, "#3a2414")
+    s.bulb(900, 1330, 1240, glow=300)
+    board_persp(s, 880, 1480, 330, 410, 140, floor=1730)
+    stool(s, 640, 1740, "#2f6ad8", h=110, w=100)
+    finish(s)
+    return s
+
+
+
+@scene("scene_front")
+def scene_front():
+    """What sits in front of the speakers: a teak table with tea glasses, coins, the striker and the powder tin."""
+    s = Svg(SW, 360, seed=81)
+    W, H = SW, 360
+    top, edge = 170, 262
+    s.rect(0, top, W, edge - top, s.vlin(top, edge, [(0, "#6a3818"), (1, "#9a5a2c")]))
+    for k in range(6):
+        y = top + 8 + k * 15
+        s.curve(f"M0,{y} C300,{y - 5} 800,{y + 6} {W},{y - 2}", "#3a1a08", 2, opacity=0.3)
+    s.rect(0, top, W, edge - top, s.rad([(0, "#ffd9a0", 0.35), (1, "#ffd9a0", 0)], cx=0.5, cy=0.2, r=0.6))
+    s.rect(0, edge, W, H - edge, s.vlin(edge, H, [(0, "#4a220c"), (1, "#140804")]))
+    s.rect(0, edge - 2, W, 8, "#d8985a", opacity=0.7)
+    # the powder tin, coins and the striker
+    s.ellipse(210, 230, 70, 16, "#000", opacity=0.35)
+    s.rect(150, 168, 120, 60, s.lin([(0, "#8a8a96"), (0.4, "#e6e8f0"), (1, "#6a6a76")], 0, 0, 1, 0))
+    s.ellipse(210, 168, 60, 14, "#c8ccd8")
+    s.ellipse(210, 166, 46, 9, "#f6f6fa")
+    s.rect(160, 186, 100, 24, "#2f6ad8")
+    s.rect(160, 186, 100, 6, "#fff", opacity=0.3)
+    for x, y, col in ((420, 228, "#f2e8d5"), (480, 214, "#2b2522"), (370, 206, "#c8102e"), (530, 236, "#f2e8d5")):
+        s.ellipse(x, y + 6, 30, 9, "#000", opacity=0.35)
+        s.ellipse(x, y, 30, 10, col)
+        s.ellipse(x, y - 4, 30, 10, col)
+        s.ellipse(x, y - 5, 22, 6, "#fff", opacity=0.2)
+    s.ellipse(650, 230, 44, 12, "#000", opacity=0.35)
+    s.ellipse(650, 222, 44, 13, "#f4f1ea")
+    s.ellipse(650, 217, 44, 13, "#f4f1ea")
+    s.ellipse(650, 217, 26, 7, "none", stroke="#1e3c78", stroke_width=3)
+    s.ellipse(650, 217, 8, 2.5, "#c8102e")
+    # tea glasses on the right
+    for x, y, hh in ((900, 236, 124), (1040, 226, 116)):
+        s.ellipse(x, y + 2, 46, 11, "#000", opacity=0.4)
+        tea_glass(s, x, y, hh, lit=0.7)
+    return s
+
+
 
 
 # =====================================================================================
+# The Journey map: a ground per chapter (tiling down the screen), props beside the road
+# =====================================================================================
+#
+# Each chapter is a place, and its stretch of the map is that place's ground seen from
+# above: a Chennai terrace's pressed tiles and kolam, a Mumbai chawl's stone corridor,
+# a Kolkata para's brick lane, Goa's sand, a Jaipur courtyard, Kerala's paddy banks.
+# The tiles repeat vertically (what leaves the bottom comes back at the top), and the
+# props (tanks, washing, a taxi, a houseboat...) are separate sprites with their shadows,
+# placed beside the road by JourneyScreen.
+
+TW, TH = 1080, 1080
+OUTLINE = "#1a0c05"
+
+
+def wrap(fn, *a, **k):
+    for dy in (-TH, 0, TH):
+        fn(dy, *a, **k)
+
+
+def ground_terrace():
+    """A Chennai terrace: weathered red pressed tiles, lime-washed parapets, kolam, a drain."""
+    s = Svg(TW, TH, seed=101)
+    rng = np.random.default_rng(101)
+    s.rect(0, 0, TW, TH, "#a35a3a")
+    n = 9
+    t = TW / n
+    for i in range(n):
+        for j in range(n):
+            v = rng.uniform(-0.06, 0.06)
+            col = ["#ad6240", "#a45a3a", "#b46a46", "#9c5434"][rng.integers(4)]
+            s.rect(i * t + 3, j * t + 3, t - 6, t - 6, col, rx=4)
+            s.rect(i * t + 3, j * t + 3, t - 6, 10, "#fff", opacity=0.06, rx=4)
+            if rng.random() < 0.3:
+                s.ellipse(i * t + rng.uniform(20, t - 20), j * t + rng.uniform(20, t - 20), rng.uniform(16, 40), rng.uniform(8, 20), "#5a2a18", opacity=0.18)
+    # grout lines
+    for i in range(n + 1):
+        s.rect(i * t - 3, 0, 6, TH, "#d89a72", opacity=0.55)
+        s.rect(0, i * t - 3, TW, 6, "#d89a72", opacity=0.55)
+    # lime-washed parapets at both edges
+    for x0 in (0, TW - 46):
+        s.rect(x0, 0, 46, TH, s.lin([(0, "#e8e2d4"), (1, "#bdb4a2")], 0, 0, 1, 0))
+        s.rect(x0 + (46 if x0 == 0 else -14), 0, 14, TH, "#000", opacity=0.22)
+        for k in range(4):
+            s.rect(x0 + 6, k * TH / 4 + 40, 34, 6, "#9a8e7a", opacity=0.5)
+
+    def kolam(dy, cx, cy, r, seed):
+        rr = np.random.default_rng(seed)
+        for ring_r, cnt in ((r * 0.35, 6), (r * 0.7, 12), (r, 18)):
+            for i in range(cnt):
+                a = i / cnt * math.tau
+                s.circle(cx + ring_r * math.cos(a), cy + dy + ring_r * math.sin(a), 4, "#fff8ec", opacity=0.85)
+        for i in range(8):
+            a = i / 8 * math.tau
+            pts = [(cx + r * 0.85 * math.cos(a + d), cy + dy + r * 0.85 * math.sin(a + d)) for d in np.linspace(-0.35, 0.35, 6)]
+            pts.append((cx + r * 0.25 * math.cos(a), cy + dy + r * 0.25 * math.sin(a)))
+            s.curve(smooth(pts, closed=True), "#fff8ec", 3.5, opacity=0.75)
+        s.circle(cx, cy + dy, r * 0.12, "#e8453a", opacity=0.9)
+        s.circle(cx, cy + dy, r * 0.06, "#ffcf3a")
+
+    wrap(kolam, 380, 300, 90, 1)
+    wrap(kolam, 700, 820, 80, 2)
+    # a rainwater drain and old water stains
+    s.rect(TW - 46 - 70, 560, 70, 40, "#3a2a24", rx=6)
+    for k in range(5):
+        s.rect(TW - 46 - 64 + k * 13, 566, 6, 28, "#120a08", rx=2)
+    s.ellipse(TW - 140, 590, 120, 50, "#3a1a10", opacity=0.15)
+    s.grain(0.06)
+    return s
+
+
+def ground_chawl():
+    """A Mumbai chawl corridor: grey-blue Kota stone slabs, a drain channel, rangoli by a door."""
+    s = Svg(TW, TH, seed=102)
+    rng = np.random.default_rng(102)
+    s.rect(0, 0, TW, TH, "#56646e")
+    rows = 8
+    h = TH / rows
+    for j in range(rows):
+        x = -rng.uniform(0, 160)
+        while x < TW:
+            w = rng.uniform(150, 260)
+            col = ["#64727c", "#5c6a74", "#6c7a82", "#58666f"][rng.integers(4)]
+            s.rect(x + 3, j * h + 3, w - 6, h - 6, col, rx=3)
+            s.rect(x + 3, j * h + 3, w - 6, 8, "#fff", opacity=0.07, rx=3)
+            x += w
+    for j in range(rows + 1):
+        s.rect(0, j * h - 2, TW, 4, "#2e3940", opacity=0.6)
+    # yellow and green painted walls at the edges with doors
+    for x0, col in ((0, "#d8b04a"), (TW - 54, "#5aa86a")):
+        s.rect(x0, 0, 54, TH, col)
+        s.rect(x0 + (54 if x0 == 0 else -16), 0, 16, TH, "#000", opacity=0.25)
+        for k in range(3):
+            s.rect(x0 + 8, k * TH / 3 + 60, 38, 160, "#6a3a1e", rx=4)
+
+    def rangoli(dy, cx, cy, r):
+        cols = ["#e8453a", "#ffcf3a", "#2f86e0", "#3fae62", "#e86ab0"]
+        for k in range(8):
+            a = k / 8 * math.tau
+            s.ellipse(cx + r * 0.55 * math.cos(a), cy + dy + r * 0.55 * math.sin(a), r * 0.42, r * 0.2, cols[k % 5],
+                      transform=f"rotate({fmt(math.degrees(a))} {fmt(cx + r * 0.55 * math.cos(a))} {fmt(cy + dy + r * 0.55 * math.sin(a))})")
+        s.circle(cx, cy + dy, r * 0.3, "#ffcf3a")
+        s.circle(cx, cy + dy, r * 0.15, "#e8453a")
+        s.circle(cx, cy + dy, r * 1.05, "none", stroke="#fff8ec", stroke_width=4, stroke_dasharray="2 10", opacity=0.9)
+
+    wrap(rangoli, 400, 260, 70)
+    wrap(rangoli, 680, 780, 64)
+    for k in range(6):
+        s.ellipse(rng.uniform(150, TW - 150), rng.uniform(0, TH), rng.uniform(40, 90), rng.uniform(14, 26), "#8aa0b0", opacity=0.25)
+    s.grain(0.06)
+    return s
+
+
+def ground_para():
+    """A Kolkata para: old red-brick paving in herringbone, a manhole, chalk wickets."""
+    s = Svg(TW, TH, seed=103)
+    rng = np.random.default_rng(103)
+    s.rect(0, 0, TW, TH, "#6a2c22")
+    bw, bh = 72, 36
+    for j in range(int(TH / bh) + 1):
+        off = (j % 2) * bw / 2
+        for i in range(-1, int(TW / bw) + 2):
+            col = ["#8a3a2a", "#7e3426", "#94402e", "#7a3022", "#8e4430"][rng.integers(5)]
+            s.rect(i * bw + off + 2, j * bh + 2, bw - 4, bh - 4, col, rx=3)
+            s.rect(i * bw + off + 2, j * bh + 2, bw - 4, 6, "#fff", opacity=0.07, rx=3)
+    for x0 in (0, TW - 50):
+        s.rect(x0, 0, 50, TH, s.lin([(0, "#c8b89a"), (1, "#a89a7e")], 0, 0, 1, 0))
+        s.rect(x0 + (50 if x0 == 0 else -14), 0, 14, TH, "#000", opacity=0.25)
+
+    def manhole(dy, cx, cy):
+        s.circle(cx, cy + dy, 56, "#2a2a2e")
+        s.circle(cx, cy + dy, 48, "#46464e")
+        for k in range(-3, 4):
+            s.rect(cx - 40, cy + dy + k * 12 - 2, 80, 4, "#2a2a2e")
+
+    def wickets(dy, cx, cy):
+        for k in range(3):
+            s.rect(cx - 26 + k * 22, cy + dy, 7, 90, "#fff8ec", opacity=0.85)
+        s.rect(cx - 30, cy + dy - 6, 60, 6, "#fff8ec", opacity=0.85)
+
+    wrap(manhole, 420, 300)
+    wrap(wickets, 640, 760)
+    s.grain(0.06)
+    return s
+
+
+def ground_sand():
+    """Goa: warm sand with wind ripples, shells and a starfish."""
+    s = Svg(TW, TH, seed=104)
+    rng = np.random.default_rng(104)
+    s.rect(0, 0, TW, TH, "#e2c08a")
+    for k in range(40):
+        y = k * TH / 40
+        def ripple(dy, y=y, k=k):
+            pts = [(x, y + dy + 8 * math.sin(x / 90 + k)) for x in range(-20, TW + 40, 60)]
+            s.curve(smooth(pts), "#c8a06a", 3, opacity=0.35)
+        wrap(ripple)
+    for _ in range(14):
+        x, y = rng.uniform(80, TW - 80), rng.uniform(0, TH)
+        def shell(dy, x=x, y=y):
+            s.path(f"M{x - 14},{y + dy + 8} Q{x},{y + dy - 18} {x + 14},{y + dy + 8} Z", "#fff2e0")
+            for d in (-6, 0, 6):
+                s.line(x, y + dy - 6, x + d, y + dy + 7, "#d8b48a", 1.5)
+        wrap(shell)
+    s.grain(0.06)
+    return s
+
+
+def ground_courtyard():
+    """Jaipur: pink sandstone slabs with an inlaid star pattern."""
+    s = Svg(TW, TH, seed=105)
+    rng = np.random.default_rng(105)
+    s.rect(0, 0, TW, TH, "#c98478")
+    t = 180
+    for i in range(6):
+        for j in range(6):
+            col = ["#d08c80", "#c6827a", "#d6948a"][rng.integers(3)]
+            s.rect(i * t + 3, j * t + 3, t - 6, t - 6, col, rx=2)
+    for i in range(7):
+        s.rect(i * t - 2, 0, 4, TH, "#a86a60", opacity=0.6)
+        s.rect(0, i * t - 2, TW, 4, "#a86a60", opacity=0.6)
+    for (cx, cy) in ((360, 180), (720, 720)):
+        def star(dy, cx=cx, cy=cy):
+            s.path(" ".join(f"{'M' if k == 0 else 'L'}{fmt(cx + (80 if k % 2 == 0 else 34) * math.cos(k * math.pi / 8))},{fmt(cy + dy + (80 if k % 2 == 0 else 34) * math.sin(k * math.pi / 8))}" for k in range(16)) + " Z", "#f2e6d6", opacity=0.85)
+            s.circle(cx, cy + dy, 26, "#3a8a8a")
+        wrap(star)
+    s.grain(0.06)
+    return s
+
+
+def ground_paddy():
+    """Kerala: green paddy in rows, a canal's bank of red earth."""
+    s = Svg(TW, TH, seed=106)
+    s.rect(0, 0, TW, TH, "#4a8a36")
+    for k in range(54):
+        y = k * TH / 54
+        s.rect(0, y, TW, 6, "#6aaa46" if k % 2 else "#3a7a2a", opacity=0.6)
+    for x0 in (0, TW - 70):
+        s.rect(x0, 0, 70, TH, "#a8603a")
+        s.rect(x0 + (70 if x0 == 0 else -12), 0, 12, TH, "#000", opacity=0.2)
+    s.grain(0.06)
+    return s
+
+
+GROUNDS = {"terrace": ground_terrace, "chawl": ground_chawl, "para": ground_para,
+           "sand": ground_sand, "courtyard": ground_courtyard, "paddy": ground_paddy}
+
+
+# ---- props beside the road --------------------------------------------------------------
+
+def prop_canvas(w, h):
+    return Svg(w, h, seed=7)
+
+
+def shadow(s, cx, cy, rx, ry, op=0.35):
+    s.ellipse(cx, cy, rx, ry, "#000", opacity=op, filter=s.blur(6))
+
+
+def prop_tank():
+    """A black rooftop water tank on its stand."""
+    s = prop_canvas(200, 230)
+    shadow(s, 108, 214, 86, 16)
+    s.rect(30, 170, 140, 40, "#7a6a5a", stroke=OUTLINE, stroke_width=4, rx=4)
+    body = s.lin([(0, "#1a1a1e"), (0.35, "#4a4a54"), (0.55, "#2a2a30"), (1, "#0e0e12")], 0, 0, 1, 0)
+    s.path("M36,64 L36,170 Q100,190 164,170 L164,64 Z", body, stroke=OUTLINE, stroke_width=4)
+    for y in (90, 118, 146):
+        s.path(f"M36,{y} Q100,{y + 18} 164,{y}", "none", stroke="#5a5a64", stroke_width=4)
+    s.ellipse(100, 64, 64, 18, "#3a3a42", stroke=OUTLINE, stroke_width=4)
+    s.ellipse(100, 58, 30, 9, "#1a1a1e", stroke=OUTLINE, stroke_width=3)
+    s.rect(54, 70, 10, 90, "#fff", opacity=0.22, rx=4)
+    s.path("M160,150 q24,6 26,40", "none", stroke="#d8d8e0", stroke_width=6)
+    return s
+
+
+def prop_clothesline():
+    """Washing on a line between two poles."""
+    s = prop_canvas(300, 220)
+    shadow(s, 150, 206, 130, 12, 0.3)
+    for x in (24, 276):
+        s.rect(x - 5, 30, 10, 176, "#6a4a2a", stroke=OUTLINE, stroke_width=3, rx=3)
+    s.curve("M24,46 Q150,90 276,46", "#2a1a12", 3)
+    cloth = [("#e8453a", 52, 60), ("#ffcf3a", 44, 74), ("#2f86e0", 58, 56), ("#f6efe2", 40, 80), ("#3fae62", 50, 64)]
+    x = 44
+    for col, w, h in cloth:
+        y = 46 + 44 * (1 - ((x + w / 2 - 150) / 126) ** 2) * 0.95
+        s.rect(x, y, w, h, col, stroke=OUTLINE, stroke_width=3, rx=4)
+        s.rect(x, y, w, h * 0.25, "#fff", opacity=0.25, rx=4)
+        s.line(x + 8, y - 4, x + 8, y + 8, "#8a5a2a", 4)
+        x += w + 4
+    return s
+
+
+def prop_pot():
+    """A tulsi plant in its painted pot."""
+    s = prop_canvas(150, 200)
+    shadow(s, 78, 186, 56, 12)
+    s.path("M30,110 L120,110 L108,184 L42,184 Z", s.lin([(0, "#c85a2a"), (0.5, "#e8844a"), (1, "#a8441e")], 0, 0, 1, 0), stroke=OUTLINE, stroke_width=4)
+    s.rect(26, 102, 98, 18, "#f2c84a", stroke=OUTLINE, stroke_width=4, rx=4)
+    for k in range(3):
+        s.circle(52 + k * 24, 146, 7, "#fff8ec")
+    for a, L in ((-100, 70), (-70, 80), (-130, 64), (-40, 60), (-150, 50)):
+        r = math.radians(a)
+        ex, ey = 75 + L * math.cos(r), 104 + L * math.sin(r)
+        s.curve(f"M75,104 Q{(75 + ex) / 2 + 6},{(104 + ey) / 2} {ex},{ey}", "#2a6a1e", 5)
+        s.ellipse(ex, ey, 16, 9, "#4aa03a", stroke=OUTLINE, stroke_width=2.5, transform=f"rotate({a} {fmt(ex)} {fmt(ey)})")
+    return s
+
+
+def prop_kite():
+    """A paper kite caught on its string, tail fluttering."""
+    s = prop_canvas(170, 230)
+    shadow(s, 90, 214, 40, 8, 0.25)
+    s.poly([(85, 14), (150, 80), (85, 150), (20, 80)], "#e8453a", stroke=OUTLINE, stroke_width=4)
+    s.poly([(85, 14), (150, 80), (85, 80)], "#ffcf3a")
+    s.poly([(85, 80), (20, 80), (85, 150)], "#ffcf3a")
+    s.poly([(85, 14), (150, 80), (85, 150), (20, 80)], "none", stroke=OUTLINE, stroke_width=4)
+    s.line(85, 14, 85, 150, "#5a3a1a", 3)
+    s.line(20, 80, 150, 80, "#5a3a1a", 3)
+    s.curve("M85,150 q-20,20 0,36 q20,16 -4,34", "#2a1a12", 3)
+    for k, (x, y) in enumerate(((78, 170), (90, 196))):
+        s.poly([(x - 10, y - 8), (x + 10, y - 8), (x, y + 8)], ["#2f86e0", "#3fae62"][k], stroke=OUTLINE, stroke_width=2)
+    return s
+
+
+def prop_dish():
+    """A TV dish on the parapet."""
+    s = prop_canvas(170, 190)
+    shadow(s, 86, 176, 50, 10)
+    s.rect(78, 100, 12, 74, "#8a8a96", stroke=OUTLINE, stroke_width=3)
+    s.rect(52, 166, 64, 12, "#5a5a64", stroke=OUTLINE, stroke_width=3, rx=3)
+    s.ellipse(84, 78, 66, 60, s.rad([(0, "#f4f6fa"), (1, "#b8bcc8")], cx=0.4, cy=0.4, r=0.7), stroke=OUTLINE, stroke_width=4,
+              transform="rotate(-25 84 78)")
+    s.line(84, 78, 126, 40, "#4a4a54", 4)
+    s.circle(126, 40, 8, "#2a2a30", stroke=OUTLINE, stroke_width=2)
+    return s
+
+
+def prop_bucket():
+    """A bucket at a tap with a brass pot."""
+    s = prop_canvas(190, 170)
+    shadow(s, 96, 156, 80, 12)
+    s.path("M30,70 L100,70 L92,150 L38,150 Z", s.lin([(0, "#1f6fd0"), (0.5, "#5aa0f0"), (1, "#1a5ab0")], 0, 0, 1, 0), stroke=OUTLINE, stroke_width=4)
+    s.ellipse(65, 70, 35, 9, "#8ac0ff", stroke=OUTLINE, stroke_width=3)
+    s.curve("M32,70 Q65,20 98,70", "#2a2a30", 3)
+    s.path("M120,96 Q118,70 140,70 Q162,70 160,96 Q176,118 160,146 L120,146 Q104,118 120,96 Z",
+           s.lin([(0, "#a8701a"), (0.4, "#ffd46a"), (1, "#8a5a10")], 0, 0, 1, 0), stroke=OUTLINE, stroke_width=4)
+    s.ellipse(140, 70, 16, 5, "#5a3a10")
+    return s
+
+
+def prop_scooter():
+    """A parked scooter."""
+    s = prop_canvas(250, 170)
+    shadow(s, 125, 156, 110, 12)
+    for x in (54, 196):
+        s.circle(x, 132, 24, "#1a1a1e", stroke=OUTLINE, stroke_width=4)
+        s.circle(x, 132, 9, "#b8b8c0")
+    s.path("M40,120 Q40,80 90,80 L150,80 Q160,60 186,56 L196,56 L212,120 Z", s.lin([(0, "#2f86e0"), (1, "#1a5ab0")], 0, 0, 0, 1), stroke=OUTLINE, stroke_width=4)
+    s.rect(90, 66, 64, 18, "#2a2a30", stroke=OUTLINE, stroke_width=3, rx=8)
+    s.line(196, 56, 186, 22, "#4a4a54", 6)
+    s.line(172, 22, 204, 18, "#2a2a30", 7)
+    s.circle(214, 64, 9, "#fff6c8", stroke=OUTLINE, stroke_width=2)
+    s.path("M60,96 L130,96", "none", stroke="#fff", stroke_width=5, opacity=0.4)
+    return s
+
+
+def prop_taxi():
+    """A yellow Ambassador taxi, seen from above at an angle."""
+    s = prop_canvas(280, 180)
+    shadow(s, 140, 160, 124, 16)
+    for x in (66, 214):
+        s.ellipse(x, 140, 26, 22, "#1a1a1e", stroke=OUTLINE, stroke_width=4)
+    s.path("M20,130 Q16,96 46,90 L80,58 Q90,46 110,46 L180,46 Q198,46 210,58 L240,90 Q266,96 262,130 Z",
+           s.lin([(0, "#ffd84a"), (1, "#e8a81a")], 0, 0, 0, 1), stroke=OUTLINE, stroke_width=4)
+    s.path("M90,62 L110,56 L172,56 L196,62 L218,90 L72,90 Z", "#9ad0ff", stroke=OUTLINE, stroke_width=3)
+    s.line(142, 56, 142, 90, OUTLINE, 3)
+    s.rect(20, 104, 242, 12, "#1a1a1e", opacity=0.85)
+    s.rect(120, 30, 44, 18, "#1a1a1e", stroke=OUTLINE, stroke_width=3, rx=3)
+    s.circle(28, 100, 7, "#fff6c8")
+    s.rect(40, 92, 200, 6, "#fff", opacity=0.35, rx=3)
+    return s
+
+
+def prop_football():
+    s = prop_canvas(110, 110)
+    shadow(s, 58, 98, 40, 8)
+    s.circle(55, 52, 40, "#f6f6f2", stroke=OUTLINE, stroke_width=4)
+    s.path("M55,34 L72,46 L66,66 L44,66 L38,46 Z", "#1a1a1e")
+    for a in range(5):
+        r = math.radians(a * 72 - 90)
+        s.line(55 + 22 * math.cos(r), 52 + 22 * math.sin(r), 55 + 40 * math.cos(r), 52 + 40 * math.sin(r), "#1a1a1e", 3)
+    s.ellipse(42, 36, 10, 6, "#fff", opacity=0.8)
+    return s
+
+
+def prop_chai():
+    """Kolkata's clay cups and a kettle on a little stove."""
+    s = prop_canvas(220, 180)
+    shadow(s, 110, 164, 96, 12)
+    s.rect(30, 110, 160, 56, "#6a3a1e", stroke=OUTLINE, stroke_width=4, rx=6)
+    s.ellipse(80, 108, 40, 8, "#3a8cff", opacity=0.8)
+    s.path("M50,104 C46,60 66,40 80,40 C94,40 114,60 110,104 Z", s.lin([(0, "#6a727e"), (0.4, "#e6ebf2"), (1, "#4a525e")], 0, 0, 1, 0), stroke=OUTLINE, stroke_width=4)
+    s.path("M108,78 L136,56 L140,62 L112,88 Z", "#9aa2ae", stroke=OUTLINE, stroke_width=2)
+    for k, x in enumerate((140, 166, 152)):
+        y = 108 if k < 2 else 84
+        s.path(f"M{x - 12},{y - 22} L{x + 12},{y - 22} L{x + 8},{y} L{x - 8},{y} Z", "#b8603a", stroke=OUTLINE, stroke_width=3)
+    return s
+
+
+def prop_umbrella():
+    """A striped beach umbrella and a deck chair."""
+    s = prop_canvas(240, 230)
+    shadow(s, 120, 210, 100, 16)
+    s.path("M150,204 L196,150 L214,156 L170,208 Z", "#2f86e0", stroke=OUTLINE, stroke_width=3)
+    s.line(150, 204, 140, 214, "#6a4a2a", 4)
+    s.line(118, 70, 128, 214, "#6a4a2a", 6)
+    canopy = "M12,104 Q120,-4 228,104 Z"
+    clip = s.clip(f'<path d="{canopy}"/>')
+    s.open(clip_path=clip)
+    for k in range(6):
+        x0, x1 = 12 + k * 36, 12 + (k + 1) * 36
+        s.poly([(120, 40), (x0, 110), (x1, 110)], "#e8453a" if k % 2 == 0 else "#f6efe2")
+    s.close()
+    s.path(canopy, "none", stroke=OUTLINE, stroke_width=4)
+    for k in range(6):
+        cx = 12 + (k + 0.5) * 36
+        s.path(f"M{cx - 18},104 Q{cx},120 {cx + 18},104 Z", "#e8453a" if k % 2 == 0 else "#f6efe2", stroke=OUTLINE, stroke_width=3)
+    s.circle(120, 44, 7, "#ffd257", stroke=OUTLINE, stroke_width=2)
+    return s
+
+
+def prop_houseboat():
+    """A Kerala houseboat with its woven roof."""
+    s = prop_canvas(320, 170)
+    s.ellipse(160, 150, 150, 16, "#2a6a9a", opacity=0.5, filter=s.blur(5))
+    s.path("M10,110 Q40,140 160,142 Q280,140 310,104 L290,120 Q160,128 30,120 Z", "#5a3418", stroke=OUTLINE, stroke_width=4)
+    s.path("M50,118 Q60,56 160,48 Q260,56 270,116 Z", s.lin([(0, "#e8c27a"), (1, "#a8783a")], 0, 0, 0, 1), stroke=OUTLINE, stroke_width=4)
+    for k in range(9):
+        x = 70 + k * 22
+        s.curve(f"M{x},{60 + abs(k - 4) * 3} L{x - 6},116", "#8a5a2a", 2, opacity=0.6)
+    s.rect(120, 86, 80, 30, "#2a1a10", rx=4)
+    return s
+
+
+def prop_elephant():
+    """A painted elephant statue, as at a haveli gate."""
+    s = prop_canvas(220, 200)
+    shadow(s, 110, 186, 90, 12)
+    s.rect(40, 150, 140, 36, "#d8b08a", stroke=OUTLINE, stroke_width=4, rx=4)
+    s.path("M60,150 L60,110 Q60,60 110,58 Q160,56 170,90 Q190,96 186,130 L176,130 Q174,108 164,104 L164,150 L146,150 L146,128 L84,128 L84,150 Z",
+           "#9a9aa8", stroke=OUTLINE, stroke_width=4)
+    s.path("M80,70 Q100,60 130,70 L126,100 Q100,106 84,96 Z", "#e8453a", stroke=OUTLINE, stroke_width=3)
+    s.circle(152, 80, 5, OUTLINE)
+    s.path("M168,84 q14,-2 10,14", "none", stroke="#fff8ec", stroke_width=4)
+    return s
+
+
+PROPS_SVG = {"prop_tank": prop_tank, "prop_clothesline": prop_clothesline, "prop_pot": prop_pot, "prop_kite": prop_kite,
+             "prop_dish": prop_dish, "prop_bucket": prop_bucket, "prop_scooter": prop_scooter, "prop_taxi": prop_taxi,
+             "prop_football": prop_football, "prop_chai": prop_chai, "prop_umbrella": prop_umbrella,
+             "prop_houseboat": prop_houseboat, "prop_elephant": prop_elephant}
+
+
+def gate():
+    """A chapter's gateway: two lime-washed pillars, a toran of mango leaves and marigolds across."""
+    s = Svg(1080, 260, seed=9)
+    for x in (40, 1040):
+        s.ellipse(x, 246, 50, 10, "#000", opacity=0.35, filter=s.blur(4))
+        s.rect(x - 30, 70, 60, 176, s.lin([(0, "#f2ece0"), (1, "#c8bea8")], 0, 0, 1, 0), stroke=OUTLINE, stroke_width=4)
+        s.rect(x - 38, 56, 76, 20, "#e8e0d0", stroke=OUTLINE, stroke_width=4, rx=3)
+        s.path(f"M{x - 26},56 Q{x},18 {x + 26},56 Z", "#e8b84a", stroke=OUTLINE, stroke_width=4)
+        s.circle(x, 22, 8, "#ffd257", stroke=OUTLINE, stroke_width=3)
+        s.rect(x - 22, 110, 44, 6, "#c8102e")
+        s.rect(x - 22, 190, 44, 6, "#c8102e")
+    pts = [(40 + 1000 * u, 76 + 60 * math.sin(math.pi * u)) for u in np.linspace(0, 1, 40)]
+    s.curve(smooth(pts), "#3a5a1a", 6)
+    for k in range(1, 39):
+        x, y = pts[k]
+        if k % 2:
+            s.path(f"M{x - 9},{y} Q{x},{y + 40} {x + 9},{y} Z", "#3a8a2a", stroke=OUTLINE, stroke_width=2)
+        else:
+            s.circle(x, y + 10, 11, "#ff9a1a", stroke=OUTLINE, stroke_width=2)
+            s.circle(x, y + 10, 5, "#ffd257")
+    return s
+
+
+for _k, _fn in GROUNDS.items():
+    scene("ground_" + _k)(_fn)
+for _k, _fn in PROPS_SVG.items():
+    scene(_k)(_fn)
+scene("map_gate")(gate)
+
+
+# =====================================================================================
+
+def remove_asset(path):
+    for f in (path, path + ".meta"):
+        if os.path.exists(f):
+            os.remove(f)
+
 
 def main():
+    global RESVG
     ap = argparse.ArgumentParser()
     ap.add_argument("--preview", help="also write a contact sheet of every sprite here")
     ap.add_argument("--only", help="comma-separated sprite names")
+    ap.add_argument("--resvg", help="node_modules dir with @resvg/resvg-js, for the story scenes (skipped without it)")
     args = ap.parse_args()
+    RESVG = os.path.abspath(args.resvg) if args.resvg else None
     os.makedirs(OUT, exist_ok=True)
     meta_path = os.path.join(OUT, "kit.json")
     meta = {}
@@ -2775,17 +4340,28 @@ def main():
     names = args.only.split(",") if args.only else list(SPRITES)
     images = {}
     for name in names:
+        if name in SCENES and not RESVG:
+            print(f"{name:18s} skipped (needs --resvg)")
+            continue
         c, sl, pad = SPRITES[name]()
-        im = c.image()
-        im.save(os.path.join(OUT, name + ".png"), optimize=True)
+        im = c.image() if isinstance(c, Canvas) else c
+        # Scenes are opaque paintings: JPEG keeps them small. Everything else keeps its alpha.
+        opaque = name in SCENES and im.getextrema()[3][0] == 255
+        ext, other = (".jpg", ".png") if opaque else (".png", ".jpg")
+        if opaque:
+            im.convert("RGB").save(os.path.join(OUT, name + ext), quality=90, optimize=True)
+        else:
+            im.save(os.path.join(OUT, name + ext), optimize=True)
+        remove_asset(os.path.join(OUT, name + other))
         images[name] = im
         meta[name] = {"w": im.width, "h": im.height, "slice": sl, "pad": pad}
         print(f"{name:18s} {im.width}x{im.height} slice={sl} pad={pad}")
     if not args.only:
         meta = {k: v for k, v in meta.items() if k in SPRITES}
         for f in os.listdir(OUT):
-            if f.endswith(".png") and f[:-4] not in SPRITES:
-                os.remove(os.path.join(OUT, f))
+            stem, ext = os.path.splitext(f)
+            if ext in (".png", ".jpg") and stem not in SPRITES:
+                remove_asset(os.path.join(OUT, f))
     with open(meta_path, "w") as f:
         json.dump({"scale": 3, "note": "Generated by tools/make_ui_kit.py. Sizes, 9-slice borders [l,t,r,b] and shadow padding [l,t,r,b] in texture pixels.",
                    "sprites": dict(sorted(meta.items()))}, f, indent=1)

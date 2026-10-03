@@ -27,7 +27,8 @@ namespace Carrom.Game.UI.EditorTools
             t.npotScale = TextureImporterNPOTScale.None;
             t.wrapMode = TextureWrapMode.Clamp;
             t.filterMode = FilterMode.Bilinear;
-            t.maxTextureSize = 2048;
+            // Story scenes are painted 1200 x 2600 to cover the frame at 1:1.
+            t.maxTextureSize = assetPath.Contains("/Kit/scene_") ? 4096 : 2048;
             t.textureCompression = TextureImporterCompression.CompressedHQ;
             t.isReadable = false;
         }
