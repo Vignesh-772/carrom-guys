@@ -206,39 +206,16 @@ impl GameState {
         (self.turn + 1) % self.config.players
     }
 
-    fn body_pos(&self, id: usize) -> V2 {
-        V2::new(self.pieces[id].x, self.pieces[id].y)
-    }
-
     /// Whether `place` is a legal striker spot for the player to move.
     pub fn check_placement(&self, place: i64) -> Result<(), ShotError> {
-        if place.abs() > PARAMS.baseline_half {
-            return Err(ShotError::OffBaseline);
-        }
-        let at = striker_position(self.seat_of(self.turn), place);
-        let reach = PARAMS.striker_radius + PARAMS.coin_radius;
-        for id in 1..BODY_COUNT {
-            if self.pieces[id].on_board && self.body_pos(id).sub(at).len2() < reach * reach {
-                return Err(ShotError::Overlap);
-            }
-        }
-        Ok(())
+        check_placement_on(&self.pieces, self.seat_of(self.turn), place)
     }
 
     pub fn validate(&self, shot: &ShotInput) -> Result<(), ShotError> {
         if self.status != Status::Playing {
             return Err(ShotError::GameOver);
         }
-        if !(1..=MAX_POWER).contains(&shot.power) {
-            return Err(ShotError::BadPower);
-        }
-        if shot.dir_y < 0
-            || (shot.dir_x == 0 && shot.dir_y == 0)
-            || shot.dir_x.abs() > DIR_LIMIT
-            || shot.dir_y > DIR_LIMIT
-        {
-            return Err(ShotError::BadDirection);
-        }
+        check_aim(shot)?;
         self.check_placement(shot.place)
     }
 
@@ -246,26 +223,7 @@ impl GameState {
     /// striker on the shooter's baseline moving at the requested velocity.
     pub fn launch(&self, shot: &ShotInput) -> Result<[Body; BODY_COUNT], ShotError> {
         self.validate(shot)?;
-        let seat = self.seat_of(self.turn);
-        let len = isqrt(shot.dir_x * shot.dir_x + shot.dir_y * shot.dir_y);
-        let unit_local = V2::new(shot.dir_x * Q16 / len, shot.dir_y * Q16 / len);
-        let speed = PARAMS.max_speed * i64::from(shot.power) / i64::from(MAX_POWER);
-        let vel = seat_to_world(seat, unit_local).scale_q16(speed);
-
-        let mut bodies = [Body::default(); BODY_COUNT];
-        for (id, piece) in self.pieces.iter().enumerate() {
-            bodies[id] = Body {
-                pos: V2::new(piece.x, piece.y),
-                vel: V2::ZERO,
-                on_board: piece.on_board,
-            };
-        }
-        bodies[STRIKER] = Body {
-            pos: striker_position(seat, shot.place),
-            vel,
-            on_board: true,
-        };
-        Ok(bodies)
+        Ok(launch_bodies(&self.pieces, self.seat_of(self.turn), shot))
     }
 
     /// Resolve a finished simulation under this game's rules and advance the turn.
@@ -529,30 +487,107 @@ impl GameState {
 
     /// Put a coin back at the centre, or the nearest free spot to it.
     fn return_to_centre(&mut self, id: usize, returned: &mut Vec<u8>) {
-        let r = radius(id);
-        for spot in centre_candidates() {
-            let free = (1..BODY_COUNT).all(|other| {
-                if other == id || !self.pieces[other].on_board {
-                    return true;
-                }
-                let reach = r + radius(other);
-                self.body_pos(other).sub(spot).len2() >= reach * reach
-            });
-            if free {
-                self.pieces[id] = Piece {
-                    x: spot.x,
-                    y: spot.y,
-                    on_board: true,
-                };
-                if self.config.mode == Mode::Freestyle && id != QUEEN {
-                    self.credited_to[id] = -1;
-                }
-                returned.push(id as u8);
-                return;
-            }
+        let spot = free_centre_spot(&self.pieces, id);
+        self.pieces[id] = Piece {
+            x: spot.x,
+            y: spot.y,
+            on_board: true,
+        };
+        if self.config.mode == Mode::Freestyle && id != QUEEN {
+            self.credited_to[id] = -1;
         }
-        unreachable!("the centre candidates cover far more room than nineteen coins need");
+        returned.push(id as u8);
     }
+}
+
+// The pieces of a shot that do not depend on match rules. Journey stages
+// (`challenge.rs`) launch, validate and return coins through these same
+// functions, so a stage and a match can never disagree about a strike.
+
+/// Power and aim checks for any strike, in the order a match reports them.
+pub(crate) fn check_aim(shot: &ShotInput) -> Result<(), ShotError> {
+    if !(1..=MAX_POWER).contains(&shot.power) {
+        return Err(ShotError::BadPower);
+    }
+    // `!contains` rather than `abs()`: i64::MIN has no absolute value, and
+    // in a release build `abs()` wraps it to itself, which then passes.
+    if shot.dir_y < 0
+        || (shot.dir_x == 0 && shot.dir_y == 0)
+        || !(-DIR_LIMIT..=DIR_LIMIT).contains(&shot.dir_x)
+        || shot.dir_y > DIR_LIMIT
+    {
+        return Err(ShotError::BadDirection);
+    }
+    Ok(())
+}
+
+/// Whether a striker at `place` on `seat`'s baseline is on the line and clear of every piece.
+pub(crate) fn check_placement_on(
+    pieces: &[Piece; BODY_COUNT],
+    seat: u8,
+    place: i64,
+) -> Result<(), ShotError> {
+    if !(-PARAMS.baseline_half..=PARAMS.baseline_half).contains(&place) {
+        return Err(ShotError::OffBaseline);
+    }
+    let at = striker_position(seat, place);
+    let reach = PARAMS.striker_radius + PARAMS.coin_radius;
+    for piece in &pieces[1..] {
+        if piece.on_board && V2::new(piece.x, piece.y).sub(at).len2() < reach * reach {
+            return Err(ShotError::Overlap);
+        }
+    }
+    Ok(())
+}
+
+/// The striker's starting velocity for a shot from `seat`, in board coordinates.
+pub(crate) fn launch_velocity(seat: u8, shot: &ShotInput) -> V2 {
+    let len = isqrt(shot.dir_x * shot.dir_x + shot.dir_y * shot.dir_y);
+    let unit_local = V2::new(shot.dir_x * Q16 / len, shot.dir_y * Q16 / len);
+    let speed = PARAMS.max_speed * i64::from(shot.power) / i64::from(MAX_POWER);
+    seat_to_world(seat, unit_local).scale_q16(speed)
+}
+
+/// Bodies at rest where the pieces lie, plus the striker launched from `seat`.
+/// The shot must already be valid.
+pub(crate) fn launch_bodies(
+    pieces: &[Piece; BODY_COUNT],
+    seat: u8,
+    shot: &ShotInput,
+) -> [Body; BODY_COUNT] {
+    let mut bodies = [Body::default(); BODY_COUNT];
+    for (body, piece) in bodies.iter_mut().zip(pieces.iter()) {
+        *body = Body {
+            pos: V2::new(piece.x, piece.y),
+            vel: V2::ZERO,
+            on_board: piece.on_board,
+        };
+    }
+    bodies[STRIKER] = Body {
+        pos: striker_position(seat, shot.place),
+        vel: launch_velocity(seat, shot),
+        on_board: true,
+    };
+    bodies
+}
+
+/// Where a coin returned to the centre goes: the centre, or the nearest
+/// candidate spot that overlaps no other piece on the board.
+pub(crate) fn free_centre_spot(pieces: &[Piece; BODY_COUNT], id: usize) -> V2 {
+    let r = radius(id);
+    for spot in centre_candidates() {
+        let free = (1..BODY_COUNT).all(|other| {
+            if other == id || !pieces[other].on_board {
+                return true;
+            }
+            let reach = r + radius(other);
+            V2::new(pieces[other].x, pieces[other].y).sub(spot).len2() >= reach * reach
+        });
+        if free {
+            return spot;
+        }
+    }
+    unreachable!("the centre candidates cover far more room than nineteen coins need");
 }
 
 #[must_use]

@@ -9,20 +9,30 @@ use crate::rules::{GameState, Queen, Status};
 const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const PRIME: u64 = 0x0000_0100_0000_01b3;
 
-struct Fnv(u64);
+/// FNV-1a 64, shared with the Journey stage hash (`challenge::state_hash`).
+pub(crate) struct Fnv(u64);
 
 impl Fnv {
-    fn bytes(&mut self, bytes: &[u8]) {
+    pub(crate) const fn new() -> Self {
+        Self(OFFSET)
+    }
+
+    pub(crate) fn bytes(&mut self, bytes: &[u8]) {
         for &b in bytes {
             self.0 ^= u64::from(b);
             self.0 = self.0.wrapping_mul(PRIME);
         }
     }
+
+    /// The 16 lowercase hex characters both cores print.
+    pub(crate) fn hex(&self) -> String {
+        format!("{:016x}", self.0)
+    }
 }
 
 #[must_use]
 pub fn state_hash(s: &GameState) -> String {
-    let mut h = Fnv(OFFSET);
+    let mut h = Fnv::new();
     for p in &s.pieces {
         h.bytes(&[u8::from(p.on_board)]);
         h.bytes(&p.x.to_le_bytes());
@@ -50,7 +60,7 @@ pub fn state_hash(s: &GameState) -> String {
             h.bytes(winners);
         }
     }
-    format!("{:016x}", h.0)
+    h.hex()
 }
 
 #[cfg(test)]
