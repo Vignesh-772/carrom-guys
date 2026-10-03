@@ -233,6 +233,12 @@ namespace Carrom.Play.Tests
                 yield return Wait(1.4f);
                 yield return Save("ui-13-bracket.png");
 
+                // The bottom of the bracket: the last round clear of the docked Play.
+                var bracketScroll = app.Ui.Overlay.Q<DragScroll>();
+                bracketScroll.ScrollToEnd();
+                yield return Wait(0.5f);
+                yield return Save("ui-13b-bracket-bottom.png");
+
                 // 14. The semi-final opponent's card over it.
                 OpponentIntro.Show(career, run, run.Rounds[run.NextRound], () => { });
                 yield return Wait(1.2f);
@@ -288,9 +294,12 @@ namespace Carrom.Play.Tests
                 var cabinet = app.Ui.Overlay.Q("profile-cabinet");
                 Assert.That(scroll, Is.Not.Null, "the profile scrolls");
                 Assert.That(cabinet, Is.Not.Null, "the profile has a trophy cabinet");
-                scroll.ScrollTo(cabinet, 0.28f);
+                scroll.ScrollTo(cabinet, 0.22f);
                 yield return Wait(0.5f);
                 yield return Save("ui-22-profile-trophies.png");
+                scroll.ScrollTo(app.Ui.Overlay.Q("profile-badges"), 0.2f);
+                yield return Wait(0.5f);
+                yield return Save("ui-22b-profile-badges.png");
 
                 // 23–24. Celebrations: a level-up with an unlock, then a badge.
                 app.GoHome();
@@ -311,18 +320,30 @@ namespace Carrom.Play.Tests
                 yield return Wait(0.4f);
 
                 // 25. The shop, from a made-up wallet and catalog.
-                app.Ui.Show(ShopScreen.Build(FakeMe(), FakeCatalog(), new ShopScreen.Actions { Back = app.GoHome }));
+                app.Ui.Show(ShopScreen.Build(FakeMe(), FakeCatalog(), new ShopScreen.Actions { Back = app.GoHome }, FakePrices()));
                 yield return Wait(1.4f);
                 yield return Save("ui-25-shop.png");
                 var shopScroll = app.Ui.Overlay.Q<DragScroll>();
-                shopScroll.ScrollTo(shopScroll.Content[shopScroll.Content.childCount - 1], 0.75f);
+                var shelves = app.Ui.Overlay.Query<HScroll>().ToList();
+                Assert.That(shelves.Count, Is.EqualTo(3), "strikers, boards and coin sets each have a shelf");
+                shopScroll.ScrollTo(shelves[0], 0.3f);
                 yield return Wait(0.4f);
                 yield return Save("ui-25b-shop-items.png");
+                shopScroll.ScrollTo(shelves[2], 0.55f);
+                yield return Wait(0.4f);
+                yield return Save("ui-25c-shop-shelves.png");
 
                 // 26. Settings.
                 app.OpenSettings();
                 yield return Wait(1.0f);
                 yield return Save("ui-26-settings.png");
+
+                // 26b. A badge still to win, from the profile.
+                ProfileScreen.Show(app);
+                yield return Wait(0.6f);
+                ProfileScreen.BadgeDetail(career.Badges.First(b => b.Id == "division_platinum"));
+                yield return Wait(1.0f);
+                yield return Save("ui-26b-badge-goal.png");
 
                 // 27–29. The online lobby with the ranked division, a search, and a room.
                 app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView
@@ -415,6 +436,13 @@ namespace Carrom.Play.Tests
                 Story.Show("rival.street");
                 yield return Wait(2.4f);
                 yield return Save("ui-s05-story-rival.png");
+                // The mentor answers: the rival steps back, greyed.
+                Story.FinishLine();
+                Story.Tap();
+                Story.Tap();
+                Story.Tap();
+                yield return Wait(2.6f);
+                yield return Save("ui-s05b-story-mentor.png");
                 for (int i = 0; i < 8 && Story.Showing; i++)
                 {
                     Story.Tap();
@@ -490,6 +518,15 @@ namespace Carrom.Play.Tests
             };
         }
 
+        /// <summary>Placeholder store prices, as Play Billing would localise them for India.</summary>
+        static Dictionary<string, string> FakePrices() => new Dictionary<string, string>
+        {
+            ["coins_1000"] = "₹79",
+            ["coins_5000"] = "₹329",
+            ["coins_12000"] = "₹699",
+            ["coins_25000"] = "₹1,299",
+        };
+
         static Catalog FakeCatalog()
         {
             var c = new Catalog { RoomCardPriceCoins = 100 };
@@ -539,7 +576,9 @@ namespace Carrom.Play.Tests
                 new SeatInfo { Name = Settings.PlayerName, Kind = SeatKind.Local },
                 new SeatInfo { Name = "-", Kind = SeatKind.Local },
             };
-            return new DevChallenge(new LocalSession(new GameConfig(Mode.Freestyle, 2), seats), "2-8", brief, 5, new[] { 2, 3, 5 }, "0 / 1 black");
+            // The same thresholds the stage intro shows (JourneyData), never a separate guess.
+            var stars = JourneyData.Thresholds("2-8") ?? new[] { 3, 0, 5 };
+            return new DevChallenge(new LocalSession(new GameConfig(Mode.Freestyle, 2), seats), "2-8", brief, stars[2], stars, "0 / 1 black");
         }
 
         /// <summary>A stand-in Journey stage: a local board wearing the challenge contract, one seat.</summary>

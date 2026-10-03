@@ -7,6 +7,7 @@
 // queue, and a drag scrolls a list without pressing what is under it.
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Carrom.Core;
 using Carrom.Game;
 using Carrom.Game.Play;
@@ -454,6 +455,305 @@ namespace Carrom.Play.Tests
                 app.GoHome();
                 rt.Release();
             }
+        }
+
+        // ---- the second critique's rules -----------------------------------------------------
+
+        /// <summary>Every menu screen, built from the dev stand-ins, for the rules every screen keeps.</summary>
+        static IEnumerable<(string name, System.Action<App> show)> MenuScreens(FakeCareer career)
+        {
+            var district = career.Tiers[1];
+            var run = district.Events.Find(e => e.NextRound > 0);
+            var me = new Carrom.Game.Net.MeInfo
+            {
+                Wallet = new Carrom.Game.Net.Wallet { Coins = 1000, RoomCards = 2 },
+                Inventory = new List<string> { "striker.copper" },
+                Equipped = new Carrom.Game.Net.Equipped { Striker = "striker.copper" },
+            };
+            var catalog = new Carrom.Game.Net.Catalog { RoomCardPriceCoins = 100 };
+            catalog.Items.Add(new Carrom.Game.Net.CatalogItem { Id = "striker.copper", Kind = "striker", Name = "Copper Striker", PriceCoins = 500 });
+            catalog.Items.Add(new Carrom.Game.Net.CatalogItem { Id = "board.teak", Kind = "board", Name = "Teak Board", PriceCoins = 1000 });
+            catalog.IapProducts.Add(new Carrom.Game.Net.IapProduct { ProductId = "coins_1000", Coins = 1000, Items = new List<string>() });
+            catalog.IapProducts.Add(new Carrom.Game.Net.IapProduct { ProductId = "coins_5000", Coins = 5000, RoomCards = 1, Items = new List<string>() });
+            var prices = new Dictionary<string, string> { ["coins_1000"] = "₹79", ["coins_5000"] = "₹329" };
+            yield return ("career ladder", app => CareerMap.ShowLadder(app));
+            yield return ("district", app => CareerMap.ShowTier(app, district));
+            yield return ("street", app => CareerMap.ShowTier(app, career.Tiers[0]));
+            yield return ("bracket", app => Bracket.Show(app, district, run));
+            yield return ("training", app => JourneyScreen.Show(app));
+            yield return ("rewards", app => RewardsScreen.Show(app));
+            yield return ("profile", app => ProfileScreen.Show(app));
+            yield return ("shop", app => app.Ui.Show(ShopScreen.Build(me, catalog, new ShopScreen.Actions { Back = app.GoHome }, prices)));
+            yield return ("online lobby", app => app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView { PlayerName = "Arjun", Ranked = career.Ranked, Mode = Mode.Classic, Players = 2, Back = app.GoHome })));
+            yield return ("search", app => app.Ui.Show(OnlineScreens.Searching(Mode.Classic, 2, app.GoHome)));
+            yield return ("room", app => app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { ("Arjun", true), (null, false) }, true, () => { }, app.GoHome)));
+        }
+
+        static IEnumerator WithMenus(System.Func<App, FakeCareer, IEnumerator> body)
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            var savedProgress = Progress.Service;
+            var savedCareer = CareerMode.Service;
+            var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
+            app.Ui.Panel.targetTexture = rt;
+            try
+            {
+                var career = new FakeCareer();
+                Progress.Service = new FakeProgression();
+                CareerMode.Service = career;
+                yield return body(app, career);
+            }
+            finally
+            {
+                app.Ui.Panel.targetTexture = null;
+                Progress.Service = savedProgress;
+                CareerMode.Service = savedCareer;
+                app.GoHome();
+                rt.Release();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MenuTextNeverDropsBelowTheTwentyEightPixelFloor()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                foreach (var (name, show) in MenuScreens(career))
+                {
+                    show(app);
+                    for (int i = 0; i < 4; i++) yield return null;
+                    var small = new List<string>();
+                    app.Ui.Overlay.Query<Label>().ForEach(l =>
+                    {
+                        if (string.IsNullOrEmpty(l.text) || l.name == ProfileScreen.Engraving) return;
+                        if (l.resolvedStyle.display == DisplayStyle.None || l.resolvedStyle.unityFontDefinition.Equals(Fonts.Icons)) return;
+                        if (l.resolvedStyle.fontSize < Ui.CapsFloor - 0.5f) small.Add($"'{l.text}' at {l.resolvedStyle.fontSize:0}px");
+                    });
+                    Assert.That(small, Is.Empty, $"{name}: every label is at least {Ui.CapsFloor} px (about 10 sp), or it is unreadable on a phone");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryButtonInTheMenusTakesATouchAtLeastOneHundredTwentyPixelsAcross()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                foreach (var (name, show) in MenuScreens(career))
+                {
+                    show(app);
+                    for (int i = 0; i < 4; i++) yield return null;
+                    var small = new List<string>();
+                    app.Ui.Overlay.Query<Button>().ForEach(b =>
+                    {
+                        if (b.resolvedStyle.display == DisplayStyle.None || b.pickingMode == PickingMode.Ignore || !b.enabledInHierarchy) return;
+                        var r = b.layout;
+                        var reach = b is TapButton t ? t.Slop : Vector2.zero;
+                        float w = r.width + 2 * reach.x, h = r.height + 2 * reach.y;
+                        if (w < Ui.MinTouch - 0.5f || h < Ui.MinTouch - 0.5f) small.Add($"{b.GetType().Name} {w:0}x{h:0}");
+                    });
+                    Assert.That(small, Is.Empty, $"{name}: every button answers a touch of at least {Ui.MinTouch} px each way (about 44 dp)");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator APopupHidesThePagesHeaderAndDockedButtonsUntilItCloses()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                var district = career.Tiers[1];
+                var run = district.Events.Find(e => e.NextRound > 0);
+                Bracket.Show(app, district, run);
+                for (int i = 0; i < 4; i++) yield return null;
+                var chrome = app.Ui.Overlay.Query(className: UiRoot.ChromeClass).ToList();
+                Assert.That(chrome.Count, Is.GreaterThanOrEqualTo(3), "the bracket's header, navigation and docked Play are page furniture");
+                OpponentIntro.Show(career, run, run.Rounds[run.NextRound], () => { });
+                float t = 0;
+                while (t < 0.6f)
+                {
+                    t += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                foreach (var e in chrome)
+                    Assert.That(e.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden), "under a popup only the popup's own buttons are on screen (one Play, not two)");
+                // Back closes the card: the furniture returns.
+                PopupPanel.Close(app.Ui.Overlay.Children().Last().Children().First(), null);
+                t = 0;
+                while (t < 0.6f)
+                {
+                    t += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                foreach (var e in chrome)
+                    Assert.That(e.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible), "and comes back once the popup closes");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AShelfScrollsSidewaysWhileThePageStillScrollsUpAndDown()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
+            app.Ui.Panel.targetTexture = rt;
+            try
+            {
+                int clicks = 0;
+                var page = new DragScroll();
+                page.style.position = Position.Absolute;
+                page.style.left = page.style.right = page.style.top = page.style.bottom = 0;
+                var shelf = new HScroll();
+                for (int i = 0; i < 10; i++)
+                {
+                    var b = new Button(() => clicks++) { text = "Item " + i };
+                    b.style.width = 300;
+                    b.style.height = 400;
+                    b.style.flexShrink = 0;
+                    shelf.Add(b);
+                }
+                page.Add(shelf);
+                for (int i = 0; i < 20; i++)
+                {
+                    var filler = new VisualElement();
+                    filler.style.height = 200;
+                    filler.style.flexShrink = 0;
+                    page.Add(filler);
+                }
+                var screen = new VisualElement();
+                screen.style.flexGrow = 1;
+                screen.Add(page);
+                app.Ui.Show(screen);
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(shelf.MaxOffset, Is.GreaterThan(1000), "ten cards overflow the shelf");
+
+                var at = new Vector2(540, 200);
+                Pointer(app.Ui.Root, EventType.MouseDown, at);
+                for (int k = 1; k <= 10; k++)
+                {
+                    Pointer(app.Ui.Root, EventType.MouseMove, at + new Vector2(-50 * k, 4));
+                    yield return null;
+                }
+                Pointer(app.Ui.Root, EventType.MouseUp, at + new Vector2(-500, 4));
+                yield return null;
+                Assert.That(clicks, Is.EqualTo(0), "a sideways swipe across the shelf presses nothing");
+                Assert.That(shelf.Offset, Is.GreaterThan(400), "the shelf follows the finger sideways");
+                Assert.That(page.Offset, Is.EqualTo(0).Within(0.5f), "while the page stays put");
+
+                for (int i = 0; i < 90; i++) yield return null; // let the shelf coast to a stop
+                float shelfAt = shelf.Offset;
+                Pointer(app.Ui.Root, EventType.MouseDown, at);
+                for (int k = 1; k <= 10; k++)
+                {
+                    Pointer(app.Ui.Root, EventType.MouseMove, at + new Vector2(3, -60 * k));
+                    yield return null;
+                }
+                Pointer(app.Ui.Root, EventType.MouseUp, at + new Vector2(3, -600));
+                yield return null;
+                Assert.That(clicks, Is.EqualTo(0), "a drag never presses the card it started on");
+                Assert.That(page.Offset, Is.GreaterThan(400), "an up-and-down drag that starts on a shelf scrolls the page");
+                Assert.That(shelf.Offset, Is.EqualTo(shelfAt).Within(1f), "and leaves the shelf where it was");
+            }
+            finally
+            {
+                app.Ui.Panel.targetTexture = null;
+                app.GoHome();
+                rt.Release();
+            }
+        }
+
+        [Test]
+        public void TheStageIntroAndTheHudReadTheSameStarThresholds()
+        {
+            var progress = new FakeProgression();
+            foreach (var chapter in progress.Chapters)
+            foreach (var stage in chapter.Stages)
+            {
+                var data = JourneyData.Thresholds(stage.Id);
+                Assert.That(data, Is.Not.Null, $"stage {stage.Id} declares its star thresholds where the HUD's session reads them");
+                Assert.That(JourneyData.For(stage), Is.EqualTo(data), $"stage {stage.Id}: the intro shows the same three tiers as the HUD");
+                Assert.That(stage.Par, Is.EqualTo(data[0]), $"stage {stage.Id}: par is the three-star limit");
+                Assert.That(stage.Shots, Is.EqualTo(data[2]), $"stage {stage.Id}: the strike limit is the one-star limit");
+            }
+            var unknown = new StageInfo { Id = "no-such-stage", Par = 2, Shots = 5 };
+            Assert.That(JourneyData.For(unknown), Is.EqualTo(new[] { 2, 0, 5 }), "with no data the two-star tier is left unknown (0), never invented");
+        }
+
+        [Test]
+        public void EveryShopItemAndChapterBoardIsPaintedFromItsOwnTheme()
+        {
+            var kit = new HashSet<string>(Kit.Names);
+            string[] items = { "striker.copper", "striker.ruby", "striker.sapphire", "striker.gold", "striker.diamond", "striker.district", "striker.state", "striker.national", "striker.champion",
+                "board.teak", "board.rosewood", "board.ebony", "board.royal", "board.chennai", "board.tamilnadu", "board.india", "coins.sandalwood", "coins.marble" };
+            var seen = new HashSet<string>();
+            foreach (var id in items)
+            {
+                var sprite = Items.Thumbnail(id);
+                Assert.That(sprite, Is.Not.Null, $"{id} has a thumbnail painted from its theme (tools/make_ui_kit.py)");
+                Assert.That(kit, Does.Contain(sprite), $"{sprite} ships in the kit");
+                Assert.That(seen.Add(sprite), Is.True, $"{id} does not share a picture with another item");
+            }
+            foreach (var chapter in new FakeProgression().Chapters)
+                Assert.That(Items.Thumbnail(chapter.Board), Is.Not.Null, $"chapter {chapter.Number}'s header shows its own board, {chapter.Board}");
+        }
+
+        [Test]
+        public void EachBadgeHasArtOfItsOwnAndDivisionsWearTheirMetal()
+        {
+            var career = new FakeCareer();
+            var looks = new Dictionary<string, string>();
+            foreach (var b in career.Badges)
+            {
+                string look = BadgeArt.Division(b) != null ? "div_" + BadgeArt.Division(b)
+                    : BadgeArt.Emblem(b) != null ? BadgeArt.Emblem(b)
+                    : BadgeArt.MedalKind(b) + "/" + BadgeArt.Icon(b);
+                if (b.Id.StartsWith("level_")) continue; // the level badges are one family, told apart by number
+                Assert.That(looks.ContainsKey(look), Is.False, $"{b.Name} looks like {(looks.TryGetValue(look, out var other) ? other : "")}");
+                looks[look] = b.Name;
+            }
+            foreach (var b in career.Badges)
+            {
+                var division = BadgeArt.Division(b);
+                if (division != null) Assert.That(Kit.Has("div_" + division), Is.True, $"{b.Name} wears the {division} shield");
+            }
+        }
+
+        [Test]
+        public void EveryStoryBeatOpensOnAPlaceWithItsOwnBackdrop()
+        {
+            var career = new FakeCareer();
+            Assert.That(career.BeatIds.Count(), Is.GreaterThan(10), "story.json has the career's beats");
+            foreach (var beat in career.BeatIds)
+            {
+                var (place, moment) = Story.Caption(beat, career);
+                Assert.That(place, Is.Not.Empty, $"beat '{beat}' names where it happens on its title card");
+                Assert.That(moment, Is.Not.Empty, $"beat '{beat}' says when");
+                string scene = Story.Scene(Story.TierOf(beat));
+                Assert.That(Kit.Has(scene), Is.True, $"beat '{beat}' plays in front of its tier's backdrop ({scene})");
+                foreach (var card in career.Story(beat))
+                {
+                    if (card.Speaker == "narrator" || card.Speaker == "you") continue;
+                    Assert.That(Portraits.Bust(card.Speaker), Is.Not.Null, $"{card.Speaker} speaks in '{beat}' and stands in the scene as a bust");
+                    Assert.That(Portraits.Bust(card.Speaker, listening: true), Is.Not.EqualTo(Portraits.Bust(card.Speaker)), $"{card.Speaker} has a greyed twin for listening");
+                }
+            }
+        }
+
+        [Test]
+        public void RibbonTitlesAreAlwaysInCapitals()
+        {
+            var ribbon = Widgets.Ribbon("Day 3 reward");
+            var label = ribbon.Q<Label>();
+            Assert.That(label.text, Is.EqualTo("DAY 3 REWARD"), "every ribbon title is set in capitals, whatever the caller passes");
         }
     }
 }
