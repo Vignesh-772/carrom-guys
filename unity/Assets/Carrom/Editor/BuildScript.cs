@@ -14,9 +14,12 @@ using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Android;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using DebugSymbolFormat = Unity.Android.Types.DebugSymbolFormat;
+using DebugSymbolLevel = Unity.Android.Types.DebugSymbolLevel;
 
 namespace Carrom.Editor
 {
@@ -30,6 +33,8 @@ namespace Carrom.Editor
             Configure(development: true);
             EditorUserBuildSettings.buildAppBundle = false;
             PlayerSettings.Android.useCustomKeystore = false;
+            PlayerSettings.Android.minifyRelease = false;
+            UserBuildSettings.DebugSymbols.level = DebugSymbolLevel.None;
             Build(Arg("-output") ?? "../build/carrom-dev.apk", BuildOptions.Development);
         }
 
@@ -40,6 +45,12 @@ namespace Carrom.Editor
             PlayerSettings.Android.bundleVersionCode = int.Parse(code);
             PlayerSettings.bundleVersion = Arg("-versionName") ?? PlayerSettings.bundleVersion;
             EditorUserBuildSettings.buildAppBundle = true;
+            // Play's crash and ANR reports are unreadable without these. R8 writes its
+            // mapping into the bundle, and the IL2CPP symbol table rides along too;
+            // Play strips both from what players download.
+            PlayerSettings.Android.minifyRelease = true;
+            UserBuildSettings.DebugSymbols.level = DebugSymbolLevel.SymbolTable;
+            UserBuildSettings.DebugSymbols.format = DebugSymbolFormat.IncludeInBundle;
             Sign();
             Build(Arg("-output") ?? "../build/carrom.aab", BuildOptions.None);
         }
