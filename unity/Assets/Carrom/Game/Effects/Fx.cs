@@ -385,11 +385,23 @@ namespace Carrom.Game.Effects
             }
             return new[]
             {
-                (new Color(1f, 0.78f, 0.26f), true, 0.38f),  // gold leaf
+                (new Color(1f, 0.8f, 0.3f), true, 0.38f),    // gold leaf
                 (new Color(1f, 0.93f, 0.78f), false, 0.2f),  // cream
                 (new Color(1f, 0.99f, 0.97f), false, 0.16f), // white
                 (accent, false, 0.26f),
             };
+        }
+
+        /// <summary>
+        /// The far side of a flake, as it shows when turned from the light: gold leaf
+        /// deepens toward amber (scaled down, it went olive), paper to a warm shade
+        /// (scaled down, cream went grey).
+        /// </summary>
+        static Color BackOf(Color c, bool metal)
+        {
+            if (metal) return new Color(0.82f, 0.5f, 0.12f);
+            Color.RGBToHSV(c, out float h, out float sat, out float v);
+            return sat < 0.25f ? new Color(c.r * 0.88f, c.g * 0.82f, c.b * 0.74f) : Color.HSVToRGB(h, Mathf.Min(1f, sat * 1.05f), v * 0.72f);
         }
 
         static (Color c, bool metal) Pick((Color c, bool metal, float weight)[] palette)
@@ -437,7 +449,7 @@ namespace Carrom.Game.Effects
                     Rot = UnityEngine.Random.rotation,
                     Spin = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(220f, 520f),
                     Front = c,
-                    Back = new Color(c.r * 0.62f, c.g * 0.6f, c.b * 0.58f),
+                    Back = BackOf(c, metal),
                     Metal = metal,
                     Sway = UnityEngine.Random.Range(0.05f, 0.16f),
                     SwayRate = UnityEngine.Random.Range(2.2f, 4.4f),
@@ -686,8 +698,8 @@ namespace Carrom.Game.Effects
                     }
                     // Its two sides show in turn as it twists: one lit, one in shade.
                     float side2 = Mathf.Sin(f.Phase + f.Age * 5f);
-                    var tone = (side2 >= 0 ? f.Front : f.Back) * (0.85f + 0.35f * Mathf.Abs(side2));
-                    Materials.SetTint(f.Ribbon.sharedMaterial, new Color(tone.r, tone.g, tone.b, fade));
+                    var tone = (side2 >= 0 ? f.Front : f.Back) * (0.86f + 0.14f * Mathf.Abs(side2));
+                    Materials.SetTint(f.Ribbon.sharedMaterial, Grade.Paint(new Color(Mathf.Min(1f, tone.r), Mathf.Min(1f, tone.g), Mathf.Min(1f, tone.b), fade)));
                     continue;
                 }
                 f.T.localPosition = f.Pos;
@@ -699,15 +711,15 @@ namespace Carrom.Game.Effects
                 if (!front) n = -n;
                 float lambert = Mathf.Max(0f, Vector3.Dot(n, key));
                 var baseColour = front ? f.Front : f.Back;
-                // Unlit paper sits under the tonemapper's shoulder: a little over 1 keeps it bright.
-                float light = 0.7f + 0.55f * lambert;
+                // Display colours, put through the grade so they show as chosen.
+                float light = 0.8f + 0.2f * lambert;
                 var c = baseColour * light;
                 if (f.Metal)
                 {
-                    float glint = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(n, half)), 48f) * 2.2f;
-                    c += new Color(glint, glint * 0.92f, glint * 0.7f);
+                    float glint = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(n, half)), 48f);
+                    c = Color.Lerp(c, new Color(1f, 0.96f, 0.82f), glint);
                 }
-                Materials.SetTint(f.M, new Color(c.r, c.g, c.b, fade));
+                Materials.SetTint(f.M, Grade.Paint(new Color(Mathf.Min(1f, c.r), Mathf.Min(1f, c.g), Mathf.Min(1f, c.b), fade)));
             }
         }
 
