@@ -201,10 +201,10 @@ namespace Carrom.Core.Tests
         public void StoryTextAndNamesCanBeRewrittenFreely()
         {
             var edited = Parse(
-                cast: o => o["characters"][0]["name"] = "Velu Thatha",
+                cast: o => o["characters"][0]["name"] = "Seba Thatha",
                 story: o => o["beats"]["intro"][0]["text"] = "A new first line.");
             Assert.That(edited.Story("intro")[0].Text, Is.EqualTo("A new first line."));
-            Assert.That(edited.FindCharacter("mentor").Name, Is.EqualTo("Velu Thatha"));
+            Assert.That(edited.FindCharacter("mentor").Name, Is.EqualTo("Seba Thatha"));
         }
 
         [Test]

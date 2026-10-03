@@ -52,11 +52,11 @@ const LOOKS = {
   player: { hair: 4, skin: 'medium', mouth: 'happy02', back: 'player' },
   mentor: { hair: 28, skin: 'warm', hairColor: 'grey', beard: 1, glasses: 5, mouth: 'happy05', back: 'mentor' },
   rival: { hair: 22, skin: 'tan', mouth: 'happy13' },
-  tea_shop_mani: { hair: 25, skin: 'brown', hairColor: 'salt', beard: 1, mouth: 'happy01' },
+  tea_stall_sekar: { hair: 25, skin: 'brown', hairColor: 'salt', beard: 1, mouth: 'happy01' },
   auto_kumar: { hair: 5, skin: 'dark', beard: 2, mouth: 'happy05' },
   selvi_akka: { hair: 45, skin: 'medium', flowers: true, earrings: 1, mouth: 'happy05' },
-  harbour_raja: { hair: 39, skin: 'deep', beard: 1, glasses: 2, mouth: 'happy13' },
-  babu_bhai: { hair: 28, skin: 'warm', hairColor: 'white', beard: 2, mouth: 'happy01' },
+  ice_kuppan: { hair: 39, skin: 'deep', beard: 1, glasses: 2, mouth: 'happy13' },
+  jameel_bhai: { hair: 28, skin: 'warm', hairColor: 'white', beard: 2, mouth: 'happy01' },
   kumaran: { hair: 27, skin: 'medium', mouth: 'happy02' },
   revathi: { hair: 33, skin: 'warm', earrings: 2, mouth: 'happy01' },
   stanley: { hair: 3, skin: 'dark', glasses: 4, mouth: 'happy01' },
@@ -79,7 +79,7 @@ const LOOKS = {
   bala: { hair: 22, skin: 'deep' },
   ayesha: { hair: 16, skin: 'tan', earrings: 1 },
   ganesh: { hair: 38, skin: 'brown', beard: 2 },
-  keerthi: { hair: 24, skin: 'warm', flowers: true },
+  kavya: { hair: 24, skin: 'warm', flowers: true },
   rohan: { hair: 12, skin: 'light' },
   simran: { hair: 15, skin: 'light', earrings: 2 },
   sourav: { hair: 6, skin: 'tan', glasses: 4 },
@@ -138,8 +138,8 @@ function render(id, seed, style) {
 
 // ---- story busts ------------------------------------------------------------------
 
-const BUSTS = ['player', 'mentor', 'rival', 'harbour_raja', 'babu_bhai', 'kumaran', 'stanley', 'revathi',
-  'meena', 'karthik', 'vikram', 'anjali', 'tea_shop_mani', 'auto_kumar', 'selvi_akka'];
+const BUSTS = ['player', 'mentor', 'rival', 'ice_kuppan', 'jameel_bhai', 'kumaran', 'stanley', 'revathi',
+  'meena', 'karthik', 'vikram', 'anjali', 'tea_stall_sekar', 'auto_kumar', 'selvi_akka'];
 const SHIRT = {
   aggressive: ['e8553a', 'a82a18'],
   defensive: ['3f86d8', '1d4f9c'],

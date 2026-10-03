@@ -829,7 +829,7 @@ namespace Carrom.Play.Tests
             var scenes = career.BeatIds.Select(Story.Scene).Distinct().ToList();
             Assert.That(scenes.Count, Is.GreaterThanOrEqualTo(6), $"the story moves between places ({string.Join(", ", scenes)})");
             Assert.That(Story.Scene("intro"), Is.EqualTo("scene_teashop"), "the story opens at the tea shop before sunrise, as its title card says");
-            Assert.That(Story.Scene("street.boss.before"), Is.EqualTo("scene_harbour"), "Harbour Raja waits in the harbour shed");
+            Assert.That(Story.Scene("street.boss.before"), Is.EqualTo("scene_harbour"), "Ice Kuppan waits at the harbour at night");
             Assert.That(Story.Scene("district.final.before"), Is.Not.EqualTo(Story.Scene("district.start")), "a final is staged, not played in the tournament hall");
             foreach (var s in scenes)
             {

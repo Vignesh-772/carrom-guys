@@ -139,7 +139,9 @@ namespace Carrom.Game.UI
             card.style.alignItems = Align.Center;
             card.Add(Kit.ImageWidth("art_target", 260));
             card.Add(Ui.Title("Drills are on their way", 54, Ui.Ink));
-            card.Add(Ui.Body("Velu Anna is still chalking the board.", 30, Ui.Muted));
+            // The mentor's name is story data the owner edits, so it is read, never written here.
+            var coach = CareerMode.Service?.Character("mentor")?.Name ?? "Your coach";
+            card.Add(Ui.Body($"{coach} is still chalking the board.", 30, Ui.Muted));
             return card;
         }
 
