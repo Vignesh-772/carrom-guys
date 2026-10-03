@@ -440,8 +440,8 @@ namespace Carrom.Game.UI
             }
             if (seat.Kind == SeatKind.Computer)
             {
-                string style = string.IsNullOrEmpty(seat.Style) ? "" : " · " + char.ToUpperInvariant(seat.Style[0]) + seat.Style.Substring(1);
-                return $"Strength {seat.Level}{style}";
+                // The style is on the opponent's card; here it would only be cut short.
+                return $"Strength {seat.Level}";
             }
             if (you && seat.Kind == SeatKind.Local)
             {
@@ -702,13 +702,15 @@ namespace Carrom.Game.UI
             var t = _challenge.StarThresholds ?? Array.Empty<int>();
             for (int i = 0; i < t.Length && i < 3; i++)
             {
+                // A tier the stage does not set (0) is left out rather than guessed.
+                if (t[i] <= 0) continue;
                 bool still = used <= t[i];
                 var tier = Ui.Row().NoPick();
                 tier.style.marginLeft = 16;
                 // Three stars for the first tier, two, then one, overlapping like a printed medal.
                 for (int k = 0; k < 3 - i; k++)
                 {
-                    var star = Kit.ImageWidth(still ? "star_on" : "star_off", 40);
+                    var star = Kit.ImageWidth(still ? "star_on" : "star_empty", 40);
                     if (k > 0) star.style.marginLeft = -14;
                     tier.Add(star);
                 }

@@ -39,6 +39,7 @@ namespace Carrom.Game.UI
             bar.style.paddingLeft = bar.style.paddingRight = 16;
             bar.style.paddingBottom = 18;
             bar.Skin("navbar");
+            bar.AddToClassList(UiRoot.ChromeClass);
             foreach (var (tab, icon, label) in Tabs) bar.Add(Item(tab, icon, label, tab == active));
             return bar;
         }
@@ -71,7 +72,7 @@ namespace Carrom.Game.UI
             }
             var glyph = Icons.Icon(icon, on ? 84 : 66, on ? Color.white : Ui.Dim);
             if (on) glyph.style.textShadow = new TextShadow { offset = new Vector2(0, 4), color = Ui.Hex("#8a3a00", 0.9f) };
-            var text = Ui.Body(label, on ? 30 : 26, on ? Color.white : Ui.Dim, semibold: true);
+            var text = Ui.Body(label, on ? 30 : 28, on ? Color.white : Ui.Dim, semibold: true);
             text.style.marginBottom = on ? 18 : 0;
             if (on) text.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = Ui.Hex("#8a3a00", 0.9f) };
             item.Add(glyph);

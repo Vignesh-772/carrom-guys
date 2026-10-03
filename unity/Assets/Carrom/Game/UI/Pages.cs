@@ -24,7 +24,7 @@ namespace Carrom.Game.UI
         int _pointer = -1;
         bool _dragging, _swallowClick;
         VisualElement _watched;
-        float _startY, _startOffset, _lastY;
+        float _startX, _startY, _startOffset, _lastY;
         double _lastMoveAt, _lastStepAt;
 
         public override VisualElement contentContainer => _content;
@@ -77,6 +77,7 @@ namespace Carrom.Game.UI
             _dragging = false;
             _swallowClick = false;
             _velocity = 0;
+            _startX = e.position.x;
             _startY = _lastY = e.position.y;
             _startOffset = _offset;
             _lastMoveAt = Now;
@@ -90,7 +91,7 @@ namespace Carrom.Game.UI
         {
             if (_pointer < 0 || _dragging || panel == null) return;
             var capturer = panel.GetCapturingElement(_pointer) as VisualElement;
-            if (capturer == null || capturer == this || capturer == _watched) return;
+            if (capturer == null || capturer == this || capturer == _watched || capturer is HScroll) return;
             Unwatch();
             _watched = capturer;
             capturer.RegisterCallback<PointerMoveEvent>(OnMove);
@@ -110,8 +111,11 @@ namespace Carrom.Game.UI
         void OnMove(PointerMoveEvent e)
         {
             if (e.pointerId != _pointer) return;
+            // A shelf scrolling sideways has the pointer: the page stays put.
+            if (!_dragging && panel?.GetCapturingElement(e.pointerId) is HScroll) return;
             float dy = e.position.y - _startY;
-            if (!_dragging && Mathf.Abs(dy) > Threshold)
+            float dx = e.position.x - _startX;
+            if (!_dragging && Mathf.Abs(dy) > Threshold && Mathf.Abs(dy) >= Mathf.Abs(dx))
             {
                 _dragging = true;
                 Unwatch();
@@ -203,6 +207,13 @@ namespace Carrom.Game.UI
             Apply(Mathf.Clamp(y - layout.height * anchor, 0, MaxOffset));
         }
 
+        /// <summary>Scroll to the very end (the last card above whatever is docked at the bottom).</summary>
+        public void ScrollToEnd()
+        {
+            _velocity = 0;
+            Apply(MaxOffset);
+        }
+
         /// <summary>Jump to an offset once layout has run (a screen redrawn in place keeps its scroll).</summary>
         public void JumpWhenReady(float offset)
         {
@@ -243,6 +254,195 @@ namespace Carrom.Game.UI
         }
     }
 
+    /// <summary>
+    /// A row that scrolls sideways by dragging: a shelf of shop items. Inside a DragScroll,
+    /// a drag that starts mostly sideways belongs to the row and one that starts mostly up or
+    /// down belongs to the page. Like DragScroll, it takes the pointer from a card once the
+    /// finger has moved far enough, so a swipe never buys anything.
+    /// </summary>
+    public sealed class HScroll : VisualElement
+    {
+        const float Threshold = 14f;
+        readonly VisualElement _content;
+        float _offset, _velocity;
+        int _pointer = -1;
+        bool _dragging, _swallowClick;
+        VisualElement _watched;
+        float _startX, _startY, _startOffset, _lastX;
+        double _lastMoveAt, _lastStepAt;
+
+        public override VisualElement contentContainer => _content;
+        public VisualElement Content => _content;
+        public float Offset => _offset;
+
+        /// <summary>How far the row can move: its children overflow the view (they never shrink).</summary>
+        public float MaxOffset
+        {
+            get
+            {
+                float right = 0;
+                foreach (var c in _content.Children()) right = Mathf.Max(right, c.layout.xMax + c.resolvedStyle.marginRight);
+                return Mathf.Max(0, right + _content.resolvedStyle.paddingRight - layout.width);
+            }
+        }
+
+        public HScroll()
+        {
+            style.overflow = Overflow.Hidden;
+            style.flexShrink = 0;
+            pickingMode = PickingMode.Position;
+            _content = new VisualElement { name = "hscroll-content", pickingMode = PickingMode.Ignore };
+            _content.style.flexDirection = FlexDirection.Row;
+            _content.style.alignItems = Align.Stretch;
+            _content.style.flexShrink = 0;
+            hierarchy.Add(_content);
+
+            RegisterCallback<PointerDownEvent>(OnDown, TrickleDown.TrickleDown);
+            RegisterCallback<PointerMoveEvent>(OnMove, TrickleDown.TrickleDown);
+            RegisterCallback<PointerUpEvent>(OnUp, TrickleDown.TrickleDown);
+            RegisterCallback<PointerCancelEvent>(OnCancel, TrickleDown.TrickleDown);
+            RegisterCallback<ClickEvent>(e =>
+            {
+                if (!_swallowClick) return;
+                _swallowClick = false;
+                e.StopImmediatePropagation();
+            }, TrickleDown.TrickleDown);
+            RegisterCallback<GeometryChangedEvent>(_ => Settle());
+            _content.RegisterCallback<GeometryChangedEvent>(_ => Settle());
+            schedule.Execute(Step).Every(16);
+        }
+
+        static double Now => Time.realtimeSinceStartupAsDouble;
+
+        void OnDown(PointerDownEvent e)
+        {
+            if (_pointer >= 0) Release();
+            _pointer = e.pointerId;
+            _dragging = false;
+            _swallowClick = false;
+            _velocity = 0;
+            _startX = _lastX = e.position.x;
+            _startY = e.position.y;
+            _startOffset = _offset;
+            _lastMoveAt = Now;
+            schedule.Execute(Follow);
+        }
+
+        void Follow()
+        {
+            if (_pointer < 0 || _dragging || panel == null) return;
+            var capturer = panel.GetCapturingElement(_pointer) as VisualElement;
+            if (capturer == null || capturer == this || capturer == _watched || capturer is DragScroll) return;
+            Unwatch();
+            _watched = capturer;
+            capturer.RegisterCallback<PointerMoveEvent>(OnMove);
+            capturer.RegisterCallback<PointerUpEvent>(OnUp);
+            capturer.RegisterCallback<PointerCancelEvent>(OnCancel);
+        }
+
+        void Unwatch()
+        {
+            if (_watched == null) return;
+            _watched.UnregisterCallback<PointerMoveEvent>(OnMove);
+            _watched.UnregisterCallback<PointerUpEvent>(OnUp);
+            _watched.UnregisterCallback<PointerCancelEvent>(OnCancel);
+            _watched = null;
+        }
+
+        void OnMove(PointerMoveEvent e)
+        {
+            if (e.pointerId != _pointer) return;
+            float dx = e.position.x - _startX;
+            float dy = e.position.y - _startY;
+            if (!_dragging)
+            {
+                // The page took it (an up-or-down drag): this row lets go.
+                if (panel?.GetCapturingElement(e.pointerId) is DragScroll || (Mathf.Abs(dy) > Threshold && Mathf.Abs(dy) >= Mathf.Abs(dx)))
+                {
+                    Release();
+                    return;
+                }
+                if (Mathf.Abs(dx) <= Threshold) return;
+                _dragging = true;
+                Unwatch();
+                this.CapturePointer(e.pointerId);
+            }
+            float max = MaxOffset;
+            float target = _startOffset - dx;
+            if (target < 0) target *= 0.45f;
+            else if (target > max) target = max + (target - max) * 0.45f;
+            double now = Now;
+            float dt = (float)Math.Max(0.001, now - _lastMoveAt);
+            _velocity = Mathf.Lerp(_velocity, -(e.position.x - _lastX) / dt, 0.6f);
+            _lastX = e.position.x;
+            _lastMoveAt = now;
+            Apply(target);
+            e.StopPropagation();
+        }
+
+        void OnUp(PointerUpEvent e)
+        {
+            if (e.pointerId != _pointer) return;
+            if (_dragging)
+            {
+                _swallowClick = true;
+                if (Now - _lastMoveAt > 0.08) _velocity = 0;
+                e.StopPropagation();
+            }
+            Release();
+        }
+
+        void OnCancel(PointerCancelEvent e)
+        {
+            if (e.pointerId == _pointer) Release();
+        }
+
+        void Release()
+        {
+            if (_pointer >= 0 && this.HasPointerCapture(_pointer)) this.ReleasePointer(_pointer);
+            Unwatch();
+            _pointer = -1;
+            _dragging = false;
+        }
+
+        void Step()
+        {
+            double now = Now;
+            float dt = _lastStepAt <= 0 ? 0.016f : Mathf.Clamp((float)(now - _lastStepAt), 0.001f, 0.05f);
+            _lastStepAt = now;
+            // The page took a drag that started on this row: the row never saw it end.
+            if (_pointer >= 0 && !_dragging && panel?.GetCapturingElement(_pointer) is DragScroll) Release();
+            if (_pointer >= 0) return;
+            float max = MaxOffset;
+            if (_offset < 0 || _offset > max)
+            {
+                _velocity = 0;
+                float target = Mathf.Clamp(_offset, 0, max);
+                float next = Mathf.Lerp(_offset, target, 1 - Mathf.Pow(0.001f, dt * 2.2f));
+                Apply(Mathf.Abs(next - target) < 0.5f ? target : next);
+                return;
+            }
+            if (Mathf.Abs(_velocity) < 8f)
+            {
+                _velocity = 0;
+                return;
+            }
+            Apply(_offset + _velocity * dt);
+            _velocity *= Mathf.Pow(0.06f, dt);
+        }
+
+        void Settle()
+        {
+            if (_pointer < 0 && (_offset > MaxOffset || _offset < 0)) Apply(Mathf.Clamp(_offset, 0, MaxOffset));
+        }
+
+        void Apply(float offset)
+        {
+            _offset = offset;
+            _content.style.translate = new Translate(-offset, 0);
+        }
+    }
+
     public static class Page
     {
         public const float HeaderHeight = 176;
@@ -269,6 +469,8 @@ namespace Carrom.Game.UI
             var screen = new VisualElement().Grow();
             screen.AddToClassList(UiRoot.NoEntrance);
             screen.Add(HomeScreen.Backdrop());
+            // Pages sit a shade darker than the lobby wall, so their wood cards stand off it.
+            screen.Add(new VisualElement { pickingMode = PickingMode.Ignore }.Fill().Bg(Ui.Hex("#0c0502", 0.42f)));
             view.Screen = screen;
 
             var header = Ui.Row();
@@ -278,7 +480,8 @@ namespace Carrom.Game.UI
             header.style.paddingBottom = 6;
             header.pickingMode = PickingMode.Ignore;
             header.Skin("topbar");
-            var backButton = Ui.IconButton("arrow_back", () => back?.Invoke(), "wood", 104);
+            header.AddToClassList(UiRoot.ChromeClass);
+            var backButton = Ui.IconButton("arrow_back", () => back?.Invoke(), "wood", 120);
             header.Add(backButton);
             var middle = Ui.Row().NoPick().Grow();
             middle.style.justifyContent = Justify.Center;
@@ -288,7 +491,7 @@ namespace Carrom.Game.UI
             middle.Add(plate);
             header.Add(middle);
             if (right != null) header.Add(right);
-            else header.Add(Ui.Space(104));
+            else header.Add(Ui.Space(120));
             view.Header = header;
 
             if (scroll)
@@ -424,10 +627,10 @@ namespace Carrom.Game.UI
             panel.hierarchy.Add(rib);
             if (closeButton)
             {
-                var x = Ui.IconButton("close", () => Close(box, null), "danger", 92);
+                var x = Ui.IconButton("close", () => Close(box, null), "danger", 120);
                 x.style.position = Position.Absolute;
-                x.style.right = -20;
-                x.style.top = -112;
+                x.style.right = -26;
+                x.style.top = -136;
                 panel.hierarchy.Add(x);
             }
             box.Add(panel);

@@ -205,7 +205,7 @@ namespace Carrom.Game.UI
             {
                 var r = Ui.Row().NoPick();
                 r.style.justifyContent = Justify.Center;
-                r.Add(CareerWidgets.Caps("Rank", 24, Ui.Dim));
+                r.Add(CareerWidgets.Caps("Rank", 28, Ui.Dim));
                 var rn = Ui.Title(rank, 40, Ui.Gold);
                 rn.style.marginLeft = 10;
                 r.Add(rn);
@@ -247,7 +247,7 @@ namespace Carrom.Game.UI
             row.Add(Items.Art(item, 120));
             var text = Ui.Column().NoPick();
             text.style.marginLeft = 20;
-            text.Add(CareerWidgets.Caps("Unlocked", 22, Ui.BrownMuted));
+            text.Add(CareerWidgets.Caps("Unlocked", 28, Ui.BrownMuted));
             text.Add(Ui.Title(Items.Name(item), 44, Ui.Brown, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.6f)));
             row.Add(text);
             Tween.Burst(row, 900, 360);
@@ -280,11 +280,11 @@ namespace Carrom.Game.UI
             panel.Add(Ui.Title(badge.Name ?? "", 64, Ui.Gold));
             if (!string.IsNullOrEmpty(badge.Text))
             {
-                var t = Ui.Body(badge.Text, 32, Ui.Ink);
+                var t = Ui.Body(badge.Text, 34, Ui.Ink);
                 t.style.marginTop = 4;
                 panel.Add(t);
             }
-            var group = CareerWidgets.Caps(badge.Group ?? "", 22, Ui.Dim, TextAnchor.MiddleCenter);
+            var group = CareerWidgets.Caps((badge.Group ?? "") + " badge", 28, Ui.Dim, TextAnchor.MiddleCenter);
             group.style.marginTop = 14;
             panel.Add(group);
             var extra = new Reward { Coins = g.Reward.Coins, RoomCards = g.Reward.RoomCards, Xp = g.Reward.Xp };
@@ -295,11 +295,12 @@ namespace Carrom.Game.UI
                 panel.Add(RewardPopup.Rows(extra, 600));
             }
             Action close = null;
+            // Acknowledging a reward is green everywhere; orange is kept for play and progress.
             var ok = Ui.KitButton("NICE!", () =>
             {
                 close?.Invoke();
                 collected?.Invoke();
-            }, Ui.Look.Primary, "check", 150, 54);
+            }, Ui.Look.Claim, "check", 150, 54);
             ok.style.marginTop = 38;
             panel.Add(ok);
             box.Add(panel);

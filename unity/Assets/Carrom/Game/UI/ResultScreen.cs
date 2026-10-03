@@ -98,14 +98,14 @@ namespace Carrom.Game.UI
             divider.style.marginBottom = 18;
             panel.Add(divider);
 
-            var rewardsTitle = Ui.Body("REWARDS", 26, Ui.Gold, semibold: true);
+            var rewardsTitle = Ui.Body("REWARDS", 28, Ui.Gold, semibold: true);
             rewardsTitle.style.letterSpacing = 4;
             panel.Add(rewardsTitle);
             var rewards = Ui.Column();
             rewards.style.alignItems = Align.Center;
             rewards.style.minHeight = 110;
             panel.Add(rewards);
-            var none = Ui.Body("Practice games pay no coins.\nPlay online or on the Journey to earn.", 26, Ui.Dim);
+            var none = Ui.Body("Practice games pay no coins.\nPlay online or on the Journey to earn.", 30, Ui.Dim);
             none.style.marginTop = 16;
             rewards.Add(none);
 
@@ -178,7 +178,8 @@ namespace Carrom.Game.UI
             Action retry = canStart ? () => App.StartStage(app, info.StageId) : rematch;
             Action forward = canStart && next != null ? () => App.StartStage(app, next.Id) : null;
 
-            var map = Ui.KitButton("", () =>
+            // Labelled: the folded-map glyph alone reads as a book at this size.
+            var map = Ui.KitButton("MAP", () =>
             {
                 close();
                 if (app != null && App.OpenJourney != null)
@@ -187,13 +188,14 @@ namespace Carrom.Game.UI
                     App.OpenJourney(app);
                 }
                 else home?.Invoke();
-            }, Ui.Look.Cream, "map", 150, 46);
-            map.style.width = 170;
+            }, Ui.Look.Cream, "route", 150, 42);
+            map.style.flexGrow = 0.9f;
+            map.style.flexBasis = 0;
             buttons.Add(map);
             if (retry != null)
             {
                 bool primary = forward == null;
-                var again = Ui.KitButton(primary ? (info.ContinueLabel ?? "Retry").ToUpperInvariant() : "Retry", () =>
+                var again = Ui.KitButton((primary ? info.ContinueLabel ?? "Retry" : "Retry").ToUpperInvariant(), () =>
                 {
                     close();
                     retry();

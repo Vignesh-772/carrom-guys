@@ -90,7 +90,7 @@ namespace Carrom.Game.UI
                 var n = Ui.Title("+0", 64, Ui.Ink, TextAnchor.MiddleLeft);
                 n.style.marginLeft = 20;
                 row.Add(n);
-                var s = Ui.Body(suffix, 32, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
+                var s = Ui.Body(suffix, 34, Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft);
                 s.style.marginLeft = 12;
                 s.style.marginTop = 10;
                 row.Add(s);

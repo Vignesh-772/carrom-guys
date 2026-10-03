@@ -24,6 +24,7 @@ namespace Carrom.Game.UI
             bar.style.paddingLeft = 20;
             bar.style.paddingRight = 16;
             bar.pickingMode = PickingMode.Ignore;
+            bar.AddToClassList(UiRoot.ChromeClass);
 
             // Dark fade so the bar reads over any backdrop.
             var fade = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("fade_down"));
@@ -88,13 +89,15 @@ namespace Carrom.Game.UI
             cards.style.marginLeft = 50;
             bar.Add(cards);
 
-            var gift = Ui.IconButton("redeem", () => app?.Open(App.OpenRewards, "Rewards"), "wood", 78);
-            gift.style.marginLeft = 22;
-            if (progress != null && (progress.Daily.ClaimableNow || progress.Chest.Banked > 0)) gift.Add(Dot());
+            // Rewards has no tab of its own: its gift says how many things are waiting.
+            var gift = Ui.IconButton("redeem", () => app?.Open(App.OpenRewards, "Rewards"), "primary", 92);
+            gift.style.marginLeft = 18;
+            int waiting = Waiting(progress);
+            if (waiting > 0) gift.Add(Count(waiting));
             bar.Add(gift);
             if (settings != null)
             {
-                var gear = Ui.IconButton("settings", settings, "wood", 78);
+                var gear = Ui.IconButton("settings", settings, "wood", 84);
                 gear.style.marginLeft = 8;
                 bar.Add(gear);
             }
@@ -132,6 +135,35 @@ namespace Carrom.Game.UI
                 bar.RegisterCallback<DetachFromPanelEvent>(_ => progress.Changed -= changed);
             }
             return bar;
+        }
+
+        /// <summary>Things on the Rewards screen ready to collect: today's reward, banked chests, finished missions.</summary>
+        public static int Waiting(IProgression progress)
+        {
+            if (progress == null) return 0;
+            int n = (progress.Daily.ClaimableNow ? 1 : 0) + Math.Max(0, progress.Chest.Banked);
+            foreach (var m in progress.Missions) if (m.Complete && !m.Claimed) n++;
+            return n;
+        }
+
+        /// <summary>A red count badge for an icon button.</summary>
+        public static VisualElement Count(int n)
+        {
+            var badge = Ui.Row().NoPick().Bg(Ui.Hex("#ff3b30")).Round(22);
+            badge.style.position = Position.Absolute;
+            badge.style.top = -10;
+            badge.style.right = -10;
+            badge.style.minWidth = 44;
+            badge.style.height = 44;
+            badge.style.justifyContent = Justify.Center;
+            badge.style.paddingLeft = badge.style.paddingRight = 8;
+            badge.style.borderTopWidth = badge.style.borderBottomWidth = badge.style.borderLeftWidth = badge.style.borderRightWidth = 4;
+            badge.style.borderTopColor = badge.style.borderBottomColor = badge.style.borderLeftColor = badge.style.borderRightColor = Ui.Hex("#3a1a08");
+            var t = Ui.Title(n > 9 ? "9+" : n.ToString(), 28, Color.white, shadow: new Color(0, 0, 0, 0));
+            t.style.marginTop = -2;
+            badge.Add(t);
+            Tween.Pulse(badge, 0.1f, 900);
+            return badge;
         }
 
         /// <summary>A small red "something to claim" dot for an icon button.</summary>

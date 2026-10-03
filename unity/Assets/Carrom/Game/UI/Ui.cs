@@ -16,11 +16,16 @@ namespace Carrom.Game.UI
     {
         // ---- palette: warm lacquered wood, cream text, orange-gold accents --------------
         public static readonly Color Ink = Hex("#fff6e6");
-        public static readonly Color Muted = Hex("#e6cfab");
-        public static readonly Color Dim = Hex("#b0906c");
+        public static readonly Color Muted = Hex("#ecd6b2");
+        // Secondary text on the brown cards and panels: at least 4.5:1 on the card's
+        // middle (#61361b) and 4:1 at its lit top edge. Anything dimmer fails there.
+        public static readonly Color Dim = Hex("#d9bc94");
+        /// <summary>Secondary text on cream paper cards (5:1 on #f9ead0).</summary>
+        public static readonly Color DimOnCream = Hex("#7a5532");
         public static readonly Color Gold = Hex("#ffd257");
         public static readonly Color Brown = Hex("#5a3816");
-        public static readonly Color BrownMuted = Hex("#8a6440");
+        /// <summary>Secondary text on cream (5.5:1 on #f9ead0; the old #8a6440 was 4.4:1).</summary>
+        public static readonly Color BrownMuted = Hex("#7a5532");
         public static readonly Color Panel = Hex("#2a1508", 0.94f);
         public static readonly Color PanelLight = Hex("#46271a", 0.96f);
         public static readonly Color Accent = Hex("#ffb627");
@@ -28,8 +33,13 @@ namespace Carrom.Game.UI
         public static readonly Color Good = Hex("#6cd23a");
         public static readonly Color Bad = Hex("#ff5a4a");
         // Blending happens in linear space, so a scrim needs a high alpha to read as
-        // dimmed: 0.86 leaves about 38% of the screen's brightness, not 14%.
-        public static readonly Color Scrim = new Color(0.05f, 0.02f, 0.01f, 0.86f);
+        // dimmed: 0.86 left about 41% of the page's perceived brightness, enough for its
+        // titles to fight a popup's art. 0.975 leaves under 20%, darker than an sRGB 0.8 scrim.
+        public static readonly Color Scrim = new Color(0.05f, 0.02f, 0.01f, 0.975f);
+        /// <summary>The smallest touch target on either axis, in reference pixels (about 44 dp).</summary>
+        public const float MinTouch = 120;
+        /// <summary>The type floor in the menus: all-caps labels, then secondary and primary body text.</summary>
+        public const float CapsFloor = 28, SecondaryFloor = 32, PrimaryFloor = 36;
         public static readonly Color TextShadow = Hex("#1a0a03", 0.85f);
 
         public static Color Hex(string hex, float alpha = 1f)
@@ -152,6 +162,64 @@ namespace Carrom.Game.UI
             return bold && size >= 44 ? Title(text, size, colour, align) : Body(text, size, colour, bold, align);
         }
 
+        /// <summary>
+        /// A title over several lines, set tight (about 1.08 line height). Baloo's own line
+        /// box is 1.6 em, which makes a wrapped two-line name read as two separate items, and
+        /// UI Toolkit has no line-height: each line is its own label, pulled up into the one above.
+        /// </summary>
+        public static VisualElement TitleLines(string text, float size, Color? colour = null, int maxChars = 16, TextAnchor align = TextAnchor.MiddleLeft, Color? shadow = null)
+        {
+            var box = Column().NoPick();
+            box.style.alignItems = align == TextAnchor.MiddleCenter || align == TextAnchor.UpperCenter ? Align.Center : Align.FlexStart;
+            var lines = Wrap(text ?? "", maxChars);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var l = Title(lines[i], size, colour, align, shadow);
+                l.style.whiteSpace = WhiteSpace.NoWrap;
+                if (i > 0) l.style.marginTop = -size * 0.5f;
+                box.Add(l);
+            }
+            return box;
+        }
+
+        /// <summary>Greedy word wrap by character count; a title never ends on a lone short word.</summary>
+        public static System.Collections.Generic.List<string> Wrap(string text, int maxChars)
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            var words = text.Split(' ');
+            string line = "";
+            foreach (var w in words)
+            {
+                if (line.Length > 0 && line.Length + 1 + w.Length > maxChars)
+                {
+                    lines.Add(line);
+                    line = w;
+                }
+                else line = line.Length == 0 ? w : line + " " + w;
+            }
+            if (line.Length > 0) lines.Add(line);
+            // "Chennai District / Championship" rather than "Chennai District Championship / up"
+            if (lines.Count > 1 && lines[lines.Count - 1].Length <= 3)
+            {
+                var prev = lines[lines.Count - 2];
+                int cut = prev.LastIndexOf(' ');
+                if (cut > 0)
+                {
+                    lines[lines.Count - 1] = prev.Substring(cut + 1) + " " + lines[lines.Count - 1];
+                    lines[lines.Count - 2] = prev.Substring(0, cut);
+                }
+            }
+            return lines;
+        }
+
+        /// <summary>Joins a sentence's last two words with a no-break space, so a paragraph never ends on an orphan.</summary>
+        public static string NoOrphan(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            int i = text.TrimEnd().LastIndexOf(' ');
+            return i > 0 ? text.Substring(0, i) + "\u00A0" + text.Substring(i + 1) : text;
+        }
+
         static Label Plain(string text, float size, Color colour, TextAnchor align)
         {
             var l = new Label(text);
@@ -204,12 +272,14 @@ namespace Carrom.Game.UI
         /// <summary>The kit's drawn 3D button: orange-gold primary, blue, red, green, cream or disabled.</summary>
         public static Button KitButton(string label, Action onClick, Look look = Look.Primary, string icon = null, float height = 150, float fontSize = 0)
         {
+            // Every button is a full touch target, however compact the card it sits in.
+            height = Mathf.Max(height, MinTouch);
             float s = height / 150f;
-            var b = new Button(() =>
+            var b = new TapButton(() =>
             {
                 Feedback.Tap();
                 onClick?.Invoke();
-            }) { text = "" };
+            });
             ResetBox(b);
             b.style.height = height;
             b.style.flexShrink = 0;
@@ -269,11 +339,12 @@ namespace Carrom.Game.UI
         public static Button IconButton(string icon, Action onClick, string disc = "wood", float size = 112)
         {
             float s = size / 120f;
-            var b = new Button(() =>
+            // A disc drawn smaller than a fingertip still answers a 120 px touch around it.
+            var b = new TapButton(() =>
             {
                 Feedback.Tap();
                 onClick?.Invoke();
-            }) { text = "" };
+            });
             ResetBox(b);
             b.style.width = b.style.height = size;
             b.style.flexShrink = 0;
@@ -291,12 +362,12 @@ namespace Carrom.Game.UI
         /// <summary>An option pill: selected ones are raised orange, the rest sunk.</summary>
         public static Button Chip(string text, bool selected, Action onClick, int size = 36)
         {
-            float h = size * 2.5f;
-            var b = new Button(() =>
+            float h = Mathf.Max(size * 2.5f, MinTouch);
+            var b = new TapButton(() =>
             {
                 Feedback.Tap();
                 onClick?.Invoke();
-            }) { text = "" };
+            });
             ResetBox(b);
             b.style.height = h;
             b.style.flexGrow = 1;
@@ -308,7 +379,8 @@ namespace Carrom.Game.UI
             if (selected) b.Skin("seg_on", s);
             else b.Skin("well", h / 100f);
             var t = Title(text, size * 1.05f, selected ? Color.white : Muted, shadow: selected ? Hex("#8a3a00", 0.9f) : new Color(0, 0, 0, 0));
-            t.style.marginBottom = selected ? 8 * s : 0;
+            // Every label sits on the raised face (above its lip), selected or not, so a row's baselines match.
+            t.style.marginBottom = 8 * s;
             t.style.whiteSpace = WhiteSpace.NoWrap;
             b.Add(t);
             Tween.Pressable(b);
@@ -316,8 +388,9 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>A segmented control on a sunk track; pick is called with the new index.</summary>
-        public static VisualElement Segmented(string[] options, int selected, Action<int> pick, float height = 104, float fontSize = 40)
+        public static VisualElement Segmented(string[] options, int selected, Action<int> pick, float height = 120, float fontSize = 40)
         {
+            height = Mathf.Max(height, MinTouch);
             var track = Row();
             track.Skin("seg_track", height / 104f);
             track.style.height = height;
@@ -333,18 +406,20 @@ namespace Carrom.Game.UI
                     skins[i].style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
                     labels[i].style.color = on ? Color.white : Muted;
                     labels[i].style.textShadow = new TextShadow { offset = new Vector2(0, 3), color = on ? Hex("#8a3a00", 0.9f) : new Color(0, 0, 0, 0) };
-                    labels[i].style.marginBottom = on ? 8 : 0;
+                    // The same lift for every segment: the selected pill's face sits above its lip,
+                    // and unselected labels share that baseline instead of the track's centre.
+                    labels[i].style.marginBottom = 8 * (height - 16) / 88f;
                 }
             }
             for (int i = 0; i < options.Length; i++)
             {
                 int index = i;
-                var seg = new Button(() =>
+                var seg = new TapButton(() =>
                 {
                     Feedback.Tap();
                     Mark(index);
                     pick(index);
-                }) { text = "" };
+                });
                 ResetBox(seg);
                 seg.style.flexGrow = 1;
                 seg.style.flexBasis = 0;
@@ -365,19 +440,20 @@ namespace Carrom.Game.UI
         /// <summary>An on/off switch.</summary>
         public static VisualElement Toggle(bool on, Action<bool> changed)
         {
-            var t = new VisualElement();
-            t.style.width = 150;
-            t.style.height = 84;
-            t.style.flexShrink = 0;
             bool state = on;
-            t.Skin(state ? "toggle_on" : "toggle_off");
-            t.RegisterCallback<ClickEvent>(_ =>
+            TapButton t = null;
+            t = new TapButton(() =>
             {
                 Feedback.Tap();
                 state = !state;
                 t.Skin(state ? "toggle_on" : "toggle_off");
                 changed(state);
             });
+            ResetBox(t);
+            t.style.width = 150;
+            t.style.height = 84;
+            t.style.flexShrink = 0;
+            t.Skin(state ? "toggle_on" : "toggle_off");
             return t;
         }
 
@@ -463,6 +539,46 @@ namespace Carrom.Game.UI
                 Tween.Scale(thumb, 1.1f, 1f, 160, Ease.OutBack);
             });
             return track;
+        }
+    }
+
+    /// <summary>
+    /// A button whose touch area is at least <see cref="Ui.MinTouch"/> on each axis, however
+    /// small it is drawn. An invisible child reaches past the edges (picking only visits an
+    /// element whose bounds, children included, hold the point), and ContainsPoint answers
+    /// for that whole area, so both the pick and the click's release test see it.
+    /// </summary>
+    public sealed class TapButton : Button
+    {
+        readonly VisualElement _reach;
+        float _dx, _dy;
+
+        public TapButton(Action onClick) : base(onClick)
+        {
+            text = "";
+            _reach = new VisualElement { name = "tap-reach", pickingMode = PickingMode.Ignore };
+            _reach.style.position = Position.Absolute;
+            hierarchy.Add(_reach);
+            RegisterCallback<GeometryChangedEvent>(_ => Reach());
+        }
+
+        /// <summary>How far the touch area reaches past the drawn edges, sideways and up/down.</summary>
+        public Vector2 Slop => new Vector2(_dx, _dy);
+
+        void Reach()
+        {
+            var r = layout;
+            if (float.IsNaN(r.width) || float.IsNaN(r.height)) return;
+            _dx = Mathf.Max(0, (Ui.MinTouch - r.width) / 2);
+            _dy = Mathf.Max(0, (Ui.MinTouch - r.height) / 2);
+            _reach.style.left = _reach.style.right = -_dx;
+            _reach.style.top = _reach.style.bottom = -_dy;
+        }
+
+        public override bool ContainsPoint(Vector2 localPoint)
+        {
+            var r = layout;
+            return localPoint.x >= -_dx && localPoint.x <= r.width + _dx && localPoint.y >= -_dy && localPoint.y <= r.height + _dy;
         }
     }
 

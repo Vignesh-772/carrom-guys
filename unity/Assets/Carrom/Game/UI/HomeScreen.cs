@@ -146,8 +146,8 @@ namespace Carrom.Game.UI
                 {
                     var tags = Ui.Row();
                     tags.style.marginTop = 12;
-                    tags.Add(Widgets.Tag(Cap(opponent.Style), StyleColour(opponent.Style), Color.white, 24));
-                    var strength = Widgets.Tag($"Strength {round.Strength}", Ui.Hex("#000000", 0.35f), Ui.Muted, 24);
+                    tags.Add(Widgets.Tag(Cap(opponent.Style), StyleColour(opponent.Style), Color.white, 28));
+                    var strength = Widgets.Tag($"Strength {round.Strength}", Ui.Hex("#000000", 0.35f), Ui.Muted, 28);
                     strength.style.marginLeft = 10;
                     tags.Add(strength);
                     text.Add(tags);
@@ -173,7 +173,7 @@ namespace Carrom.Game.UI
                 count.style.flexShrink = 1;
                 count.Add(Ui.Title($"{Math.Min(tier.TitlesWon, tier.TitlesNeeded)} / {tier.TitlesNeeded}", 50, Ui.Gold, TextAnchor.MiddleLeft));
                 string champ = tier.Championship?.Name ?? "the championship";
-                var hint = Ui.Body(tier.TitlesWon >= tier.TitlesNeeded ? $"{champ} unlocked!" : $"titles to unlock the {ShortName(champ)}", 24, Ui.Muted, align: TextAnchor.MiddleLeft);
+                var hint = Ui.Body(tier.TitlesWon >= tier.TitlesNeeded ? $"{champ} unlocked!" : $"titles to unlock the {ShortName(champ)}", 30, Ui.Muted, align: TextAnchor.MiddleLeft);
                 hint.style.marginTop = -6;
                 count.Add(hint);
                 titles.Add(count);
@@ -181,6 +181,8 @@ namespace Carrom.Game.UI
             }
 
             var go = Ui.KitButton("CONTINUE", () => App.Instance?.Open(App.OpenCareer, "Career"), Ui.Look.Primary, "play_arrow", 150, 56);
+            // The lobby's one big call to action steps aside under a popup or sheet.
+            go.AddToClassList(UiRoot.ChromeClass);
             go.style.marginTop = 32;
             card.Add(go);
             return card;
@@ -277,7 +279,7 @@ namespace Carrom.Game.UI
             var t = Ui.Title(title, 50, Color.white, TextAnchor.MiddleLeft, Ui.Hex("#000000", 0.35f));
             t.style.whiteSpace = WhiteSpace.NoWrap;
             tile.Add(t);
-            var s = Ui.Body(sub, 26, new Color(1, 1, 1, 0.9f), semibold: true, align: TextAnchor.MiddleLeft);
+            var s = Ui.Body(sub, 30, new Color(1, 1, 1, 0.95f), semibold: true, align: TextAnchor.MiddleLeft);
             s.style.marginTop = -4;
             tile.Add(s);
             Tween.Pressable(tile);
@@ -348,7 +350,7 @@ namespace Carrom.Game.UI
             words.style.flexGrow = 1;
             words.style.flexShrink = 1;
             words.Add(Ui.Title(title, 48, Ui.Brown, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.7f)));
-            var subLabel = Ui.Body(sub, 26, Ui.BrownMuted, semibold: true, align: TextAnchor.MiddleLeft);
+            var subLabel = Ui.Body(sub, 30, Ui.BrownMuted, semibold: true, align: TextAnchor.MiddleLeft);
             subLabel.style.marginTop = -4;
             words.Add(subLabel);
             banner.Add(words);

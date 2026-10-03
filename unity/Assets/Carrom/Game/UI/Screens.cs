@@ -72,6 +72,7 @@ namespace Carrom.Game.UI
             {
                 behind.pickingMode = PickingMode.Ignore;
                 behind.SetEnabled(false);
+                UiRoot.HideChromeIn(behind);
                 screen.Add(behind);
             }
             else screen.Add(HomeScreen.Backdrop());
@@ -104,9 +105,18 @@ namespace Carrom.Game.UI
             {
                 Settings.Quality = levels[i];
                 onQualityChanged?.Invoke();
-            }, 96, 34));
+            }, 120, 36));
 
-            sheet.Add(Section("SERVER (DEVELOPERS)"));
+            sheet.Add(Section("HELP AND LEGAL"));
+            sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
+            sheet.Add(LinkRow("support_agent", "Help and support", null, () => Links.Open(Links.Support)));
+            sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(Links.Privacy)));
+            sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(Links.Terms)));
+
+            // The developers' server field: hidden from players, shown by seven taps on the
+            // version (or while an override is set, so nobody forgets they are on one).
+            var dev = Ui.Column();
+            dev.Add(Section("SERVER (DEVELOPERS)"));
             var server = new TextField { value = Settings.ServerOverride };
             server.style.fontSize = 32;
             server.style.color = Ui.Ink;
@@ -116,16 +126,18 @@ namespace Carrom.Game.UI
             {
                 input.style.color = Ui.Ink;
                 input.style.backgroundColor = Color.clear;
-                input.style.height = 92;
+                input.style.height = 96;
                 input.Pad(0, 30);
                 input.Skin("well", 0.92f);
                 input.style.unityTextAlign = TextAnchor.MiddleLeft;
             }
             server.RegisterValueChangedCallback(e => Settings.ServerOverride = e.newValue.Trim());
-            sheet.Add(server);
-            var hint = Ui.Body("e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 24, Ui.Dim);
+            dev.Add(server);
+            var hint = Ui.Body("e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 28, Ui.Dim);
             hint.style.marginTop = 8;
-            sheet.Add(hint);
+            dev.Add(hint);
+            dev.style.display = string.IsNullOrEmpty(Settings.ServerOverride) ? DisplayStyle.None : DisplayStyle.Flex;
+            sheet.Add(dev);
 
             var row = Ui.Row();
             row.style.marginTop = 40;
@@ -142,18 +154,55 @@ namespace Carrom.Game.UI
             done.style.flexBasis = 0;
             row.Add(done);
             sheet.Add(row);
-            var version = Ui.Body($"Version {Application.version}", 24, Ui.Dim);
+            var version = Ui.Body($"Version {Application.version}", 28, Ui.Dim);
             version.style.marginTop = 20;
+            version.pickingMode = PickingMode.Position;
+            int taps = 0;
+            version.RegisterCallback<ClickEvent>(_ =>
+            {
+                if (++taps < 7) return;
+                dev.style.display = DisplayStyle.Flex;
+            });
             sheet.Add(version);
             screen.Add(sheet);
             Tween.SlideUp(sheet, 1400);
             return screen;
         }
 
+        /// <summary>A settings row that goes somewhere: icon, label, an optional value, and a chevron.</summary>
+        static VisualElement LinkRow(string icon, string label, string value, Action go)
+        {
+            var row = new TapButton(() =>
+            {
+                Feedback.Tap();
+                go?.Invoke();
+            });
+            CareerMap.ResetButton(row);
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.height = 120;
+            row.style.paddingLeft = row.style.paddingRight = 0;
+            row.style.borderBottomWidth = 2;
+            row.style.borderBottomColor = new Color(0, 0, 0, 0.25f);
+            row.Add(Ui.Icon(icon, 52, Ui.Gold));
+            var text = Ui.Body(label, 38, Ui.Ink, semibold: true, align: TextAnchor.MiddleLeft).Grow();
+            text.style.marginLeft = 26;
+            row.Add(text);
+            if (value != null)
+            {
+                var v = Ui.Body(value, 34, Ui.Muted, semibold: true);
+                v.style.marginRight = 8;
+                row.Add(v);
+            }
+            row.Add(Ui.Icon("chevron_right", 56, Ui.Dim));
+            Tween.Pressable(row, 0.98f);
+            return row;
+        }
+
         static VisualElement Toggle(string icon, string label, bool on, Action<bool> set)
         {
             var row = Ui.Row();
-            row.style.height = 112;
+            row.style.height = 120;
             row.style.borderBottomWidth = 2;
             row.style.borderBottomColor = new Color(0, 0, 0, 0.25f);
             row.Add(Ui.Icon(icon, 52, Ui.Gold));
@@ -166,11 +215,30 @@ namespace Carrom.Game.UI
 
         static Label Section(string text)
         {
-            var l = Ui.Body(text, 26, Ui.Gold, semibold: true, align: TextAnchor.MiddleLeft);
-            l.style.letterSpacing = 4;
+            var l = Ui.Body(text, 28, Ui.Gold, semibold: true, align: TextAnchor.MiddleLeft);
+            l.style.letterSpacing = 3;
             l.style.marginTop = 34;
             l.style.marginBottom = 14;
             return l;
+        }
+    }
+
+    /// <summary>
+    /// Pages outside the game. The addresses are set at start-up by whoever owns the app's
+    /// configuration; until then a row says the page is on its way instead of opening nothing.
+    /// </summary>
+    public static class Links
+    {
+        public static string Privacy, Terms, Support;
+
+        public static void Open(string url)
+        {
+            if (string.IsNullOrEmpty(url))
+            {
+                App.Instance?.Ui.Toast("This page opens from the store listing for now");
+                return;
+            }
+            Application.OpenURL(url);
         }
     }
 }

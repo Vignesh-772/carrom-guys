@@ -37,6 +37,7 @@ namespace Carrom.Game.UI
             {
                 behind.pickingMode = PickingMode.Ignore;
                 behind.SetEnabled(false);
+                UiRoot.HideChromeIn(behind);
                 screen.Add(behind);
             }
             else screen.Add(HomeScreen.Backdrop());
@@ -117,7 +118,7 @@ namespace Carrom.Game.UI
                     var n = Ui.Title(Strengths[i].ToString(), 76, Color.white);
                     c.Add(n);
                     c.Add(Pips(i + 1));
-                    var name = Ui.Body(StrengthNames[i], 26, Ui.Muted, semibold: true);
+                    var name = Ui.Body(StrengthNames[i], 28, Ui.Muted, semibold: true);
                     name.name = "strength-name";
                     c.Add(name);
                     Tween.Pressable(c);

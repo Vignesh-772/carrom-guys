@@ -38,6 +38,15 @@ namespace Carrom.Game.UI
             _ => "Balanced and patient. Few mistakes.",
         };
 
+        /// <summary>A one-line read on an opponent who has no story of their own, from how they play.</summary>
+        public static string Bio(string style) => style switch
+        {
+            "aggressive" => "Goes for two coins at once from the first strike. Leave nothing loose.",
+            "defensive" => "Parks coins on the cushions and waits for you to miss.",
+            "trickster" => "Plays the angles nobody else sees: cushions, kisses and thin cuts.",
+            _ => "Takes the easy pot, every time. You will have to earn every coin.",
+        };
+
         public static Color Colour(string style) => HomeScreen.StyleColour(style);
 
         /// <summary>A coloured chip with the style's icon and name.</summary>
@@ -86,6 +95,21 @@ namespace Carrom.Game.UI
         {
             float t = (i - 1) / 9f;
             return t < 0.5f ? Color.Lerp(Ui.Hex("#6cd23a"), Ui.Hex("#ffc93a"), t * 2) : Color.Lerp(Ui.Hex("#ffc93a"), Ui.Hex("#ff4a3a"), (t - 0.5f) * 2);
+        }
+
+        /// <summary>"Strength 3–6": the one way a range of opponents is written.</summary>
+        public static string StrengthText(int lo, int hi) => lo == hi ? $"Strength {lo}" : $"Strength {lo}–{hi}";
+
+        /// <summary>A medal with a drawn emblem (a map, a skyline) struck on it instead of an icon glyph.</summary>
+        public static VisualElement MedalEmblem(string kind, string emblem, float size)
+        {
+            var m = Kit.ImageWidth("medal_" + kind, size);
+            m.style.alignItems = Align.Center;
+            m.style.justifyContent = Justify.Center;
+            var e = Kit.ImageWidth(emblem, size * 0.5f);
+            if (kind == "off" || kind.EndsWith("_muted")) e.style.opacity = 0.75f;
+            m.Add(e);
+            return m;
         }
 
         /// <summary>A medal (gold, blue, red, purple, green, teal, orange or off) with an icon struck on its face.</summary>
@@ -196,8 +220,10 @@ namespace Carrom.Game.UI
         /// <summary>A small all-caps label (letter-spaced), e.g. above a number.</summary>
         public static Label Caps(string text, float size, Color colour, TextAnchor align = TextAnchor.MiddleLeft)
         {
+            // All-caps reads small for its size: never below 28 px (about 10 sp on a phone).
+            size = Mathf.Max(size, Ui.CapsFloor);
             var l = Ui.Body(text.ToUpperInvariant(), size, colour, semibold: true, align: align);
-            l.style.letterSpacing = size * 0.14f;
+            l.style.letterSpacing = size * 0.04f;
             l.style.whiteSpace = WhiteSpace.NoWrap;
             return l;
         }
@@ -273,30 +299,42 @@ namespace Carrom.Game.UI
             _ => "adjust",
         };
 
-        /// <summary>A small picture of the item: a tinted striker, a coin pair or a miniature board.</summary>
+        /// <summary>The kit thumbnail painted from the item's own theme or skin ("board_teak"), or null.</summary>
+        public static string Thumbnail(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            int dot = id.IndexOf('.');
+            string tail = dot >= 0 ? id.Substring(dot + 1) : id;
+            string sprite = Kind(id) switch
+            {
+                "board" => "board_" + tail,
+                "coin_set" => "coins_" + tail,
+                _ => "striker_" + tail,
+            };
+            return Kit.Has(sprite) ? sprite : null;
+        }
+
+        /// <summary>A picture of the item: its own board, striker or coin pair, painted from its theme.</summary>
         public static VisualElement Art(string id, float size)
         {
             var box = new VisualElement { pickingMode = PickingMode.Ignore };
             box.Size(size, size);
             box.style.alignItems = Align.Center;
             box.style.justifyContent = Justify.Center;
+            var thumb = Thumbnail(id);
+            if (thumb != null)
+            {
+                float w = Kind(id) == "striker" ? size * 0.88f : size * 0.96f;
+                box.Add(Kit.ImageWidth(thumb, w));
+                return box;
+            }
             switch (Kind(id))
             {
                 case "board":
-                    box.Add(Kit.ImageWidth("mini_board", size * 0.92f));
+                    box.Add(Kit.ImageWidth("board_classic", size * 0.96f));
                     break;
                 case "coin_set":
-                    var a = Kit.ImageWidth("coin_white", size * 0.55f);
-                    a.style.position = Position.Absolute;
-                    a.style.left = size * 0.08f;
-                    a.style.top = size * 0.12f;
-                    a.Skin("coin_white", size * 0.55f / Kit.About("coin_white").ShapeWidth, Tint(id));
-                    var b = Kit.ImageWidth("coin_black", size * 0.55f);
-                    b.style.position = Position.Absolute;
-                    b.style.right = size * 0.08f;
-                    b.style.bottom = size * 0.12f;
-                    box.Add(a);
-                    box.Add(b);
+                    box.Add(Kit.ImageWidth("coins_classic", size * 0.96f));
                     break;
                 default:
                     var s = Kit.ImageWidth("striker", size * 0.86f);
@@ -418,6 +456,18 @@ namespace Carrom.Game.UI
             _ => "teal",
         };
 
+        /// <summary>A division badge's division ("division_gold" → "gold"), or null.</summary>
+        public static string Division(Badge b) => b?.Id != null && b.Id.StartsWith("division_") ? b.Id.Substring(9) : null;
+
+        /// <summary>The drawn emblem for a championship badge (the tier's own), or null.</summary>
+        public static string Emblem(Badge b) => b?.Id switch
+        {
+            "district_champion" => "emblem_city",
+            "state_champion" => "emblem_gopuram",
+            "national_champion" => "emblem_india",
+            _ => null,
+        };
+
         public static string Icon(Badge b)
         {
             string id = b?.Id ?? "";
@@ -427,7 +477,7 @@ namespace Carrom.Game.UI
             {
                 case "street_king": return "anchor";
                 case "first_title": return "emoji_events";
-                case "collector": return "inventory_2";
+                case "collector": return "trophy";
                 case "online_debut": return "public";
                 case "online_wins_10": return "sports_esports";
                 case "online_wins_100": return "military_tech";
@@ -438,10 +488,9 @@ namespace Carrom.Game.UI
                 case "clean_sweep": return "auto_awesome";
                 case "perfect_chapter": return "school";
             }
-            if (id.EndsWith("_champion")) return "workspace_premium";
             return b?.Group switch
             {
-                "career" => "emoji_events",
+                "career" => "workspace_premium",
                 "online" => "public",
                 "skill" => "target",
                 "training" => "school",
@@ -450,9 +499,30 @@ namespace Carrom.Game.UI
             };
         }
 
-        /// <summary>The badge as a medal: in colour when earned, struck in grey when not.</summary>
-        public static VisualElement Medal(Badge b, float size, bool earned) =>
-            CareerWidgets.Medal(earned ? MedalKind(b) : "off", Icon(b), size);
+        /// <summary>
+        /// The badge's art: a division badge is that division's own shield, a championship its
+        /// tier's emblem, the rest a medal with an icon. In colour when earned (or when
+        /// <paramref name="colour"/> asks for it, as the detail does for a goal), struck in grey when not.
+        /// </summary>
+        public static VisualElement Medal(Badge b, float size, bool earned, bool colour = false)
+        {
+            bool lit = earned || colour;
+            var division = Division(b);
+            if (division != null)
+            {
+                var box = new VisualElement { pickingMode = PickingMode.Ignore };
+                box.Size(size, size);
+                box.style.alignItems = Align.Center;
+                box.style.justifyContent = Justify.Center;
+                var shield = Widgets.DivisionBadge(division, size * 0.86f);
+                if (!lit) shield.Skin("div_" + division, size * 0.86f / Kit.About("div_" + division).ShapeWidth, Ui.Hex("#6a625c"));
+                box.Add(shield);
+                return box;
+            }
+            var emblem = Emblem(b);
+            if (emblem != null) return CareerWidgets.MedalEmblem(lit ? MedalKind(b) : "off", emblem, size);
+            return CareerWidgets.Medal(lit ? MedalKind(b) : "off", Icon(b), size);
+        }
 
         /// <summary>The badge a grant celebrates: "badge.{id}" among its items, else a badge of the same name.</summary>
         public static Badge ForGrant(Grant g)
