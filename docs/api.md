@@ -16,6 +16,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 - **Errors:** always `{"error": "<code>", "message": "<human text>"}`.
 - **Version gating:** every request may carry `platform` and `build`, either as query parameters or as `x-client-platform` / `x-client-build` headers.
   - Below `min_supported_build`, REST returns `426 update_required` and the socket closes with code 4001.
+  - The Android app's `build` is the installed APK's version code (what Play shows), read from the package manager at launch; the editor says 1.
 - **Money:** every mutation of coins or room cards is a ledger entry with a unique idempotency key. Replaying a request returns the first result and never applies it twice.
 
 ## Config
@@ -31,18 +32,48 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   "turn_seconds": 20,
   "online_aim_guide": "short",
   "economy": {"daily_coins": 100, "daily_room_cards": 1, "win_coins": 50, "win_coins_daily_cap": 500,
-              "ad_coins": 50, "ad_room_cards": 1, "ad_daily_cap": 10}
+              "ad_coins": 50, "ad_room_cards": 1, "ad_daily_cap": 10},
+  "room_cards": {"refill_when_below": 1, "refill_to": 10, "refill_step": 10, "refill_minutes": 30,
+                 "price_coins": 100, "max_per_purchase": 50, "welcome": 10},
+  "matchmaking": {"bot_offer_after_seconds": 30},
+  "match": {"disconnect_grace_seconds": 60, "timeouts_to_forfeit": 3}
 }
 ```
 - Unknown flags count as **on**, which is ChessMate's rule. So a new flag that must start off has to be written as `false` explicitly.
+- **Where the numbers come from:** the server reads them from Firebase Remote Config (the server template of the `carrom-guys` project), one parameter per top-level key, each deep-merged over the compiled-in defaults. The app never talks to Remote Config; it reads this document.
+- **The app reads it leniently** (`Game/Net/AppConfig.cs`): a section or field that is missing or of the wrong type reads as the default shown above, so an older server, a first launch with no connection, or a renamed field all leave the app with a full set of numbers. The last document served is kept on the phone for the next offline launch. `tool/netcheck.sh` walks it strictly.
+- **`room_cards`** is the free refill and the shop price:
+  - The refill clock runs only while a player holds fewer than `refill_when_below` cards (1 means only when they have none).
+  - `refill_minutes` after the clock starts, the wallet gets `refill_step` cards, never past `refill_to`. 0 minutes means at once.
+  - With the defaults: a player spends their last card, and 30 minutes later is topped up to 10 in one step. A player holding 1 or more gets nothing; bought, rewarded or welcome cards are never taken away; a wallet at or above `refill_to` never gets free cards.
+  - `refill_when_below = 4, refill_to = 4, refill_step = 1` is the old rule (a card every 30 minutes below 4).
+  - `price_coins` is the shop price of one card (the catalog's `room_card_price_coins` reads it too), `max_per_purchase` the most one `/shop/buy` takes, and `welcome` the cards a new account starts with.
+  - Help, the store's "coming soon" note and the out-of-cards messages are written from these numbers, never from copies in the app.
+- **`matchmaking`** and **`match`** are the server's own timings; the app does not read them yet.
 
 ## Accounts
-- `POST /auth/exchange` takes `{provider: "device"|"google", token, age_bracket?: "under_13"|"under_18"|"adult", display_name?, device_fingerprint?}`.
+- `POST /auth/exchange` takes `{provider: "device"|"google"|"play_games", token, age_bracket?: "under_13"|"under_18"|"adult", display_name?, device_fingerprint?}`.
   - `device_fingerprint` is a salted SHA-256 (64 hex characters) of the phone's device identifier, for device binding. The welcome reward is paid once per phone, and the admin page shows accounts that share a phone. An invalid one is ignored.
   - It returns `{access_token, refresh_token, user}`.
   - The first sign-in with no age bracket answers `400 age_bracket_required`.
 - `POST /auth/refresh` takes `{refresh_token}` and returns the same shape. Refresh tokens rotate, and reusing an old one revokes the whole session chain.
-- `POST /auth/link` (Bearer) takes `{provider: "google", token}` and returns `{user}`.
+- `POST /auth/link` (Bearer) takes `{provider: "google"|"play_games", token}` and returns `{user}`. It attaches the identity to the signed-in (usually guest) account.
+
+### Google Play Games
+- **The token** for `play_games` is a one-time **server auth code** from Play Games Services v2: `GamesSignInClient.requestServerSideAccess(WEB_CLIENT_ID, false)`, where `WEB_CLIENT_ID` is the web OAuth client of the `carrom-guys` project (`382383627088-53mjtm70mq4g7pnhtc4b5uj98t0b9ai2.apps.googleusercontent.com`).
+  - A code is single-use: every request that carries one needs a fresh code, including a retry.
+- **The server** trades the code at `https://oauth2.googleapis.com/token` (`grant_type=authorization_code`, empty `redirect_uri`) with `CARROM_PLAY_GAMES_CLIENT_ID` / `CARROM_PLAY_GAMES_CLIENT_SECRET`, then reads `GET https://games.googleapis.com/games/v1/players/me`. The identity is provider `play_games`, subject `playerId`.
+- **`/auth/exchange`** behaves as for `device` and `google`: it creates the account on first sight, which needs `age_bracket`. A new account with no `display_name` is named after the Play Games display name.
+- **Errors:**
+  - `409 identity_taken` (link): that Play Games player already has another Carrom account. Nothing is moved; the app offers to switch, which is `/auth/exchange` with a fresh code.
+  - `400 bad_identity_token` (or `401 bad_identity`, the existing exchange code): Google refused the code.
+  - `503 provider_not_configured`: the server has no Play Games client secret. An older server answers `400 unknown_provider` on exchange and `501 provider_not_configured` on link; the app treats both as "not switched on" and stays a guest.
+- **What the app does** (`Game/Net/PlayGamesAccount.cs`):
+  - At launch, when Play Games has signed the player in by itself: a phone with no session and no guest of its own signs in with Play Games, which brings an account back after a reinstall. A new player is asked their age first, as always: the age gate's sign-in then goes through Play Games with a fresh code.
+  - A guest not yet linked is linked. On `identity_taken` the player is asked whether to switch; declining keeps the guest, and later launches stop asking.
+  - The account popup and the profile have "Sign in with Play Games" for an account not linked yet.
+  - After an account deletion nothing signs back in until the player does, since signing in cancels the deletion.
+  - None of it blocks offline play.
 - `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}}`.
   - `user` is `{id, public_id, name, age_bracket, guest}`.
 - `DELETE /me` returns `204`. The account is deleted after a 24-hour grace period, and signing in again within that window cancels the deletion.
@@ -77,7 +108,9 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   - Errors: `400 bad_category`, `400 bad_message`.
 
 ## Admin
-`GET /carrom/admin` serves the dashboard page. Every `/admin/*` call needs the header `x-admin-token: $ADMIN_TOKEN`. When the server has no `ADMIN_TOKEN`, they all answer `404 not_enabled`. Each change is written to `admin_actions`.
+The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admin.web.app` (`admin/` in this repository). `GET /carrom/v1/admin` answers `302` to it, so old bookmarks still land there. Every `/admin/*` call needs the header `x-admin-token: $ADMIN_TOKEN`. When the server has no `ADMIN_TOKEN`, they all answer `404 not_enabled`. Each change is written to `admin_actions`.
+
+- **CORS** on `/carrom/v1/admin/*`: only the origins in `CARROM_ADMIN_ORIGINS` (comma-separated; default `https://carrom-guys-admin.web.app,https://carrom-guys-admin.firebaseapp.com`), methods GET, POST and OPTIONS, headers `x-admin-token` and `content-type`. Never a wildcard.
 
 - **Read endpoints:**
   - `overview`
@@ -94,7 +127,9 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 
 ## Economy
 - `GET /catalog` returns `{items: [{id, kind: "striker"|"board"|"coin_set", name, price_coins}], room_card_price_coins, iap_products: [{product_id, grants: {coins, room_cards, items}}]}`.
-- `GET /wallet` returns `{coins, room_cards, recent: [{delta_coins, delta_room_cards, reason, at}]}`.
+- `GET /wallet` returns `{coins, room_cards, next_card_at?, recent: [{delta_coins, delta_room_cards, reason, at}]}`.
+  - `next_card_at` is when the next free room-card credit arrives (see `room_cards` in Config), and is absent while no refill is running. Every wallet the server sends over REST carries it (`/me`, progression answers, purchases). The socket's `wallet_update` does not, so the app keeps a running clock while the player still holds none, and asks `GET /wallet` when the socket reports the last card spent.
+  - The app shows a countdown to the top-up wherever the card count is shown, while the player holds none and `next_card_at` is set.
 - `POST /shop/buy` takes `{item_id?, room_cards?, idempotency_key}` and returns `{wallet, inventory}`.
   - It answers `402 insufficient_funds` or `409 already_owned`.
 - `POST /shop/equip` takes `{slot: "striker"|"board"|"coins", item_id}` and returns `{equipped}`.

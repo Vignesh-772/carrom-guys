@@ -114,6 +114,27 @@ changing architecture; each ADR says what would make us reverse it.
   nothing, not even a game played, and a report holds one game's worth
   (cushion pots up to the pieces, a multi-pot two pieces each, a clean sweep
   only in a win). Both go through `GameReportBody.Credited*`.
+- **Server numbers come from `AppConfig`, never from copies.** Room-card
+  rules, prices and payouts are served by `GET /app-config` (from Firebase
+  Remote Config on the server). Text that states one — Help, the store note,
+  the out-of-cards messages — is built from `AppConfig.Current`, whose
+  defaults equal the server's compiled defaults so offline play still reads
+  right. A new number on screen goes in `AppConfig.cs` and its test.
+- **A Play Games server auth code is spent by one request.** Ask
+  `Session.PlayGamesCodes` for a fresh one per exchange or link, including
+  the switch after `identity_taken`, and never retry with the same code.
+  `Session.LinkPlayGames` skips `Authed`'s refresh-and-retry for that reason.
+- **AndroidJavaProxy picks the C# method by the arguments' runtime types,** so
+  a Java callback passing `null` never matches by reflection. Override
+  `Invoke(string, object[])` instead (`PlayGames.cs`), and keep Java classes
+  reached only through JNI in the androidlib's `proguard-rules.pro`.
+- **The socket's `wallet_update` has no `next_card_at`** (core-rs's wire has
+  coins and room cards only). `Economy.PublishCounts` keeps a running refill
+  clock while the player holds none and asks `GET /wallet` when the last card
+  goes; REST wallets are the authority.
+- **`ServerConfig.Build` is the APK's versionCode,** read once on the main
+  thread before the first scene (JNI needs an attached thread). The editor
+  says `BuildNumber` (1).
 
 ## Working in this repo
 
