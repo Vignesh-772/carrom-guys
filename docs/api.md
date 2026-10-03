@@ -63,6 +63,67 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   - Local runs set `ADS_SSV_MODE=insecure-dev` to skip the signature check.
   - The client learns about the credit through a `wallet_update` message on the socket, or by polling `GET /wallet`.
 
+## Progression, Journey, career and ranked
+
+Rules and numbers come from the shared tables (`progression.json`, `career.json`, `journey.json`), read by `carrom-core` on the server; `docs/design/overhaul.md` §4b and `docs/design/career.md` say how. The server grants; the client never sends an amount.
+
+### Shapes
+
+- **`Reward`:** `{coins, room_cards, xp, items: ["board.chennai", ...]}`.
+- **`Grant`:** `{source, title, reward: Reward, badge?: "district_champion"}`.
+  - `source` is one of `level_up`, `daily`, `free_chest`, `stage`, `checkpoint`, `star_road`, `mission`, `match`, `career`, `division` or `badge`.
+  - `title` is a short human line, e.g. `"Level 7!"`.
+- **`Progress`:**
+```json
+{
+  "level": {"level": 7, "xp_total": 2310, "xp_into_level": 120, "xp_for_next": 567, "rank": "Club Player"},
+  "daily": {"claims": 9, "claimable": true, "next_at": "2026-10-03T00:00:00Z"},
+  "free_chest": {"banked": 1, "max_banked": 2, "next_at": "2026-10-02T21:14:00Z"},
+  "missions": {"day": 20363, "list": [{"id": "win_1", "progress": 1, "target": 1, "claimed": false}]},
+  "journey": {"stars": {"1-1": 3, "1-2": 2}, "checkpoints": ["1-4"]},
+  "career": {"won": ["street-1", "street-2"], "trophies": [{"event_id": "d1", "won_at": "..."}]},
+  "ranked": {"rating": 1000, "rd": 350, "games": 0, "division": "silver", "provisional": true},
+  "badges": [{"id": "online_debut", "earned_at": "..."}],
+  "counters": {"games": 12, "wins": 7, "online_games": 3, "online_wins": 2, "online_streak": 1, "best_streak": 2,
+               "pieces": 61, "queens": 3, "cushion_pots": 4, "multi_pots": 1, "clean_sweeps": 0, "computer_xp_today": 40}
+}
+```
+  - `daily.claims` is the count of claims ever made; the next reward is `days[claims % 7]`.
+  - Badge progress is computed from `counters` on the phone.
+- **Every mutating answer** is `{grants: [Grant], progress: Progress, wallet: {coins, room_cards}}`, plus any fields named below.
+
+### Endpoints
+
+- `GET /progress` returns `Progress`.
+- `POST /daily/claim` now follows the 7-day loop.
+  - It keeps its old fields (`wallet`, `granted`, `next_claim_at`) for old builds and adds `grants` and `progress`.
+  - It answers `409 already_claimed`.
+- `POST /chest/free/open` opens one banked chest. It answers `409 nothing_banked`.
+- `POST /missions/claim {id}` answers `404 no_such_mission` (not one of today's), `409 not_complete` or `409 already_claimed`.
+- `POST /journey/verify {stage_id, shots: [{place, dir_x, dir_y, power}]}`:
+  - The server replays the shots with `carrom-core` on a fresh stage and grants each star tier not yet held (`stage:{id}:star{n}`), plus any Star Road step.
+  - It answers `{stars, ...}`.
+  - Errors: `404 no_such_stage`, `422 not_won {reason}`, `422 bad_shot {index, reason}`.
+  - Stage order is not enforced; any stage may be verified.
+- `POST /journey/checkpoint {stage_id}` requires the stage to be cleared (1+ star) and grants once (`checkpoint:{id}`).
+  - Errors: `404 not_a_checkpoint`, `409 not_cleared`, `409 already_claimed`.
+- `POST /games/report {local_id, kind: "computer"|"pass_and_play", won, pieces, queens, cushion_pots, multi_pots, clean_sweep, shots, computer_level}`:
+  - It applies `game_xp` (with the day's computer cap), the counters and mission progress.
+  - It is idempotent on `local_id`: a replay returns the first answer.
+  - Offline reports may arrive late, in any order.
+  - Counts are clamped (pieces ≤ 19, queens ≤ 1, shots ≤ 500).
+- `POST /career/result {local_id, event_id}` reports that a Street match, a whole tournament (all its rounds) or a championship was won. Lost runs are not reported.
+  - The server checks the unlock rules against its own `won` set, then grants `grant_for` once, plus the trophy, items and badge.
+  - It is idempotent on `local_id`; a repeat of an already-won event answers `200` with no grants.
+  - It answers `409 locked {needs}` when the event is not open, where `needs` is e.g. `"5 district titles"`.
+  - Career matches against the computer cannot be replayed (the computer runs on the phone), so this is trust-based but bounded by the unlock order and one grant per event.
+- **Online matches** (quick match and rooms) settle on the server:
+  - XP by `game_xp`, the counters, missions and the online badges.
+  - **Quick match is ranked:** Glicko-2 from 1000 (reusing the chess rating code), with the division and its one-time `division_reward` and badge on promotion. Private rooms are unrated.
+  - `game_over` gains `rating: {before, after, division}` for ranked games, and `grants: [Grant]`.
+- **Level-ups** are applied wherever XP is, with ledger key `levelup:{L}` and a `level_up` grant.
+- **Badges** are granted wherever their event is seen, once each (`badge:{id}`). Grants are idempotent through the ledger, so a retried request never pays twice.
+
 ## Private rooms
 - `POST /rooms` takes `{seats: 2|4, mode: "freestyle"|"classic"|"disc_pool"}` and returns `{room_id, code, expires_at}`.
   - The host needs at least 1 room card. The card is charged when the first game **starts**, not when the room is created.
