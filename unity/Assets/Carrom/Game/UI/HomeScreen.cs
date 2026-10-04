@@ -5,6 +5,7 @@
 using System;
 using System.Linq;
 using Carrom.Game.Progression;
+using Carrom.Game.Services;
 using Carrom.Game.UI.Dev;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -254,7 +255,7 @@ namespace Carrom.Game.UI
 
             var row1 = Ui.Row();
             row1.style.alignItems = Align.Stretch;
-            row1.Add(Tile("teal", "art_break", "VS COMPUTER", "Offline · 5 levels", act.VsComputer, tileH));
+            row1.Add(Tile("teal", "art_break", "VS COMPUTER", ComputerLadder(), act.VsComputer, tileH));
             var online = Tile("blue", null, "ONLINE", ranked != null ? $"{ranked.DivisionName} · {ranked.Rating:N0}" : "Quick match & rooms", act.Online, tileH);
             if (ranked != null)
             {
@@ -278,6 +279,13 @@ namespace Carrom.Game.UI
                 () => App.Instance?.Open(App.OpenJourney, "Training"), tileH));
             grid.Add(row2);
             return grid;
+        }
+
+        /// <summary>"Offline · 5 levels", counting the ladder the setup sheet will offer.</summary>
+        static string ComputerLadder()
+        {
+            int n = ClientConfig.Current.ComputerLevels.Count;
+            return n == 1 ? "Offline" : $"Offline · {n} levels";
         }
 
         static VisualElement Tile(string colour, string art, string title, string sub, Action onClick, float height = 320)

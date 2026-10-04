@@ -1,6 +1,7 @@
 // The numbers the server serves at GET /app-config (docs/api.md, Config). The
-// server reads them from Firebase Remote Config; the app only ever reads them
-// from the server. Parsing is lenient on purpose, as the other models are: a
+// server keeps them in its own database, edited on the admin dashboard; the app
+// only ever reads them from the server (Remote Config is for ClientConfig, the
+// settings only the app decides). Parsing is lenient on purpose, as the other models are: a
 // section or field the server has not sent (an older server, offline, the first
 // launch) reads as the compiled default below, and those defaults are the
 // server's own. So the app always has a full set of numbers to show, and never

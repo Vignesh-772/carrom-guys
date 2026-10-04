@@ -41,7 +41,7 @@ namespace Carrom.Rendering
         public static Quality Effective(Quality q)
         {
             if (q != Quality.Auto) return q;
-            return SystemInfo.systemMemorySize >= 4000 ? Quality.High : Quality.Medium;
+            return SystemInfo.systemMemorySize >= ClientConfig.Current.HighQualityMinRamMb ? Quality.High : Quality.Medium;
         }
 
         static void Configure(Camera cam)

@@ -38,5 +38,12 @@ button.link { background:none; border:none; padding:0; color:var(--gold); text-d
 pre { white-space:pre-wrap; background:#140d09; border:1px solid var(--line); border-radius:8px; padding:10px; max-height:260px; overflow:auto; font-size:12px; }
 #login { max-width:380px; margin:12vh auto; text-align:center; padding:0 16px; }
 #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line); padding:10px 16px; border-radius:10px; }
+fieldset { border:1px solid var(--line); border-radius:12px; background:var(--panel); margin:0 0 14px; padding:10px 16px 14px; }
+legend { color:var(--gold); padding:0 6px; text-transform:capitalize; font-weight:600; }
+.fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px 14px; }
+.field { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--dim); }
+.field.check { flex-direction:row; align-items:center; gap:8px; color:var(--ink); }
+.field.wide { grid-column:1 / -1; }
+.field textarea { font:12px/1.4 ui-monospace,Menlo,monospace; }
 h2 { font-size:16px; margin:22px 0 10px; color:var(--dim); text-transform:uppercase; letter-spacing:.8px; }
 @media (max-width:600px) { main { padding:14px; } header { padding:12px 14px; } .w-300, .w-320 { width:100%; } }

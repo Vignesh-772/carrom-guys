@@ -1,7 +1,7 @@
 // The numbers the server serves (GET /app-config), and what the app says with
 // them. The rules are the server's: Help, the store and the countdown may only
 // repeat what it served, or its defaults when nothing has been served yet, so a
-// rule changed in Remote Config never leaves the app describing the old one.
+// rule changed on the server never leaves the app describing the old one.
 using System;
 using Carrom.Game.Net;
 using Carrom.Game.UI;

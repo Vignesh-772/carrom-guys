@@ -1,0 +1,106 @@
+{
+  "parameterGroups": {
+    "Links and words": {
+      "description": "Pages the app opens and the text it shares.",
+      "parameters": {
+        "privacy_url": {
+          "defaultValue": {
+            "value": "https://carrom-guys.web.app/privacy"
+          },
+          "description": "Settings → Privacy policy. https only; anything else keeps the app's default.",
+          "valueType": "STRING"
+        },
+        "terms_url": {
+          "defaultValue": {
+            "value": "https://carrom-guys.web.app/terms"
+          },
+          "description": "Settings → Terms of service. https only.",
+          "valueType": "STRING"
+        },
+        "invite_message": {
+          "defaultValue": {
+            "value": "Join my Carrom Guys room! Open the game, tap Online, then Join room, and enter {code}."
+          },
+          "description": "The room invite the share sheet sends. Must contain {code} (the room code); at most 500 characters.",
+          "valueType": "STRING"
+        }
+      }
+    },
+    "Vs computer": {
+      "description": "Offline play against the computer.",
+      "parameters": {
+        "computer_levels": {
+          "defaultValue": {
+            "value": "[{\"strength\":1,\"name\":\"Easy\"},{\"strength\":3,\"name\":\"Medium\"},{\"strength\":5,\"name\":\"Hard\"},{\"strength\":7,\"name\":\"Expert\"},{\"strength\":10,\"name\":\"Master\"}]"
+          },
+          "description": "The vs-computer ladder in the setup sheet, weakest first: 1 to 5 steps, strength 1–10 rising, names up to 12 characters.",
+          "valueType": "JSON"
+        },
+        "computer_names": {
+          "defaultValue": {
+            "value": "[\"Chotu\",\"Munna\",\"Guddu\"]"
+          },
+          "description": "Names of computer opponents, given out in seat order: 1 to 8 names, up to 14 characters.",
+          "valueType": "JSON"
+        }
+      }
+    },
+    "Online lobby": {
+      "description": "The search screen, not the match: the server owns matchmaking.",
+      "parameters": {
+        "matchmaking_tips": {
+          "defaultValue": {
+            "value": "[\"Pocket the queen, then cover her with one of your own coins on the very next strike.\",\"A thin cut sends a coin along the cushion and into the corner pocket.\",\"Pocketing the striker is a foul. A little less power often wins the board.\",\"Slide the striker along your baseline to find the cleanest angle before you aim.\",\"Coins resting on a cushion are easy pots for whoever strikes next. Clear them early.\",\"In Classic you play your own colour: sinking your opponent's coin helps them.\"]"
+          },
+          "description": "Tips shown while looking for an opponent: 1 to 20, up to 200 characters each.",
+          "valueType": "JSON"
+        },
+        "matchmaking_tip_seconds": {
+          "defaultValue": {
+            "value": "5"
+          },
+          "description": "Seconds between tips while looking for an opponent (2–60).",
+          "valueType": "NUMBER"
+        }
+      }
+    },
+    "Sign-in": {
+      "description": "What a launch does on its own.",
+      "parameters": {
+        "play_games_auto_sign_in": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "description": "Whether a launch quietly asks Play Games who is signed in and restores their profile. The Profile button works either way.",
+          "valueType": "BOOLEAN"
+        }
+      }
+    },
+    "Performance": {
+      "description": "Frame rate and the memory cut-offs for quality.",
+      "parameters": {
+        "target_frame_rate": {
+          "defaultValue": {
+            "value": "60"
+          },
+          "description": "Frames per second the game asks for (30–120). Applies at once.",
+          "valueType": "NUMBER"
+        },
+        "high_quality_min_ram_mb": {
+          "defaultValue": {
+            "value": "4000"
+          },
+          "description": "Auto quality picks High from this much memory (MB), else Medium. From the next launch.",
+          "valueType": "NUMBER"
+        },
+        "board_4k_min_ram_mb": {
+          "defaultValue": {
+            "value": "3000"
+          },
+          "description": "The board is painted at 4096 px from this much memory (MB), else 2048. From the next launch.",
+          "valueType": "NUMBER"
+        }
+      }
+    }
+  }
+}

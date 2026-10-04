@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing of its own: Firebase's libraries bring their provider and the
+     INTERNET permission, which the game already has. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

@@ -46,7 +46,7 @@ namespace Carrom.Game.UI
         {
             var seats = new SeatInfo[c.Players];
             string[] names = { Settings.PlayerName, "Player 2", "Player 3", "Player 4" };
-            string[] bots = { "Chotu", "Munna", "Guddu" };
+            var bots = ClientConfig.Current.ComputerNames;
             for (int p = 0; p < c.Players; p++)
             {
                 if (!vsComputer)
@@ -58,7 +58,7 @@ namespace Carrom.Game.UI
                 // the partner (player 2) is a computer too. The HUD shows the strength.
                 seats[p] = p == 0
                     ? new SeatInfo { Name = Settings.PlayerName, Kind = SeatKind.Local }
-                    : new SeatInfo { Name = bots[(p - 1) % bots.Length], Kind = SeatKind.Computer, Level = c.Level };
+                    : new SeatInfo { Name = bots[(p - 1) % bots.Count], Kind = SeatKind.Computer, Level = c.Level };
             }
             return seats;
         }
@@ -97,8 +97,8 @@ namespace Carrom.Game.UI
             sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
             sheet.Add(LinkRow("support_agent", "Help and support", null, () => { back(); HelpScreen.Show(); }));
             sheet.Add(LinkRow("flag", "Report a problem", null, () => { back(); HelpScreen.Report(); }));
-            sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(Links.Privacy)));
-            sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(Links.Terms)));
+            sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(ClientConfig.Current.PrivacyUrl)));
+            sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(ClientConfig.Current.TermsUrl)));
 
             // The developers' server field: hidden from players, shown by seven taps on the
             // version (or while an override is set, so nobody forgets they are on one).
@@ -208,14 +208,9 @@ namespace Carrom.Game.UI
         }
     }
 
-    /// <summary>
-    /// Pages outside the game. The addresses are set at start-up by whoever owns the app's
-    /// configuration; until then a row says the page is on its way instead of opening nothing.
-    /// </summary>
+    /// <summary>Pages outside the game. The addresses are ClientConfig's (Remote Config).</summary>
     public static class Links
     {
-        public static string Privacy, Terms, Support;
-
         public static void Open(string url)
         {
             if (string.IsNullOrEmpty(url))

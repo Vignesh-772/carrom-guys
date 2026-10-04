@@ -115,11 +115,23 @@ changing architecture; each ADR says what would make us reverse it.
   (cushion pots up to the pieces, a multi-pot two pieces each, a clean sweep
   only in a win). Both go through `GameReportBody.Credited*`.
 - **Server numbers come from `AppConfig`, never from copies.** Room-card
-  rules, prices and payouts are served by `GET /app-config` (from Firebase
-  Remote Config on the server). Text that states one — Help, the store note,
+  rules, prices and payouts are served by `GET /app-config`, from the
+  server's own database (edited on the admin dashboard). Text that states one — Help, the store note,
   the out-of-cards messages — is built from `AppConfig.Current`, whose
   defaults equal the server's compiled defaults so offline play still reads
   right. A new number on screen goes in `AppConfig.cs` and its test.
+- **Remote Config is the app's alone** (owner's call, 4 October 2026).
+  `ClientConfig` holds settings only the app decides (links, invite text, the
+  computer's ladder and names, lobby tips, frame rate and quality cut-offs,
+  launch sign-in), from the client template in `remoteconfig/`. Anything the
+  server enforces belongs in `AppConfig`, never there. A new setting goes in
+  `ClientConfig.Keys`, its parser and the template together: a test fails
+  until the template's defaults are the compiled ones and all parse.
+- **Firebase starts from strings, not the Google services plugin.**
+  `RemoteConfig.androidlib/res/values/firebase-ids.xml` holds what the plugin
+  would generate from `Assets/google-services.json`; a test keeps them equal.
+  There is no Firebase Unity SDK: the androidlib's Java bridge is the whole
+  Android side, as with Play Games.
 - **A Play Games server auth code is spent by one request.** Ask
   `Session.PlayGamesCodes` for a fresh one per exchange or link, including
   the switch after `identity_taken`, and never retry with the same code.

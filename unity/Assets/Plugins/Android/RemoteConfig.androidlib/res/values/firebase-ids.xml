@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the Google services Gradle plugin would generate from
+     Assets/google-services.json; FirebaseApp starts itself from these. Not
+     secret: they ship in every APK, and the API key only reaches Firebase's
+     APIs in the carrom-guys project. Edit both files together; a test
+     fails while they differ. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:382383627088:android:4718d0f35fd41072646a55</string>
+    <string name="google_api_key" translatable="false">AIzaSyCgnkzfPO82e7Qm97LaM0byyR__Hpkj6Sk</string>
+    <string name="gcm_defaultSenderId" translatable="false">382383627088</string>
+    <string name="project_id" translatable="false">carrom-guys</string>
+    <string name="google_storage_bucket" translatable="false">carrom-guys.firebasestorage.app</string>
+</resources>

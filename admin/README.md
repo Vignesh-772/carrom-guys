@@ -6,6 +6,13 @@ calls the server's `https://api.vickyapp.in/carrom/v1/admin/*` with the
 the origins in `CARROM_ADMIN_ORIGINS`, and `GET /carrom/v1/admin` redirects
 here.
 
+The **Server config** tab edits the rules the server plays by (room cards,
+prices, payouts, timers, feature flags), drawn from the document itself so a
+field the server adds appears without a page change. A save sends the whole
+document with the version it was loaded at; if someone saved in between, the
+server refuses it and the page says to reload. The app's own settings are not
+here: they are Firebase Remote Config (`remoteconfig/`).
+
 ## Deploy
 
 ```sh

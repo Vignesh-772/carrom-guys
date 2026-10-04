@@ -74,6 +74,11 @@ namespace Carrom.Game.Net
                     Debug.Log("[carrom] Play Games unavailable on this device");
                     return;
                 }
+                if (!ClientConfig.Current.PlayGamesAutoSignIn)
+                {
+                    Debug.Log("[carrom] Play Games at launch: switched off in Remote Config");
+                    return;
+                }
                 var auth = await _games.IsAuthenticated();
                 Debug.Log($"[carrom] Play Games at launch: {auth}");
                 if (!auth.Ok) return;

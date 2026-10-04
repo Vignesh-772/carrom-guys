@@ -27,8 +27,11 @@ const OVERRIDDEN = API !== DEFAULT_API + '/admin';
 // One token per server, so a test server's token never goes to production.
 const TOKEN_KEY = 'carrom-admin:' + API;
 let token = sessionStorage.getItem(TOKEN_KEY) || '';
-const tabs = { overview: 'Overview', players: 'Players', rooms: 'Rooms', matches: 'Live matches', reports: 'Reports', audit: 'Audit log' };
+const tabs = { overview: 'Overview', players: 'Players', rooms: 'Rooms', matches: 'Live matches', reports: 'Reports', config: 'Server config', audit: 'Audit log' };
 let current = 'overview', timer = null;
+// The config document as loaded, so a save sends back every field the form
+// does not show and the config_version it was edited from.
+let configDoc = null;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -172,12 +175,77 @@ async function closeReport(id) {
   await reports();
 }
 
+// The rules the server plays by (room cards, prices, payouts, timers, switches),
+// rendered from the document itself so a field the server adds shows up here
+// without a dashboard change. A section of plain values becomes inputs; anything
+// nested deeper, or null, is edited as JSON.
+const label = key => key.replace(/_/g, ' ');
+const plain = v => v === null || typeof v !== 'object';
+
+function field(path, value) {
+  const name = esc(label(path.split('.').pop())), p = esc(path);
+  if (typeof value === 'boolean') return `<label class="field check"><input type="checkbox" data-path="${p}" data-kind="bool" ${value ? 'checked' : ''}><span>${name}</span></label>`;
+  if (typeof value === 'number') return `<label class="field"><span>${name}</span><input type="number" step="1" data-path="${p}" data-kind="number" value="${esc(value)}"></label>`;
+  if (typeof value === 'string') return `<label class="field"><span>${name}</span><input data-path="${p}" data-kind="text" value="${esc(value)}"></label>`;
+  return `<label class="field wide"><span>${name} (JSON)</span><textarea rows="3" data-path="${p}" data-kind="json">${esc(JSON.stringify(value, null, 2))}</textarea></label>`;
+}
+
+async function config() {
+  configDoc = await api('/config');
+  const entries = Object.entries(configDoc).filter(([k]) => k !== 'config_version');
+  const general = entries.filter(([, v]) => typeof v !== 'object' || v === null || Array.isArray(v));
+  const sections = entries.filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v));
+  const fieldset = (title, html) => `<fieldset><legend>${esc(title)}</legend><div class="fields">${html}</div></fieldset>`;
+  view(`<p class="muted">What the server plays by. Players get a saved change within a minute. The app's own settings are in Firebase Remote Config, not here.</p>
+  <form data-submit="saveConfig">
+  ${fieldset('general', general.map(([k, v]) => field(k, v)).join(''))}
+  ${sections.map(([k, v]) => fieldset(label(k), Object.values(v).every(plain)
+    ? Object.entries(v).map(([f, x]) => field(k + '.' + f, x)).join('')
+    : field(k, v))).join('')}
+  <div class="row"><span class="muted">Version ${esc(configDoc.config_version)}</span><span class="grow"></span><button class="ghost" type="button" data-action="go" data-arg="config">Discard changes</button><button class="act" type="submit">Save</button></div>
+  </form>`);
+}
+
+function formValue(el) {
+  const path = el.dataset.path;
+  switch (el.dataset.kind) {
+    case 'bool': return el.checked;
+    case 'number': {
+      const n = Number(el.value);
+      if (el.value.trim() === '' || !Number.isInteger(n)) throw new Error(label(path) + ' must be a whole number');
+      return n;
+    }
+    case 'json':
+      try { return JSON.parse(el.value); } catch (e) { throw new Error(label(path) + ' is not valid JSON'); }
+    default: return el.value;
+  }
+}
+
+async function saveConfig() {
+  const doc = JSON.parse(JSON.stringify(configDoc));
+  const changed = [];
+  document.querySelectorAll('[data-path]').forEach(el => {
+    const keys = el.dataset.path.split('.'), last = keys.pop();
+    const parent = keys.reduce((o, k) => o[k], doc);
+    const value = formValue(el);
+    if (JSON.stringify(parent[last]) !== JSON.stringify(value)) changed.push(el.dataset.path);
+    parent[last] = value;
+  });
+  if (!changed.length) { toast('Nothing changed'); return; }
+  if (!confirm('Save these changes to the server config?\n\n' + changed.map(label).join('\n'))) return;
+  // The server refuses a save edited from an older version (someone else saved
+  // first); its message says to reload.
+  const saved = await api('/config', { method: 'PUT', body: JSON.stringify(doc) });
+  toast('Saved as version ' + saved.config_version);
+  await config();
+}
+
 async function audit() {
   const { actions } = await api('/actions');
   view(table(`<tr><th>When</th><th>Action</th><th>Target</th><th>Detail</th></tr>${actions.map(a => `<tr><td class="muted">${esc(when(a.created_at))}</td><td>${esc(a.action)}</td><td>${esc(a.target)}</td><td><code>${esc(JSON.stringify(a.detail))}</code></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing yet</td></tr>'}`));
 }
 
-const views = { overview, players, rooms, matches, reports, audit };
+const views = { overview, players, rooms, matches, reports, config, audit };
 const actions = {
   go, signOut,
   players: () => run(players),
@@ -197,6 +265,7 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => {
   if (e.target.id === 'loginForm') { signIn(e); return; }
   if (e.target.dataset.submit === 'search') { e.preventDefault(); run(players, $('q').value); }
+  if (e.target.dataset.submit === 'saveConfig') { e.preventDefault(); run(saveConfig); }
 });
 
 document.addEventListener('change', e => {

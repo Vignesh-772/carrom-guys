@@ -212,7 +212,7 @@ namespace Carrom.Game.Play
         {
             if (hint <= 512) return 2048;
             // 4096² with its mips is about 85 MB on the GPU; only where there is room.
-            return SystemInfo.systemMemorySize >= 3000 ? 4096 : 2048;
+            return SystemInfo.systemMemorySize >= ClientConfig.Current.Board4kMinRamMb ? 4096 : 2048;
         }
 
         static Transform Spawn(string name, Mesh mesh, Material mat, Transform parent, Vector3 pos, bool shadows)
