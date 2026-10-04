@@ -19,7 +19,10 @@ namespace Carrom.Game.Net
             ErrorCodes.NotOwned => "You don't own that yet.",
             ErrorCodes.AlreadyClaimed => "Already claimed today. Come back tomorrow!",
             ErrorCodes.AdCapReached => "That's all the ad rewards for today.",
-            ErrorCodes.NoRoomCards => "You need a room card for a private room.",
+            ErrorCodes.NoRoomCards => "You're out of room cards. " + AppConfig.Current.RoomCards.RefillSentence(),
+            ErrorCodes.IdentityTaken => "This Play Games account already has a Carrom profile.",
+            ErrorCodes.BadIdentityToken or ErrorCodes.BadIdentity => "We couldn't confirm that sign-in. Try again.",
+            ErrorCodes.ProviderNotConfigured or ErrorCodes.UnknownProvider => "Play Games sign-in isn't switched on yet. You can keep playing as a guest.",
             ErrorCodes.NoSuchRoom => "No open room with that code.",
             ErrorCodes.RoomFull => "That room is full.",
             ErrorCodes.RoomNotFull => "Waiting for every seat to fill.",
@@ -41,6 +44,11 @@ namespace Carrom.Game.Net
         };
 
         public static string Error(Exception e) => e is ApiException a ? Error(a.Code, a.Message) : "Something went wrong. Try again.";
+
+        /// <summary>A Play Games sign-in or link the server turned down, in the player's words.</summary>
+        public static string PlayGames(Exception e) => e is ApiException a && (a.Code == ErrorCodes.BadIdentityToken || a.Code == ErrorCodes.BadIdentity)
+            ? "Play Games couldn't confirm your account. Try again."
+            : Error(e);
 
         /// <summary>A shot_rejected reason: the hub's turn checks, or the rules' ShotError codes.</summary>
         public static string ShotRejected(string reason) => reason switch

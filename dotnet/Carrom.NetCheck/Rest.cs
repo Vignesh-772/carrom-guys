@@ -50,6 +50,22 @@ static class Rest
         // Opening a room is free; the card is spent when a match starts (api.md, Private rooms).
         check(s == 200 && RoomInfo.From(j).RoomId != null, $"opening a room needs no card -> {s} {(string)j?["error"]}");
 
+        // app-config: what the client reads, strictly, and what it makes of it (docs/api.md, Config).
+        (s, j) = await Http.Send("GET", "/app-config?platform=android&build=1");
+        var shape = Shapes.AppConfig(j);
+        var config = Carrom.Game.Net.AppConfig.From(j);
+        check(s == 200 && shape.Count == 0, $"GET /app-config -> AppConfig ({(shape.Count == 0 ? config.RoomCards.RefillSentence() : string.Join("; ", shape))})");
+        check(config.RoomCards.PriceCoins == cat.RoomCardPriceCoins, $"room_cards.price_coins {config.RoomCards.PriceCoins} = catalog's room_card_price_coins {cat.RoomCardPriceCoins}");
+
+        // Play Games: a code Google never issued is refused as a bad token, or the provider is not set up here.
+        (s, j) = await Http.Send("POST", "/auth/exchange", new JObject { ["provider"] = "play_games", ["token"] = "not-a-code" });
+        string pgx = (string)j?["error"];
+        check(pgx == ErrorCodes.BadIdentityToken || pgx == ErrorCodes.BadIdentity || pgx == ErrorCodes.ProviderNotConfigured,
+            $"exchange play_games with a bad code -> {s} {pgx}");
+        (s, j) = await Http.Send("POST", "/auth/link", new JObject { ["provider"] = "play_games", ["token"] = "not-a-code" }, ta);
+        string pgl = (string)j?["error"];
+        check(pgl == ErrorCodes.BadIdentityToken || pgl == ErrorCodes.ProviderNotConfigured, $"link play_games with a bad code -> {s} {pgl}");
+
         (s, j) = await Http.Send("GET", "/me", null, "garbage");
         check(s == 401 && (string)j["error"] == "invalid_token", "bad bearer -> 401 invalid_token");
 

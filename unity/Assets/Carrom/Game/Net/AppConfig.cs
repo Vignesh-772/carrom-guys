@@ -1,0 +1,197 @@
+// The numbers the server serves at GET /app-config (docs/api.md, Config). The
+// server reads them from Firebase Remote Config; the app only ever reads them
+// from the server. Parsing is lenient on purpose, as the other models are: a
+// section or field the server has not sent (an older server, offline, the first
+// launch) reads as the compiled default below, and those defaults are the
+// server's own. So the app always has a full set of numbers to show, and never
+// waits for the network to say how room cards work. Only tool/netcheck.sh's
+// strict walk notices a field the server renamed.
+//
+// Pure managed code with no Unity API: Carrom.NetCheck compiles this file.
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+
+namespace Carrom.Game.Net
+{
+    /// <summary>How room cards refill and sell: app-config <c>room_cards</c>.</summary>
+    public sealed class RoomCardRules
+    {
+        /// <summary>The refill clock runs only while a player holds fewer than this (1 = only when they have none).</summary>
+        public long RefillWhenBelow = 1;
+        /// <summary>The free refill never lifts a wallet above this.</summary>
+        public long RefillTo = 10;
+        /// <summary>Cards credited per tick, never past RefillTo.</summary>
+        public long RefillStep = 10;
+        /// <summary>From the clock starting to each tick; 0 means at once.</summary>
+        public long RefillMinutes = 30;
+        public long PriceCoins = 100;
+        public long MaxPerPurchase = 50;
+        /// <summary>Cards a brand-new account starts with.</summary>
+        public long Welcome = 10;
+
+        public static RoomCardRules From(JToken t)
+        {
+            var d = new RoomCardRules();
+            if (!(t is JObject o)) return d;
+            d.RefillWhenBelow = Num(o["refill_when_below"]) ?? d.RefillWhenBelow;
+            d.RefillTo = Num(o["refill_to"]) ?? d.RefillTo;
+            d.RefillStep = Num(o["refill_step"]) ?? d.RefillStep;
+            d.RefillMinutes = Num(o["refill_minutes"]) ?? d.RefillMinutes;
+            d.PriceCoins = Num(o["price_coins"]) ?? d.PriceCoins;
+            d.MaxPerPurchase = Num(o["max_per_purchase"]) ?? d.MaxPerPurchase;
+            d.Welcome = Num(o["welcome"]) ?? d.Welcome;
+            return d;
+        }
+
+        /// <summary>False when the config switches the free refill off (any of its numbers at zero).</summary>
+        public bool Refills => RefillWhenBelow >= 1 && RefillTo >= 1 && RefillStep >= 1;
+
+        /// <summary>
+        /// Where the refill leaves a player who has run out: ticks of RefillStep until they
+        /// hold RefillWhenBelow, never past RefillTo. 10 with the defaults; 4 with the old
+        /// rule (below 4, to 4, step 1). Worked out, not simulated: a typo of a billion
+        /// must not loop a billion times.
+        /// </summary>
+        public long TopUpTo
+        {
+            get
+            {
+                if (!Refills) return 0;
+                long goal = Math.Min(RefillWhenBelow, RefillTo);
+                long ticks = goal / RefillStep + (goal % RefillStep == 0 ? 0 : 1);
+                return Math.Min(RefillTo, ticks > long.MaxValue / RefillStep ? RefillTo : ticks * RefillStep);
+            }
+        }
+
+        /// <summary>True when one tick reaches TopUpTo: the whole top-up arrives together.</summary>
+        public bool OneTick => !Refills || RefillMinutes <= 0 || RefillStep >= TopUpTo;
+
+        /// <summary>
+        /// The refill rule in a sentence, for Help and the store: "When you run out, you're
+        /// topped up to 10 free cards after 30 minutes." Built from the served numbers, so
+        /// it can never describe a rule the server no longer plays.
+        /// </summary>
+        public string RefillSentence()
+        {
+            if (!Refills) return "Room cards don't refill on their own at the moment.";
+            long n = TopUpTo;
+            string when = RefillMinutes <= 0 ? "straight away" : "after " + Duration(RefillMinutes);
+            string trigger = RefillWhenBelow <= 1 ? "When you run out" : $"When you hold fewer than {RefillWhenBelow}";
+            if (OneTick)
+                return n == 1
+                    ? $"{trigger}, you get a free card {when}."
+                    : $"{trigger}, you're topped up to {n} free cards {when}.";
+            string each = RefillStep == 1 ? "a free card comes back" : $"{RefillStep} free cards come back";
+            string upTo = n < RefillWhenBelow ? $", up to {n}" : "";
+            return $"While you hold fewer than {RefillWhenBelow}, {each} every {Duration(RefillMinutes)}{upTo}.";
+        }
+
+        /// <summary>"Every new player gets 10 room cards." Empty when new players get none.</summary>
+        public string WelcomeSentence() => Welcome <= 0 ? "" : Welcome == 1 ? "Every new player gets a room card." : $"Every new player gets {Welcome} room cards.";
+
+        /// <summary>"30 minutes", "1 hour", "90 minutes", "2 hours".</summary>
+        public static string Duration(long minutes)
+        {
+            if (minutes >= 60 && minutes % 60 == 0)
+            {
+                long h = minutes / 60;
+                return h == 1 ? "1 hour" : $"{h} hours";
+            }
+            return minutes == 1 ? "1 minute" : $"{minutes} minutes";
+        }
+
+        internal static long? Num(JToken t)
+        {
+            if (t == null) return null;
+            if (t.Type == JTokenType.Integer) return (long)t;
+            if (t.Type == JTokenType.Float)
+            {
+                double v = (double)t;
+                return double.IsNaN(v) || v < long.MinValue || v > long.MaxValue ? (long?)null : (long)Math.Round(v);
+            }
+            return null;
+        }
+    }
+
+    /// <summary>What the economy pays: app-config <c>economy</c>. The server pays from these; the app only shows them.</summary>
+    public sealed class EconomyNumbers
+    {
+        public long DailyCoins = 100;
+        public long DailyRoomCards = 1;
+        public long WinCoins = 50;
+        public long WinCoinsDailyCap = 500;
+        public long AdCoins = 50;
+        public long AdRoomCards = 1;
+        public long AdDailyCap = 10;
+
+        public static EconomyNumbers From(JToken t)
+        {
+            var d = new EconomyNumbers();
+            if (!(t is JObject o)) return d;
+            d.DailyCoins = RoomCardRules.Num(o["daily_coins"]) ?? d.DailyCoins;
+            d.DailyRoomCards = RoomCardRules.Num(o["daily_room_cards"]) ?? d.DailyRoomCards;
+            d.WinCoins = RoomCardRules.Num(o["win_coins"]) ?? d.WinCoins;
+            d.WinCoinsDailyCap = RoomCardRules.Num(o["win_coins_daily_cap"]) ?? d.WinCoinsDailyCap;
+            d.AdCoins = RoomCardRules.Num(o["ad_coins"]) ?? d.AdCoins;
+            d.AdRoomCards = RoomCardRules.Num(o["ad_room_cards"]) ?? d.AdRoomCards;
+            d.AdDailyCap = RoomCardRules.Num(o["ad_daily_cap"]) ?? d.AdDailyCap;
+            return d;
+        }
+    }
+
+    /// <summary>GET /app-config, every section this build reads, each falling back to its default.</summary>
+    public sealed class AppConfig
+    {
+        public long ConfigVersion;
+        public int TurnSeconds = 20;
+        /// <summary>"none", "short" or "full".</summary>
+        public string OnlineAimGuide = "short";
+        public EconomyNumbers Economy = new EconomyNumbers();
+        public RoomCardRules RoomCards = new RoomCardRules();
+        /// <summary>The flags as served; read them through <see cref="Flag"/>.</summary>
+        public Dictionary<string, bool> Flags = new Dictionary<string, bool>();
+
+        /// <summary>The compiled-in document: what the app plays by until a server has answered.</summary>
+        public static AppConfig Defaults => new AppConfig();
+
+        /// <summary>The newest config known (served, cached, or the defaults). Never null.</summary>
+        public static AppConfig Current { get; private set; } = Defaults;
+
+        /// <summary>Raised whenever <see cref="Current"/> is replaced.</summary>
+        public static event Action<AppConfig> Changed;
+
+        public static void Adopt(AppConfig config)
+        {
+            Current = config ?? Defaults;
+            Changed?.Invoke(Current);
+        }
+
+        /// <summary>
+        /// Unknown flags count as on, the shared server's rule, except the two whose compiled
+        /// default is off: real-money purchases and stake tables (docs/api.md, Config).
+        /// </summary>
+        public bool Flag(string name)
+        {
+            if (Flags.TryGetValue(name, out bool on)) return on;
+            return name != "iap" && name != "stake_tables";
+        }
+
+        /// <summary>Never throws; anything of the wrong shape reads as its default.</summary>
+        public static AppConfig From(JToken t)
+        {
+            var c = new AppConfig();
+            if (!(t is JObject o)) return c;
+            c.ConfigVersion = RoomCardRules.Num(o["config_version"]) ?? 0;
+            long turn = RoomCardRules.Num(o["turn_seconds"]) ?? c.TurnSeconds;
+            c.TurnSeconds = (int)Math.Max(1, Math.Min(int.MaxValue, turn));
+            if (o["online_aim_guide"]?.Type == JTokenType.String) c.OnlineAimGuide = (string)o["online_aim_guide"];
+            c.Economy = EconomyNumbers.From(o["economy"]);
+            c.RoomCards = RoomCardRules.From(o["room_cards"]);
+            if (o["flags"] is JObject flags)
+                foreach (var p in flags.Properties())
+                    if (p.Value.Type == JTokenType.Boolean) c.Flags[p.Name] = (bool)p.Value;
+            return c;
+        }
+    }
+}

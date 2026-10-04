@@ -39,6 +39,16 @@ namespace Carrom.Game.Net
         public const string BadIdentity = "bad_identity";
         public const string SignedOut = "signed_out";
 
+        // Play Games (and the other providers)
+        /// <summary>409 on /auth/link: that Play Games player already belongs to another account.</summary>
+        public const string IdentityTaken = "identity_taken";
+        /// <summary>400/401: Google refused the server auth code.</summary>
+        public const string BadIdentityToken = "bad_identity_token";
+        /// <summary>The server has no client secret for the provider (503; an older server says 501 on /auth/link).</summary>
+        public const string ProviderNotConfigured = "provider_not_configured";
+        /// <summary>400 from an older server's /auth/exchange, which knows no play_games.</summary>
+        public const string UnknownProvider = "unknown_provider";
+
         // gates
         public const string UpdateRequired = "update_required";
         public const string Maintenance = "maintenance";

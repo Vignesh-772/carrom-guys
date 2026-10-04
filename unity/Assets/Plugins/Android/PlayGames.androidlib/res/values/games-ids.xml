@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Play Games Services application id from the Play Console (Play Games
+     Services > Configuration). This is its only copy: the manifest's
+     com.google.android.gms.games.APP_ID points here. 382383627088 is the
+     carrom-guys project number, a placeholder until the console confirms it. -->
+<resources>
+    <string name="game_services_project_id" translatable="false">382383627088</string>
+</resources>

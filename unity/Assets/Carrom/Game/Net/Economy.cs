@@ -36,7 +36,42 @@ namespace Carrom.Game.Net
             WalletChanged?.Invoke(wallet);
         }
 
-        /// <summary>GET /app-config: flags, economy numbers, update policy. No sign-in needed.</summary>
+        /// <summary>
+        /// The counts from the socket's wallet_update, which carries no next_card_at (the
+        /// wire is core-rs's and has only coins and room cards). A refill clock already
+        /// running stays known while the player still holds none; spending the last card
+        /// starts one, and only GET /wallet says when it ends, so that is asked once.
+        /// </summary>
+        public static void PublishCounts(long coins, long roomCards)
+        {
+            var last = LastWallet;
+            var wallet = new Wallet { Coins = coins, RoomCards = roomCards };
+            if (roomCards <= 0 && last != null && last.RoomCards <= 0) wallet.NextCardAt = last.NextCardAt;
+            Publish(wallet);
+            if (roomCards <= 0 && wallet.NextCardAt == null) Shared.RefreshWalletQuietly();
+        }
+
+        DateTime _lastQuietRefresh;
+
+        /// <summary>
+        /// GET /wallet when signed in, at most every 20 seconds, never throwing: for a
+        /// refill countdown that has run out, or a clock the socket could not report.
+        /// </summary>
+        public async void RefreshWalletQuietly(bool force = false)
+        {
+            if (!_session.HasStoredSession || (!force && DateTime.UtcNow - _lastQuietRefresh < TimeSpan.FromSeconds(20))) return;
+            _lastQuietRefresh = DateTime.UtcNow;
+            try
+            {
+                await Wallet();
+            }
+            catch (Exception e)
+            {
+                Debug.Log($"[carrom] wallet refresh skipped: {e.Message}");
+            }
+        }
+
+        /// <summary>GET /app-config: flags, economy numbers, room-card rules, update policy. No sign-in needed.</summary>
         public static async Awaitable<JObject> AppConfig() => (JObject)await Api.Get(
             $"/app-config?platform={Api.Q(ServerConfig.Platform)}&build={ServerConfig.Build}");
 
