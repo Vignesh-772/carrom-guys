@@ -435,16 +435,6 @@ namespace Carrom.Game.UI
             public RankedInfo Ranked;
         }
 
-        static readonly string[] Tips =
-        {
-            "Pocket the queen, then cover her with one of your own coins on the very next strike.",
-            "A thin cut sends a coin along the cushion and into the corner pocket.",
-            "Pocketing the striker is a foul. A little less power often wins the board.",
-            "Slide the striker along your baseline to find the cleanest angle before you aim.",
-            "Coins resting on a cushion are easy pots for whoever strikes next. Clear them early.",
-            "In Classic you play your own colour: sinking your opponent's coin helps them.",
-        };
-
         /// <summary>
         /// Looking for an opponent: you on the left, a face that keeps changing on the right until
         /// someone is found, the time spent looking, a tip, and Cancel at the bottom.
@@ -534,21 +524,24 @@ namespace Carrom.Game.UI
             tipText.style.marginLeft = 24;
             tipText.style.flexShrink = 1;
             tipText.Add(CareerWidgets.Caps("Tip", 28, Ui.AccentDark));
-            int tipIndex = (int)(started / 1000 % Tips.Length);
-            var tipLine = Ui.Body(Ui.NoOrphan(Tips[tipIndex]), 32, Ui.Brown, align: TextAnchor.UpperLeft);
+            // The tips are Remote Config's (ClientConfig), taken once so a fetch mid-search cannot shorten the list under the index.
+            var tips = ClientConfig.Current.MatchmakingTips;
+            int tipMs = ClientConfig.Current.MatchmakingTipSeconds * 1000;
+            int tipIndex = (int)(started / 1000 % tips.Count);
+            var tipLine = Ui.Body(Ui.NoOrphan(tips[tipIndex]), 32, Ui.Brown, align: TextAnchor.UpperLeft);
             tipLine.style.minHeight = 96;
             tipText.Add(tipLine);
             tip.Add(tipText);
             body.Add(tip);
             tipLine.schedule.Execute(() =>
             {
-                tipIndex = (tipIndex + 1) % Tips.Length;
+                tipIndex = (tipIndex + 1) % tips.Count;
                 Tween.Fade(tipLine, 1, 0, 180, Ease.OutQuad, done: () =>
                 {
-                    tipLine.text = Ui.NoOrphan(Tips[tipIndex]);
+                    tipLine.text = Ui.NoOrphan(tips[tipIndex]);
                     Tween.Fade(tipLine, 0, 1, 220, Ease.OutQuad);
                 });
-            }).Every(5000).StartingIn(5000);
+            }).Every(tipMs).StartingIn(tipMs);
 
             body.Add(Ui.Space(0).Grow());
             var c = Ui.KitButton("CANCEL", cancel, Ui.Look.Cream, "close", 140, 46);
@@ -992,7 +985,7 @@ namespace Carrom.Game.UI
         /// <summary>The phone's share sheet with the room code (on a computer, the invite is copied instead).</summary>
         static void ShareInvite(string code)
         {
-            string text = $"Join my Carrom Guys room! Open the game, tap Online, then Join room, and enter {code}.";
+            string text = ClientConfig.Current.Invite(code);
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {

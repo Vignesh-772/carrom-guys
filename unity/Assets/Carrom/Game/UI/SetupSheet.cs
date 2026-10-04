@@ -1,7 +1,9 @@
 // The game setup sheet, over a dimmed lobby: game type, players and, against
-// the computer, one of five strengths. The computer plays at 1–10; the five
-// choices map to 1, 3, 5, 7 and 10.
+// the computer, a step of the ladder. The computer plays at 1–10; the ladder
+// (by default Easy 1, Medium 3, Hard 5, Expert 7, Master 10) is Remote
+// Config's, through ClientConfig.
 using System;
+using System.Collections.Generic;
 using Carrom.Core;
 using Carrom.Game.Services;
 using UnityEngine;
@@ -11,25 +13,24 @@ namespace Carrom.Game.UI
 {
     public static class SetupSheet
     {
-        public static readonly int[] Strengths = { 1, 3, 5, 7, 10 };
-        static readonly string[] StrengthNames = { "Easy", "Medium", "Hard", "Expert", "Master" };
-
         /// <summary>
-        /// The choice nearest a remembered strength; ties go to the stronger choice, so the
+        /// The step nearest a remembered strength; ties go to the stronger step, so the
         /// old default of 2 (from the 1–5 picker) opens on Medium rather than Easy.
         /// </summary>
-        public static int NearestChoice(int level)
+        public static int NearestChoice(IReadOnlyList<ComputerLevel> levels, int level)
         {
             int best = 0;
-            for (int i = 1; i < Strengths.Length; i++)
-                if (Math.Abs(Strengths[i] - level) <= Math.Abs(Strengths[best] - level)) best = i;
+            for (int i = 1; i < levels.Count; i++)
+                if (Math.Abs(levels[i].Strength - level) <= Math.Abs(levels[best].Strength - level)) best = i;
             return best;
         }
 
         public static VisualElement Build(bool vsComputer, Action<Screens.SetupChoice> start, Action back, VisualElement behind)
         {
             var choice = new Screens.SetupChoice();
-            choice.Level = Strengths[NearestChoice(choice.Level)];
+            // Taken once: a fetch while the sheet is open must not change the cards under a finger.
+            var levels = ClientConfig.Current.ComputerLevels;
+            choice.Level = levels[NearestChoice(levels, choice.Level)].Strength;
 
             var screen = new VisualElement().Grow();
             screen.AddToClassList(UiRoot.NoEntrance);
@@ -85,7 +86,7 @@ namespace Carrom.Game.UI
                 var row = Ui.Row();
                 row.style.alignItems = Align.Stretch;
                 row.style.marginLeft = row.style.marginRight = -6;
-                var cards = new VisualElement[Strengths.Length];
+                var cards = new VisualElement[levels.Count];
                 void Mark(int index)
                 {
                     for (int i = 0; i < cards.Length; i++)
@@ -98,13 +99,13 @@ namespace Carrom.Game.UI
                         if (on) Tween.Scale(cards[i], 0.94f, 1f, 220, Ease.OutBack);
                     }
                 }
-                for (int i = 0; i < Strengths.Length; i++)
+                for (int i = 0; i < levels.Count; i++)
                 {
                     int index = i;
                     var c = new Button(() =>
                     {
                         Feedback.Tap();
-                        choice.Level = Strengths[index];
+                        choice.Level = levels[index].Strength;
                         Mark(index);
                     }) { text = "" };
                     c.style.backgroundColor = Color.clear;
@@ -117,18 +118,18 @@ namespace Carrom.Game.UI
                     c.style.paddingBottom = 30;
                     c.style.alignItems = Align.Center;
                     c.style.justifyContent = Justify.SpaceBetween;
-                    var n = Ui.Title(Strengths[i].ToString(), 76, Color.white);
+                    var n = Ui.Title(levels[i].Strength.ToString(), 76, Color.white);
                     n.name = "strength-number";
                     c.Add(n);
                     c.Add(Pips(i + 1));
-                    var name = Ui.Body(StrengthNames[i], 28, Ui.Muted, semibold: true);
+                    var name = Ui.Body(levels[i].Name, 28, Ui.Muted, semibold: true);
                     name.name = "strength-name";
                     c.Add(name);
                     Tween.Pressable(c);
                     cards[i] = c;
                     row.Add(c);
                 }
-                Mark(NearestChoice(choice.Level));
+                Mark(NearestChoice(levels, choice.Level));
                 sheet.Add(row);
             }
 

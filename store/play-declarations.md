@@ -36,6 +36,7 @@ programme.
 | App interactions (games played) | Yes | No | App functionality, analytics | — |
 | Crash logs, diagnostics | Yes (Firebase) | No | App functionality | — |
 | Device or other IDs (advertising ID) | Yes (AdMob) | Yes (AdMob) | Advertising | — |
+| Device or other IDs (Firebase installation ID, for Remote Config) | Yes (Firebase) | No | App functionality | — |
 | Approximate location (IP, by AdMob) | Yes (AdMob) | Yes (AdMob) | Advertising, fraud prevention | — |
 
 - Data is encrypted in transit: **yes** (HTTPS/WSS only).

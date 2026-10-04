@@ -1,0 +1,42 @@
+// Firebase Remote Config for the app's own settings (ClientConfig.cs), with
+// the Firebase Android SDK alone: no Firebase Unity SDK and no Google
+// services Gradle plugin. Unity builds this folder as a library module from
+// its own build.gradle, as it does PlayGames.androidlib.
+//
+// FirebaseApp starts itself from the google_* strings in
+// res/values/firebase-ids.xml, which are what the Google services plugin would
+// have generated from Assets/google-services.json (a test keeps them equal).
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'in.vickyapp.carromguys.remoteconfig'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        // Only JNI reaches RemoteConfigBridge, so R8 would strip it from a minified release.
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation 'com.google.firebase:firebase-config'
+}

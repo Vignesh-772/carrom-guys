@@ -52,7 +52,8 @@ namespace Carrom.Game
             // references. A scene load replaces the whole table, App included
             // (Boot creates a new one).
             Instance = this;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = ClientConfig.Current.TargetFrameRate;
+            ClientConfig.Changed += OnClientConfig;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
             var cam = Camera.main;
@@ -120,10 +121,16 @@ namespace Carrom.Game
 
         void Start() => GoHome();
 
+        // The frame rate follows a fetch at once; the quality cut-off is read as the table is
+        // built, so a new one shows from the next launch.
+        static void OnClientConfig(ClientConfig c) => Application.targetFrameRate = c.TargetFrameRate;
+
+        void OnDestroy() => ClientConfig.Changed -= OnClientConfig;
+
         static int TextureSize()
         {
             var q = Settings.Quality;
-            if (q == Quality.Auto) q = SystemInfo.systemMemorySize >= 4000 ? Quality.High : Quality.Medium;
+            if (q == Quality.Auto) q = SystemInfo.systemMemorySize >= ClientConfig.Current.HighQualityMinRamMb ? Quality.High : Quality.Medium;
             // A phone shows the board roughly 1000 pixels across, so 1024 is about
             // one texel per pixel; 2048 cost seconds of painting for no visible gain.
             return q == Quality.Low ? 512 : 1024;

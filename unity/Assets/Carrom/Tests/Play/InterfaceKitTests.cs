@@ -12,6 +12,7 @@ using Carrom.Core;
 using Carrom.Game;
 using Carrom.Game.Play;
 using Carrom.Game.Progression;
+using Carrom.Game.Services;
 using Carrom.Game.UI;
 using Carrom.Game.UI.Dev;
 using NUnit.Framework;
@@ -90,10 +91,12 @@ namespace Carrom.Play.Tests
         [Test]
         public void TheFiveSetupChoicesAreComputerStrengthsOneThreeFiveSevenAndTen()
         {
-            Assert.That(SetupSheet.Strengths, Is.EqualTo(new[] { 1, 3, 5, 7, 10 }), "the computer plays at 1–10; the setup offers five points on it");
-            Assert.That(SetupSheet.Strengths[SetupSheet.NearestChoice(2)], Is.EqualTo(3), "the old default of 2 opens on Medium");
-            Assert.That(SetupSheet.Strengths[SetupSheet.NearestChoice(10)], Is.EqualTo(10), "a saved Master stays Master");
-            Assert.That(SetupSheet.Strengths[SetupSheet.NearestChoice(8)], Is.EqualTo(7), "a strength between choices picks the nearer");
+            var levels = ClientConfig.Defaults.ComputerLevels;
+            int Nearest(int level) => levels[SetupSheet.NearestChoice(levels, level)].Strength;
+            Assert.That(levels.Select(l => l.Strength), Is.EqualTo(new[] { 1, 3, 5, 7, 10 }), "the computer plays at 1–10; by default the setup offers five points on it");
+            Assert.That(Nearest(2), Is.EqualTo(3), "the old default of 2 opens on Medium");
+            Assert.That(Nearest(10), Is.EqualTo(10), "a saved Master stays Master");
+            Assert.That(Nearest(8), Is.EqualTo(7), "a strength between choices picks the nearer");
         }
 
         [UnityTest]

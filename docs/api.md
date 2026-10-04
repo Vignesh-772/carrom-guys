@@ -40,7 +40,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 }
 ```
 - Unknown flags count as **on**, which is ChessMate's rule. So a new flag that must start off has to be written as `false` explicitly.
-- **Where the numbers come from:** the server reads them from Firebase Remote Config (the server template of the `carrom-guys` project), one parameter per top-level key, each deep-merged over the compiled-in defaults. The app never talks to Remote Config; it reads this document.
+- **Where the numbers come from:** the server's own database, edited on the admin dashboard (`GET`/`PUT /admin/config`, below). Firebase Remote Config is not involved: it holds only the app's own settings (`ClientConfig`, `remoteconfig/` in this repository), never a number the server enforces.
 - **The app reads it leniently** (`Game/Net/AppConfig.cs`): a section or field that is missing or of the wrong type reads as the default shown above, so an older server, a first launch with no connection, or a renamed field all leave the app with a full set of numbers. The last document served is kept on the phone for the next offline launch. `tool/netcheck.sh` walks it strictly.
 - **`room_cards`** is the free refill and the shop price:
   - The refill clock runs only while a player holds fewer than `refill_when_below` cards (1 means only when they have none).
@@ -110,7 +110,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 ## Admin
 The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admin.web.app` (`admin/` in this repository). `GET /carrom/v1/admin` answers `302` to it, so old bookmarks still land there. Every `/admin/*` call needs the header `x-admin-token: $ADMIN_TOKEN`. When the server has no `ADMIN_TOKEN`, they all answer `404 not_enabled`. Each change is written to `admin_actions`.
 
-- **CORS** on `/carrom/v1/admin/*`: only the origins in `CARROM_ADMIN_ORIGINS` (comma-separated; default `https://carrom-guys-admin.web.app,https://carrom-guys-admin.firebaseapp.com`), methods GET, POST and OPTIONS, headers `x-admin-token` and `content-type`. Never a wildcard.
+- **CORS** on `/carrom/v1/admin/*`: only the origins in `CARROM_ADMIN_ORIGINS` (comma-separated; default `https://carrom-guys-admin.web.app,https://carrom-guys-admin.firebaseapp.com`), methods GET, POST, PUT and OPTIONS, headers `x-admin-token` and `content-type`. Never a wildcard.
 
 - **Read endpoints:**
   - `overview`
@@ -120,10 +120,12 @@ The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admi
   - `matches` (live)
   - `reports?status=`
   - `actions`
+  - `config`: the document `GET /app-config` serves, read from the database
 - **Change endpoints:**
   - `POST users/{id}/grant {coins, room_cards, reason, idempotency_key}`, which goes through the ledger, so a double-submit pays once
   - `POST rooms/{id}/close`
   - `POST reports/{id}/close`
+  - `PUT config` with the whole document, carrying the `config_version` it was edited from. The server saves it as the next version and logs which sections changed; an edit from an older version answers `409 stale_config` (someone saved first: reload and edit again). Players get it within a minute (the server caches it that long).
 
 ## Economy
 - `GET /catalog` returns `{items: [{id, kind: "striker"|"board"|"coin_set", name, price_coins}], room_card_price_coins, iap_products: [{product_id, grants: {coins, room_cards, items}}]}`.
