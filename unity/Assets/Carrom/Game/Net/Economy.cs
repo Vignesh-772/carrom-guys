@@ -139,6 +139,13 @@ namespace Carrom.Game.Net
             await _session.Authed("POST", "/rooms/" + Uri.EscapeDataString(roomId) + "/host", new JObject { ["public_id"] = publicId });
         }
 
+        /// <summary>
+        /// A token for the room's voice. 404 no_such_room (not a member), 403 voice_not_permitted
+        /// (under 13), 403 feature_disabled, 503 voice_not_configured.
+        /// </summary>
+        public async Awaitable<RoomVoiceGrant> RoomVoice(string roomId) =>
+            RoomVoiceGrant.From(await _session.Authed("POST", "/rooms/" + Uri.EscapeDataString(roomId) + "/voice", new JObject()));
+
         /// <summary>A ticket for one rewarded ad: reward is "coins" or "room_card". 429 ad_cap_reached.</summary>
         public async Awaitable<AdTicket> AdTicket(string reward)
         {

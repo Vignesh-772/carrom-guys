@@ -1,0 +1,223 @@
+// Room voice (RoomVoice), with LiveKit and the server faked. What they protect:
+// joining a room means listening, never talking, until the player turns the mic
+// on; that choice is remembered; the server's no is shown and nothing connects;
+// leaving hangs up, even mid-join; a muted member is neither heard nor ringed;
+// a refused microphone permission turns the choice back off; a dropped call can
+// be retried; and a build without voice shows none.
+using System;
+using System.Collections.Generic;
+using Carrom.Game.Net;
+using Carrom.Game.Services;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Carrom.Progress.Tests
+{
+    public class RoomVoiceTests
+    {
+        sealed class FakeLink : IVoiceLink
+        {
+            public readonly List<(string Url, string Token)> Connects = new List<(string, string)>();
+            public readonly List<bool> Mic = new List<bool>();
+            public readonly List<(string Id, bool Heard)> Heard = new List<(string, bool)>();
+            public int Disconnects;
+            public string ConnectError;
+            public string MicError;
+
+            public event Action<IReadOnlyCollection<string>> SpeakersChanged;
+            public event Action<string> Dropped;
+
+#pragma warning disable CS1998 // Answers are immediate on purpose.
+            public async Awaitable<string> Connect(string url, string token)
+            {
+                Connects.Add((url, token));
+                return ConnectError;
+            }
+
+            public async Awaitable<string> SetMicrophone(bool on)
+            {
+                Mic.Add(on);
+                return on ? MicError : null;
+            }
+#pragma warning restore CS1998
+
+            public void Disconnect() => Disconnects++;
+            public void SetHeard(string identity, bool heard) => Heard.Add((identity, heard));
+            public void Speak(params string[] ids) => SpeakersChanged?.Invoke(ids);
+            public void Drop() => Dropped?.Invoke("server went away");
+        }
+
+        readonly List<FakeLink> _links = new List<FakeLink>();
+        readonly List<string> _grants = new List<string>();
+        readonly List<string> _notices = new List<string>();
+        Func<string, Awaitable<RoomVoiceGrant>> _answer;
+        bool _savedMic;
+
+        FakeLink Link => _links[_links.Count - 1];
+
+        [SetUp]
+        public void SetUp()
+        {
+            _savedMic = Settings.MicOn;
+            Settings.MicOn = false;
+            _links.Clear();
+            _grants.Clear();
+            _notices.Clear();
+            _answer = Granted;
+        }
+
+        [TearDown]
+        public void TearDown() => Settings.MicOn = _savedMic;
+
+#pragma warning disable CS1998
+        static async Awaitable<RoomVoiceGrant> Granted(string roomId) =>
+            new RoomVoiceGrant { Url = "wss://voice.example", Token = "token-" + roomId, Room = "carrom-room-" + roomId };
+
+        static Func<string, Awaitable<RoomVoiceGrant>> Refused(string code) => async roomId =>
+            throw new ApiException(403, code, "no");
+#pragma warning restore CS1998
+
+        RoomVoice Voice(bool supported = true)
+        {
+            var voice = new RoomVoice(roomId =>
+            {
+                _grants.Add(roomId);
+                return _answer(roomId);
+            }, () =>
+            {
+                var link = new FakeLink();
+                _links.Add(link);
+                return link;
+            }, () => supported);
+            voice.Notice += _notices.Add;
+            return voice;
+        }
+
+        static void Done(Awaitable work)
+        {
+            var awaiter = work.GetAwaiter();
+            Assert.That(awaiter.IsCompleted, Is.True, "the fakes answer at once, so the flow has run to its end");
+            awaiter.GetResult();
+        }
+
+        [Test]
+        public void JoiningARoomListensAndTheMicStaysOffUntilThePlayerTurnsItOn()
+        {
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            Assert.That(voice.State, Is.EqualTo(VoiceState.Live));
+            Assert.That(Link.Connects, Is.EqualTo(new[] { ("wss://voice.example", "token-r1") }), "joined with the server's token for this room");
+            Assert.That(Link.Mic, Is.Empty, "nobody is heard who has not chosen to talk");
+            Assert.That(voice.Talking, Is.False);
+
+            Done(voice.SetMicrophone(true));
+            Assert.That((voice.Talking, Settings.MicOn), Is.EqualTo((true, true)), "on, and remembered");
+            Assert.That(Link.Mic, Is.EqualTo(new[] { true }));
+
+            var next = Voice();
+            Done(next.Enter("r2"));
+            Assert.That(Link.Mic, Is.EqualTo(new[] { true }), "the next room starts with the mic as the player last left it");
+            Assert.That(next.Talking, Is.True);
+        }
+
+        [Test]
+        public void EveryScreenOfTheRoomMayEnterItAndOnlyOneCallIsMade()
+        {
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            Done(voice.Enter("r1"));
+            Done(voice.Enter("r1"));
+            Assert.That((_grants.Count, _links.Count, Link.Connects.Count), Is.EqualTo((1, 1, 1)),
+                "the room screen is rebuilt on every room_update, and each rebuild enters again");
+        }
+
+        [Test]
+        public void TheServersNoIsShownAndNothingConnects()
+        {
+            _answer = Refused(ErrorCodes.VoiceNotPermitted);
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            Assert.That(voice.State, Is.EqualTo(VoiceState.Unavailable));
+            Assert.That(voice.Reason, Does.Contain("under 13"), "an under-13 account is told why, not shown a broken mic");
+            Assert.That(_links, Is.Empty, "no LiveKit connection without a token");
+            Done(voice.Enter("r1"));
+            Assert.That(_grants.Count, Is.EqualTo(1), "a refusal is not asked again on every room_update");
+
+            _answer = Refused(ErrorCodes.VoiceNotConfigured);
+            var off = Voice();
+            Done(off.Enter("r2"));
+            Assert.That(off.Reason, Does.Contain("switched off"));
+        }
+
+        [Test]
+        public void LeavingHangsUpEvenWhileTheTokenIsOnItsWay()
+        {
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            voice.ToggleHeard("B");
+            voice.Leave();
+            Assert.That(Link.Disconnects, Is.EqualTo(1));
+            Assert.That((voice.State, voice.RoomId, voice.IsMuted("B")), Is.EqualTo((VoiceState.Off, (string)null, false)),
+                "the room and its mutes are forgotten with it");
+
+            var pending = new AwaitableCompletionSource<RoomVoiceGrant>();
+            _answer = _ => pending.Awaitable;
+            var join = voice.Enter("r2");
+            Assert.That(voice.State, Is.EqualTo(VoiceState.Joining));
+            voice.Leave();
+            int links = _links.Count;
+            pending.SetResult(new RoomVoiceGrant { Url = "wss://voice.example", Token = "late" });
+            Done(join);
+            Assert.That(_links.Count, Is.EqualTo(links), "a token that arrives after the player left opens nothing");
+            Assert.That(voice.State, Is.EqualTo(VoiceState.Off));
+        }
+
+        [Test]
+        public void AMutedMemberIsNeitherHeardNorRinged()
+        {
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            voice.ToggleHeard("B");
+            Assert.That(Link.Heard, Is.EqualTo(new[] { ("B", false) }));
+            Link.Speak("A", "B");
+            Assert.That((voice.IsSpeaking("A"), voice.IsSpeaking("B")), Is.EqualTo((true, false)),
+                "a ring round someone you muted would be a ring round silence");
+            voice.ToggleHeard("B");
+            Assert.That(Link.Heard[Link.Heard.Count - 1], Is.EqualTo(("B", true)));
+        }
+
+        [Test]
+        public void ARefusedMicrophoneTurnsTheChoiceBackOffAndSaysWhy()
+        {
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            Link.MicError = RoomVoice.MicrophoneDenied;
+            Done(voice.SetMicrophone(true));
+            Assert.That((voice.Talking, Settings.MicOn), Is.EqualTo((false, false)),
+                "a mic the phone will not open must not stay switched on, or every room would ask again");
+            Assert.That(_notices, Has.Count.EqualTo(1).And.Some.Contains("Allow the microphone"));
+        }
+
+        [Test]
+        public void ADroppedCallCanBeRetried()
+        {
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            Link.Drop();
+            Assert.That(voice.State, Is.EqualTo(VoiceState.Unavailable));
+            Assert.That(voice.Reason, Does.Contain("reconnect"));
+            Done(voice.Retry());
+            Assert.That(voice.State, Is.EqualTo(VoiceState.Live));
+            Assert.That((_grants.Count, _links.Count), Is.EqualTo((2, 2)), "a fresh token and a fresh connection: the old token is spent");
+        }
+
+        [Test]
+        public void ABuildWithoutVoiceOffersNone()
+        {
+            var voice = Voice(supported: false);
+            Done(voice.Enter("r1"));
+            Assert.That(voice.State, Is.EqualTo(VoiceState.Off), "the mic button draws only outside Off");
+            Assert.That(_grants, Is.Empty, "and the server is not asked for a token nobody can use");
+        }
+    }
+}

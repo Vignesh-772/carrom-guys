@@ -53,6 +53,8 @@ namespace Carrom.Game.Net
         public const string UpdateRequired = "update_required";
         public const string Maintenance = "maintenance";
         public const string FeatureDisabled = "feature_disabled";
+        public const string VoiceNotPermitted = "voice_not_permitted";
+        public const string VoiceNotConfigured = "voice_not_configured";
 
         // economy
         public const string InsufficientFunds = "insufficient_funds";

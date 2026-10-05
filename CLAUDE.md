@@ -132,6 +132,15 @@ changing architecture; each ADR says what would make us reverse it.
   would generate from `Assets/google-services.json`; a test keeps them equal.
   There is no Firebase Unity SDK: the androidlib's Java bridge is the whole
   Android side, as with Play Games.
+- **Room voice is LiveKit behind `IVoiceLink`.** Only `Game/Voice/`
+  (`Carrom.Voice`, its own asmdef) references the LiveKit package; it puts
+  itself into `VoiceLinks` at start-up, so `Carrom.Game` and the compile
+  harness (which skips `**/Voice/**`) never need the package. `RoomVoice` is
+  the testable rest. Audio is LiveKit's `PlatformAudio` (WebRTC's own audio
+  module, with the phone's echo canceller), not Unity's `Microphone`;
+  `Voice.androidlib` adds the permissions and `CallAudio` (communication mode
+  on the loudspeaker, or a headset). The server decides who may talk
+  (`POST /rooms/{id}/voice`); the mic starts off and is remembered.
 - **A Play Games server auth code is spent by one request.** Ask
   `Session.PlayGamesCodes` for a fresh one per exchange or link, including
   the switch after `identity_taken`, and never retry with the same code.

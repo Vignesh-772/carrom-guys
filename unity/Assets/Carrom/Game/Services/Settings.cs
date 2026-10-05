@@ -20,6 +20,8 @@ namespace Carrom.Game.Services
         public static bool Haptics { get => Bool("haptics", true); set => SetBool("haptics", value); }
         public static bool LeftHanded { get => Bool("left_handed", false); set => SetBool("left_handed", value); }
         public static bool AimGuide { get => Bool("aim_guide", true); set => SetBool("aim_guide", value); }
+        /// <summary>The room-voice microphone. Off until the player turns it on, and remembered after.</summary>
+        public static bool MicOn { get => Bool("mic_on", false); set => SetBool("mic_on", value); }
 
         public static Quality Quality
         {

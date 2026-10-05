@@ -1,0 +1,31 @@
+// Room voice's Android side: the permissions it needs and the call audio mode
+// (CallAudio.java). LiveKit's own native code and WebRTC jar come from the
+// LiveKit Unity package; this module only holds what the game adds.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'in.vickyapp.carromguys.voice'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        // Only JNI reaches CallAudio, so R8 would strip it from a minified release.
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}

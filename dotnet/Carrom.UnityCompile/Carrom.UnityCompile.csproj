@@ -5,8 +5,9 @@
     Unity's C# version. It proves the code compiles; it proves nothing about
     how it behaves — only Play mode and a device can do that.
 
-    Excluded: Editor scripts (need UnityEditor), tests, and Carrom.Rendering
-    (needs URP's source package, which only Unity compiles).
+    Excluded: Editor scripts (need UnityEditor), tests, Carrom.Rendering
+    (needs URP's source package, which only Unity compiles) and Carrom.Voice
+    (needs the LiveKit package, the same).
   -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
@@ -19,7 +20,7 @@
     <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../unity/Assets/Carrom/**/*.cs" Exclude="../../unity/Assets/Carrom/**/Editor/**;../../unity/Assets/Carrom/Tests/**;../../unity/Assets/Carrom/**/Rendering/**" />
+    <Compile Include="../../unity/Assets/Carrom/**/*.cs" Exclude="../../unity/Assets/Carrom/**/Editor/**;../../unity/Assets/Carrom/Tests/**;../../unity/Assets/Carrom/**/Rendering/**;../../unity/Assets/Carrom/**/Voice/**" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(UnityManaged)/UnityEngine.CoreModule.dll" Private="false" />

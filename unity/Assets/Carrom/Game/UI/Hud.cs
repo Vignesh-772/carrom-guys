@@ -174,7 +174,11 @@ namespace Carrom.Game.UI
                 middle.Add(plate);
             }
             header.Add(middle);
-            header.Add(Ui.Space(100));
+            // The right of the header balances pause. In a room's match it holds the mic,
+            // which draws nothing outside a room, so the gap stays either way.
+            var right = Ui.Space(100);
+            if (session is Net.OnlineSession) right.Add(VoiceUi.MicButton(100));
+            header.Add(right);
             _top.Add(header);
 
             // Player panels, or for a Journey stage (a solo puzzle) the objective card.
@@ -207,6 +211,13 @@ namespace Carrom.Game.UI
                 }
             }
             _top.Add(row);
+            if (session is Net.OnlineSession online && online.Players != null)
+                foreach (var player in online.Players)
+                    if (player.Player >= 0 && player.Player < _panels.Length)
+                    {
+                        var face = _panels[player.Player].Face;
+                        VoiceUi.SpeakingRing(face, player.PublicId, face.style.width.value.value);
+                    }
 
             // Bottom: the striker slider right under the board, the hint under it, and
             // in a career knockout the road through its rounds, centred in what is left.

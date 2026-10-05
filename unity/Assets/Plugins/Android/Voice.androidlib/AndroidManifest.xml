@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the app's manifest. RECORD_AUDIO is asked for at runtime, only
+     when the player turns the room mic on; MODIFY_AUDIO_SETTINGS lets
+     CallAudio put the phone in communication mode and pick the speaker. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+</manifest>

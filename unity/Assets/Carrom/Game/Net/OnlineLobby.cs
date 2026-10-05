@@ -38,6 +38,8 @@ namespace Carrom.Game.Net
         public event Action<string> Error;
         /// <summary>The room this player was in has gone (the host closed it).</summary>
         public event Action RoomClosed;
+        /// <summary>This player is no longer in a room, however that came about (left, closed, or online play ended).</summary>
+        public event Action RoomLeft;
         public event Action UpdateRequired;
         public event Action Replaced;
         public event Action SessionExpired;
@@ -207,6 +209,7 @@ namespace Carrom.Game.Net
 
         public void Dispose()
         {
+            ClearRoom();
             ActiveSession?.Dispose();
             Socket.Dispose();
         }
@@ -219,10 +222,12 @@ namespace Carrom.Game.Net
 
         void ClearRoom()
         {
+            bool was = RoomId != null;
             RoomId = null;
             RoomCode = null;
             Room = null;
             IsHost = false;
+            if (was) RoomLeft?.Invoke();
         }
 
         void OnConnected()
