@@ -171,6 +171,12 @@ changing architecture; each ADR says what would make us reverse it.
   development builds: the ads behind them are still `FakeRewardedAds`, whose
   reward a production server refuses. Real AdMob or Play Billing replaces the
   fakes behind `IRewardedAds` / `IStore` before either opens.
+- **Equipped cosmetics apply in every mode through `Cosmetics`,** the phone's
+  copy of the server's answer (`/me`, `/shop/equip`), so offline modes use
+  them too. Online, each player's striker is the server's word
+  (`SeatInfo.StrikerSkin`); offline only the phone's owner plays theirs
+  (`Cosmetics.StrikerFor`). The board and coin set are drawn on this phone
+  only; a Journey stage keeps its chapter's board.
 - **`ServerConfig.Build` is the APK's versionCode,** read once on the main
   thread before the first scene (JNI needs an attached thread). The editor
   says `BuildNumber` (1).

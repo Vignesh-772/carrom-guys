@@ -16,6 +16,7 @@
 // Main thread only, like everything that touches UnityWebRequest.
 using System;
 using System.Threading.Tasks;
+using Carrom.Game.Services;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -314,7 +315,11 @@ namespace Carrom.Game.Net
         {
             var me = MeInfo.From(await Authed("GET", "/me"));
             if (me.User != null) User = me.User;
-            if (this == Shared) Economy.Publish(me.Wallet);
+            if (this == Shared)
+            {
+                Economy.Publish(me.Wallet);
+                Cosmetics.Adopt(me.Equipped);
+            }
             return me;
         }
 
@@ -359,7 +364,12 @@ namespace Carrom.Game.Net
             PlayerPrefs.DeleteKey(_prefix + QuietKey);
             PlayerPrefs.Save();
             SignedIn?.Invoke(User);
-            if (User?.Id != null && before.Length > 0 && before != User.Id) AccountChanged?.Invoke(User);
+            if (User?.Id != null && before.Length > 0 && before != User.Id)
+            {
+                // Another account's look must not carry over; its own arrives with its /me.
+                if (this == Shared) Cosmetics.Reset();
+                AccountChanged?.Invoke(User);
+            }
         }
 
         void Forget(bool clearDevice)
@@ -371,6 +381,7 @@ namespace Carrom.Game.Net
             PlayerPrefs.DeleteKey(_prefix + RefreshKey);
             if (clearDevice)
             {
+                if (this == Shared) Cosmetics.Reset();
                 PlayerPrefs.DeleteKey(_prefix + DeviceKey);
                 PlayerPrefs.DeleteKey(_prefix + UserKey);
                 PlayerPrefs.DeleteKey(_prefix + PlayGamesUserKey);

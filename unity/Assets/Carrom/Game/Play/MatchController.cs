@@ -100,6 +100,9 @@ namespace Carrom.Game.Play
             _session.Ended += info => Enqueue(() => OnEnded(info));
             _board.Fx?.Clear();
             _board.ApplyTheme(ThemeFor(session));
+            // A board comes with its own coins; an equipped set other than the classic one
+            // replaces them, except on a Journey stage, whose look is its chapter's.
+            if (!(session is IChallengeSession) && Cosmetics.Coins != Art.Skins.DefaultCoins) _board.SetCoinSet(Cosmetics.Coins);
             _board.ShowState(session.State);
             _hud.Bind(session);
             _hud.ShowScores(session.State);
@@ -176,7 +179,7 @@ namespace Carrom.Game.Play
             bool local = _session.Seats[player].Kind == SeatKind.Local;
             Debug.Log($"[carrom] turn at shot {state.ShotNumber}: player {player} ({_session.Seats[player].Kind})");
             if (_session.Viewer < 0) FaceFor(player);
-            _board.SetStrikerSkin(_session.Seats[player].StrikerSkin);
+            _board.SetStrikerSkin(Cosmetics.StrikerFor(_session.Seats[player], player, _session.Viewer, Cosmetics.Striker));
             _hud.ShowTurn(player, remainingMs, local);
             if (local)
             {
@@ -289,7 +292,7 @@ namespace Carrom.Game.Play
 
         /// <summary>
         /// The table the match is played on: a Journey stage uses its chapter's board;
-        /// everything else the classic board until equipped cosmetics reach the client.
+        /// everything else the player's equipped board (drawn on this phone only).
         /// </summary>
         static string ThemeFor(IMatchSession session)
         {
@@ -297,7 +300,7 @@ namespace Carrom.Game.Play
                 foreach (var chapter in Progression.Progress.Service.Chapters)
                     foreach (var stage in chapter.Stages)
                         if (stage.Id == c.StageId) return chapter.Board;
-            return "board.classic";
+            return Cosmetics.Board;
         }
 
         /// <summary>
