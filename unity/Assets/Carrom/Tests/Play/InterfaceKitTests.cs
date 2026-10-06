@@ -263,17 +263,39 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheStoreShowsComingSoonInsteadOfSellingAnything()
+        public IEnumerator TheShopOpensWithTheServersShopFlagAndSaysComingSoonWithoutIt()
         {
             SceneManager.LoadScene("Main");
             for (int i = 0; i < 5; i++) yield return null;
             var app = Object.FindAnyObjectByType<App>();
-            app.GoHome();
-            yield return null;
-            App.OpenShop(app);
-            for (int i = 0; i < 3; i++) yield return null;
-            bool soon = app.Ui.Overlay.Query<Label>().ToList().Any(l => l.text == "COMING SOON");
-            Assert.That(soon, Is.True, "the store is not open yet: every way into it says Coming soon rather than selling");
+            var served = Carrom.Game.Net.AppConfig.Current;
+            try
+            {
+                Carrom.Game.Net.AppConfig.Adopt(Carrom.Game.Net.AppConfig.From(Newtonsoft.Json.Linq.JToken.Parse("{\"flags\":{\"shop\":false}}")));
+                app.GoHome();
+                yield return null;
+                App.OpenShop(app);
+                for (int i = 0; i < 3; i++) yield return null;
+                Assert.That(app.Ui.Overlay.Query<Label>().ToList().Any(l => l.text == "COMING SOON"), Is.True,
+                    "with the shop switched off on the server, every way into it says Coming soon rather than selling");
+
+                Carrom.Game.Net.AppConfig.Adopt(Carrom.Game.Net.AppConfig.From(Newtonsoft.Json.Linq.JToken.Parse("{\"flags\":{\"shop\":true}}")));
+                app.GoHome();
+                yield return null;
+                App.OpenShop(app);
+                // Read before the next frame: here, with no server, the sign-in fails at once and
+                // the shop goes home again; what matters is that it set out to open.
+                var labels = new List<string>();
+                app.Ui.Root.Query<Label>().ForEach(l => labels.Add(l.text));
+                Assert.That(labels, Has.None.EqualTo("COMING SOON"), "switched on, the shop opens");
+                Assert.That(labels, Has.Some.EqualTo("Opening the shop…"), "it signs in and loads the wallet and catalog first");
+                yield return null;
+            }
+            finally
+            {
+                Carrom.Game.Net.AppConfig.Adopt(served);
+                app.GoHome();
+            }
         }
 
         [UnityTest]
@@ -740,11 +762,9 @@ namespace Carrom.Play.Tests
 
         // ---- the second critique's rules -----------------------------------------------------
 
-        /// <summary>Every menu screen, built from the dev stand-ins, for the rules every screen keeps.</summary>
-        static IEnumerable<(string name, System.Action<App> show)> MenuScreens(FakeCareer career)
+        /// <summary>A wallet with one striker owned and equipped, a catalog with a striker, a board and two coin packs.</summary>
+        static (Carrom.Game.Net.MeInfo, Carrom.Game.Net.Catalog, Dictionary<string, string>) ShopData()
         {
-            var district = career.Tiers[1];
-            var run = district.Events.Find(e => e.NextRound > 0);
             var me = new Carrom.Game.Net.MeInfo
             {
                 Wallet = new Carrom.Game.Net.Wallet { Coins = 1000, RoomCards = 2 },
@@ -757,6 +777,34 @@ namespace Carrom.Play.Tests
             catalog.IapProducts.Add(new Carrom.Game.Net.IapProduct { ProductId = "coins_1000", Coins = 1000, Items = new List<string>() });
             catalog.IapProducts.Add(new Carrom.Game.Net.IapProduct { ProductId = "coins_5000", Coins = 5000, RoomCards = 1, Items = new List<string>() });
             var prices = new Dictionary<string, string> { ["coins_1000"] = "₹79", ["coins_5000"] = "₹329" };
+            return (me, catalog, prices);
+        }
+
+        [UnityTest]
+        public IEnumerator TheShopOpenedForCoinsSellsAndEquipsButOffersNoAdsOrCoinPacks()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                var (me, catalog, prices) = ShopData();
+                app.Ui.Show(ShopScreen.Build(me, catalog, new ShopScreen.Actions { Back = app.GoHome }, prices, showAds: false, showPacks: false));
+                for (int i = 0; i < 4; i++) yield return null;
+                var texts = new List<string>();
+                app.Ui.Overlay.Query<Label>().ForEach(l => { if (!string.IsNullOrEmpty(l.text)) texts.Add(l.text.ToUpperInvariant()); });
+                Assert.That(texts, Has.None.EqualTo("WATCH"), "no ad offers: there is no working ad to pay out in a release build");
+                Assert.That(texts, Has.None.Contains("COIN PACKS"), "no coin packs while the server's iap flag is off");
+                Assert.That(texts, Has.Some.Contains("STRIKERS"), "strikers are on sale for coins, and the owned ones can be equipped");
+                Assert.That(texts, Has.Some.EqualTo("CLAIM"), "the daily bonus is still there");
+            }
+        }
+
+        /// <summary>Every menu screen, built from the dev stand-ins, for the rules every screen keeps.</summary>
+        static IEnumerable<(string name, System.Action<App> show)> MenuScreens(FakeCareer career)
+        {
+            var district = career.Tiers[1];
+            var run = district.Events.Find(e => e.NextRound > 0);
+            var (me, catalog, prices) = ShopData();
             yield return ("career ladder", app => CareerMap.ShowLadder(app));
             yield return ("district", app => CareerMap.ShowTier(app, district));
             yield return ("street", app => CareerMap.ShowTier(app, career.Tiers[0]));
@@ -765,6 +813,7 @@ namespace Carrom.Play.Tests
             yield return ("rewards", app => RewardsScreen.Show(app));
             yield return ("profile", app => ProfileScreen.Show(app));
             yield return ("shop", app => app.Ui.Show(ShopScreen.Build(me, catalog, new ShopScreen.Actions { Back = app.GoHome }, prices)));
+            yield return ("shop for coins", app => app.Ui.Show(ShopScreen.Build(me, catalog, new ShopScreen.Actions { Back = app.GoHome }, prices, showAds: false, showPacks: false)));
             yield return ("online lobby", app => app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView { PlayerName = "Arjun", Ranked = career.Ranked, Mode = Mode.Classic, Players = 2, Back = app.GoHome })));
             yield return ("search", app => app.Ui.Show(OnlineScreens.Searching(Mode.Classic, 2, app.GoHome)));
             yield return ("room", app => app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { ("Arjun", true), (null, false) }, true, () => { }, app.GoHome,

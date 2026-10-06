@@ -30,9 +30,15 @@ namespace Carrom.Game.UI
         static void Register()
         {
             App.OpenOnline = app => _ = Open(app);
-            // The store is built but not open: every way into it shows "Coming soon".
-            App.OpenShop = _ => ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
-                LowerFirst(AppConfig.Current.RoomCards.RefillSentence()), "storefront");
+            // The shop follows the server's `shop` flag (owner, 6 October 2026: open it for
+            // coins). Off, every way into it says "Coming soon", so it can be closed again from
+            // the admin dashboard without a build.
+            App.OpenShop = app =>
+            {
+                if (AppConfig.Current.Flag("shop")) _ = ShopScreen.Open(app);
+                else ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
+                    LowerFirst(AppConfig.Current.RoomCards.RefillSentence()), "storefront");
+            };
             App.OpenAccount = app => _ = OpenAccount(app);
             var playGames = PlayGamesAccount.Shared;
             playGames.AskSwitch = AskSwitchToPlayGames;
