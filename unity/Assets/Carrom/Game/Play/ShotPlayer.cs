@@ -20,13 +20,16 @@ namespace Carrom.Game.Play
         readonly SoundBank _sound;
         readonly CameraRig _rig;
 
-        // Presentation-only snap: a brief freeze on a hard first contact
-        // (hit-stop) and a small shake on the break. Neither touches the
-        // simulation; the recording plays on exactly as simulated.
-        const float HitStopSeconds = 0.05f;
-        const float HitStopStrength = 0.6f;
+        // Presentation-only weight on a hard first contact: a moment of slow
+        // motion and, on the break, a small shake. Neither touches the
+        // simulation; the recording plays on exactly as simulated. It was a
+        // full freeze (hit-stop), which the owner found awkward (6 October
+        // 2026): on a phone a freeze reads as a stutter, slowing does not.
+        const float HitSlowSeconds = 0.09f;
+        const float HitSlowRate = 0.35f;
+        const float HitSlowStrength = 0.7f;
         /// <summary>Contacts harder than this kick up a puff of powder.</summary>
-        const float PuffStrength = 0.55f;
+        const float PuffStrength = 0.65f;
         float _hold;
         bool _strikerHit;
         bool _isBreak;
@@ -120,13 +123,13 @@ namespace Carrom.Game.Play
             _frac = 0;
             while (true)
             {
+                float rate = 1f;
                 if (_hold > 0)
                 {
                     _hold -= Time.deltaTime;
-                    yield return null;
-                    continue;
+                    rate = HitSlowRate;
                 }
-                t += Time.deltaTime * 1000f * speed;
+                t += Time.deltaTime * 1000f * speed * rate;
                 float exact = t / frameMs;
                 int i = Mathf.Min(total - 1, (int)exact);
                 float frac = i >= total - 1 ? 0 : exact - i;
@@ -200,10 +203,10 @@ namespace Carrom.Game.Play
                     if (e.A == Layout.Striker && !_strikerHit)
                     {
                         _strikerHit = true;
-                        if (strength > HitStopStrength)
+                        if (strength > HitSlowStrength)
                         {
-                            _hold = HitStopSeconds;
-                            if (_isBreak) _rig?.Shake(0.004f, 0.25f);
+                            _hold = HitSlowSeconds;
+                            if (_isBreak) _rig?.Shake(0.0025f, 0.2f);
                         }
                     }
                     break;

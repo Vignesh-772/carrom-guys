@@ -637,7 +637,8 @@ fn attempt(
         let Ok(outcome) = challenge::apply_shot(&mut state, &shot, |_, _| {}) else {
             return lost;
         };
-        if on_line && (outcome.foul || progress_key(&state) < marks[i]) {
+        // Past the line's last strike with the stage still on, the hand is on its own.
+        if on_line && (i >= marks.len() || outcome.foul || progress_key(&state) < marks[i]) {
             on_line = false;
         }
         i += 1;

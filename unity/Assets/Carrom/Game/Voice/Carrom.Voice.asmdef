@@ -1,0 +1,17 @@
+{
+    "name": "Carrom.Voice",
+    "rootNamespace": "Carrom.Voice",
+    "references": [
+        "Carrom.Game",
+        "LiveKit"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

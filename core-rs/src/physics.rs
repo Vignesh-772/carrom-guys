@@ -276,10 +276,11 @@ mod tests {
     }
 
     #[test]
-    fn full_power_clears_the_icf_board_speed_rule() {
-        // ICF Laws A.1: a 15 g striker struck with maximum force from a
-        // baseline must make at least three and a half runs to the opposite
-        // frame. On our geometry that is about 2.35 m and three frame hits.
+    fn full_power_still_makes_three_runs_of_the_board() {
+        // ICF Laws A.1 asks for three and a half runs (about 2.35 m on our
+        // geometry). The owner cut full power below that on 6 October 2026
+        // (see `max_speed`); what must survive is a striker that still crosses
+        // the board three times, about 2 m, or the board has gone dead.
         let mut b = empty();
         b[STRIKER] = at(0, -PARAMS.baseline_offset);
         b[STRIKER].vel = V2::new(0, PARAMS.max_speed);
@@ -295,8 +296,8 @@ mod tests {
             .filter(|e| matches!(e, Event::Cushion { id: 0, .. }))
             .count();
         assert!(
-            distance >= mm(2350),
-            "full power must carry the striker >= 2.35 m (3.5 ICF runs); got {} mm — the board is tuned too dead",
+            distance >= mm(2000),
+            "full power must carry the striker >= 2.0 m (3 runs); got {} mm — the board is tuned too dead",
             distance / mm(1)
         );
         assert!(

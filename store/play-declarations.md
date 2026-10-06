@@ -18,8 +18,10 @@ interstitials.
 - Gambling: **no real-money gambling; no simulated casino games.** Coins cannot be
   cashed out. (Stake tables are off. If ever enabled, re-answer: coins can be
   bought, and staking them could count as simulated gambling.)
-- User interaction: **yes** — players interact online; communication is preset
-  emotes only (no free text or voice).
+- User interaction: **yes** — players interact online: preset emotes, and
+  **voice chat** with the other players in a private room (no free text).
+  Voice is off for the under-13 bracket, the mic starts off, and any player can
+  be muted.
 - Shares location: no. Digital purchases: **yes**.
 
 ## Target audience
@@ -37,6 +39,7 @@ programme.
 | Crash logs, diagnostics | Yes (Firebase) | No | App functionality | — |
 | Device or other IDs (advertising ID) | Yes (AdMob) | Yes (AdMob) | Advertising | — |
 | Device or other IDs (Firebase installation ID, for Remote Config) | Yes (Firebase) | No | App functionality | — |
+| Audio: voice (room voice chat) | No — relayed live through LiveKit to the room, never stored (ephemeral processing) | No | — | Optional (mic off until turned on) |
 | Approximate location (IP, by AdMob) | Yes (AdMob) | Yes (AdMob) | Advertising, fraud prevention | — |
 
 - Data is encrypted in transit: **yes** (HTTPS/WSS only).

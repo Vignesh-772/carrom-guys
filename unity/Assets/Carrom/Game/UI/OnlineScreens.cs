@@ -180,9 +180,25 @@ namespace Carrom.Game.UI
                 _pump.Lobby = new OnlineLobby();
                 var lobby = _pump.Lobby;
                 lobby.Error += text => app.Ui.Toast(text);
-                lobby.MatchStarted += session => app.StartSession(session);
-                lobby.RoomUpdated += _ => { if (lobby.InRoom) ShowRoom(app, lobby); };
+                lobby.MatchStarted += session =>
+                {
+                    // A room's match keeps (or, after a trip home, rejoins) the room's voice.
+                    if (lobby.InRoom) _ = RoomVoice.Shared.Enter(lobby.RoomId);
+                    // The result's main button ("Back to room" / "Online lobby") leads to the next game.
+                    app.StartSession(session, rematch: () =>
+                    {
+                        app.Match.End();
+                        if (lobby.InRoom) ShowRoom(app, lobby);
+                        else ShowLobby(app);
+                    });
+                };
+                // A room_update comes straight after every game_over (the scoreboard). It must not
+                // take the screen while the match is up: the winning shot is still playing and the
+                // result has yet to be read. "Back to room" shows the room as it now stands.
+                lobby.RoomUpdated += _ => { if (lobby.InRoom && !app.Match.InMatch) ShowRoom(app, lobby); };
                 lobby.RoomClosed += () => { app.Ui.Toast("The host closed the room"); ShowLobby(app); };
+                lobby.RoomLeft += () => RoomVoice.Shared.Leave();
+                VoiceUi.ShowNotices(app.Ui);
                 lobby.OfferBotGame += () => OfferComputer(app);
                 lobby.UpdateRequired += () => app.Ui.Toast("Please update Carrom Guys to play online");
                 lobby.Replaced += () => app.Ui.Toast("You signed in on another device");
@@ -745,10 +761,16 @@ namespace Carrom.Game.UI
         static void ShowRoom(App app, OnlineLobby lobby)
         {
             var seats = new List<(string name, bool host)>();
+            var seatIds = new List<string>();
             var room = lobby.Room;
             if (room != null)
                 foreach (var seat in room.Seats)
+                {
                     seats.Add((seat.Player?.Name, seat.Seat == room.Host));
+                    seatIds.Add(seat.Player?.PublicId);
+                }
+            // The room's voice, from its lobby through its matches; a second call for the same room does nothing.
+            _ = RoomVoice.Shared.Enter(lobby.RoomId);
             // The host can hand the room to anyone else who has sat down.
             var others = new List<(string name, string publicId)>();
             if (room != null && lobby.IsHost)
@@ -760,7 +782,8 @@ namespace Carrom.Game.UI
                 room?.Scoreboard,
                 others,
                 publicId => _ = lobby.MakeHost(publicId),
-                () => FriendsScreen.InviteToRoom(app, lobby.RoomId)));
+                () => FriendsScreen.InviteToRoom(app, lobby.RoomId),
+                seatIds));
         }
 
         /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
@@ -769,7 +792,7 @@ namespace Carrom.Game.UI
 
         public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave,
             IReadOnlyList<RoomScore> scoreboard, IReadOnlyList<(string name, string publicId)> handTo, Action<string> makeHost,
-            Action inviteFriend = null)
+            Action inviteFriend = null, IReadOnlyList<string> seatIds = null)
         {
             var view = Page.Build("PRIVATE ROOM", leave);
             var body = view.Body;
@@ -820,7 +843,7 @@ namespace Carrom.Game.UI
             body.Add(card);
 
             body.Add(Page.Section("PLAYERS", "groups"));
-            body.Add(Table(seats));
+            body.Add(Table(seats, seatIds));
             if (scoreboard != null && scoreboard.Count > 0)
             {
                 body.Add(Page.Section("ROOM SCOREBOARD", "emoji_events"));
@@ -855,6 +878,11 @@ namespace Carrom.Game.UI
             fade.style.position = Position.Absolute;
             fade.style.left = fade.style.right = fade.style.top = fade.style.bottom = 0;
             dock.Add(fade);
+            // The mic sits by Leave, in reach of a thumb; it is not drawn when this build has no voice.
+            var mic = VoiceUi.MicButton(110);
+            mic.style.marginRight = 22;
+            mic.style.alignSelf = Align.FlexEnd;
+            dock.Add(mic);
             // Leaving is quiet: a cream button with a red door, so Start is the only loud one.
             var leaveButton = Ui.KitButton("Leave", leave, Ui.Look.Cream, "logout", 150, 44);
             leaveButton.Query<Label>().First().style.color = Ui.Hex("#c7261b");
@@ -909,7 +937,7 @@ namespace Carrom.Game.UI
         /// The room as a table: the board in the middle and a seat on each side it is played
         /// from (you at the bottom, then round the board), each taken by a face or waiting.
         /// </summary>
-        static VisualElement Table(IReadOnlyList<(string name, bool host)> seats)
+        static VisualElement Table(IReadOnlyList<(string name, bool host)> seats, IReadOnlyList<string> seatIds = null)
         {
             var table = new VisualElement { name = "room-table", pickingMode = PickingMode.Ignore };
             table.style.height = 900;
@@ -947,6 +975,16 @@ namespace Carrom.Game.UI
                     var face = new VisualElement { pickingMode = PickingMode.Ignore };
                     face.Size(150, 150);
                     face.Add(Widgets.Portrait(me ? Portraits.Player : Portraits.ForComputer(name), 150, host ? "gold" : "wood"));
+                    string publicId = seatIds != null && i < seatIds.Count ? seatIds[i] : null;
+                    VoiceUi.SpeakingRing(face, publicId, 150);
+                    if (!me && publicId != null)
+                    {
+                        var mute = VoiceUi.MuteButton(publicId, 64);
+                        mute.style.position = Position.Absolute;
+                        mute.style.right = -24;
+                        mute.style.bottom = -10;
+                        face.Add(mute);
+                    }
                     if (host)
                     {
                         var crown = Ui.Icon("crown", 56, Ui.Gold);

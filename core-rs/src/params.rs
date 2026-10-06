@@ -1,6 +1,9 @@
 //! Board dimensions and tuning constants.
 //!
-//! Dimensions follow the ICF specification. The dynamic constants (friction,
+//! The board follows the ICF specification. The pieces do not: on a phone ICF
+//! coins read as crumbs, so coins, striker and pockets are drawn and played
+//! about an eighth larger (owner, 6 October 2026), the pockets in step so a
+//! pot is as hard as before. The dynamic constants (friction,
 //! restitution, top speed) are tuned for feel and will move during
 //! playtesting — every change regenerates `conformance/corpus.json` and must
 //! be copied to `Carrom.Core.Params` (C#). The corpus embeds these values, so
@@ -39,7 +42,11 @@ pub struct Params {
     /// board-speed rule (3.5 runs). See docs/research/physics.md and
     /// `cargo run --release --example feel`.
     pub friction: i64,
-    /// Striker speed at full power, units/step. 1 m/s is 256_000.
+    /// Striker speed at full power, units/step. 1 m/s is 256_000. 4.8 m/s, down
+    /// from 6 (owner, 6 October 2026: full power was too easy a fix for a bad
+    /// angle). That takes full power just under the ICF board-speed rule (3.2
+    /// runs, not 3.5): keeping the rule would have allowed only a 4% cut,
+    /// because cushion losses, not speed, decide how far a hard shot goes.
     pub max_speed: i64,
     /// Hard stop for a shot, in steps. A shot this long is a bug, not a shot.
     pub max_steps: u32,
@@ -55,19 +62,19 @@ pub struct Params {
 
 pub const PARAMS: Params = Params {
     board_half: mm(370),
-    coin_radius: mm100(1590),
-    striker_radius: mm100(2065),
+    coin_radius: mm100(1800),
+    striker_radius: mm100(2300),
     coin_mass: 5_500,
     striker_mass: 15_000,
-    pocket_inset: mm100(2225),
-    pocket_capture: mm100(2225),
+    pocket_inset: mm100(2500),
+    pocket_capture: mm100(2500),
     e_piece: Q16 * 85 / 100,
     e_cushion: Q16 * 65 / 100,
     friction: 384,
-    max_speed: 1_536_000,
+    max_speed: 1_228_800,
     max_steps: 20_000,
     baseline_offset: mm(252),
     baseline_half: mm(219),
-    pitch: mm(32),
+    pitch: mm100(3620),
     min_event_speed: 5_120,
 };

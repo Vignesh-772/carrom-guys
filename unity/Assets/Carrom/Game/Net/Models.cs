@@ -191,6 +191,23 @@ namespace Carrom.Game.Net
         };
     }
 
+    /// <summary>POST /rooms/{id}/voice: a short-lived LiveKit token for one member of that room.</summary>
+    public sealed class RoomVoiceGrant
+    {
+        public string Url;
+        public string Token;
+        public string Room;
+
+        public static RoomVoiceGrant From(JToken t) => new RoomVoiceGrant
+        {
+            Url = (string)t?["url"],
+            Token = (string)t?["token"],
+            Room = (string)t?["room"],
+        };
+
+        public bool Usable => !string.IsNullOrEmpty(Url) && !string.IsNullOrEmpty(Token);
+    }
+
     public sealed class AdTicket
     {
         public string Ticket;

@@ -221,6 +221,7 @@ Friendly rooms, per the owner's rules of 3 October 2026:
 - **Each match uses one of the host's room cards** when it starts, under the ledger key `room:{id}:game:{n}`. A retried start never pays twice. With no card, the socket answers `error{code:"no_room_cards"}`.
 - `POST /rooms/join {code}` takes a seat. It answers `409 room_full`.
 - `POST /rooms/{id}/host {public_id}`: the host hands the room to a member. It answers `204`, `403 not_host` (the caller is not the host, or the target is not in the room) or `404 no_such_player`.
+- `POST /rooms/{id}/voice` returns `{url, token, room}`: a 10-minute LiveKit token for a member of that open room, microphone only, with the member's `public_id` as identity (so the app knows whose portrait to ring). It answers `404 no_such_room` to anyone not in the room, `403 voice_not_permitted` to under-13 accounts, `403 feature_disabled` with the `voice` flag off and `503 voice_not_configured` on a server without LiveKit. The app joins on the room screen and keeps the call through the room's matches, listening only; the mic is the player's to turn on.
 - `DELETE /rooms/{id}` leaves the room. The room stays open while anyone is in it: a host who leaves hands it to the next member in seat order, and the last one out closes it. Leaving during a match gives `409 already_playing`.
 - **The room scoreboard:** `room_update` carries `scoreboard: [{public_id, name, wins, games}]` across the room's matches, absent before the first match.
 - **Tournament rooms** are "Coming soon" in the app.

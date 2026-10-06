@@ -325,11 +325,12 @@ namespace Carrom.Game.Art
             float line = Mm(3.3f);
             float fine = Mm(1.2f);
 
-            // Baselines: two lines 31.8 mm apart either side of the striker's centre line,
-            // each ending in a filled circle where the striker may be placed at its extremes.
+            // Baselines: two lines a coin's width apart either side of the striker's centre
+            // line (as ICF draws them), each ending in a filled circle where the striker may be
+            // placed at its extremes.
             float offset = (float)(Params.BaselineOffset / (double)Fixed.UnitsPerMm);
             float half = (float)(Params.BaselineHalf / (double)Fixed.UnitsPerMm);
-            const float circleR = 15.9f;
+            float circleR = (float)(Params.CoinRadius / (double)Fixed.UnitsPerMm);
             for (int seat = 0; seat < 4; seat++)
             {
                 Vector2 P(float along, float across)

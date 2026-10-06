@@ -192,14 +192,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // The queen alone goes pending; a strike that sinks nothing returns it.
     // Then the queen alone again, and a foul, which returns it too.
-    let s = stage("1-4")?;
+    let s = stage("1-3")?;
     let mut state = ChallengeState::new(s);
     let queen_alone =
         |o: &StrikeOutcome, after: &ChallengeState| !o.foul && after.queen == QueenState::Pending;
     let mut strikes = Vec::new();
-    let first = find(&state, queen_alone).ok_or("no lone queen found on 1-4")?;
+    let first = find(&state, queen_alone).ok_or("no lone queen found on 1-3")?;
     strikes.push(play(&mut state, first));
-    let miss = find(&state, is_miss).ok_or("no miss found on 1-4")?;
+    let miss = find(&state, is_miss).ok_or("no miss found on 1-3")?;
     strikes.push(play(&mut state, miss));
     if let Some(again) = find(&state, queen_alone) {
         strikes.push(play(&mut state, again));
@@ -208,7 +208,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     cases.push(case(
-        "queen returned 1-4",
+        "queen returned 1-3",
         "A queen that falls alone waits for cover; a strike without a coin, or a foul, puts it back.",
         s,
         &strikes,
@@ -230,15 +230,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // all (the contact is under min_event_speed): it is not a cushion pot.
     let nudge: Stage = serde_json::from_str(
         r#"{"id":"x-3","name":"Nudge","brief":"Pot a coin off a cushion",
-            "pieces":[{"kind":"white","x":33198,"y":33198}],
+            "pieces":[{"kind":"white","x":32729,"y":32729}],
             "goal":{"type":"cushion_pot","count":1},"shots":3,"stars":[1,2,3]}"#,
     )?;
     nudge.check()?;
+    // The same nudge as challenge.rs's slow-pot test.
     let slow = ShotInput {
-        place: 54_592_000,
-        dir_x: 118_730,
-        dir_y: 583_980,
-        power: 216,
+        place: 39_052_800,
+        dir_x: 174_740,
+        dir_y: 579_290,
+        power: 271,
     };
     let mut c = case(
         "synthetic x-3",

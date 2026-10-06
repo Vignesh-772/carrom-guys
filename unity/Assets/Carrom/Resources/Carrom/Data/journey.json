@@ -20,9 +20,9 @@
           "par": 1,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 4,
+          "difficulty": 1,
           "solution": [
-            { "place": -56064000, "dir_x": -29975, "dir_y": 235179, "power": 264 }
+            { "place": -56064000, "dir_x": -29124, "dir_y": 233112, "power": 396 }
           ]
         },
         {
@@ -43,14 +43,35 @@
           "par": 2,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 5,
+          "difficulty": 1,
           "solution": [
-            { "place": -56064000, "dir_x": -41710, "dir_y": 257249, "power": 233 },
-            { "place": 46720000, "dir_x": 59286, "dir_y": 257405, "power": 265 }
+            { "place": -56064000, "dir_x": -41033, "dir_y": 255093, "power": 288 },
+            { "place": 56064000, "dir_x": 41033, "dir_y": 255093, "power": 327 }
           ]
         },
         {
           "id": "1-3",
+          "name": "Cover the Queen",
+          "brief": "Pot the queen, then cover it with a white on the next strike",
+          "pieces": [
+            { "kind": "queen", "x": 31275, "y": 28713 },
+            { "kind": "white", "x": -31275, "y": 28713 }
+          ],
+          "goal": { "type": "queen_cover" },
+          "forbid": [],
+          "shots": 4,
+          "stars": [2, 3, 4],
+          "par": 2,
+          "robustness": 100,
+          "replay": 100,
+          "difficulty": 5,
+          "solution": [
+            { "place": -56064000, "dir_x": 255675, "dir_y": 251880, "power": 338 },
+            { "place": -56064000, "dir_x": -36895, "dir_y": 251657, "power": 328 }
+          ]
+        },
+        {
+          "id": "1-4",
           "name": "Off the Cushion",
           "brief": "Bank the striker off a cushion and pot a coin",
           "pieces": [
@@ -65,30 +86,9 @@
           "par": 1,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 6,
+          "difficulty": 5,
           "solution": [
-            { "place": -56064000, "dir_x": -65175, "dir_y": 220438, "power": 227 }
-          ]
-        },
-        {
-          "id": "1-4",
-          "name": "Cover the Queen",
-          "brief": "Pot the queen, then cover it with a white on the next strike",
-          "pieces": [
-            { "kind": "queen", "x": 31275, "y": 28713 },
-            { "kind": "white", "x": -31275, "y": 28713 }
-          ],
-          "goal": { "type": "queen_cover" },
-          "forbid": [],
-          "shots": 4,
-          "stars": [2, 3, 4],
-          "par": 2,
-          "robustness": 100,
-          "replay": 100,
-          "difficulty": 8,
-          "solution": [
-            { "place": -56064000, "dir_x": 255850, "dir_y": 254632, "power": 271 },
-            { "place": -56064000, "dir_x": -37737, "dir_y": 253738, "power": 264 }
+            { "place": -46784000, "dir_x": -83451, "dir_y": 229138, "power": 340 }
           ]
         },
         {
@@ -96,8 +96,8 @@
           "name": "Kite Over the Wall",
           "brief": "Pot the black",
           "pieces": [
-            { "kind": "black", "x": 28118, "y": 21789 },
-            { "kind": "white", "x": 375, "y": 12539 }
+            { "kind": "black", "x": 25282, "y": 19434 },
+            { "kind": "white", "x": -12253, "y": 4101 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": [],
@@ -106,9 +106,9 @@
           "par": 1,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 10,
+          "difficulty": 8,
           "solution": [
-            { "place": -18688000, "dir_x": 168753, "dir_y": 218682, "power": 286 }
+            { "place": -18688000, "dir_x": 151761, "dir_y": 206015, "power": 353 }
           ]
         },
         {
@@ -116,8 +116,8 @@
           "name": "Filter Coffee",
           "brief": "Pot both whites",
           "pieces": [
-            { "kind": "white", "x": -28547, "y": 24869 },
-            { "kind": "white", "x": 29504, "y": 23954 }
+            { "kind": "white", "x": 28053, "y": 23992 },
+            { "kind": "white", "x": -27936, "y": 23916 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": [],
@@ -126,10 +126,10 @@
           "par": 2,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 13,
+          "difficulty": 10,
           "solution": [
-            { "place": -56064000, "dir_x": -23713, "dir_y": 234852, "power": 240 },
-            { "place": -18688000, "dir_x": 175616, "dir_y": 229647, "power": 287 }
+            { "place": -56064000, "dir_x": 238345, "dir_y": 229215, "power": 335 },
+            { "place": -56064000, "dir_x": -19375, "dir_y": 228158, "power": 333 }
           ]
         },
         {
@@ -137,8 +137,8 @@
           "name": "Jasmine String",
           "brief": "Pot the white and the black",
           "pieces": [
-            { "kind": "white", "x": -28377, "y": 23249 },
-            { "kind": "black", "x": 28539, "y": 23379 }
+            { "kind": "white", "x": -25758, "y": 21898 },
+            { "kind": "black", "x": 28878, "y": 20091 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white", "black"] },
           "forbid": [],
@@ -147,10 +147,10 @@
           "par": 2,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 15,
+          "difficulty": 12,
           "solution": [
-            { "place": -56064000, "dir_x": -23515, "dir_y": 226266, "power": 232 },
-            { "place": -28032000, "dir_x": 187879, "dir_y": 227520, "power": 291 }
+            { "place": -56064000, "dir_x": -7987, "dir_y": 218632, "power": 295 },
+            { "place": -37376000, "dir_x": 208667, "dir_y": 208636, "power": 718 }
           ]
         },
         {
@@ -158,8 +158,8 @@
           "name": "Kolam Line",
           "brief": "Pot the white",
           "pieces": [
-            { "kind": "white", "x": -32224, "y": 15165 },
-            { "kind": "black", "x": -22808, "y": -14333 }
+            { "kind": "white", "x": -19218, "y": 26241 },
+            { "kind": "black", "x": 11922, "y": -1042 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": [],
@@ -168,9 +168,9 @@
           "par": 1,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 16,
+          "difficulty": 17,
           "solution": [
-            { "place": -27456000, "dir_x": -104012, "dir_y": 183702, "power": 409 }
+            { "place": -19328000, "dir_x": -41555, "dir_y": 247458, "power": 410 }
           ]
         },
         {
@@ -178,9 +178,9 @@
           "name": "Tamarind Shade",
           "brief": "Pot 2 of the 3 blacks",
           "pieces": [
-            { "kind": "black", "x": -26821, "y": 27489 },
-            { "kind": "black", "x": 29554, "y": 24380 },
-            { "kind": "black", "x": -30830, "y": 12218 }
+            { "kind": "black", "x": -24855, "y": 28299 },
+            { "kind": "black", "x": 30015, "y": 24711 },
+            { "kind": "black", "x": -30973, "y": 12782 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["black"], "count": 2 },
           "forbid": [],
@@ -191,8 +191,8 @@
           "replay": 100,
           "difficulty": 19,
           "solution": [
-            { "place": -56064000, "dir_x": -12553, "dir_y": 251033, "power": 252 },
-            { "place": -18688000, "dir_x": 175663, "dir_y": 231876, "power": 287 }
+            { "place": -56064000, "dir_x": 678, "dir_y": 256419, "power": 335 },
+            { "place": -37376000, "dir_x": 214536, "dir_y": 230917, "power": 371 }
           ]
         },
         {
@@ -200,9 +200,9 @@
           "name": "Water Tank",
           "brief": "Pot both blacks",
           "pieces": [
-            { "kind": "black", "x": -27343, "y": 22889 },
-            { "kind": "black", "x": 32642, "y": 20554 },
-            { "kind": "white", "x": -7092, "y": 2422 }
+            { "kind": "black", "x": 26000, "y": 22530 },
+            { "kind": "black", "x": -21969, "y": 26713 },
+            { "kind": "white", "x": -6966, "y": 12522 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": [],
@@ -211,10 +211,10 @@
           "par": 2,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 23,
+          "difficulty": 22,
           "solution": [
-            { "place": -56064000, "dir_x": -17330, "dir_y": 224964, "power": 234 },
-            { "place": -19072000, "dir_x": 195985, "dir_y": 211640, "power": 365 }
+            { "place": -56064000, "dir_x": 227048, "dir_y": 222530, "power": 333 },
+            { "place": -19072000, "dir_x": -56367, "dir_y": 248646, "power": 379 }
           ]
         },
         {
@@ -222,9 +222,9 @@
           "name": "Marina Breeze",
           "brief": "Pot any 2 whites or blacks",
           "pieces": [
-            { "kind": "white", "x": -32885, "y": 25434 },
-            { "kind": "black", "x": 33000, "y": 24610 },
-            { "kind": "white", "x": -15979, "y": 26527 }
+            { "kind": "white", "x": -30295, "y": 6629 },
+            { "kind": "black", "x": 9465, "y": 21145 },
+            { "kind": "white", "x": -2058, "y": 12499 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["white", "black"], "count": 2 },
           "forbid": [],
@@ -232,11 +232,11 @@
           "stars": [2, 3, 4],
           "par": 2,
           "robustness": 100,
-          "replay": 89,
+          "replay": 99,
           "difficulty": 24,
           "solution": [
-            { "place": -55040000, "dir_x": -51300, "dir_y": 235257, "power": 230 },
-            { "place": -9920000, "dir_x": -44910, "dir_y": 251291, "power": 540 }
+            { "place": -56064000, "dir_x": -38310, "dir_y": 139042, "power": 271 },
+            { "place": 17920000, "dir_x": -29437, "dir_y": 177053, "power": 669 }
           ]
         },
         {
@@ -244,22 +244,22 @@
           "name": "Terrace Champion",
           "brief": "Pot all 3 whites",
           "pieces": [
-            { "kind": "white", "x": -29759, "y": 26786 },
-            { "kind": "white", "x": 29948, "y": 25128 },
-            { "kind": "white", "x": -17122, "y": 22796 }
+            { "kind": "white", "x": -26445, "y": 23395 },
+            { "kind": "white", "x": 25833, "y": 21489 },
+            { "kind": "white", "x": -12680, "y": 20406 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 100,
-          "replay": 98,
-          "difficulty": 31,
+          "robustness": 99,
+          "replay": 99,
+          "difficulty": 30,
           "solution": [
-            { "place": -56064000, "dir_x": -29577, "dir_y": 244452, "power": 241 },
-            { "place": -56064000, "dir_x": 250136, "dir_y": 236280, "power": 272 },
-            { "place": -9664000, "dir_x": -52237, "dir_y": 229718, "power": 260 }
+            { "place": -56064000, "dir_x": -11379, "dir_y": 226346, "power": 302 },
+            { "place": -56064000, "dir_x": 226827, "dir_y": 216878, "power": 333 },
+            { "place": -9984000, "dir_x": -27929, "dir_y": 216907, "power": 640 }
           ]
         }
       ]
@@ -274,8 +274,8 @@
           "name": "Chawl Corridor",
           "brief": "Pot the white and the black",
           "pieces": [
-            { "kind": "white", "x": 28174, "y": 24715 },
-            { "kind": "black", "x": -25277, "y": 28451 }
+            { "kind": "white", "x": -26349, "y": 16019 },
+            { "kind": "black", "x": 15097, "y": 25214 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white", "black"] },
           "forbid": [],
@@ -283,11 +283,11 @@
           "stars": [2, 3, 4],
           "par": 2,
           "robustness": 100,
-          "replay": 100,
-          "difficulty": 22,
+          "replay": 99,
+          "difficulty": 20,
           "solution": [
-            { "place": -56064000, "dir_x": 239832, "dir_y": 234819, "power": 278 },
-            { "place": -18880000, "dir_x": -75574, "dir_y": 257864, "power": 352 }
+            { "place": -56064000, "dir_x": -13972, "dir_y": 187338, "power": 273 },
+            { "place": -56064000, "dir_x": 166493, "dir_y": 243220, "power": 759 }
           ]
         },
         {
@@ -295,8 +295,8 @@
           "name": "Cutting Chai",
           "brief": "Pot the white",
           "pieces": [
-            { "kind": "white", "x": 32473, "y": 11957 },
-            { "kind": "black", "x": -4096, "y": -11430 }
+            { "kind": "white", "x": 19615, "y": 26574 },
+            { "kind": "black", "x": 12584, "y": 16910 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": [],
@@ -304,10 +304,10 @@
           "stars": [1, 2, 3],
           "par": 1,
           "robustness": 100,
-          "replay": 99,
+          "replay": 93,
           "difficulty": 22,
           "solution": [
-            { "place": -640000, "dir_x": 160530, "dir_y": 167602, "power": 255 }
+            { "place": 55552000, "dir_x": -28105, "dir_y": 249397, "power": 925 }
           ]
         },
         {
@@ -315,9 +315,9 @@
           "name": "Dabba Run",
           "brief": "Pot both blacks",
           "pieces": [
-            { "kind": "black", "x": 28548, "y": 21115 },
-            { "kind": "black", "x": -32385, "y": 19700 },
-            { "kind": "white", "x": -23976, "y": 3428 }
+            { "kind": "black", "x": -21838, "y": 17022 },
+            { "kind": "black", "x": 16075, "y": 23817 },
+            { "kind": "white", "x": -1009, "y": 28516 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": [],
@@ -326,10 +326,10 @@
           "par": 2,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 23,
+          "difficulty": 24,
           "solution": [
-            { "place": -56064000, "dir_x": 243907, "dir_y": 215799, "power": 272 },
-            { "place": -56064000, "dir_x": -49563, "dir_y": 206450, "power": 258 }
+            { "place": -56064000, "dir_x": 12251, "dir_y": 194513, "power": 313 },
+            { "place": -46720000, "dir_x": 155015, "dir_y": 234061, "power": 577 }
           ]
         },
         {
@@ -337,9 +337,9 @@
           "name": "Local Train",
           "brief": "Pot any 2 whites or blacks",
           "pieces": [
-            { "kind": "white", "x": 26987, "y": 26827 },
-            { "kind": "black", "x": -29607, "y": 25212 },
-            { "kind": "white", "x": 28658, "y": 12615 }
+            { "kind": "white", "x": -21458, "y": 7537 },
+            { "kind": "black", "x": 19889, "y": 6149 },
+            { "kind": "white", "x": -11251, "y": 2773 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["white", "black"], "count": 2 },
           "forbid": [],
@@ -347,11 +347,11 @@
           "stars": [2, 3, 4],
           "par": 2,
           "robustness": 100,
-          "replay": 100,
-          "difficulty": 24,
+          "replay": 89,
+          "difficulty": 25,
           "solution": [
-            { "place": -56064000, "dir_x": 231644, "dir_y": 247081, "power": 269 },
-            { "place": -19456000, "dir_x": 174927, "dir_y": 171458, "power": 451 }
+            { "place": -56064000, "dir_x": 11136, "dir_y": 145230, "power": 288 },
+            { "place": -56064000, "dir_x": 36399, "dir_y": 128182, "power": 670 }
           ]
         },
         {
@@ -359,8 +359,8 @@
           "name": "Monsoon Drip",
           "brief": "Pot both whites",
           "pieces": [
-            { "kind": "white", "x": 23219, "y": 26886 },
-            { "kind": "white", "x": -24774, "y": 27707 }
+            { "kind": "white", "x": -23183, "y": 26745 },
+            { "kind": "white", "x": 21754, "y": 25509 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": [],
@@ -371,8 +371,8 @@
           "replay": 100,
           "difficulty": 25,
           "solution": [
-            { "place": -56064000, "dir_x": 211155, "dir_y": 249574, "power": 270 },
-            { "place": -19008000, "dir_x": -72445, "dir_y": 253987, "power": 435 }
+            { "place": -56064000, "dir_x": 8979, "dir_y": 248195, "power": 345 },
+            { "place": -56064000, "dir_x": 202150, "dir_y": 241200, "power": 381 }
           ]
         },
         {
@@ -380,22 +380,22 @@
           "name": "Dhobi Lines",
           "brief": "Pot 2 of the 3 blacks",
           "pieces": [
-            { "kind": "black", "x": 24350, "y": 19594 },
-            { "kind": "black", "x": -26938, "y": 18831 },
-            { "kind": "black", "x": 11945, "y": 18237 },
-            { "kind": "white", "x": -15697, "y": 14273 }
+            { "kind": "black", "x": -29355, "y": 3129 },
+            { "kind": "black", "x": 7455, "y": 26306 },
+            { "kind": "black", "x": -7964, "y": 5738 },
+            { "kind": "white", "x": 32311, "y": 25097 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["black"], "count": 2 },
           "forbid": [],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 100,
-          "replay": 100,
-          "difficulty": 26,
+          "robustness": 99,
+          "replay": 76,
+          "difficulty": 27,
           "solution": [
-            { "place": -56064000, "dir_x": 220539, "dir_y": 209290, "power": 267 },
-            { "place": -56064000, "dir_x": -17128, "dir_y": 203754, "power": 265 }
+            { "place": -56064000, "dir_x": -33427, "dir_y": 121562, "power": 267 },
+            { "place": -37376000, "dir_x": 90655, "dir_y": 251585, "power": 914 }
           ]
         },
         {
@@ -403,10 +403,10 @@
           "name": "Vada Pav Corner",
           "brief": "Score 50 points: white 20, black 10",
           "pieces": [
-            { "kind": "white", "x": -27757, "y": 26813 },
-            { "kind": "white", "x": 33763, "y": 24332 },
-            { "kind": "black", "x": -32712, "y": 14245 },
-            { "kind": "black", "x": 14447, "y": 27857 }
+            { "kind": "white", "x": -28437, "y": 23705 },
+            { "kind": "white", "x": 28347, "y": 24910 },
+            { "kind": "black", "x": -12579, "y": 26836 },
+            { "kind": "black", "x": 30562, "y": 11558 }
           ],
           "goal": { "type": "score", "points": 50 },
           "forbid": [],
@@ -414,12 +414,12 @@
           "stars": [3, 4, 5],
           "par": 3,
           "robustness": 100,
-          "replay": 100,
-          "difficulty": 28,
+          "replay": 93,
+          "difficulty": 27,
           "solution": [
-            { "place": -56064000, "dir_x": -18275, "dir_y": 246278, "power": 240 },
-            { "place": -56064000, "dir_x": 275145, "dir_y": 231155, "power": 286 },
-            { "place": -56064000, "dir_x": -51372, "dir_y": 179290, "power": 312 }
+            { "place": -56064000, "dir_x": -22646, "dir_y": 226651, "power": 289 },
+            { "place": -56064000, "dir_x": 239450, "dir_y": 234028, "power": 336 },
+            { "place": 18048000, "dir_x": -80043, "dir_y": 253414, "power": 545 }
           ]
         },
         {
@@ -427,10 +427,10 @@
           "name": "Ganpati Lane",
           "brief": "Pot both blacks",
           "pieces": [
-            { "kind": "black", "x": 18419, "y": 24813 },
-            { "kind": "black", "x": -32441, "y": 17413 },
-            { "kind": "white", "x": -15451, "y": 11429 },
-            { "kind": "white", "x": 30121, "y": 9328 }
+            { "kind": "black", "x": -31774, "y": 6951 },
+            { "kind": "black", "x": 31946, "y": 7578 },
+            { "kind": "white", "x": -13607, "y": -13284 },
+            { "kind": "white", "x": 19322, "y": 20100 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": [],
@@ -438,11 +438,11 @@
           "stars": [2, 3, 4],
           "par": 2,
           "robustness": 100,
-          "replay": 100,
-          "difficulty": 30,
+          "replay": 96,
+          "difficulty": 29,
           "solution": [
-            { "place": -56064000, "dir_x": 186616, "dir_y": 240070, "power": 258 },
-            { "place": -56064000, "dir_x": -50270, "dir_y": 194952, "power": 215 }
+            { "place": -56064000, "dir_x": -47351, "dir_y": 140354, "power": 274 },
+            { "place": -9984000, "dir_x": 176043, "dir_y": 143481, "power": 503 }
           ]
         },
         {
@@ -450,11 +450,11 @@
           "name": "Balcony Gossip",
           "brief": "Pot 2 of the 3 whites",
           "pieces": [
-            { "kind": "white", "x": -24706, "y": 30850 },
-            { "kind": "white", "x": 29378, "y": 23931 },
-            { "kind": "white", "x": -29618, "y": 12784 },
-            { "kind": "black", "x": -5056, "y": 14897 },
-            { "kind": "black", "x": -8549, "y": -12302 }
+            { "kind": "white", "x": 20249, "y": 23687 },
+            { "kind": "white", "x": -18454, "y": 24099 },
+            { "kind": "white", "x": 29392, "y": 7231 },
+            { "kind": "black", "x": 25798, "y": -13814 },
+            { "kind": "black", "x": 24883, "y": 19723 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["white"], "count": 2 },
           "forbid": [],
@@ -462,11 +462,11 @@
           "stars": [2, 3, 4],
           "par": 2,
           "robustness": 100,
-          "replay": 96,
-          "difficulty": 30,
+          "replay": 100,
+          "difficulty": 31,
           "solution": [
-            { "place": -56064000, "dir_x": 1326, "dir_y": 273625, "power": 328 },
-            { "place": 9344000, "dir_x": 120497, "dir_y": 229294, "power": 273 }
+            { "place": -56064000, "dir_x": 194413, "dir_y": 232043, "power": 332 },
+            { "place": -19264000, "dir_x": -38567, "dir_y": 235344, "power": 595 }
           ]
         },
         {
@@ -474,10 +474,10 @@
           "name": "Gully Cricket",
           "brief": "Pot any 2 whites or blacks",
           "pieces": [
-            { "kind": "white", "x": -28317, "y": 32780 },
-            { "kind": "black", "x": 28234, "y": 30963 },
-            { "kind": "white", "x": -27727, "y": 18672 },
-            { "kind": "queen", "x": 5435, "y": -8078 }
+            { "kind": "white", "x": 22486, "y": 6672 },
+            { "kind": "black", "x": -6412, "y": 23345 },
+            { "kind": "white", "x": 26200, "y": -7866 },
+            { "kind": "queen", "x": 11675, "y": 24659 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["white", "black"], "count": 2 },
           "forbid": [],
@@ -485,11 +485,11 @@
           "stars": [2, 3, 4],
           "par": 2,
           "robustness": 99,
-          "replay": 98,
-          "difficulty": 30,
+          "replay": 92,
+          "difficulty": 32,
           "solution": [
-            { "place": -46720000, "dir_x": -34859, "dir_y": 284270, "power": 279 },
-            { "place": -46464000, "dir_x": -40057, "dir_y": 202618, "power": 502 }
+            { "place": -768000, "dir_x": 127058, "dir_y": 66552, "power": 784 },
+            { "place": -18688000, "dir_x": 140804, "dir_y": 140539, "power": 437 }
           ]
         },
         {
@@ -497,23 +497,23 @@
           "name": "Marine Drive",
           "brief": "Pot any 3 whites or blacks",
           "pieces": [
-            { "kind": "white", "x": 32731, "y": 25381 },
-            { "kind": "black", "x": -27091, "y": 28395 },
-            { "kind": "white", "x": 17893, "y": 22451 },
-            { "kind": "black", "x": -28730, "y": 14146 }
+            { "kind": "white", "x": 19641, "y": 26969 },
+            { "kind": "black", "x": -20246, "y": 24770 },
+            { "kind": "white", "x": 23447, "y": 8377 },
+            { "kind": "black", "x": -24370, "y": 8724 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["white", "black"], "count": 3 },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 100,
-          "replay": 100,
-          "difficulty": 32,
+          "robustness": 99,
+          "replay": 50,
+          "difficulty": 34,
           "solution": [
-            { "place": -56064000, "dir_x": 267725, "dir_y": 236804, "power": 278 },
-            { "place": -56064000, "dir_x": 184601, "dir_y": 227157, "power": 266 },
-            { "place": -28032000, "dir_x": -67650, "dir_y": 256036, "power": 422 }
+            { "place": 46720000, "dir_x": 18061, "dir_y": 148997, "power": 623 },
+            { "place": -56064000, "dir_x": 25201, "dir_y": 238292, "power": 327 },
+            { "place": -38400000, "dir_x": -69578, "dir_y": 278199, "power": 655 }
           ]
         },
         {
@@ -521,23 +521,23 @@
           "name": "Mill Siren",
           "brief": "Pot both whites and the black",
           "pieces": [
-            { "kind": "white", "x": -24871, "y": 27783 },
-            { "kind": "black", "x": 23515, "y": 27998 },
-            { "kind": "white", "x": -30795, "y": 11635 },
-            { "kind": "queen", "x": -19856, "y": -1819 }
+            { "kind": "white", "x": -16759, "y": 24355 },
+            { "kind": "black", "x": 32181, "y": 15340 },
+            { "kind": "white", "x": -30257, "y": 2974 },
+            { "kind": "queen", "x": -16669, "y": -3504 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white", "black"] },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 100,
+          "robustness": 99,
           "replay": 99,
           "difficulty": 40,
           "solution": [
-            { "place": -19904000, "dir_x": -72925, "dir_y": 254375, "power": 415 },
-            { "place": -36864000, "dir_x": -77877, "dir_y": 166164, "power": 397 },
-            { "place": -37376000, "dir_x": 174917, "dir_y": 256566, "power": 452 }
+            { "place": 18688000, "dir_x": -104775, "dir_y": 236603, "power": 578 },
+            { "place": -17728000, "dir_x": -112050, "dir_y": 120553, "power": 681 },
+            { "place": -19264000, "dir_x": 194941, "dir_y": 182348, "power": 326 }
           ]
         }
       ]
@@ -552,19 +552,19 @@
           "name": "Para Adda",
           "brief": "Bank the striker off a cushion and pot a coin",
           "pieces": [
-            { "kind": "white", "x": 15174, "y": 34803 },
-            { "kind": "black", "x": -34443, "y": 14778 }
+            { "kind": "white", "x": -11663, "y": 34302 },
+            { "kind": "black", "x": 10538, "y": 32375 }
           ],
           "goal": { "type": "cushion_pot", "count": 1 },
           "forbid": [],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 100,
-          "replay": 100,
-          "difficulty": 30,
+          "robustness": 90,
+          "replay": 91,
+          "difficulty": 29,
           "solution": [
-            { "place": -56064000, "dir_x": -65175, "dir_y": 46282, "power": 621 }
+            { "place": -37376000, "dir_x": 246500, "dir_y": 128222, "power": 1000 }
           ]
         },
         {
@@ -572,9 +572,9 @@
           "name": "Hooghly Bank",
           "brief": "Bank the striker off a cushion and pot a coin",
           "pieces": [
-            { "kind": "white", "x": 17504, "y": 33176 },
-            { "kind": "black", "x": -15063, "y": 35013 },
-            { "kind": "white", "x": 34944, "y": 5967 }
+            { "kind": "white", "x": 17229, "y": 32966 },
+            { "kind": "black", "x": -14788, "y": 34803 },
+            { "kind": "white", "x": 34734, "y": 5692 }
           ],
           "goal": { "type": "cushion_pot", "count": 1 },
           "forbid": [],
@@ -583,9 +583,9 @@
           "par": 1,
           "robustness": 99,
           "replay": 99,
-          "difficulty": 33,
+          "difficulty": 29,
           "solution": [
-            { "place": -56064000, "dir_x": -65343, "dir_y": 42674, "power": 742 }
+            { "place": -46720000, "dir_x": -82457, "dir_y": 52468, "power": 894 }
           ]
         },
         {
@@ -593,19 +593,19 @@
           "name": "Tram Lines",
           "brief": "Bank the striker off a cushion and pot a coin",
           "pieces": [
-            { "kind": "white", "x": 15864, "y": 34825 },
-            { "kind": "black", "x": -4855, "y": -627 }
+            { "kind": "white", "x": 14289, "y": 33999 },
+            { "kind": "black", "x": -4338, "y": 28977 }
           ],
           "goal": { "type": "cushion_pot", "count": 1 },
           "forbid": [],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 100,
-          "replay": 100,
-          "difficulty": 34,
+          "robustness": 70,
+          "replay": 60,
+          "difficulty": 31,
           "solution": [
-            { "place": -56064000, "dir_x": -65175, "dir_y": 45728, "power": 496 }
+            { "place": -56064000, "dir_x": -64000, "dir_y": 46202, "power": 769 }
           ]
         },
         {
@@ -613,20 +613,20 @@
           "name": "Rosogolla Rebound",
           "brief": "Bank off a cushion and pot a white and leave the black alone",
           "pieces": [
-            { "kind": "white", "x": 12006, "y": 32315 },
-            { "kind": "white", "x": -13926, "y": 32366 },
-            { "kind": "black", "x": 32453, "y": 30331 }
+            { "kind": "white", "x": 11731, "y": 32105 },
+            { "kind": "white", "x": -13651, "y": 32156 },
+            { "kind": "black", "x": 32167, "y": 30063 }
           ],
           "goal": { "type": "cushion_pot", "count": 1 },
           "forbid": ["black"],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 99,
-          "replay": 99,
-          "difficulty": 35,
+          "robustness": 97,
+          "replay": 98,
+          "difficulty": 34,
           "solution": [
-            { "place": -46784000, "dir_x": -83723, "dir_y": 56761, "power": 606 }
+            { "place": -37376000, "dir_x": -100937, "dir_y": 66383, "power": 912 }
           ]
         },
         {
@@ -634,21 +634,21 @@
           "name": "College Street",
           "brief": "Bank the striker off a cushion and pot a coin",
           "pieces": [
-            { "kind": "white", "x": 16955, "y": 34251 },
-            { "kind": "black", "x": -15306, "y": 33328 },
-            { "kind": "white", "x": -9899, "y": 22997 },
-            { "kind": "black", "x": 9995, "y": -16798 }
+            { "kind": "white", "x": 35002, "y": 21573 },
+            { "kind": "black", "x": -19665, "y": 34882 },
+            { "kind": "white", "x": -17098, "y": -2896 },
+            { "kind": "black", "x": 11838, "y": 26468 }
           ],
           "goal": { "type": "cushion_pot", "count": 1 },
           "forbid": [],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 66,
-          "replay": 66,
+          "robustness": 93,
+          "replay": 94,
           "difficulty": 36,
           "solution": [
-            { "place": -56064000, "dir_x": -65175, "dir_y": 44331, "power": 723 }
+            { "place": -46720000, "dir_x": -82176, "dir_y": 28538, "power": 1000 }
           ]
         },
         {
@@ -656,121 +656,8 @@
           "name": "Rainy Afternoon",
           "brief": "Pot 2 coins, banking the striker off a cushion each time",
           "pieces": [
-            { "kind": "white", "x": 20060, "y": 34374 },
-            { "kind": "black", "x": -21619, "y": 34587 }
-          ],
-          "goal": { "type": "cushion_pot", "count": 2 },
-          "forbid": [],
-          "shots": 4,
-          "stars": [2, 3, 4],
-          "par": 2,
-          "robustness": 99,
-          "replay": 99,
-          "difficulty": 37,
-          "solution": [
-            { "place": -55168000, "dir_x": -64674, "dir_y": 42887, "power": 407 },
-            { "place": -28032000, "dir_x": 229425, "dir_y": 107682, "power": 620 }
-          ]
-        },
-        {
-          "id": "3-7",
-          "name": "Howrah Bridge",
-          "brief": "Bank off a cushion and pot a white; leave the blacks alone",
-          "pieces": [
-            { "kind": "white", "x": -8079, "y": 34780 },
-            { "kind": "black", "x": -20915, "y": 31078 },
-            { "kind": "black", "x": -31112, "y": 31076 }
-          ],
-          "goal": { "type": "cushion_pot", "count": 1 },
-          "forbid": ["black"],
-          "shots": 3,
-          "stars": [1, 2, 3],
-          "par": 1,
-          "robustness": 100,
-          "replay": 100,
-          "difficulty": 37,
-          "solution": [
-            { "place": -56064000, "dir_x": 283985, "dir_y": 145574, "power": 454 }
-          ]
-        },
-        {
-          "id": "3-8",
-          "name": "Club Room",
-          "brief": "Pot 2 coins, banking the striker off a cushion each time",
-          "pieces": [
-            { "kind": "white", "x": -22691, "y": 34561 },
-            { "kind": "black", "x": 34484, "y": 23855 },
-            { "kind": "white", "x": -34609, "y": 13379 },
-            { "kind": "black", "x": 15392, "y": -13891 }
-          ],
-          "goal": { "type": "cushion_pot", "count": 2 },
-          "forbid": [],
-          "shots": 4,
-          "stars": [2, 3, 4],
-          "par": 2,
-          "robustness": 93,
-          "replay": 93,
-          "difficulty": 37,
-          "solution": [
-            { "place": -47104000, "dir_x": -83498, "dir_y": 166672, "power": 715 },
-            { "place": 9344000, "dir_x": 156211, "dir_y": 82092, "power": 728 }
-          ]
-        },
-        {
-          "id": "3-9",
-          "name": "Phuchka Stall",
-          "brief": "Bank the striker off a cushion and pot a coin",
-          "pieces": [
-            { "kind": "white", "x": -15555, "y": 34235 },
-            { "kind": "black", "x": 34204, "y": 15907 },
-            { "kind": "white", "x": 27484, "y": 22316 },
-            { "kind": "black", "x": 22721, "y": -10962 },
-            { "kind": "white", "x": -19404, "y": -13550 }
-          ],
-          "goal": { "type": "cushion_pot", "count": 1 },
-          "forbid": [],
-          "shots": 3,
-          "stars": [1, 2, 3],
-          "par": 1,
-          "robustness": 72,
-          "replay": 72,
-          "difficulty": 40,
-          "solution": [
-            { "place": 20032000, "dir_x": 138175, "dir_y": 82235, "power": 788 }
-          ]
-        },
-        {
-          "id": "3-10",
-          "name": "Football Derby",
-          "brief": "Pot 2 whites, each off a cushion bank; leave the black alone",
-          "pieces": [
-            { "kind": "white", "x": 19959, "y": 34885 },
-            { "kind": "white", "x": -35167, "y": 20731 },
-            { "kind": "black", "x": 24619, "y": 29587 }
-          ],
-          "goal": { "type": "cushion_pot", "count": 2 },
-          "forbid": ["black"],
-          "shots": 4,
-          "stars": [2, 3, 4],
-          "par": 2,
-          "robustness": 100,
-          "replay": 100,
-          "difficulty": 41,
-          "solution": [
-            { "place": -55040000, "dir_x": -65175, "dir_y": 42647, "power": 421 },
-            { "place": -47360000, "dir_x": -85094, "dir_y": 211387, "power": 268 }
-          ]
-        },
-        {
-          "id": "3-11",
-          "name": "Durga Puja",
-          "brief": "Pot 2 coins, banking the striker off a cushion each time",
-          "pieces": [
-            { "kind": "white", "x": 23494, "y": 34065 },
-            { "kind": "black", "x": -35155, "y": 22893 },
-            { "kind": "white", "x": 34849, "y": 11512 },
-            { "kind": "black", "x": 19493, "y": -3128 },
-            { "kind": "white", "x": 20803, "y": 2674 }
+            { "kind": "white", "x": -21034, "y": 35025 },
+            { "kind": "black", "x": 21937, "y": 34448 }
           ],
           "goal": { "type": "cushion_pot", "count": 2 },
           "forbid": [],
@@ -778,11 +665,124 @@
           "stars": [2, 3, 4],
           "par": 2,
           "robustness": 98,
-          "replay": 88,
-          "difficulty": 42,
+          "replay": 98,
+          "difficulty": 43,
           "solution": [
-            { "place": -56064000, "dir_x": -65381, "dir_y": 39196, "power": 408 },
-            { "place": -19904000, "dir_x": 139718, "dir_y": 300797, "power": 902 }
+            { "place": -56064000, "dir_x": 283000, "dir_y": 125614, "power": 567 },
+            { "place": -56064000, "dir_x": -64000, "dir_y": 40761, "power": 915 }
+          ]
+        },
+        {
+          "id": "3-7",
+          "name": "Howrah Bridge",
+          "brief": "Bank off a cushion and pot a white; leave the blacks alone",
+          "pieces": [
+            { "kind": "white", "x": -8785, "y": 34593 },
+            { "kind": "black", "x": -26805, "y": 30515 },
+            { "kind": "black", "x": -31057, "y": 30500 }
+          ],
+          "goal": { "type": "cushion_pot", "count": 1 },
+          "forbid": ["black"],
+          "shots": 3,
+          "stars": [1, 2, 3],
+          "par": 1,
+          "robustness": 90,
+          "replay": 92,
+          "difficulty": 47,
+          "solution": [
+            { "place": -9344000, "dir_x": -155250, "dir_y": 143692, "power": 1000 }
+          ]
+        },
+        {
+          "id": "3-8",
+          "name": "Club Room",
+          "brief": "Pot 2 coins, banking the striker off a cushion each time",
+          "pieces": [
+            { "kind": "white", "x": -16562, "y": 33871 },
+            { "kind": "black", "x": 34952, "y": 16857 },
+            { "kind": "white", "x": -33558, "y": 6125 },
+            { "kind": "black", "x": 31036, "y": 823 }
+          ],
+          "goal": { "type": "cushion_pot", "count": 2 },
+          "forbid": [],
+          "shots": 4,
+          "stars": [2, 3, 4],
+          "par": 2,
+          "robustness": 96,
+          "replay": 85,
+          "difficulty": 48,
+          "solution": [
+            { "place": -56064000, "dir_x": -62509, "dir_y": 110669, "power": 762 },
+            { "place": 0, "dir_x": 173914, "dir_y": 94559, "power": 620 }
+          ]
+        },
+        {
+          "id": "3-9",
+          "name": "Phuchka Stall",
+          "brief": "Bank the striker off a cushion and pot a coin",
+          "pieces": [
+            { "kind": "white", "x": -12553, "y": 32141 },
+            { "kind": "black", "x": 14019, "y": 32506 },
+            { "kind": "white", "x": -3690, "y": -1066 },
+            { "kind": "black", "x": -20270, "y": -1933 },
+            { "kind": "white", "x": -12138, "y": 17592 }
+          ],
+          "goal": { "type": "cushion_pot", "count": 1 },
+          "forbid": [],
+          "shots": 3,
+          "stars": [1, 2, 3],
+          "par": 1,
+          "robustness": 80,
+          "replay": 76,
+          "difficulty": 49,
+          "solution": [
+            { "place": -46464000, "dir_x": 265079, "dir_y": 125504, "power": 1000 }
+          ]
+        },
+        {
+          "id": "3-10",
+          "name": "Football Derby",
+          "brief": "Pot 2 whites, each off a cushion bank; leave the black alone",
+          "pieces": [
+            { "kind": "white", "x": 20035, "y": 34137 },
+            { "kind": "white", "x": -21489, "y": 34154 },
+            { "kind": "black", "x": 29555, "y": 29112 }
+          ],
+          "goal": { "type": "cushion_pot", "count": 2 },
+          "forbid": ["black"],
+          "shots": 4,
+          "stars": [2, 3, 4],
+          "par": 2,
+          "robustness": 58,
+          "replay": 58,
+          "difficulty": 50,
+          "solution": [
+            { "place": -56064000, "dir_x": -64000, "dir_y": 41795, "power": 505 },
+            { "place": 46720000, "dir_x": -264750, "dir_y": 234551, "power": 791 }
+          ]
+        },
+        {
+          "id": "3-11",
+          "name": "Durga Puja",
+          "brief": "Pot 2 coins, banking the striker off a cushion each time",
+          "pieces": [
+            { "kind": "white", "x": 34864, "y": 26267 },
+            { "kind": "black", "x": -34891, "y": 25796 },
+            { "kind": "white", "x": 15546, "y": 34788 },
+            { "kind": "black", "x": 9689, "y": 13782 },
+            { "kind": "white", "x": 7821, "y": 6497 }
+          ],
+          "goal": { "type": "cushion_pot", "count": 2 },
+          "forbid": [],
+          "shots": 4,
+          "stars": [2, 3, 4],
+          "par": 2,
+          "robustness": 96,
+          "replay": 98,
+          "difficulty": 54,
+          "solution": [
+            { "place": -54528000, "dir_x": 284725, "dir_y": 236855, "power": 361 },
+            { "place": -37376000, "dir_x": -100500, "dir_y": 66249, "power": 992 }
           ]
         },
         {
@@ -790,23 +790,23 @@
           "name": "Victoria Memorial",
           "brief": "Pot 2 whites off cushion banks and leave the blacks alone",
           "pieces": [
-            { "kind": "white", "x": 28980, "y": 35260 },
-            { "kind": "white", "x": -28776, "y": 35260 },
-            { "kind": "white", "x": 35260, "y": 18056 },
-            { "kind": "black", "x": 28853, "y": 25107 },
-            { "kind": "black", "x": -33156, "y": 28686 }
+            { "kind": "white", "x": 17384, "y": 32698 },
+            { "kind": "white", "x": -15968, "y": 34611 },
+            { "kind": "white", "x": 33628, "y": 5121 },
+            { "kind": "black", "x": 24300, "y": 28763 },
+            { "kind": "black", "x": -29381, "y": 29893 }
           ],
           "goal": { "type": "cushion_pot", "count": 2 },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 94,
-          "replay": 90,
-          "difficulty": 50,
+          "robustness": 90,
+          "replay": 86,
+          "difficulty": 58,
           "solution": [
-            { "place": -56064000, "dir_x": 235790, "dir_y": 304133, "power": 304 },
-            { "place": 0, "dir_x": 174675, "dir_y": 83333, "power": 472 }
+            { "place": -56064000, "dir_x": -64000, "dir_y": 42443, "power": 499 },
+            { "place": -37376000, "dir_x": -100500, "dir_y": 141088, "power": 1000 }
           ]
         }
       ]
@@ -821,9 +821,9 @@
           "name": "Sunset Queen",
           "brief": "Pot the queen, then cover it with a coin on the next strike",
           "pieces": [
-            { "kind": "queen", "x": -23641, "y": 9493 },
-            { "kind": "white", "x": 19139, "y": 10644 },
-            { "kind": "black", "x": -26889, "y": -5456 }
+            { "kind": "queen", "x": 23865, "y": 21049 },
+            { "kind": "white", "x": -20286, "y": 29484 },
+            { "kind": "black", "x": 8242, "y": 23691 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": [],
@@ -832,10 +832,10 @@
           "par": 2,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 38,
+          "difficulty": 37,
           "solution": [
-            { "place": -56064000, "dir_x": -1339, "dir_y": 156740, "power": 223 },
-            { "place": -18688000, "dir_x": 122257, "dir_y": 163883, "power": 339 }
+            { "place": -56064000, "dir_x": 215734, "dir_y": 215541, "power": 330 },
+            { "place": -9984000, "dir_x": -64313, "dir_y": 266486, "power": 430 }
           ]
         },
         {
@@ -843,22 +843,22 @@
           "name": "Beach Shack",
           "brief": "Pot the queen, then cover it with a coin on the next strike",
           "pieces": [
-            { "kind": "queen", "x": -26583, "y": 32423 },
-            { "kind": "white", "x": 30661, "y": 26521 },
-            { "kind": "black", "x": -28071, "y": 16495 },
-            { "kind": "white", "x": 19371, "y": 22380 }
+            { "kind": "queen", "x": -20858, "y": 17411 },
+            { "kind": "white", "x": 12525, "y": 25390 },
+            { "kind": "black", "x": -32225, "y": 2555 },
+            { "kind": "white", "x": 13431, "y": 7698 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": [],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 100,
-          "replay": 100,
+          "robustness": 90,
+          "replay": 89,
           "difficulty": 39,
           "solution": [
-            { "place": -47616000, "dir_x": -24840, "dir_y": 283007, "power": 309 },
-            { "place": -46720000, "dir_x": 236402, "dir_y": 242249, "power": 303 }
+            { "place": -56064000, "dir_x": 17655, "dir_y": 197064, "power": 322 },
+            { "place": -18688000, "dir_x": 80187, "dir_y": 245099, "power": 829 }
           ]
         },
         {
@@ -866,8 +866,8 @@
           "name": "Susegad",
           "brief": "Pot the queen, cover it next strike, and pot the white",
           "pieces": [
-            { "kind": "queen", "x": -24862, "y": 28379 },
-            { "kind": "white", "x": 31938, "y": 24097 }
+            { "kind": "queen", "x": -17921, "y": 19628 },
+            { "kind": "white", "x": 15899, "y": 24437 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["queen", "white"] },
           "forbid": [],
@@ -875,11 +875,11 @@
           "stars": [2, 3, 4],
           "par": 2,
           "robustness": 100,
-          "replay": 99,
+          "replay": 95,
           "difficulty": 41,
           "solution": [
-            { "place": -56064000, "dir_x": -917, "dir_y": 257986, "power": 268 },
-            { "place": -18688000, "dir_x": 191497, "dir_y": 228822, "power": 439 }
+            { "place": -56064000, "dir_x": 34419, "dir_y": 210572, "power": 377 },
+            { "place": -54528000, "dir_x": 170964, "dir_y": 238430, "power": 585 }
           ]
         },
         {
@@ -887,21 +887,21 @@
           "name": "Fishing Boats",
           "brief": "Pot the queen, cover it next strike; leave the black alone",
           "pieces": [
-            { "kind": "queen", "x": 25247, "y": 18049 },
-            { "kind": "white", "x": -32457, "y": 14465 },
-            { "kind": "black", "x": 5538, "y": -7180 }
+            { "kind": "queen", "x": 32288, "y": 29623 },
+            { "kind": "white", "x": -29669, "y": 31974 },
+            { "kind": "black", "x": 16844, "y": 10587 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 100,
-          "replay": 99,
+          "robustness": 97,
+          "replay": 97,
           "difficulty": 42,
           "solution": [
-            { "place": -56064000, "dir_x": 226689, "dir_y": 200365, "power": 257 },
-            { "place": -56064000, "dir_x": -49689, "dir_y": 180452, "power": 215 }
+            { "place": -37568000, "dir_x": 225972, "dir_y": 255445, "power": 309 },
+            { "place": -18688000, "dir_x": -93678, "dir_y": 276371, "power": 355 }
           ]
         },
         {
@@ -909,22 +909,22 @@
           "name": "Feni and Fish Curry",
           "brief": "Score 70: white 20, black 10, covered queen 50",
           "pieces": [
-            { "kind": "queen", "x": -22961, "y": 23501 },
-            { "kind": "white", "x": 18852, "y": 25624 },
-            { "kind": "white", "x": -8402, "y": 25531 },
-            { "kind": "black", "x": 29020, "y": 6130 }
+            { "kind": "queen", "x": -24126, "y": 31185 },
+            { "kind": "white", "x": 23564, "y": 31180 },
+            { "kind": "white", "x": -19965, "y": 17305 },
+            { "kind": "black", "x": 29359, "y": 12083 }
           ],
           "goal": { "type": "score", "points": 70 },
           "forbid": [],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 100,
-          "replay": 100,
-          "difficulty": 44,
+          "robustness": 97,
+          "replay": 90,
+          "difficulty": 43,
           "solution": [
-            { "place": -56064000, "dir_x": 7210, "dir_y": 230911, "power": 260 },
-            { "place": -55040000, "dir_x": 187701, "dir_y": 245177, "power": 595 }
+            { "place": -28672000, "dir_x": 197542, "dir_y": 165744, "power": 776 },
+            { "place": -55040000, "dir_x": 207704, "dir_y": 275944, "power": 348 }
           ]
         },
         {
@@ -932,22 +932,22 @@
           "name": "Old Goa Chapel",
           "brief": "Pot the queen, cover it next strike; leave the black alone",
           "pieces": [
-            { "kind": "queen", "x": 13064, "y": 27520 },
-            { "kind": "white", "x": -29457, "y": 9955 },
-            { "kind": "white", "x": 19528, "y": 4227 },
-            { "kind": "black", "x": 27684, "y": 10885 }
+            { "kind": "queen", "x": -32394, "y": 7810 },
+            { "kind": "white", "x": 17012, "y": 10919 },
+            { "kind": "white", "x": 2278, "y": 19373 },
+            { "kind": "black", "x": 28173, "y": 19495 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 98,
-          "replay": 96,
-          "difficulty": 45,
+          "robustness": 93,
+          "replay": 94,
+          "difficulty": 46,
           "solution": [
-            { "place": -56064000, "dir_x": 158274, "dir_y": 257326, "power": 280 },
-            { "place": -56064000, "dir_x": -33198, "dir_y": 158067, "power": 302 }
+            { "place": -56064000, "dir_x": -50099, "dir_y": 144877, "power": 268 },
+            { "place": -27392000, "dir_x": 127598, "dir_y": 164128, "power": 427 }
           ]
         },
         {
@@ -955,23 +955,23 @@
           "name": "Coconut Grove",
           "brief": "Pot the queen, cover it next strike; leave the black alone",
           "pieces": [
-            { "kind": "queen", "x": 22506, "y": 16265 },
-            { "kind": "white", "x": -23370, "y": 19240 },
-            { "kind": "white", "x": 8559, "y": 19469 },
-            { "kind": "white", "x": -7700, "y": 16895 },
-            { "kind": "black", "x": 9596, "y": -11605 }
+            { "kind": "queen", "x": -21267, "y": 13302 },
+            { "kind": "white", "x": 14930, "y": 17353 },
+            { "kind": "white", "x": -9467, "y": 7067 },
+            { "kind": "white", "x": 386, "y": 21620 },
+            { "kind": "black", "x": -31082, "y": 21447 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 100,
-          "replay": 99,
+          "robustness": 99,
+          "replay": 93,
           "difficulty": 46,
           "solution": [
-            { "place": -56064000, "dir_x": 211933, "dir_y": 192092, "power": 254 },
-            { "place": -18688000, "dir_x": -69535, "dir_y": 207468, "power": 227 }
+            { "place": -56064000, "dir_x": 13179, "dir_y": 175185, "power": 298 },
+            { "place": -27840000, "dir_x": 113981, "dir_y": 199255, "power": 699 }
           ]
         },
         {
@@ -979,23 +979,23 @@
           "name": "Calangute Night",
           "brief": "Pot the queen, cover it next strike; leave the blacks alone",
           "pieces": [
-            { "kind": "queen", "x": -27855, "y": 28648 },
-            { "kind": "white", "x": 32633, "y": 26317 },
-            { "kind": "white", "x": -28239, "y": 16765 },
-            { "kind": "black", "x": 27931, "y": 31733 },
-            { "kind": "black", "x": 28825, "y": 35262 }
+            { "kind": "queen", "x": 14489, "y": 25428 },
+            { "kind": "white", "x": -25783, "y": 11618 },
+            { "kind": "white", "x": 15244, "y": 3416 },
+            { "kind": "black", "x": -23175, "y": -7374 },
+            { "kind": "black", "x": -14456, "y": -5963 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 89,
-          "replay": 86,
+          "robustness": 100,
+          "replay": 100,
           "difficulty": 48,
           "solution": [
-            { "place": -55488000, "dir_x": -16316, "dir_y": 257111, "power": 256 },
-            { "place": -18688000, "dir_x": 195178, "dir_y": 239869, "power": 292 }
+            { "place": -56064000, "dir_x": 163914, "dir_y": 244247, "power": 343 },
+            { "place": 56064000, "dir_x": -230395, "dir_y": 165940, "power": 774 }
           ]
         },
         {
@@ -1003,24 +1003,24 @@
           "name": "Monsoon Tide",
           "brief": "Score 80: white 20, black 10, covered queen 50",
           "pieces": [
-            { "kind": "queen", "x": -29685, "y": 32387 },
-            { "kind": "white", "x": 29750, "y": 31814 },
-            { "kind": "white", "x": -28706, "y": 19389 },
-            { "kind": "black", "x": 32141, "y": 18059 },
-            { "kind": "black", "x": -31346, "y": 7165 }
+            { "kind": "queen", "x": -22044, "y": 20909 },
+            { "kind": "white", "x": 16862, "y": 29569 },
+            { "kind": "white", "x": -11789, "y": 19247 },
+            { "kind": "black", "x": 23343, "y": 8743 },
+            { "kind": "black", "x": 3212, "y": 24107 }
           ],
           "goal": { "type": "score", "points": 80 },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 91,
-          "replay": 88,
-          "difficulty": 49,
+          "robustness": 98,
+          "replay": 92,
+          "difficulty": 48,
           "solution": [
-            { "place": -46720000, "dir_x": -40630, "dir_y": 280172, "power": 256 },
-            { "place": -56064000, "dir_x": 242986, "dir_y": 275368, "power": 274 },
-            { "place": -46464000, "dir_x": -45574, "dir_y": 205944, "power": 391 }
+            { "place": -56064000, "dir_x": 12378, "dir_y": 215477, "power": 320 },
+            { "place": -56064000, "dir_x": 174067, "dir_y": 268325, "power": 367 },
+            { "place": -28608000, "dir_x": 12731, "dir_y": 210811, "power": 960 }
           ]
         },
         {
@@ -1028,22 +1028,22 @@
           "name": "Ferry Crossing",
           "brief": "Pot the queen, cover it next strike; leave the blacks alone",
           "pieces": [
-            { "kind": "queen", "x": -19163, "y": 16984 },
-            { "kind": "white", "x": 16506, "y": 20246 },
-            { "kind": "black", "x": -31994, "y": 24812 },
-            { "kind": "black", "x": 22179, "y": 30483 }
+            { "kind": "queen", "x": 28623, "y": 6063 },
+            { "kind": "white", "x": -11568, "y": 24956 },
+            { "kind": "black", "x": 29754, "y": 31359 },
+            { "kind": "black", "x": 27887, "y": 22326 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 96,
-          "replay": 89,
-          "difficulty": 49,
+          "robustness": 95,
+          "replay": 91,
+          "difficulty": 52,
           "solution": [
-            { "place": -56064000, "dir_x": 25480, "dir_y": 197217, "power": 268 },
-            { "place": -18240000, "dir_x": 104632, "dir_y": 215900, "power": 566 }
+            { "place": -56064000, "dir_x": 247448, "dir_y": 138078, "power": 388 },
+            { "place": -448000, "dir_x": -38913, "dir_y": 242903, "power": 588 }
           ]
         },
         {
@@ -1051,25 +1051,25 @@
           "name": "Carnival Queen",
           "brief": "Pot the queen, cover it next strike; leave the blacks alone",
           "pieces": [
-            { "kind": "queen", "x": -23118, "y": 14073 },
-            { "kind": "white", "x": 14563, "y": 22714 },
-            { "kind": "white", "x": -23925, "y": -1561 },
-            { "kind": "white", "x": 9388, "y": 9460 },
-            { "kind": "black", "x": -27607, "y": 30541 },
-            { "kind": "black", "x": 25967, "y": 20106 },
-            { "kind": "black", "x": 18060, "y": 29656 }
+            { "kind": "queen", "x": -17547, "y": 8985 },
+            { "kind": "white", "x": 10787, "y": 20299 },
+            { "kind": "white", "x": -3654, "y": 7789 },
+            { "kind": "white", "x": -2628, "y": 21500 },
+            { "kind": "black", "x": 21410, "y": 22348 },
+            { "kind": "black", "x": 33893, "y": 29823 },
+            { "kind": "black", "x": -25659, "y": 14508 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 96,
-          "replay": 90,
-          "difficulty": 49,
+          "robustness": 78,
+          "replay": 84,
+          "difficulty": 54,
           "solution": [
-            { "place": -46016000, "dir_x": -15373, "dir_y": 180440, "power": 234 },
-            { "place": -46336000, "dir_x": 148371, "dir_y": 230205, "power": 258 }
+            { "place": -56064000, "dir_x": 32505, "dir_y": 153979, "power": 308 },
+            { "place": -28992000, "dir_x": 51581, "dir_y": 151661, "power": 606 }
           ]
         },
         {
@@ -1077,22 +1077,22 @@
           "name": "Feast of the Queen",
           "brief": "Pot the queen, cover it next strike, and pot both whites",
           "pieces": [
-            { "kind": "queen", "x": -26719, "y": 32202 },
-            { "kind": "white", "x": 31133, "y": 27442 },
-            { "kind": "white", "x": -21681, "y": 19643 }
+            { "kind": "queen", "x": 28364, "y": 32346 },
+            { "kind": "white", "x": -31594, "y": 27948 },
+            { "kind": "white", "x": 28346, "y": 17029 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["queen", "white"] },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 78,
-          "replay": 50,
-          "difficulty": 58,
+          "robustness": 59,
+          "replay": 53,
+          "difficulty": 62,
           "solution": [
-            { "place": 9216000, "dir_x": -114696, "dir_y": 210395, "power": 354 },
-            { "place": -56064000, "dir_x": 257035, "dir_y": 246842, "power": 218 },
-            { "place": -56064000, "dir_x": 257035, "dir_y": 246842, "power": 308 }
+            { "place": 56064000, "dir_x": 24833, "dir_y": 191886, "power": 483 },
+            { "place": -56064000, "dir_x": -40158, "dir_y": 247000, "power": 231 },
+            { "place": -56064000, "dir_x": -40158, "dir_y": 247000, "power": 326 }
           ]
         }
       ]
@@ -1107,21 +1107,21 @@
           "name": "Pink City Gate",
           "brief": "Pot both blacks and leave the white alone",
           "pieces": [
-            { "kind": "black", "x": 32405, "y": 12535 },
-            { "kind": "black", "x": -17404, "y": 25828 },
-            { "kind": "white", "x": -20198, "y": 32484 }
+            { "kind": "black", "x": 16329, "y": 15458 },
+            { "kind": "black", "x": -9394, "y": 26761 },
+            { "kind": "white", "x": 27204, "y": 21042 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": ["white"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 100,
+          "robustness": 99,
           "replay": 82,
           "difficulty": 45,
           "solution": [
-            { "place": -56064000, "dir_x": 268991, "dir_y": 171442, "power": 313 },
-            { "place": -19456000, "dir_x": -33627, "dir_y": 246861, "power": 347 }
+            { "place": -55040000, "dir_x": 176663, "dir_y": 188768, "power": 323 },
+            { "place": 18176000, "dir_x": -63879, "dir_y": 253766, "power": 505 }
           ]
         },
         {
@@ -1129,22 +1129,22 @@
           "name": "Jharokha",
           "brief": "Pot both whites and leave the blacks alone",
           "pieces": [
-            { "kind": "white", "x": 27181, "y": 8336 },
-            { "kind": "white", "x": -8347, "y": 24068 },
-            { "kind": "black", "x": -17282, "y": 23358 },
-            { "kind": "black", "x": -32103, "y": 29363 }
+            { "kind": "white", "x": -28830, "y": 4542 },
+            { "kind": "white", "x": 13239, "y": 16539 },
+            { "kind": "black", "x": -34958, "y": 16181 },
+            { "kind": "black", "x": 27739, "y": 23740 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 98,
-          "replay": 74,
-          "difficulty": 47,
+          "robustness": 99,
+          "replay": 88,
+          "difficulty": 45,
           "solution": [
-            { "place": -56064000, "dir_x": 239965, "dir_y": 150744, "power": 295 },
-            { "place": -320000, "dir_x": -24693, "dir_y": 239488, "power": 656 }
+            { "place": -56064000, "dir_x": -31454, "dir_y": 128418, "power": 267 },
+            { "place": -55040000, "dir_x": 160035, "dir_y": 195465, "power": 563 }
           ]
         },
         {
@@ -1152,23 +1152,23 @@
           "name": "Block Print",
           "brief": "Pot 2 of the 3 blacks and leave the whites alone",
           "pieces": [
-            { "kind": "black", "x": 14537, "y": 25215 },
-            { "kind": "black", "x": -14385, "y": 28288 },
-            { "kind": "black", "x": 9785, "y": 14204 },
-            { "kind": "white", "x": 25052, "y": 20967 },
-            { "kind": "white", "x": -19606, "y": 34651 }
+            { "kind": "black", "x": 9688, "y": 20382 },
+            { "kind": "black", "x": -25828, "y": 4701 },
+            { "kind": "black", "x": 27230, "y": -7070 },
+            { "kind": "white", "x": 14594, "y": 27431 },
+            { "kind": "white", "x": -27134, "y": 22430 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["black"], "count": 2 },
           "forbid": ["white"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 97,
-          "replay": 85,
-          "difficulty": 49,
+          "robustness": 96,
+          "replay": 65,
+          "difficulty": 48,
           "solution": [
-            { "place": -56064000, "dir_x": 165660, "dir_y": 244269, "power": 266 },
-            { "place": -768000, "dir_x": -54510, "dir_y": 261899, "power": 756 }
+            { "place": -56064000, "dir_x": 139551, "dir_y": 218137, "power": 341 },
+            { "place": -55296000, "dir_x": -13911, "dir_y": 129821, "power": 607 }
           ]
         },
         {
@@ -1176,23 +1176,23 @@
           "name": "Courtyard Guards",
           "brief": "Pot both blacks and leave the whites alone",
           "pieces": [
-            { "kind": "black", "x": -28489, "y": 8228 },
-            { "kind": "black", "x": 10169, "y": 19831 },
-            { "kind": "white", "x": 29601, "y": 26938 },
-            { "kind": "white", "x": 20558, "y": 30836 },
-            { "kind": "white", "x": 24518, "y": 23851 }
+            { "kind": "black", "x": -18527, "y": 11814 },
+            { "kind": "black", "x": 17925, "y": 12219 },
+            { "kind": "white", "x": 1456, "y": -10140 },
+            { "kind": "white", "x": -31267, "y": 23482 },
+            { "kind": "white", "x": 26569, "y": 30038 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": ["white"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 89,
-          "replay": 74,
+          "robustness": 97,
+          "replay": 81,
           "difficulty": 49,
           "solution": [
-            { "place": -56064000, "dir_x": -28734, "dir_y": 149356, "power": 212 },
-            { "place": -46720000, "dir_x": 126475, "dir_y": 215668, "power": 379 }
+            { "place": -56064000, "dir_x": 27711, "dir_y": 168468, "power": 326 },
+            { "place": 8640000, "dir_x": 59139, "dir_y": 170647, "power": 655 }
           ]
         },
         {
@@ -1200,21 +1200,21 @@
           "name": "Stepwell",
           "brief": "Bank off a cushion and pot a white; leave the blacks alone",
           "pieces": [
-            { "kind": "white", "x": -7428, "y": 33722 },
-            { "kind": "white", "x": 32879, "y": 8783 },
-            { "kind": "black", "x": 30391, "y": 25526 },
-            { "kind": "black", "x": 29830, "y": 17839 }
+            { "kind": "white", "x": -11742, "y": 34962 },
+            { "kind": "white", "x": 33222, "y": 13009 },
+            { "kind": "black", "x": -27855, "y": 30309 },
+            { "kind": "black", "x": 29785, "y": 28065 }
           ],
           "goal": { "type": "cushion_pot", "count": 1 },
           "forbid": ["black"],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 62,
-          "replay": 63,
-          "difficulty": 50,
+          "robustness": 78,
+          "replay": 77,
+          "difficulty": 52,
           "solution": [
-            { "place": -55936000, "dir_x": -65444, "dir_y": 76870, "power": 1000 }
+            { "place": 18688000, "dir_x": -210000, "dir_y": 178032, "power": 840 }
           ]
         },
         {
@@ -1222,21 +1222,21 @@
           "name": "Hawa Mahal",
           "brief": "Pot both whites and leave the queen alone",
           "pieces": [
-            { "kind": "white", "x": -13522, "y": 26776 },
-            { "kind": "white", "x": 22199, "y": 16548 },
-            { "kind": "queen", "x": 28914, "y": 33896 }
+            { "kind": "white", "x": -13000, "y": 16488 },
+            { "kind": "white", "x": 20986, "y": 13251 },
+            { "kind": "queen", "x": 34415, "y": 26889 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": ["queen"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 100,
-          "replay": 57,
-          "difficulty": 52,
+          "robustness": 91,
+          "replay": 56,
+          "difficulty": 55,
           "solution": [
-            { "place": -28544000, "dir_x": 4243, "dir_y": 253442, "power": 431 },
-            { "place": -28032000, "dir_x": 155366, "dir_y": 193697, "power": 287 }
+            { "place": -56064000, "dir_x": 25331, "dir_y": 201171, "power": 557 },
+            { "place": -46720000, "dir_x": 185178, "dir_y": 174956, "power": 714 }
           ]
         },
         {
@@ -1244,24 +1244,24 @@
           "name": "Mirror Palace",
           "brief": "Pot the queen, cover it next strike; leave the blacks alone",
           "pieces": [
-            { "kind": "queen", "x": -18558, "y": 29902 },
-            { "kind": "white", "x": 18776, "y": 27089 },
-            { "kind": "white", "x": -19591, "y": 10393 },
-            { "kind": "black", "x": -15290, "y": -5876 },
-            { "kind": "black", "x": 29899, "y": 26941 },
-            { "kind": "black", "x": 23172, "y": 34692 }
+            { "kind": "queen", "x": 23810, "y": 6445 },
+            { "kind": "white", "x": -16603, "y": 10792 },
+            { "kind": "white", "x": -1089, "y": 15834 },
+            { "kind": "black", "x": 17661, "y": 29846 },
+            { "kind": "black", "x": 21735, "y": -9394 },
+            { "kind": "black", "x": -28257, "y": 20090 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 86,
-          "replay": 78,
-          "difficulty": 54,
+          "robustness": 90,
+          "replay": 85,
+          "difficulty": 56,
           "solution": [
-            { "place": -19392000, "dir_x": -38788, "dir_y": 270250, "power": 337 },
-            { "place": -27520000, "dir_x": 132378, "dir_y": 253416, "power": 377 }
+            { "place": -56064000, "dir_x": 220824, "dir_y": 139743, "power": 347 },
+            { "place": -9984000, "dir_x": -52413, "dir_y": 163598, "power": 658 }
           ]
         },
         {
@@ -1269,24 +1269,24 @@
           "name": "Elephant Gate",
           "brief": "Pot both blacks and leave the whites alone",
           "pieces": [
-            { "kind": "black", "x": 10573, "y": 18870 },
-            { "kind": "black", "x": -20908, "y": 6345 },
-            { "kind": "white", "x": 33336, "y": 29402 },
-            { "kind": "white", "x": -29791, "y": 16117 },
-            { "kind": "white", "x": -14217, "y": -15813 },
-            { "kind": "white", "x": -28075, "y": 12600 }
+            { "kind": "black", "x": -14455, "y": 21408 },
+            { "kind": "black", "x": 13505, "y": 25025 },
+            { "kind": "white", "x": 22344, "y": 33930 },
+            { "kind": "white", "x": 17433, "y": 31714 },
+            { "kind": "white", "x": -28207, "y": 25038 },
+            { "kind": "white", "x": 32465, "y": 28665 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": ["white"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 89,
-          "replay": 81,
+          "robustness": 95,
+          "replay": 59,
           "difficulty": 56,
           "solution": [
-            { "place": -36928000, "dir_x": 110592, "dir_y": 210313, "power": 270 },
-            { "place": -9344000, "dir_x": -78278, "dir_y": 141299, "power": 267 }
+            { "place": -56064000, "dir_x": 53613, "dir_y": 222017, "power": 467 },
+            { "place": -36480000, "dir_x": 121839, "dir_y": 242692, "power": 774 }
           ]
         },
         {
@@ -1294,25 +1294,25 @@
           "name": "Puppet Show",
           "brief": "Pot 2 of the 3 whites and leave the blacks alone",
           "pieces": [
-            { "kind": "white", "x": 10777, "y": 19774 },
-            { "kind": "white", "x": -12181, "y": 20262 },
-            { "kind": "white", "x": 5383, "y": 9545 },
-            { "kind": "black", "x": 16040, "y": 13405 },
-            { "kind": "black", "x": 27705, "y": 35088 },
-            { "kind": "black", "x": 19910, "y": 16727 },
-            { "kind": "black", "x": -21822, "y": 21686 }
+            { "kind": "white", "x": 16314, "y": 17014 },
+            { "kind": "white", "x": -13986, "y": 19882 },
+            { "kind": "white", "x": 1615, "y": 13926 },
+            { "kind": "black", "x": -32550, "y": 28184 },
+            { "kind": "black", "x": -25197, "y": 22944 },
+            { "kind": "black", "x": -22709, "y": 31025 },
+            { "kind": "black", "x": 33683, "y": 28148 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["white"], "count": 2 },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 86,
-          "replay": 55,
-          "difficulty": 57,
+          "robustness": 94,
+          "replay": 75,
+          "difficulty": 56,
           "solution": [
-            { "place": -29120000, "dir_x": 93513, "dir_y": 215020, "power": 381 },
-            { "place": -19648000, "dir_x": -9028, "dir_y": 217433, "power": 706 }
+            { "place": -55040000, "dir_x": 176034, "dir_y": 197092, "power": 312 },
+            { "place": -18688000, "dir_x": -16735, "dir_y": 213513, "power": 810 }
           ]
         },
         {
@@ -1320,22 +1320,22 @@
           "name": "Desert Wind",
           "brief": "Pot 2 whites off cushion banks and leave the blacks alone",
           "pieces": [
-            { "kind": "white", "x": 35244, "y": 26588 },
-            { "kind": "white", "x": -26384, "y": 34780 },
-            { "kind": "black", "x": 29178, "y": 29546 },
-            { "kind": "black", "x": -30233, "y": 28890 }
+            { "kind": "white", "x": -34722, "y": 23266 },
+            { "kind": "white", "x": 22756, "y": 34205 },
+            { "kind": "black", "x": 30699, "y": 28828 },
+            { "kind": "black", "x": -29073, "y": 26933 }
           ],
           "goal": { "type": "cushion_pot", "count": 2 },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 83,
-          "replay": 85,
-          "difficulty": 57,
+          "robustness": 74,
+          "replay": 77,
+          "difficulty": 58,
           "solution": [
-            { "place": -56064000, "dir_x": 286765, "dir_y": 240694, "power": 305 },
-            { "place": -46720000, "dir_x": 265728, "dir_y": 112872, "power": 500 }
+            { "place": 18880000, "dir_x": -176871, "dir_y": 299500, "power": 564 },
+            { "place": -46720000, "dir_x": -82250, "dir_y": 49499, "power": 573 }
           ]
         },
         {
@@ -1343,24 +1343,24 @@
           "name": "Royal Treasury",
           "brief": "Pot both whites and leave the blacks alone",
           "pieces": [
-            { "kind": "white", "x": 15155, "y": 17447 },
-            { "kind": "white", "x": -9980, "y": 23827 },
-            { "kind": "black", "x": 25848, "y": 21538 },
-            { "kind": "black", "x": -16347, "y": 31024 },
-            { "kind": "black", "x": -18346, "y": 23135 },
-            { "kind": "black", "x": 25411, "y": 31858 }
+            { "kind": "white", "x": 30302, "y": 7542 },
+            { "kind": "white", "x": -8206, "y": 23453 },
+            { "kind": "black", "x": -25069, "y": 26186 },
+            { "kind": "black", "x": -21224, "y": 33275 },
+            { "kind": "black", "x": 28517, "y": 22156 },
+            { "kind": "black", "x": 27620, "y": 16395 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["white"] },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 95,
-          "replay": 66,
-          "difficulty": 59,
+          "robustness": 90,
+          "replay": 57,
+          "difficulty": 60,
           "solution": [
-            { "place": -56064000, "dir_x": 171314, "dir_y": 201361, "power": 269 },
-            { "place": 9088000, "dir_x": -51121, "dir_y": 237820, "power": 559 }
+            { "place": -56064000, "dir_x": 257353, "dir_y": 144353, "power": 397 },
+            { "place": 9280000, "dir_x": -40483, "dir_y": 235306, "power": 955 }
           ]
         },
         {
@@ -1368,26 +1368,26 @@
           "name": "Amber Fort",
           "brief": "Pot all 3 blacks and leave the whites alone",
           "pieces": [
-            { "kind": "black", "x": 16497, "y": 19222 },
-            { "kind": "black", "x": -20355, "y": 16397 },
-            { "kind": "black", "x": 2142, "y": 25447 },
-            { "kind": "white", "x": -26963, "y": 32079 },
-            { "kind": "white", "x": 11246, "y": 32710 },
-            { "kind": "white", "x": -33886, "y": 26382 },
-            { "kind": "white", "x": 13017, "y": 23895 }
+            { "kind": "black", "x": 22661, "y": 15225 },
+            { "kind": "black", "x": -16922, "y": 18750 },
+            { "kind": "black", "x": 2523, "y": 17417 },
+            { "kind": "white", "x": 29816, "y": 18609 },
+            { "kind": "white", "x": 14517, "y": -6298 },
+            { "kind": "white", "x": -19410, "y": 26787 },
+            { "kind": "white", "x": 22212, "y": 23032 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": ["white"],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 89,
-          "replay": 55,
+          "robustness": 84,
+          "replay": 59,
           "difficulty": 65,
           "solution": [
-            { "place": -56064000, "dir_x": 178066, "dir_y": 210266, "power": 252 },
-            { "place": -56064000, "dir_x": 18668, "dir_y": 193640, "power": 261 },
-            { "place": -18688000, "dir_x": 29638, "dir_y": 248212, "power": 654 }
+            { "place": -56064000, "dir_x": 211994, "dir_y": 184749, "power": 318 },
+            { "place": -56064000, "dir_x": 39257, "dir_y": 206242, "power": 394 },
+            { "place": -55104000, "dir_x": 101991, "dir_y": 200510, "power": 621 }
           ]
         }
       ]
@@ -1402,20 +1402,20 @@
           "name": "Twin Oars",
           "brief": "Pot 2 coins with one strike",
           "pieces": [
-            { "kind": "white", "x": 28049, "y": 32999 },
-            { "kind": "black", "x": 29986, "y": 26129 },
-            { "kind": "white", "x": -19533, "y": -16224 }
+            { "kind": "white", "x": -24015, "y": 32726 },
+            { "kind": "black", "x": -32458, "y": 23021 },
+            { "kind": "white", "x": -9622, "y": -6964 }
           ],
           "goal": { "type": "single_strike", "count": 2 },
           "forbid": [],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 87,
-          "replay": 83,
-          "difficulty": 38,
+          "robustness": 92,
+          "replay": 92,
+          "difficulty": 55,
           "solution": [
-            { "place": -56064000, "dir_x": 16781, "dir_y": 27548, "power": 476 }
+            { "place": -37696000, "dir_x": 10892, "dir_y": 77014, "power": 445 }
           ]
         },
         {
@@ -1423,24 +1423,24 @@
           "name": "Backwater Score",
           "brief": "Score 60 points: white 20, black 10",
           "pieces": [
-            { "kind": "white", "x": -25021, "y": 31883 },
-            { "kind": "white", "x": 30157, "y": 25960 },
-            { "kind": "white", "x": -29520, "y": 14755 },
-            { "kind": "black", "x": 15511, "y": 26773 },
-            { "kind": "black", "x": -10320, "y": 13929 }
+            { "kind": "white", "x": -29708, "y": 15745 },
+            { "kind": "white", "x": 25853, "y": 17113 },
+            { "kind": "white", "x": -9451, "y": 12821 },
+            { "kind": "black", "x": 12217, "y": 11186 },
+            { "kind": "black", "x": -7229, "y": -506 }
           ],
           "goal": { "type": "score", "points": 60 },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 98,
-          "replay": 96,
-          "difficulty": 40,
+          "robustness": 95,
+          "replay": 58,
+          "difficulty": 55,
           "solution": [
-            { "place": -47680000, "dir_x": -16455, "dir_y": 280213, "power": 332 },
-            { "place": -56064000, "dir_x": 250756, "dir_y": 240707, "power": 280 },
-            { "place": -56064000, "dir_x": -32586, "dir_y": 182256, "power": 310 }
+            { "place": 9344000, "dir_x": -41796, "dir_y": 107298, "power": 521 },
+            { "place": -56064000, "dir_x": -33965, "dir_y": 184863, "power": 266 },
+            { "place": -37376000, "dir_x": 193136, "dir_y": 193209, "power": 448 }
           ]
         },
         {
@@ -1448,22 +1448,22 @@
           "name": "Coir Rope",
           "brief": "Pot 2 coins, banking the striker off a cushion each time",
           "pieces": [
-            { "kind": "white", "x": -17344, "y": 35071 },
-            { "kind": "black", "x": 14706, "y": 35242 },
-            { "kind": "white", "x": -34694, "y": 5633 },
-            { "kind": "black", "x": 24749, "y": 5053 }
+            { "kind": "white", "x": 35050, "y": 28926 },
+            { "kind": "black", "x": -27979, "y": 35050 },
+            { "kind": "white", "x": 17430, "y": 35050 },
+            { "kind": "black", "x": -8029, "y": -3228 }
           ],
           "goal": { "type": "cushion_pot", "count": 2 },
           "forbid": [],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 96,
-          "replay": 95,
-          "difficulty": 50,
+          "robustness": 98,
+          "replay": 97,
+          "difficulty": 55,
           "solution": [
-            { "place": -54272000, "dir_x": -62118, "dir_y": 115674, "power": 741 },
-            { "place": 28032000, "dir_x": 120021, "dir_y": 73081, "power": 615 }
+            { "place": -55040000, "dir_x": 286326, "dir_y": 250729, "power": 355 },
+            { "place": -56064000, "dir_x": -64213, "dir_y": 44266, "power": 978 }
           ]
         },
         {
@@ -1471,24 +1471,24 @@
           "name": "Spice Market",
           "brief": "Pot 2 of the 3 whites and leave the blacks alone",
           "pieces": [
-            { "kind": "white", "x": -27687, "y": 8788 },
-            { "kind": "white", "x": 9872, "y": 22765 },
-            { "kind": "white", "x": -9549, "y": 2313 },
-            { "kind": "black", "x": 22320, "y": 33050 },
-            { "kind": "black", "x": -23382, "y": 13830 },
-            { "kind": "black", "x": -18736, "y": 20420 }
+            { "kind": "white", "x": 7192, "y": 19728 },
+            { "kind": "white", "x": -6135, "y": 22722 },
+            { "kind": "white", "x": 25396, "y": -7230 },
+            { "kind": "black", "x": 16458, "y": 20534 },
+            { "kind": "black", "x": 26797, "y": 16549 },
+            { "kind": "black", "x": -19590, "y": 32315 }
           ],
           "goal": { "type": "pocket_count", "kinds": ["white"], "count": 2 },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 92,
-          "replay": 61,
-          "difficulty": 51,
+          "robustness": 93,
+          "replay": 55,
+          "difficulty": 58,
           "solution": [
-            { "place": -56064000, "dir_x": -24126, "dir_y": 152309, "power": 213 },
-            { "place": -56064000, "dir_x": 142399, "dir_y": 231886, "power": 487 }
+            { "place": -55232000, "dir_x": 127429, "dir_y": 214886, "power": 335 },
+            { "place": -56064000, "dir_x": 59135, "dir_y": 233902, "power": 900 }
           ]
         },
         {
@@ -1496,19 +1496,19 @@
           "name": "Snake Boat",
           "brief": "Pot 2 coins with one strike",
           "pieces": [
-            { "kind": "white", "x": 29682, "y": 31977 },
-            { "kind": "black", "x": 33042, "y": 28943 }
+            { "kind": "white", "x": -23577, "y": 31994 },
+            { "kind": "black", "x": -30363, "y": 25518 }
           ],
           "goal": { "type": "single_strike", "count": 2 },
           "forbid": [],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 74,
-          "replay": 78,
-          "difficulty": 51,
+          "robustness": 66,
+          "replay": 68,
+          "difficulty": 58,
           "solution": [
-            { "place": 47304219, "dir_x": 86208, "dir_y": 197141, "power": 538 }
+            { "place": -27975439, "dir_x": -118485, "dir_y": 168688, "power": 836 }
           ]
         },
         {
@@ -1516,24 +1516,24 @@
           "name": "Lantern Night",
           "brief": "Score 80: white 20, black 10, covered queen 50",
           "pieces": [
-            { "kind": "queen", "x": -21771, "y": 18392 },
-            { "kind": "white", "x": 23959, "y": 17621 },
-            { "kind": "white", "x": -21489, "y": 7533 },
-            { "kind": "black", "x": 8354, "y": 17038 },
-            { "kind": "black", "x": -22821, "y": -6607 }
+            { "kind": "queen", "x": -22392, "y": 8854 },
+            { "kind": "white", "x": 4922, "y": 26072 },
+            { "kind": "white", "x": 2178, "y": 16399 },
+            { "kind": "black", "x": 6799, "y": 3484 },
+            { "kind": "black", "x": 13565, "y": 18156 }
           ],
           "goal": { "type": "score", "points": 80 },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 96,
-          "replay": 51,
-          "difficulty": 54,
+          "robustness": 90,
+          "replay": 75,
+          "difficulty": 60,
           "solution": [
-            { "place": -37696000, "dir_x": -26434, "dir_y": 147239, "power": 396 },
-            { "place": -56064000, "dir_x": 219547, "dir_y": 198646, "power": 217 },
-            { "place": -28032000, "dir_x": 164797, "dir_y": 198646, "power": 288 }
+            { "place": -56064000, "dir_x": 6292, "dir_y": 151732, "power": 283 },
+            { "place": -55296000, "dir_x": 114394, "dir_y": 250742, "power": 392 },
+            { "place": -46080000, "dir_x": 84253, "dir_y": 197978, "power": 803 }
           ]
         },
         {
@@ -1541,24 +1541,24 @@
           "name": "Toddy Shop",
           "brief": "Pot the queen, cover it next strike; leave the blacks alone",
           "pieces": [
-            { "kind": "queen", "x": -15085, "y": 14387 },
-            { "kind": "white", "x": 10974, "y": 18994 },
-            { "kind": "white", "x": -31436, "y": -4288 },
-            { "kind": "white", "x": 9091, "y": 3063 },
-            { "kind": "black", "x": 15038, "y": 26315 },
-            { "kind": "black", "x": 24606, "y": 16092 }
+            { "kind": "queen", "x": -12364, "y": 21191 },
+            { "kind": "white", "x": 10029, "y": 27277 },
+            { "kind": "white", "x": -12151, "y": 7974 },
+            { "kind": "white", "x": 23113, "y": 737 },
+            { "kind": "black", "x": 26543, "y": 23953 },
+            { "kind": "black", "x": 17511, "y": 33832 }
           ],
           "goal": { "type": "queen_cover" },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 73,
-          "replay": 58,
-          "difficulty": 60,
+          "robustness": 74,
+          "replay": 73,
+          "difficulty": 62,
           "solution": [
-            { "place": -56064000, "dir_x": 46770, "dir_y": 184789, "power": 324 },
-            { "place": 46720000, "dir_x": -37104, "dir_y": 151147, "power": 551 }
+            { "place": -9728000, "dir_x": -26000, "dir_y": 221391, "power": 368 },
+            { "place": -56064000, "dir_x": 139983, "dir_y": 256581, "power": 839 }
           ]
         },
         {
@@ -1566,23 +1566,23 @@
           "name": "Kathakali",
           "brief": "Pot 2 whites off cushion banks and leave the blacks alone",
           "pieces": [
-            { "kind": "white", "x": 34686, "y": 25459 },
-            { "kind": "white", "x": -35079, "y": 24351 },
-            { "kind": "white", "x": 8622, "y": 6768 },
-            { "kind": "black", "x": -12968, "y": 16711 },
-            { "kind": "black", "x": -29227, "y": 28401 }
+            { "kind": "white", "x": 11688, "y": 33094 },
+            { "kind": "white", "x": -10208, "y": 34656 },
+            { "kind": "white", "x": 10983, "y": -2018 },
+            { "kind": "black", "x": 5271, "y": -16113 },
+            { "kind": "black", "x": 18309, "y": 29482 }
           ],
           "goal": { "type": "cushion_pot", "count": 2 },
           "forbid": ["black"],
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 56,
-          "replay": 59,
+          "robustness": 90,
+          "replay": 90,
           "difficulty": 63,
           "solution": [
-            { "place": -9344000, "dir_x": 166811, "dir_y": 300675, "power": 508 },
-            { "place": -47488000, "dir_x": -86576, "dir_y": 228777, "power": 322 }
+            { "place": -56064000, "dir_x": -64145, "dir_y": 47506, "power": 517 },
+            { "place": -9344000, "dir_x": -155250, "dir_y": 148902, "power": 845 }
           ]
         },
         {
@@ -1590,25 +1590,25 @@
           "name": "Chinese Nets",
           "brief": "Pot all 3 blacks and leave the whites alone",
           "pieces": [
-            { "kind": "black", "x": 31938, "y": 17830 },
-            { "kind": "black", "x": -19966, "y": 29406 },
-            { "kind": "black", "x": 11803, "y": 21398 },
-            { "kind": "white", "x": 27539, "y": 24653 },
-            { "kind": "white", "x": -26951, "y": 26507 },
-            { "kind": "white", "x": 21618, "y": 33022 }
+            { "kind": "black", "x": 8702, "y": 21859 },
+            { "kind": "black", "x": -22309, "y": 4770 },
+            { "kind": "black", "x": 3873, "y": 5379 },
+            { "kind": "white", "x": -12598, "y": -9158 },
+            { "kind": "white", "x": 23103, "y": 33036 },
+            { "kind": "white", "x": -14305, "y": -4997 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["black"] },
           "forbid": ["white"],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 97,
-          "replay": 59,
-          "difficulty": 63,
+          "robustness": 81,
+          "replay": 52,
+          "difficulty": 65,
           "solution": [
-            { "place": -56064000, "dir_x": 265309, "dir_y": 198285, "power": 291 },
-            { "place": -47360000, "dir_x": 8600, "dir_y": 266801, "power": 342 },
-            { "place": -56064000, "dir_x": 153502, "dir_y": 223259, "power": 602 }
+            { "place": -37376000, "dir_x": 98101, "dir_y": 226274, "power": 346 },
+            { "place": -56064000, "dir_x": 5732, "dir_y": 130882, "power": 279 },
+            { "place": -46720000, "dir_x": 95758, "dir_y": 138769, "power": 366 }
           ]
         },
         {
@@ -1616,22 +1616,22 @@
           "name": "Coconut Harvest",
           "brief": "Pot the queen, cover it next strike, and pot both whites",
           "pieces": [
-            { "kind": "queen", "x": -18523, "y": 29866 },
-            { "kind": "white", "x": 27907, "y": 20547 },
-            { "kind": "white", "x": -22871, "y": 8963 }
+            { "kind": "queen", "x": 10455, "y": 27757 },
+            { "kind": "white", "x": -15223, "y": 22382 },
+            { "kind": "white", "x": 27485, "y": 783 }
           ],
           "goal": { "type": "pocket_all", "kinds": ["queen", "white"] },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 88,
-          "replay": 76,
-          "difficulty": 64,
+          "robustness": 67,
+          "replay": 59,
+          "difficulty": 67,
           "solution": [
-            { "place": -28608000, "dir_x": -20723, "dir_y": 270018, "power": 319 },
-            { "place": -56064000, "dir_x": 240441, "dir_y": 213012, "power": 272 },
-            { "place": -28032000, "dir_x": -51951, "dir_y": 154219, "power": 502 }
+            { "place": -56064000, "dir_x": 143053, "dir_y": 258689, "power": 373 },
+            { "place": -56064000, "dir_x": 49749, "dir_y": 227218, "power": 456 },
+            { "place": -28864000, "dir_x": 187903, "dir_y": 110008, "power": 868 }
           ]
         },
         {
@@ -1639,22 +1639,22 @@
           "name": "Vallam Kali",
           "brief": "Pot 2 coins with one strike and leave the queen alone",
           "pieces": [
-            { "kind": "white", "x": 25610, "y": 30040 },
-            { "kind": "black", "x": 32799, "y": 21604 },
-            { "kind": "white", "x": 7709, "y": -10219 },
-            { "kind": "black", "x": 25061, "y": 10811 },
-            { "kind": "queen", "x": -7240, "y": 19350 }
+            { "kind": "white", "x": 28756, "y": 31592 },
+            { "kind": "black", "x": 31625, "y": 27293 },
+            { "kind": "white", "x": 13753, "y": 2429 },
+            { "kind": "black", "x": 16585, "y": -14143 },
+            { "kind": "queen", "x": -17080, "y": -10862 }
           ],
           "goal": { "type": "single_strike", "count": 2 },
           "forbid": ["queen"],
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 69,
-          "replay": 64,
-          "difficulty": 66,
+          "robustness": 67,
+          "replay": 71,
+          "difficulty": 67,
           "solution": [
-            { "place": 17058948, "dir_x": 86121, "dir_y": 163118, "power": 511 }
+            { "place": 46720000, "dir_x": 6521, "dir_y": 41148, "power": 505 }
           ]
         },
         {
@@ -1662,25 +1662,25 @@
           "name": "Seba Master's Board",
           "brief": "Score 90: white 20, black 10, covered queen 50",
           "pieces": [
-            { "kind": "queen", "x": 30834, "y": 21808 },
-            { "kind": "white", "x": -26393, "y": 25552 },
-            { "kind": "white", "x": 21315, "y": 15761 },
-            { "kind": "white", "x": -26282, "y": 11851 },
-            { "kind": "black", "x": 9067, "y": 12311 },
-            { "kind": "black", "x": -2006, "y": 23913 }
+            { "kind": "queen", "x": 7789, "y": 24397 },
+            { "kind": "white", "x": -14085, "y": 10480 },
+            { "kind": "white", "x": 5920, "y": 5527 },
+            { "kind": "white", "x": -25747, "y": -3251 },
+            { "kind": "black", "x": 25919, "y": -19043 },
+            { "kind": "black", "x": -7458, "y": -10288 }
           ],
           "goal": { "type": "score", "points": 90 },
           "forbid": [],
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 62,
-          "replay": 62,
-          "difficulty": 71,
+          "robustness": 65,
+          "replay": 59,
+          "difficulty": 74,
           "solution": [
-            { "place": -56064000, "dir_x": 205516, "dir_y": 189889, "power": 367 },
-            { "place": -55040000, "dir_x": 141073, "dir_y": 175530, "power": 250 },
-            { "place": -37376000, "dir_x": -46673, "dir_y": 240235, "power": 276 }
+            { "place": 37376000, "dir_x": -57493, "dir_y": 139166, "power": 701 },
+            { "place": -56064000, "dir_x": 129270, "dir_y": 240732, "power": 357 },
+            { "place": -37440000, "dir_x": 15851, "dir_y": 162779, "power": 340 }
           ]
         }
       ]

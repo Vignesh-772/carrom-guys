@@ -138,6 +138,8 @@ namespace Carrom.Game
 
         public void GoHome()
         {
+            // Voice is for the room's screens; at home nobody should be heard, or hear this phone.
+            RoomVoice.Shared.Leave();
             Match.End();
             _onHome = true;
             Rig.TopDown = false;
