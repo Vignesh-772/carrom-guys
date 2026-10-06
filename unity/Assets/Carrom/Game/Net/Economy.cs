@@ -6,6 +6,7 @@
 // returns the first result and never charges twice.
 using System;
 using Carrom.Core;
+using Carrom.Game.Services;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -102,7 +103,9 @@ namespace Carrom.Game.Net
         public async Awaitable<Equipped> Equip(string slot, string itemId)
         {
             var body = new JObject { ["slot"] = slot, ["item_id"] = itemId };
-            return Equipped.From((await _session.Authed("POST", "/shop/equip", body))?["equipped"]);
+            var equipped = Equipped.From((await _session.Authed("POST", "/shop/equip", body))?["equipped"]);
+            if (this == Shared) Cosmetics.Adopt(equipped);
+            return equipped;
         }
 
         /// <summary>The daily bonus. 409 already_claimed once per UTC day.</summary>

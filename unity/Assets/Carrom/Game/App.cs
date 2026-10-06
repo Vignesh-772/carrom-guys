@@ -145,6 +145,10 @@ namespace Carrom.Game
             Rig.TopDown = false;
             Rig.FaceSeat(0);
             Board.ShowState(new GameState(new GameConfig(Mode.Freestyle, 2)));
+            // The menus sit over the player's own board and coins (a Journey stage may have
+            // left its chapter's). Painted only when it differs: a theme takes a moment.
+            if (Board.ThemeId != Cosmetics.Board) Board.ApplyTheme(Cosmetics.Board);
+            if (Cosmetics.Coins != Art.Skins.DefaultCoins && Board.CoinSetId != Cosmetics.Coins) Board.SetCoinSet(Cosmetics.Coins);
             Ui.Show(Screens.Home(
                 () => ShowSetup(vsComputer: true),
                 () => ShowSetup(vsComputer: false),
