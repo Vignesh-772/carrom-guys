@@ -60,7 +60,7 @@ namespace Carrom.Core.Tests
                 (19, 87543402, 78287711),
             };
             foreach (var (id, x, y) in pieces) state.Pieces[id] = new Piece { X = x, Y = y, OnBoard = true };
-            var tap = new ShotInput { Place = -51328000, DirX = 0, DirY = 1000, Power = 30 };
+            var tap = new ShotInput { Place = -49113600, DirX = 0, DirY = 1000, Power = 30 };
             Assert.That(state.Validate(tap), Is.Null, "the tap that proves a clean shot exists should be legal");
             Assert.That(Rules.ApplyShot(state.Clone(), tap).Foul, Is.False, "a straight tap from a free spot should be clean here");
 
@@ -95,7 +95,7 @@ namespace Carrom.Core.Tests
             state.Pieces[1] = new Piece { X = 64076766, Y = -71268271, OnBoard = true };
             state.Pieces[9] = new Piece { X = -72256482, Y = 68217077, OnBoard = true };
             state.Pieces[15] = new Piece { X = 65488068, Y = 46763857, OnBoard = true };
-            var fragile = new ShotInput { Place = 16018285, DirX = -80472, DirY = 122503, Power = 314 };
+            var fragile = new ShotInput { Place = 15756800, DirX = -112697, DirY = 165225, Power = 368 };
             Assert.That(Rules.ApplyShot(state.Clone(), fragile).Foul, Is.False, "the fragile pot should be clean when played exactly");
 
             foreach (int strength in new[] { 7, 9, 10 })

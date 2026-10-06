@@ -363,9 +363,10 @@ namespace Carrom.Play.Tests
             var f = CameraRig.Fit(1080, 2400, CameraRig.FieldOfView, Span);
             float perMetre = f.BoardPixels / Span;
             float coin = 2f * BoardView.CoinRadius * perMetre, striker = 2f * BoardView.StrikerRadius * perMetre;
-            // 31.8 mm of a 779 mm board drawn 1048 px wide: 42.8 px (with the old 7.3% frame, 37.7 px).
-            Assert.That(coin, Is.GreaterThan(42.5f), $"a coin is {coin:F1} px across at 1080 wide");
-            Assert.That(striker, Is.GreaterThan(55f), $"the striker is {striker:F1} px across at 1080 wide");
+            // 36 mm of a 779 mm board drawn 1048 px wide: 48.4 px. ICF's 31.8 mm drew 42.8 px, which the
+            // owner found too small to play (6 October 2026); the striker went from 41.3 to 46 mm.
+            Assert.That(coin, Is.GreaterThan(48f), $"a coin is {coin:F1} px across at 1080 wide");
+            Assert.That(striker, Is.GreaterThan(61.5f), $"the striker is {striker:F1} px across at 1080 wide");
         }
 
         [Test]
@@ -618,7 +619,9 @@ namespace Carrom.Play.Tests
                     from = state;
                 }
             }
-            Assume.That(after, Is.GreaterThan(ShotPlayer.LiftAfter + 0.5f), "one of the shots stops the striker while a coin rolls on");
+            // 0.3 s of rolling past the lift is plenty to see it: since top speed came down to
+            // 4.8 m/s (6 October 2026) the longest of these rolls on 0.72 s after the striker stops.
+            Assume.That(after, Is.GreaterThan(ShotPlayer.LiftAfter + 0.3f), "one of the shots stops the striker while a coin rolls on");
             app.Board.ShowState(from);
             var player = new ShotPlayer(app.Board, null, app.Rig);
             bool done = false;

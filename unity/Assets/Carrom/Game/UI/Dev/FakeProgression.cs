@@ -35,7 +35,7 @@ namespace Carrom.Game.UI.Dev
         // The Journey's own chapters and stage names (journey.json on the Journey branch).
         static readonly string[][] StageNames =
         {
-            new[] { "First Pot", "Blacks Only", "Off the Cushion", "Cover the Queen", "Kite Over the Wall", "Filter Coffee", "Jasmine String", "Kolam Line", "Tamarind Shade", "Water Tank", "Marina Breeze", "Terrace Champion" },
+            new[] { "First Pot", "Blacks Only", "Cover the Queen", "Off the Cushion", "Kite Over the Wall", "Filter Coffee", "Jasmine String", "Kolam Line", "Tamarind Shade", "Water Tank", "Marina Breeze", "Terrace Champion" },
             new[] { "Chawl Corridor", "Cutting Chai", "Dabba Run", "Local Train", "Monsoon Drip", "Dhobi Lines", "Vada Pav Corner", "Ganpati Lane", "Balcony Gossip", "Gully Cricket", "Marine Drive", "Mill Siren" },
             new[] { "Para Adda", "Hooghly Bank", "Tram Lines", "Rosogolla Rebound", "College Street", "Rainy Afternoon", "Howrah Bridge", "Club Room", "Phuchka Stall", "Football Derby", "Durga Puja", "Victoria Memorial" },
         };

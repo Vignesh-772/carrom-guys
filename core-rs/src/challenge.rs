@@ -914,16 +914,18 @@ mod tests {
     #[test]
     fn a_slow_direct_pot_with_no_striker_cushion_event_is_not_a_cushion_pot() {
         let s = stage(
-            r#"{"id":"t-1","name":"t","brief":"t","pieces":[{"kind":"white","x":33198,"y":33198}],
+            r#"{"id":"t-1","name":"t","brief":"t","pieces":[{"kind":"white","x":32729,"y":32729}],
                 "goal":{"type":"cushion_pot","count":1},"shots":3,"stars":[1,2,3]}"#,
         );
         assert_eq!(s.check(), Ok(()), "the white is just outside the pocket");
         let mut g = ChallengeState::new(&s);
+        // Aimed at the white's centre from 152.55 mm along the baseline, just
+        // hard enough to arrive below the speed that records a hit.
         let shot = ShotInput {
-            place: 54_592_000,
-            dir_x: 118_730,
-            dir_y: 583_980,
-            power: 216,
+            place: 39_052_800,
+            dir_x: 174_740,
+            dir_y: 579_290,
+            power: 271,
         };
         let mut bodies = g.launch(&shot).expect("a legal strike");
         let sim = physics::simulate(&mut bodies, |_, _| {});
