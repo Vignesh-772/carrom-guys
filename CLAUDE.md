@@ -141,6 +141,9 @@ changing architecture; each ADR says what would make us reverse it.
   `Voice.androidlib` adds the permissions and `CallAudio` (communication mode
   on the loudspeaker, or a headset). The server decides who may talk
   (`POST /rooms/{id}/voice`); the mic starts off and is remembered.
+  LiveKit's `libwebrtc.jar` is reached only from native code, so its keep
+  rules live in `Voice.androidlib/proguard-rules.pro`: without them R8 strips
+  it and voice fails in release builds only (dev builds are not minified).
 - **A Play Games server auth code is spent by one request.** Ask
   `Session.PlayGamesCodes` for a fresh one per exchange or link, including
   the switch after `identity_taken`, and never retry with the same code.
