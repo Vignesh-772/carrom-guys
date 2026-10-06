@@ -18,6 +18,12 @@ namespace Carrom.Game.Play
         public const double PowerCurve = 1.7;
         const float MinPull = 0.012f;    // shorter than this cancels
         const float DecidePixels = 14f;  // movement before a drag commits to place-or-aim
+        /// <summary>
+        /// How far the aim turns for a turn of the finger round the striker, after the drag
+        /// first points it. The aim followed the finger one for one, and on a short pull a
+        /// few pixels swung it by degrees (owner, 6 October 2026: too sensitive to aim).
+        /// </summary>
+        public const double AimGain = 0.5;
 
         enum Mode { Idle, Undecided, Placing, Aiming }
 
@@ -28,6 +34,7 @@ namespace Carrom.Game.Play
         Mode _mode;
         Vector2 _downScreen;
         long _place;
+        readonly AimSteering _steer = new AimSteering();
         ShotInput _aim;
         bool _enabled;
 
@@ -94,6 +101,7 @@ namespace Carrom.Game.Play
             if (!_enabled) return;
             _downScreen = screen;
             _mode = Mode.Undecided;
+            _steer.Reset();
             var p = BoardPoint(screen);
             if (p == null) return;
             var striker = Layout.StrikerPosition(_seat, _place);
@@ -158,18 +166,13 @@ namespace Carrom.Game.Play
                 return;
             }
             var local = Layout.WorldToSeat(_seat, pull);
-            if (local.Y <= 0)
-            {
-                // Pulling toward the opponent would shoot backwards: clamp to sideways.
-                local = new V2(local.X, 1);
-            }
-            double len = Math.Sqrt((double)local.X * local.X + (double)local.Y * local.Y);
+            double angle = _steer.Next(Math.Atan2(local.Y, local.X));
             float power01 = PullFraction(pullMetres);
             _aim = new ShotInput
             {
                 Place = _place,
-                DirX = (long)Math.Round(local.X / len * 100_000),
-                DirY = Math.Max(0, (long)Math.Round(local.Y / len * 100_000)),
+                DirX = (long)Math.Round(Math.Cos(angle) * 100_000),
+                DirY = Math.Max(0, (long)Math.Round(Math.Sin(angle) * 100_000)),
                 Power = PowerFor(pullMetres),
             };
             ShowGuide(_state, _aim, power01, Services.Settings.AimGuide);
@@ -254,5 +257,38 @@ namespace Carrom.Game.Play
             if (!plane.Raycast(ray, out float enter)) return null;
             return BoardView.ToBoard(ray.GetPoint(enter));
         }
+    }
+
+    /// <summary>
+    /// The aim angle for the finger's angle round the striker, both in the seat's frame
+    /// (forward is +π/2): a drag's first point sets it, and from then on it turns by
+    /// <see cref="AimInput.AimGain"/> of the finger's turn. It never points backwards.
+    /// </summary>
+    public sealed class AimSteering
+    {
+        const double Edge = 0.0001;
+        double _aim = double.NaN, _last;
+
+        /// <summary>A new drag: its first angle points the aim again.</summary>
+        public void Reset() => _aim = double.NaN;
+
+        public double Next(double raw)
+        {
+            if (double.IsNaN(_aim))
+            {
+                // Pulling toward the opponent would shoot backwards: start sideways instead.
+                _aim = Clamp(raw < -Math.PI / 2 ? Math.PI : raw < 0 ? 0 : raw);
+                _last = raw;
+                return _aim;
+            }
+            double delta = raw - _last;
+            if (delta > Math.PI) delta -= 2 * Math.PI;
+            else if (delta < -Math.PI) delta += 2 * Math.PI;
+            _last = raw;
+            _aim = Clamp(_aim + delta * AimInput.AimGain);
+            return _aim;
+        }
+
+        static double Clamp(double a) => Math.Max(Edge, Math.Min(Math.PI - Edge, a));
     }
 }

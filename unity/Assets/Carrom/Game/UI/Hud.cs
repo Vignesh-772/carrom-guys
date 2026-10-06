@@ -915,6 +915,23 @@ namespace Carrom.Game.UI
             _liveGrant?.Invoke(g);
         }
 
+        /// <summary>One beat of the start countdown ("3", "2", "1", "GO!") over the board: it pops in and fades by the end of <paramref name="seconds"/>.</summary>
+        public void ShowCountdown(string text, float seconds)
+        {
+            if (_screen == null) return;
+            var label = Ui.Title(text, text.Length > 1 ? 180 : 260, Ui.Gold, shadow: Ui.Hex("#5e2503"));
+            label.pickingMode = PickingMode.Ignore;
+            label.style.position = Position.Absolute;
+            label.style.left = label.style.right = 0;
+            label.style.top = new Length(BoardCentre * 100f, LengthUnit.Percent);
+            label.style.translate = new Translate(0, new Length(-50, LengthUnit.Percent));
+            label.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _screen.Add(label);
+            int ms = Mathf.Max(200, Mathf.RoundToInt(seconds * 1000f));
+            Tween.Scale(label, 0.35f, 1f, Mathf.Min(260, ms / 3), Ease.OutBack);
+            Tween.Fade(label, 1, 0, ms / 3, Ease.InCubic, ms - ms / 3, () => label.RemoveFromHierarchy());
+        }
+
         public void ShowResult(GameOverInfo info, IMatchSession session)
         {
             _hint.text = "";

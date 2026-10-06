@@ -184,9 +184,18 @@ namespace Carrom.Game.UI
                 {
                     // A room's match keeps (or, after a trip home, rejoins) the room's voice.
                     if (lobby.InRoom) _ = RoomVoice.Shared.Enter(lobby.RoomId);
-                    app.StartSession(session);
+                    // The result's main button ("Back to room" / "Online lobby") leads to the next game.
+                    app.StartSession(session, rematch: () =>
+                    {
+                        app.Match.End();
+                        if (lobby.InRoom) ShowRoom(app, lobby);
+                        else ShowLobby(app);
+                    });
                 };
-                lobby.RoomUpdated += _ => { if (lobby.InRoom) ShowRoom(app, lobby); };
+                // A room_update comes straight after every game_over (the scoreboard). It must not
+                // take the screen while the match is up: the winning shot is still playing and the
+                // result has yet to be read. "Back to room" shows the room as it now stands.
+                lobby.RoomUpdated += _ => { if (lobby.InRoom && !app.Match.InMatch) ShowRoom(app, lobby); };
                 lobby.RoomClosed += () => { app.Ui.Toast("The host closed the room"); ShowLobby(app); };
                 lobby.RoomLeft += () => RoomVoice.Shared.Leave();
                 VoiceUi.ShowNotices(app.Ui);

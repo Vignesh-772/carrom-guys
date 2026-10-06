@@ -153,6 +153,15 @@ changing architecture; each ADR says what would make us reverse it.
   coins and room cards only). `Economy.PublishCounts` keeps a running refill
   clock while the player holds none and asks `GET /wallet` when the last card
   goes; REST wallets are the authority.
+- **The start countdown is contract with the server.** A match's first turn
+  waits for `MatchController.CountdownSeconds` (3 s), and the server adds the
+  same `start_countdown_ms` to that turn's clock; turns announced during the
+  countdown have it taken off their clock. Change both together. A Journey
+  stage has no countdown.
+- **A room match stays on screen after `game_over`.** The `room_update`
+  that follows every game must not switch to the room while
+  `Match.InMatch`: the winning shot is still playing and the result unread.
+  The result's "Back to room" is what leaves.
 - **`ServerConfig.Build` is the APK's versionCode,** read once on the main
   thread before the first scene (JNI needs an attached thread). The editor
   says `BuildNumber` (1).

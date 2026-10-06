@@ -3,6 +3,7 @@
 // keeps the HUD current. Session events that arrive mid-animation are queued
 // and replayed in order afterwards, so the board never jumps ahead of itself.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Carrom.Core;
 using Carrom.Game.Services;
@@ -18,6 +19,8 @@ namespace Carrom.Game.Play
         void Flash(string text);
         void ShowPlacement(bool visible, float normalised);
         void ShowResult(GameOverInfo info, IMatchSession session);
+        /// <summary>One beat of the start countdown, gone by the end of <paramref name="seconds"/>.</summary>
+        void ShowCountdown(string text, float seconds);
     }
 
     /// <summary>What the player on this device did in the current match, for the progression report.</summary>
@@ -65,13 +68,31 @@ namespace Carrom.Game.Play
             _board.Dropped += OnDropped;
         }
 
+        /// <summary>A match is on the table, its result included, until the player leaves it.</summary>
+        public bool InMatch => _session != null;
+
+        /// <summary>
+        /// The 3-2-1 before a match's first turn (owner, 6 October 2026). An online match's
+        /// first clock has the same 3 s added by the server (Timing::start_countdown_ms), so a
+        /// change here is a change there. Settable so play tests need not sit through it.
+        /// </summary>
+        public static float CountdownSeconds = 3f;
+
+        float _countdownFrom, _countdownUntil;
+
         public void Begin(IMatchSession session)
         {
             End();
             _session = session;
             Tally = new MatchTally();
             _session.ShotResolved += r => Enqueue(() => Animate(r));
-            _session.TurnStarted += (p, ms) => Enqueue(() => OnTurn(p, ms));
+            _session.TurnStarted += (p, ms) =>
+            {
+                // A turn announced during the countdown is shown after it: the time the
+                // countdown took comes off its clock, which the server had already added.
+                float at = Time.realtimeSinceStartup;
+                Enqueue(() => OnTurn(p, ms < 0 ? ms : Math.Max(0, ms - CountdownOverlapMs(at))));
+            };
             _session.AimChanged += (p, a) => { if (!_animating) ShowRemoteAim(p, a); };
             _session.TurnSkipped += (p, s) => Enqueue(() => { _board.ShowState(s); _hud.ShowScores(s); _hud.Flash("Turn skipped"); });
             _session.StateReplaced += s => Enqueue(() => { _board.ShowState(s); _hud.ShowScores(s); });
@@ -83,6 +104,39 @@ namespace Carrom.Game.Play
             _hud.Bind(session);
             _hud.ShowScores(session.State);
             FaceFor(session.State.Turn, instant: true);
+            // A Journey stage is a puzzle with no one to race: it starts at once.
+            if (!(session is IChallengeSession) && session.State.ShotNumber == 0 && CountdownSeconds > 0)
+                Enqueue(StartCountdown);
+        }
+
+        void StartCountdown()
+        {
+            _animating = true;
+            _countdownFrom = Time.realtimeSinceStartup;
+            _countdownUntil = _countdownFrom + CountdownSeconds;
+            StartCoroutine(Countdown());
+        }
+
+        IEnumerator Countdown()
+        {
+            int steps = Mathf.Max(1, Mathf.RoundToInt(CountdownSeconds));
+            float each = CountdownSeconds / steps;
+            for (int n = steps; n >= 1; n--)
+            {
+                _hud.ShowCountdown(n.ToString(), each);
+                _sound.Play(Sfx.Tap, 0.7f);
+                yield return new WaitForSecondsRealtime(each);
+            }
+            _hud.ShowCountdown("GO!", 0.7f);
+            _sound.Play(Sfx.Turn, 0.8f);
+            _animating = false;
+        }
+
+        long CountdownOverlapMs(float announcedAt)
+        {
+            float from = Mathf.Max(announcedAt, _countdownFrom);
+            float to = Mathf.Min(Time.realtimeSinceStartup, _countdownUntil);
+            return to > from ? (long)((to - from) * 1000f) : 0;
         }
 
         public void End()
