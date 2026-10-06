@@ -3,6 +3,11 @@
 // and coin sets to buy or equip. Every purchase and reward is granted by the
 // server; this screen only asks. Build() draws from data alone, so the look
 // can be rendered without a network.
+//
+// It opened for coins on 6 October 2026: coin packs show only with the
+// server's `iap` flag on, and the watch-an-ad offers only where a working ad
+// exists (today the stand-in, in development builds against a dev server;
+// production would refuse its reward).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,6 +23,9 @@ namespace Carrom.Game.UI
         // Real AdMob / Unity IAP implementations replace these behind the same interfaces.
         static readonly IRewardedAds Ads = new FakeRewardedAds();
         static readonly IStore Store = new FakeStore();
+
+        /// <summary>Whether a watched ad can pay out here. The stand-in can only against a dev server, so only in development builds.</summary>
+        static bool AdsWork => Debug.isDebugBuild && Ads != null && AppConfig.Current.Flag("rewarded_ads");
 
         /// <summary>What the shop's buttons do (Render wires them to the economy).</summary>
         public sealed class Actions
@@ -117,14 +125,15 @@ namespace Carrom.Game.UI
                     await Economy.Shared.Equip(it.Slot, it.Id);
                 }),
             };
-            app.Ui.Show(Build(me, catalog, actions, prices));
+            app.Ui.Show(Build(me, catalog, actions, prices, showAds: AdsWork, showPacks: AppConfig.Current.Flag("iap")));
         }
 
         /// <summary>
         /// The whole shop from a wallet, an inventory and the catalog; <paramref name="prices"/> are
         /// the store's localised prices by product id (a pack without one shows BUY).
         /// </summary>
-        public static VisualElement Build(MeInfo me, Catalog catalog, Actions act, IReadOnlyDictionary<string, string> prices = null)
+        public static VisualElement Build(MeInfo me, Catalog catalog, Actions act, IReadOnlyDictionary<string, string> prices = null,
+            bool showAds = true, bool showPacks = true)
         {
             var view = Page.Build("SHOP", act.Back, BottomNav.Tab.Shop);
             var body = view.Body;
@@ -145,15 +154,19 @@ namespace Carrom.Game.UI
             free.style.alignItems = Align.Stretch;
             free.style.justifyContent = Justify.SpaceBetween;
             free.Add(Offer("chest_ready", null, "Daily bonus", "Once a day", "CLAIM", Ui.Look.Claim, act.Daily));
-            free.Add(Offer("icon_coin", "videocam", "Free coins", "Watch an ad", "WATCH", Ui.Look.Secondary, act.AdCoins));
-            free.Add(Offer("icon_card", "videocam", "Room card", "Watch an ad", "WATCH", Ui.Look.Secondary, act.AdCard));
+            if (showAds)
+            {
+                free.Add(Offer("icon_coin", "videocam", "Free coins", "Watch an ad", "WATCH", Ui.Look.Secondary, act.AdCoins));
+                free.Add(Offer("icon_card", "videocam", "Room card", "Watch an ad", "WATCH", Ui.Look.Secondary, act.AdCard));
+            }
+            else free.style.justifyContent = Justify.Center;
             body.Add(free);
 
             body.Add(Page.Section("ROOM CARDS", "confirmation_number"));
             // The catalog's price is the one charged; the served config says the same, and stands in when an older catalog leaves it out.
             body.Add(RoomCard(catalog.RoomCardPriceCoins > 0 ? catalog.RoomCardPriceCoins : AppConfig.Current.RoomCards.PriceCoins, act.BuyCard));
 
-            if (catalog.IapProducts.Count > 0)
+            if (showPacks && catalog.IapProducts.Count > 0)
             {
                 body.Add(Page.Section("COIN PACKS", "savings"));
                 var packs = Ui.Row();

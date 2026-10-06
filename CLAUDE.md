@@ -165,6 +165,12 @@ changing architecture; each ADR says what would make us reverse it.
   that follows every game must not switch to the room while
   `Match.InMatch`: the winning shot is still playing and the result unread.
   The result's "Back to room" is what leaves.
+- **The shop follows the server's `shop` flag** (open for coins since 6
+  October 2026; off shows "Coming soon", so the dashboard can close it). Coin
+  packs show only with `iap` on, and the watch-an-ad offers only in
+  development builds: the ads behind them are still `FakeRewardedAds`, whose
+  reward a production server refuses. Real AdMob or Play Billing replaces the
+  fakes behind `IRewardedAds` / `IStore` before either opens.
 - **`ServerConfig.Build` is the APK's versionCode,** read once on the main
   thread before the first scene (JNI needs an attached thread). The editor
   says `BuildNumber` (1).
