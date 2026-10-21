@@ -1,0 +1,386 @@
+{
+  "version": 1,
+  "note": "Original cast for the career story. Edit freely; ids are referenced by career.json and story.json. strength is the computer's 1-10 scale; style biases which legal shot it prefers (aggressive, defensive, trickster, steady). portrait_seed feeds the CC0 avatar generator.",
+  "characters": [
+    {
+      "id": "mentor",
+      "name": "Seba Master",
+      "title": "Your coach",
+      "home": "Kasimedu",
+      "style": "steady",
+      "strength": 9,
+      "portrait_seed": "seba-master",
+      "bio": "Restores old boards in a shed by the harbour. Lost a state final thirty years ago and won't speak of it. Makes you repeat one shot fifty times."
+    },
+    {
+      "id": "rival",
+      "name": "Sathya",
+      "title": "Childhood rival",
+      "home": "Royapuram",
+      "style": "steady",
+      "strength": 4,
+      "portrait_seed": "sathya",
+      "bio": "Grew up on the same street. Took the academy scholarship you didn't get."
+    },
+    {
+      "id": "tea_stall_sekar",
+      "name": "Tea-stall Sekar",
+      "title": "Street regular",
+      "home": "Kasimedu",
+      "style": "steady",
+      "strength": 1,
+      "portrait_seed": "tea-stall-sekar",
+      "bio": "Runs the tea stall at Kasimedu and calls every game like a radio commentator. Your first opponent, and your loudest fan."
+    },
+    {
+      "id": "auto_kumar",
+      "name": "Auto Kumar",
+      "title": "Street regular",
+      "home": "Washermanpet",
+      "style": "aggressive",
+      "strength": 2,
+      "portrait_seed": "auto-kumar",
+      "bio": "Drives an auto all day and breaks like he drives."
+    },
+    {
+      "id": "selvi_akka",
+      "name": "Selvi Akka",
+      "title": "Street regular",
+      "home": "Tondiarpet",
+      "style": "defensive",
+      "strength": 2,
+      "portrait_seed": "selvi-akka",
+      "bio": "Runs the festival board. Leaves you nothing."
+    },
+    {
+      "id": "ice_kuppan",
+      "name": "\"Ice\" Kuppan",
+      "title": "King of the harbour board",
+      "home": "Kasimedu ice wharf",
+      "style": "trickster",
+      "strength": 3,
+      "portrait_seed": "ice-kuppan",
+      "bio": "Plays on a fish crate at the ice wharf at five in the morning and has never lost before sunrise. Every hard shot is a rebound."
+    },
+    {
+      "id": "jameel_bhai",
+      "name": "Jameel Bhai",
+      "title": "Veteran",
+      "home": "Perambur",
+      "style": "trickster",
+      "strength": 4,
+      "portrait_seed": "jameel-bhai",
+      "bio": "A jewellery polisher from Washermanpet who talks without pause and parks coins in the pocket mouths."
+    },
+    {
+      "id": "kumaran",
+      "name": "Kumaran",
+      "title": "Prodigy",
+      "home": "Vyasarpadi",
+      "style": "aggressive",
+      "strength": 4,
+      "portrait_seed": "kumaran",
+      "bio": "Fifteen, fearless, and faster than he is careful."
+    },
+    {
+      "id": "revathi",
+      "name": "Revathi Krishnan",
+      "title": "District finalist",
+      "home": "Tiruvottiyur",
+      "style": "defensive",
+      "strength": 5,
+      "portrait_seed": "revathi-krishnan",
+      "bio": "Ice-cold defence. Makes you take the risky shot."
+    },
+    {
+      "id": "stanley",
+      "name": "Stanley 'Steady' Joseph",
+      "title": "Chennai District Champion",
+      "home": "Royapuram",
+      "style": "steady",
+      "strength": 5,
+      "portrait_seed": "stanley-joseph",
+      "bio": "Five district titles. Every cut the same, every time."
+    },
+    {
+      "id": "karthik",
+      "name": "Karthik Balan",
+      "title": "State contender",
+      "home": "Coimbatore",
+      "style": "aggressive",
+      "strength": 6,
+      "portrait_seed": "karthik-balan",
+      "bio": "Breaks so hard the frame rings."
+    },
+    {
+      "id": "meena",
+      "name": "Meena Ilango",
+      "title": "Tamil Nadu State Champion",
+      "home": "Madurai",
+      "style": "defensive",
+      "strength": 7,
+      "portrait_seed": "meena-ilango",
+      "bio": "Patient as the river. Wins by the coins you leave her."
+    },
+    {
+      "id": "anjali",
+      "name": "Anjali Rao",
+      "title": "National dark horse",
+      "home": "Bengaluru",
+      "style": "trickster",
+      "strength": 8,
+      "portrait_seed": "anjali-rao",
+      "bio": "Plays shots nobody else sees."
+    },
+    {
+      "id": "vikram",
+      "name": "Vikram Desai",
+      "title": "National Champion",
+      "home": "Mumbai",
+      "style": "aggressive",
+      "strength": 9,
+      "portrait_seed": "vikram-desai",
+      "bio": "Three national titles. Has never been asked for an autograph in Chennai. Yet."
+    },
+    {
+      "id": "arul",
+      "name": "Arul",
+      "title": "Circuit player",
+      "home": "Kodungaiyur",
+      "style": "steady",
+      "strength": 3,
+      "portrait_seed": "arul",
+      "bio": "A regular on the Kodungaiyur circuit."
+    },
+    {
+      "id": "divya",
+      "name": "Divya",
+      "title": "Circuit player",
+      "home": "Madhavaram",
+      "style": "defensive",
+      "strength": 3,
+      "portrait_seed": "divya",
+      "bio": "A regular on the Madhavaram circuit."
+    },
+    {
+      "id": "imran",
+      "name": "Imran",
+      "title": "Circuit player",
+      "home": "Washermanpet",
+      "style": "aggressive",
+      "strength": 3,
+      "portrait_seed": "imran",
+      "bio": "A regular on the Washermanpet circuit."
+    },
+    {
+      "id": "prakash",
+      "name": "Prakash",
+      "title": "Circuit player",
+      "home": "Tondiarpet",
+      "style": "steady",
+      "strength": 3,
+      "portrait_seed": "prakash",
+      "bio": "A regular on the Tondiarpet circuit."
+    },
+    {
+      "id": "lakshmi",
+      "name": "Lakshmi",
+      "title": "Circuit player",
+      "home": "Perambur",
+      "style": "defensive",
+      "strength": 3,
+      "portrait_seed": "lakshmi",
+      "bio": "A regular on the Perambur circuit."
+    },
+    {
+      "id": "gopi",
+      "name": "Gopi",
+      "title": "Circuit player",
+      "home": "Vyasarpadi",
+      "style": "trickster",
+      "strength": 3,
+      "portrait_seed": "gopi",
+      "bio": "A regular on the Vyasarpadi circuit."
+    },
+    {
+      "id": "farhan",
+      "name": "Farhan",
+      "title": "Circuit player",
+      "home": "Royapuram",
+      "style": "aggressive",
+      "strength": 3,
+      "portrait_seed": "farhan",
+      "bio": "A regular on the Royapuram circuit."
+    },
+    {
+      "id": "nisha",
+      "name": "Nisha",
+      "title": "Circuit player",
+      "home": "Tiruvottiyur",
+      "style": "steady",
+      "strength": 3,
+      "portrait_seed": "nisha",
+      "bio": "A regular on the Tiruvottiyur circuit."
+    },
+    {
+      "id": "hari",
+      "name": "Hari",
+      "title": "Circuit player",
+      "home": "Madurai",
+      "style": "steady",
+      "strength": 5,
+      "portrait_seed": "hari",
+      "bio": "A regular on the Madurai circuit."
+    },
+    {
+      "id": "priya",
+      "name": "Priya",
+      "title": "Circuit player",
+      "home": "Coimbatore",
+      "style": "defensive",
+      "strength": 5,
+      "portrait_seed": "priya",
+      "bio": "A regular on the Coimbatore circuit."
+    },
+    {
+      "id": "mohan",
+      "name": "Mohan",
+      "title": "Circuit player",
+      "home": "Tiruchirappalli",
+      "style": "aggressive",
+      "strength": 5,
+      "portrait_seed": "mohan",
+      "bio": "A regular on the Tiruchirappalli circuit."
+    },
+    {
+      "id": "shalini",
+      "name": "Shalini",
+      "title": "Circuit player",
+      "home": "Salem",
+      "style": "trickster",
+      "strength": 5,
+      "portrait_seed": "shalini",
+      "bio": "A regular on the Salem circuit."
+    },
+    {
+      "id": "bala",
+      "name": "Bala",
+      "title": "Circuit player",
+      "home": "Tirunelveli",
+      "style": "steady",
+      "strength": 5,
+      "portrait_seed": "bala",
+      "bio": "A regular on the Tirunelveli circuit."
+    },
+    {
+      "id": "ayesha",
+      "name": "Ayesha",
+      "title": "Circuit player",
+      "home": "Vellore",
+      "style": "defensive",
+      "strength": 5,
+      "portrait_seed": "ayesha",
+      "bio": "A regular on the Vellore circuit."
+    },
+    {
+      "id": "ganesh",
+      "name": "Ganesh",
+      "title": "Circuit player",
+      "home": "Thanjavur",
+      "style": "aggressive",
+      "strength": 5,
+      "portrait_seed": "ganesh",
+      "bio": "A regular on the Thanjavur circuit."
+    },
+    {
+      "id": "kavya",
+      "name": "Kavya",
+      "title": "Circuit player",
+      "home": "Erode",
+      "style": "trickster",
+      "strength": 5,
+      "portrait_seed": "kavya",
+      "bio": "A regular on the Erode circuit."
+    },
+    {
+      "id": "rohan",
+      "name": "Rohan",
+      "title": "Circuit player",
+      "home": "Mumbai",
+      "style": "aggressive",
+      "strength": 7,
+      "portrait_seed": "rohan",
+      "bio": "A regular on the Mumbai circuit."
+    },
+    {
+      "id": "simran",
+      "name": "Simran",
+      "title": "Circuit player",
+      "home": "Delhi",
+      "style": "defensive",
+      "strength": 7,
+      "portrait_seed": "simran",
+      "bio": "A regular on the Delhi circuit."
+    },
+    {
+      "id": "sourav",
+      "name": "Sourav",
+      "title": "Circuit player",
+      "home": "Kolkata",
+      "style": "steady",
+      "strength": 7,
+      "portrait_seed": "sourav",
+      "bio": "A regular on the Kolkata circuit."
+    },
+    {
+      "id": "deepa",
+      "name": "Deepa",
+      "title": "Circuit player",
+      "home": "Bengaluru",
+      "style": "trickster",
+      "strength": 7,
+      "portrait_seed": "deepa",
+      "bio": "A regular on the Bengaluru circuit."
+    },
+    {
+      "id": "irfan",
+      "name": "Irfan",
+      "title": "Circuit player",
+      "home": "Hyderabad",
+      "style": "aggressive",
+      "strength": 7,
+      "portrait_seed": "irfan",
+      "bio": "A regular on the Hyderabad circuit."
+    },
+    {
+      "id": "neha",
+      "name": "Neha",
+      "title": "Circuit player",
+      "home": "Pune",
+      "style": "defensive",
+      "strength": 7,
+      "portrait_seed": "neha",
+      "bio": "A regular on the Pune circuit."
+    },
+    {
+      "id": "agnelo",
+      "name": "Agnelo",
+      "title": "Circuit player",
+      "home": "Goa",
+      "style": "trickster",
+      "strength": 7,
+      "portrait_seed": "agnelo",
+      "bio": "A regular on the Goa circuit."
+    },
+    {
+      "id": "rajveer",
+      "name": "Rajveer",
+      "title": "Circuit player",
+      "home": "Jaipur",
+      "style": "steady",
+      "strength": 7,
+      "portrait_seed": "rajveer",
+      "bio": "A regular on the Jaipur circuit."
+    }
+  ]
+}

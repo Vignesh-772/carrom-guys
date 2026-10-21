@@ -9,6 +9,9 @@ changing architecture; each ADR says what would make us reverse it.
 
 - `core-rs/` — the **authoritative** simulation, rules and wire protocol in
   Rust. The server links it and decides every online shot.
+- `core-rs-v1/` — rules version 1 (`carrom-core-v1`), today's core as every
+  build before rules versions played it, frozen for the server so those apps
+  keep working online. The phone never runs it.
 - `unity/Assets/Carrom/Core/` — `Carrom.Core`, the C# twin of core-rs. The
   phone uses it to animate shots, run offline games and plan the computer's
   moves. It must agree with Rust to the bit.
@@ -42,6 +45,15 @@ changing architecture; each ADR says what would make us reverse it.
 - **Tuning constants live in two files.** `core-rs/src/params.rs` and
   `Carrom.Core/Params.cs`. The corpus embeds the Rust values and the C#
   test compares them by name, so a one-sided change fails loudly.
+- **`core-rs-v1` is frozen forever.** It is main's core at f8374c5 (sources
+  byte-identical but for `RULES_VERSION = 1`), and the server plays every
+  match, room and Journey claim from apps on rules 1 with it. Edit it only to
+  keep it compiling and lint-clean; its v1 corpus (`conformance/v1/`) and
+  Journey replay must pass untouched. The phone only ever runs the current
+  version; the server runs both. The crate sits in `core-rs-v1/core-rs/` so
+  the copied `include_str!("../../unity/...")` and `../conformance/` paths land
+  on frozen copies of the tables beside it, not on the live ones, and the
+  folder builds on its own: the server image must copy `core-rs-v1/` too.
 - **Authored multi-shot cases are nudged, not rejected.** A later shot in
   `shots.json` cannot know where earlier shots left the coins, so the
   generator slides an illegal placement toward the centre and records the

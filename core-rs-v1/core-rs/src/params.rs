@@ -1,0 +1,84 @@
+//! Board dimensions and tuning constants.
+//!
+//! The board follows the ICF specification. The pieces do not: on a phone ICF
+//! coins read as crumbs, so coins, striker and pockets are drawn and played
+//! about an eighth larger (owner, 6 October 2026), the pockets in step so a
+//! pot is as hard as before. The dynamic constants (friction,
+//! restitution, top speed) are tuned for feel and will move during
+//! playtesting — every change regenerates `conformance/corpus.json` and must
+//! be copied to `Carrom.Core.Params` (C#). The corpus embeds these values, so
+//! a C# copy that was forgotten fails its conformance test by name.
+
+use serde::Serialize;
+
+use crate::fixed::{Q16, mm, mm100};
+
+/// This core plays rules version 1, frozen: every build released before
+/// versions existed. Never change what it does (core-rs-v1/README.md).
+pub const RULES_VERSION: u32 = 1;
+
+/// Simulation substep: 1 ms. Velocities are "units per step".
+pub const STEP_MS: i64 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Params {
+    /// Half the playing surface: cushions sit at ±board_half.
+    pub board_half: i64,
+    pub coin_radius: i64,
+    pub striker_radius: i64,
+    /// Masses in milligrams. Only their ratio matters.
+    pub coin_mass: i64,
+    pub striker_mass: i64,
+    /// Pocket centres sit this far in from both cushions of their corner.
+    pub pocket_inset: i64,
+    /// A piece falls when its centre comes within this distance of a pocket centre.
+    pub pocket_capture: i64,
+    /// Coefficient of restitution between pieces, Q16. 0.85: wooden coins
+    /// (crokinole data fits ~0.8), lively without rattling.
+    pub e_piece: i64,
+    /// Coefficient of restitution against the cushion, Q16. 0.65 keeps a
+    /// medium shot to about two cushion hits.
+    pub e_cushion: i64,
+    /// Sliding deceleration in units/step². 1 m/s² is 256. Real powdered
+    /// boards are floatier (~0.45-0.6 m/s²); 1.5 m/s² deliberately compresses
+    /// time the way mobile carrom does: a full break settles in about 1.1 s
+    /// and follow-ups in about 1 s, while full power still clears the ICF
+    /// board-speed rule (3.5 runs). See docs/research/physics.md and
+    /// `cargo run --release --example feel`.
+    pub friction: i64,
+    /// Striker speed at full power, units/step. 1 m/s is 256_000. 4.8 m/s, down
+    /// from 6 (owner, 6 October 2026: full power was too easy a fix for a bad
+    /// angle). That takes full power just under the ICF board-speed rule (3.2
+    /// runs, not 3.5): keeping the rule would have allowed only a 4% cut,
+    /// because cushion losses, not speed, decide how far a hard shot goes.
+    pub max_speed: i64,
+    /// Hard stop for a shot, in steps. A shot this long is a bug, not a shot.
+    pub max_steps: u32,
+    /// Distance from the board centre to each baseline's centre line.
+    pub baseline_offset: i64,
+    /// The striker's centre may be placed anywhere within ±baseline_half along its baseline.
+    pub baseline_half: i64,
+    /// Centre-to-centre spacing of the opening hexagon (coin diameter plus a hair).
+    pub pitch: i64,
+    /// Collisions slower than this are not reported as events (they still happen).
+    pub min_event_speed: i64,
+}
+
+pub const PARAMS: Params = Params {
+    board_half: mm(370),
+    coin_radius: mm100(1800),
+    striker_radius: mm100(2300),
+    coin_mass: 5_500,
+    striker_mass: 15_000,
+    pocket_inset: mm100(2500),
+    pocket_capture: mm100(2500),
+    e_piece: Q16 * 85 / 100,
+    e_cushion: Q16 * 65 / 100,
+    friction: 384,
+    max_speed: 1_228_800,
+    max_steps: 20_000,
+    baseline_offset: mm(252),
+    baseline_half: mm(219),
+    pitch: mm100(3620),
+    min_event_speed: 5_120,
+};
