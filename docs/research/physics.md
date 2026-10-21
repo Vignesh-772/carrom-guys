@@ -177,3 +177,18 @@ What each row measures:
 - Top speed is 4.8 m/s, down from 6.0: full power was too easy a fix for a bad angle. Full power now makes 3.2 runs (2.10 m, 3 cushion hits) against ICF's 3.5. Keeping the ICF rule allowed only about a 4% cut, because at these speeds cushion losses decide the distance. The physics test now holds full power to 3 runs (2 m).
 - `cargo run --release --example feel`: a break settles in 1.08 s mean, pots need 24–28% power.
 
+
+## Update, 21 October 2026: contacts at the moment of touch (owner's item 1)
+
+"Random full-power strikes pocket coins randomly" had two causes in the contact step, both fixed in rules version 2. Measured on the real cores, before → after:
+
+- **The contact normal came from after the step's overlap.** At full power a piece moves 4.8–6.5 mm a step, so the pair was already pushed into each other and every cut came out thinner than the geometry, by an amount set by where in the 1 ms step the touch fell. Largest error: striker on coin 6.62° → 0.0014°; coin on coin at 6.5 m/s 10.21° → 0.0020°. Ghost-ball aims at full power now always pot: 30–45° cuts 97.6% → 100%, 45–60° 88.9% → 100%, 60–75° 78.3% → 100%. The aim guide was right all along; the physics now agrees with it.
+- **Contacts were resolved in id order in one pass.** On the 0.2 mm-gap opening pack the break's energy went where the ids sent it. Swapping which coin id sits where changed the pocketed set in 77.7% of full-power breaks; now 1.5% (exact ties only). A full-power break within 10 mm and 1° of the centre potted every time (2.32 coins a break) and now pots 37.6% (0.47); near-straight (±60 mm, ±5°) 67.1% → 35.3%; anywhere (±219 mm, ±30°) 27.0% → 18.9%. The investigation found the old 100% fell to about 44% under a finer time step, so it was the solver, not carrom.
+- **The cushion stopped a piece on its line.** Banks were shifted by up to 3 mm by step phase; the overshoot is now reflected (0.00 mm).
+- Unchanged: kinetic energy never rises in a step; mirrored single-coin shots land mirrored; nothing tunnels (a piece moves at most 6.5 mm a step against a 36 mm reach).
+
+**Feel** (`cargo run --release --example feel`): a break settles in 1.10 s mean (was 1.08), pots 0.75 coins a break (was 1.12); follow-ups 0.96 s mean (0.98). Coin travel and the power needed to pot are unchanged.
+
+**Full power is still the luckier button**, by tuning, not by bug. Random placement and aim (±70°) on post-break boards, each core on its own boards: a shot pots at least one coin 55.0% of the time at full power (was 60.6%), 38.8% at 70% (43.5%), 24.3% at 50% (29.4%), 6.6% at 30% (7.8%). Most full-power pots are incidental (coins the striker never touched, or after cushions). The investigation's levers if playtests still find it too lucky: top speed 4.0 m/s (about 52%) or 0.6/s damping (about 50%), both costing aimed pots at low power; a speed-aware pocket or a deader cushion barely helps. That is the owner's call and is not changed here.
+
+**Cost**: cheaper, not dearer. Only pairs with a moving piece are searched, and a contact re-checks only its two pieces' pairs. Rust: a straight full-power break 404 → 404 µs (it now runs 32% more steps; 378 → 287 ns a step), 2000 full-power breaks from across the baseline 339 → 285 µs each. C# (.NET 10, Release): the break 1.18 → 1.04 ms; mid-game shots 290 → 240 µs each; a strength-10 planner turn on the same 24 positions, median 38–45 → 30–33 ms of CPU.
