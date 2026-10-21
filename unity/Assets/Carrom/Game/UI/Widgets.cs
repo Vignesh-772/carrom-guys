@@ -32,6 +32,18 @@ namespace Carrom.Game.UI
             return t;
         }
 
+        /// <summary>
+        /// Let every story bust go (the story calls it as a beat closes): about half a megabyte
+        /// each, sixty of them, and only a story beat shows them.
+        /// </summary>
+        public static void ReleaseBusts()
+        {
+            var seen = new HashSet<Texture2D>();
+            foreach (var t in Busts.Values)
+                if (t != null && seen.Add(t)) Resources.UnloadAsset(t);
+            Busts.Clear();
+        }
+
         /// <summary>The shipped player avatars, as the server accepts them (carrom/profile.rs).</summary>
         public const int AvatarCount = 24;
 

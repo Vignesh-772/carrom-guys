@@ -402,6 +402,7 @@ namespace Carrom.Game.UI
 
         static void Bob(VisualElement e)
         {
+            Tween.Loops(e);
             long start = (long)(Time.realtimeSinceStartupAsDouble * 1000);
             e.schedule.Execute(() =>
             {

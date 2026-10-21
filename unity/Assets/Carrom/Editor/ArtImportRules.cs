@@ -10,6 +10,12 @@
 //   *.hdr      the environment, as a specular-convolved cubemap.
 // Android gets ASTC (normal maps at a finer block size, since their errors
 // show as lighting artefacts) and capped sizes.
+//
+// The story busts (Resources/Carrom/UI/Portraits/Busts, from
+// tools/make_portraits.mjs) are drawn by the interface at about their own
+// size, so they have no mips; with mips their 640×800 size was not
+// compressed at all (2.6 MB each, 78 MB for the cast). ASTC 4x4 keeps their
+// painted edges and gradients clean.
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -34,8 +40,17 @@ namespace Carrom.Editor
 
         public static int MaxSize(string file) => file.StartsWith("wood_table_worn") ? 1024 : 2048;
 
+        public const string BustRoot = "Assets/Carrom/Resources/Carrom/UI/Portraits/Busts/";
+
         void OnPreprocessTexture()
         {
+            if (assetPath.StartsWith(BustRoot))
+            {
+                var bust = (TextureImporter)assetImporter;
+                bust.mipmapEnabled = false;
+                SetMobile(bust, 1024, TextureImporterFormat.ASTC_4x4);
+                return;
+            }
             if (!assetPath.StartsWith(ArtRoot)) return;
             var ti = (TextureImporter)assetImporter;
             string file = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
