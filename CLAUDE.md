@@ -86,8 +86,8 @@ changing architecture; each ADR says what would make us reverse it.
   folder builds on its own: the server image must copy `core-rs-v1/` too.
 - **Authored multi-shot cases are nudged, not rejected.** A later shot in
   `shots.json` cannot know where earlier shots left the coins, so the
-  generator slides an illegal placement toward the centre and records the
-  shot it actually played.
+  generator slides an illegal placement toward the centre (and on past it
+  when a coin sits there) and records the shot it actually played.
 - **Journey stages are generated data with hand-placed layouts.** After
   editing `journey.json`, run `journey_tool` (it solves, measures and writes
   back `solution`, `par`, `stars`, `replay`, `difficulty`), then

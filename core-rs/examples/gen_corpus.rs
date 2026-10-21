@@ -85,18 +85,20 @@ fn seeded_shot(state: &GameState, rng: &mut Lcg) -> ShotInput {
 }
 
 /// Authored multi-shot cases cannot know where earlier shots leave the coins,
-/// so a placement that lands on a coin slides toward the centre until legal.
-/// The corpus records the shot actually played.
+/// so a placement that lands on a coin slides toward the centre until legal,
+/// and on past it when a coin sits there (from the centre itself, to the
+/// right). The corpus records the shot actually played.
 fn legalize(state: &GameState, mut shot: ShotInput) -> ShotInput {
-    let step = PARAMS.pitch / 4;
+    let step = if shot.place > 0 {
+        -PARAMS.pitch / 4
+    } else {
+        PARAMS.pitch / 4
+    };
     for _ in 0..64 {
         if state.check_placement(shot.place).is_ok() {
             return shot;
         }
-        shot.place -= shot.place.signum() * step;
-        if shot.place == 0 {
-            shot.place = step;
-        }
+        shot.place += step;
     }
     shot
 }
