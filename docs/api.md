@@ -17,6 +17,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 - **Version gating:** every request may carry `platform` and `build`, either as query parameters or as `x-client-platform` / `x-client-build` headers.
   - Below `min_supported_build`, REST returns `426 update_required` and the socket closes with code 4001.
   - The Android app's `build` is the installed APK's version code (what Play shows), read from the package manager at launch; the editor says 1.
+  - The iOS app's `build` is its CFBundleVersion (the build number App Store Connect shows), a whole number set by `tool/unity.sh ios BUILD`.
 - **Money:** every mutation of coins or room cards is a ledger entry with a unique idempotency key. Replaying a request returns the first result and never applies it twice.
 
 ## Config
@@ -102,6 +103,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 ## Support
 - `POST /support/reports {category, message, app_version?, device?, log?}` returns `201 {id}`.
   - `category` is `bug`, `account`, `player` or `other`.
+  - `player` is the in-app "Report player" (a room member's or a friend's card). Its `message` starts with `Player report: <reason>` (`name`, `voice`, `cheating` or `other`), then the reported player's name and public id, the room code when there is one, and the platform and build; the player's own words follow.
   - `message` is up to 2000 characters.
   - `log` is the game's recent log; the server keeps the newest 16 KB.
   - Limit: 10 reports a day (`429 too_many_reports`).

@@ -62,7 +62,10 @@ changing architecture; each ADR says what would make us reverse it.
 - **Art is generated, not shipped.** Board markings are painted from the
   same `Params` the physics uses, so the printed baseline is exactly where
   the striker may sit. Edit `ProceduralTextures`/`ProceduralMeshes`, never
-  commit baked textures for these.
+  commit baked textures for these. The one exception is the app icon: stores
+  take image files, so `dotnet/Carrom.ArtPreview` (`-- icon`) paints it from
+  the same painters into `Assets/Carrom/Icons/`, committed. Repaint it after
+  changing the board, coin or striker art; the App Store icon has no alpha.
 - **Textures are painted off the main thread.** Anything called from
   `ProceduralTextures` must be pure managed code: `Mathf.PerlinNoise` is a
   native engine call and is not safe there — use `Art/Noise`.
@@ -178,8 +181,36 @@ changing architecture; each ADR says what would make us reverse it.
   (`Cosmetics.StrikerFor`). The board and coin set are drawn on this phone
   only; a Journey stage keeps its chapter's board.
 - **`ServerConfig.Build` is the APK's versionCode,** read once on the main
-  thread before the first scene (JNI needs an attached thread). The editor
-  says `BuildNumber` (1).
+  thread before the first scene (JNI needs an attached thread). On iOS it is
+  CFBundleVersion (`Plugins/iOS/CarromNative.mm`), which must be a plain
+  rising whole number: `tool/unity.sh ios BUILD` and the Xcode post-process
+  refuse anything else. The editor says `BuildNumber` (1).
+- **Store differences live in `PlatformRules`.** No "Coming soon" entry
+  points, coin packs, ad offers or hidden developer settings on iOS (App
+  Review 2.1, 3.1.1, 2.3.1), and no text naming Play Games, Google or Android
+  there. A screen asks `PlatformRules`, never the platform itself; tests flip
+  `PlatformRules.Ios` to check the iPhone's rules in the editor.
+- **iOS builds start Unity on the iOS target** (`-buildTarget iOS`, as
+  `tool/unity.sh ios` does). `Editor/IosBuild.cs`, the Xcode post-process
+  (Info.plist, `-ObjC` and frameworks for LiveKit, the privacy manifest), is
+  compiled only under `UNITY_IOS`, and switching targets inside the run is too
+  late for it. `tool/check.sh` compiles it against the iOS module's Xcode API.
+  Keep the privacy manifest (`IosBuild.CollectedData`) equal to the App
+  Privacy label in App Store Connect (`docs/ios-release.md`).
+- **Unity's microphone permission is not ours on iOS.**
+  `Application.RequestUserAuthorization(Microphone)` answers "denied" unless
+  a script uses Unity's `Microphone` class (`UNITY_USES_MICROPHONE`), and
+  room voice records through LiveKit. `IosNative.MayRecord` asks natively.
+  LiveKit's platform audio starts recording as it is created, so iOS asks
+  before creating it; disposing it stops Unity's audio (`IosNative.AfterCall`
+  restarts it) and a trip to the background breaks it (`IosLifecycle`
+  rejoins). LiveKit imports only its device library: a Simulator export swaps
+  in `ffi-ios-sim-arm64` (arm64 Simulator only).
+- **Blocking is on the phone** (`Blocklist`, by public id) until the server
+  keeps one: a blocked player is unheard in voice, named "Blocked player" in
+  rooms and matches, hidden from friends and the inbox, and unfriended on the
+  server, which is what stops their room invites. Reports ride on
+  `POST /support/reports` with category `player`.
 
 ## Working in this repo
 
@@ -201,6 +232,9 @@ tool/check.sh                       # everything that needs no Unity licence
 tool/unity.sh test                  # Unity EditMode tests (needs a licence)
 tool/unity.sh apk                   # dev APK -> build/carrom-dev.apk
 tool/unity.sh aab 7 0.1.0           # signed release AAB (CARROM_KEYSTORE…)
+tool/unity.sh ios 7 0.1.0           # App Store Xcode project -> build/ios (CARROM_APPLE_TEAM_ID)
+tool/unity.sh ios-upload            # archive, sign, upload to App Store Connect (Xcode 26)
+tool/unity.sh ios-dev [sim]         # development Xcode project (sim: for the Simulator)
 cd core-rs && cargo run --example gen_corpus        # after any Rust rule/physics change
 cd core-rs && cargo run --example gen_wire_golden   # after any wire.rs change
 cd core-rs && cargo run --release --example journey_tool [-- generate|--fresh|--check]
@@ -208,5 +242,6 @@ cd core-rs && cargo run --example gen_journey_corpus        # after journey.json
 cd core-rs && cargo run --example gen_progression_corpus    # after progression/career table changes
 ```
 
-Tooling: Unity 6000.3.25f1 (Hub at /Applications/Unity Hub.app), Rust 1.95
-(`core-rs/rust-toolchain.toml`), .NET SDK 10 at `~/.dotnet`.
+Tooling: Unity 6000.3.25f1 (Hub at /Applications/Unity Hub.app) with Android
+and iOS Build Support, Rust 1.95 (`core-rs/rust-toolchain.toml`), .NET SDK 10
+at `~/.dotnet`. iOS: Xcode (26 or later to upload; `docs/ios-release.md`).
