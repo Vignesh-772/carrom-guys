@@ -10,6 +10,7 @@ using Carrom.Core;
 using Carrom.Game.Net;
 using Carrom.Game.Progression;
 using Carrom.Game.Services;
+using Carrom.Game.Services.Online;
 using Carrom.Game.UI.Dev;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -248,6 +249,7 @@ namespace Carrom.Game.UI
                 QuickMatch = () => ComingSoon.Show("Online quick match", "Rated 1v1 matches against players across India. Friendly rooms are open now.", "bolt"),
                 CreateRoom = () => _ = CreateRoom(app),
                 JoinRoom = () => AskCode(app),
+                WatchAdForCard = AdOffer.Shown ? () => _ = AdOffer.Watch(app, AdRewards.RoomCard, AdPlacements.Rooms) : (Action)null,
                 Back = () => Leave(app),
             }));
         }
@@ -261,6 +263,8 @@ namespace Carrom.Game.UI
             public int Players;
             public Action<Mode, int> Changed;
             public Action QuickMatch, CreateRoom, JoinRoom, Back;
+            /// <summary>A room card for a watched ad, offered while the player has none; null where ads are off.</summary>
+            public Action WatchAdForCard;
         }
 
         static readonly Mode[] Modes = { Mode.Freestyle, Mode.Classic, Mode.DiscPool };
@@ -392,10 +396,32 @@ namespace Carrom.Game.UI
             outOf.name = "room-cards-out";
             outOf.style.whiteSpace = WhiteSpace.Normal;
             outOf.style.marginTop = 14;
-            void ShowOutOf() => outOf.style.display = string.IsNullOrEmpty(outOf.text) ? DisplayStyle.None : DisplayStyle.Flex;
+            friends.Add(outOf);
+            // Out of cards with ads on: a card for a watched ad, right where the player finds out.
+            Button watch = null;
+            bool offered = false;
+            if (v.WatchAdForCard != null)
+            {
+                watch = Ui.KitButton("Watch an ad for a room card", v.WatchAdForCard, Ui.Look.Secondary, "videocam", 120, 36);
+                watch.name = "room-card-ad";
+                watch.style.marginTop = 18;
+                friends.Add(watch);
+            }
+            void ShowOutOf()
+            {
+                bool none = !string.IsNullOrEmpty(outOf.text);
+                outOf.style.display = none ? DisplayStyle.Flex : DisplayStyle.None;
+                if (watch == null) return;
+                watch.style.display = none ? DisplayStyle.Flex : DisplayStyle.None;
+                if (none && !offered)
+                {
+                    offered = true;
+                    AdFunnel.Report(AdFunnel.OfferShown, AdRewards.RoomCard, AdPlacements.Rooms);
+                    RewardedAds.Shared.Preload();
+                }
+            }
             ShowOutOf();
             outOf.schedule.Execute(ShowOutOf).Every(1000);
-            friends.Add(outOf);
             body.Add(friends);
 
             body.Add(Page.Section("DIVISIONS", "military_tech"));

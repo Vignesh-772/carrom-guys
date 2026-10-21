@@ -1,7 +1,8 @@
 // The app's own settings, from Firebase Remote Config (the carrom-guys
 // project's client template, remoteconfig/remoteconfig.template.json). Only
 // what the app alone decides lives here: links, words, the computer's ladder,
-// lobby tips, frame rate and quality cut-offs, launch sign-in. Anything the
+// lobby tips, frame rate and quality cut-offs, launch sign-in, the AdMob unit
+// the app loads its rewarded ads from. Anything the
 // server enforces (room cards, prices, payouts, timers, feature flags) is
 // AppConfig, served by the server from its own database; never copy one here,
 // or the app could promise a rule the server does not play.
@@ -81,6 +82,14 @@ namespace Carrom.Game.Services
         /// <summary>The board is painted at 4096 from this much memory, else 2048.</summary>
         public int Board4kMinRamMb = 3000;
 
+        /// <summary>
+        /// The AdMob rewarded unit a release loads on Android ("ca-app-pub-…/…"); empty for none,
+        /// which hides the ad offers. Development builds load Google's test unit whatever this
+        /// says, and a release refuses Google's sample ids or another account's unit
+        /// (AdMobIds.RewardedUnit). The server pays by its own ticket, not by the unit.
+        /// </summary>
+        public string AdMobRewardedUnitAndroid = "";
+
         /// <summary>Every Remote Config parameter the app reads; the template has exactly these.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
@@ -89,6 +98,7 @@ namespace Carrom.Game.Services
             "matchmaking_tips", "matchmaking_tip_seconds",
             "play_games_auto_sign_in",
             "target_frame_rate", "high_quality_min_ram_mb", "board_4k_min_ram_mb",
+            "admob_rewarded_unit_android",
         };
 
         public static ClientConfig Defaults => new ClientConfig();
@@ -149,6 +159,8 @@ namespace Carrom.Game.Services
             c.TargetFrameRate = ReadValue("target_frame_rate", s => Int(s, 30, 120)) ?? c.TargetFrameRate;
             c.HighQualityMinRamMb = ReadValue("high_quality_min_ram_mb", s => Int(s, 0, 65536)) ?? c.HighQualityMinRamMb;
             c.Board4kMinRamMb = ReadValue("board_4k_min_ram_mb", s => Int(s, 0, 65536)) ?? c.Board4kMinRamMb;
+
+            c.AdMobRewardedUnitAndroid = Read("admob_rewarded_unit_android", AdUnit, c.AdMobRewardedUnitAndroid);
             return c;
         }
 
@@ -176,7 +188,8 @@ namespace Carrom.Game.Services
             && ComputerLevels.SequenceEqual(o.ComputerLevels) && ComputerNames.SequenceEqual(o.ComputerNames)
             && MatchmakingTips.SequenceEqual(o.MatchmakingTips) && MatchmakingTipSeconds == o.MatchmakingTipSeconds
             && PlayGamesAutoSignIn == o.PlayGamesAutoSignIn && TargetFrameRate == o.TargetFrameRate
-            && HighQualityMinRamMb == o.HighQualityMinRamMb && Board4kMinRamMb == o.Board4kMinRamMb;
+            && HighQualityMinRamMb == o.HighQualityMinRamMb && Board4kMinRamMb == o.Board4kMinRamMb
+            && AdMobRewardedUnitAndroid == o.AdMobRewardedUnitAndroid;
 
         // Only https: the app hands this to the system to open, and any other scheme
         // (intent:, file:, a store deep link) would let one console edit send every
@@ -185,6 +198,13 @@ namespace Carrom.Game.Services
         {
             s = s?.Trim();
             return !string.IsNullOrEmpty(s) && Uri.TryCreate(s, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? s : null;
+        }
+
+        /// <summary>Empty (no unit: no ads) or the shape of an AdMob ad unit id.</summary>
+        static string AdUnit(string s)
+        {
+            s = s.Trim();
+            return s.Length == 0 || Online.AdMobIds.IsUnitId(s) ? s : null;
         }
 
         static string Invitation(string s)

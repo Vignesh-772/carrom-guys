@@ -3,8 +3,9 @@
 Firebase Remote Config for **the app's own settings only**: the client template
 of the `carrom-guys` project, read by `ClientConfig.cs` through
 `RemoteConfig.androidlib`. Links, the invite text, the computer's ladder and
-names, lobby tips, the frame rate, the memory cut-offs for quality, and whether
-a launch signs in with Play Games on its own.
+names, lobby tips, the frame rate, the memory cut-offs for quality, whether
+a launch signs in with Play Games on its own, and the AdMob unit rewarded ads
+load from (`docs/ads-setup.md`).
 
 Nothing the server enforces goes here. Room cards, prices, payouts, timers and
 feature flags are the server's config, edited on the admin dashboard
