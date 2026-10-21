@@ -1,5 +1,6 @@
-// The screens as the iPhone app shows them: the online lobby offers only what
-// can be played (no quick match or tournament teaser), and every other member
+// The screens as the iPhone app shows them: the online lobby and Home offer
+// only what can be played (no quick match, tournament or ranked teaser, though
+// the career always has a rating to show), and every other member
 // of a room, every friend and every friend request has a card with Report and
 // Block (App Store guideline 1.2).
 using System.Collections;
@@ -43,23 +44,35 @@ namespace Carrom.Play.Tests
             yield return Frames(5);
             var app = Object.FindAnyObjectByType<App>();
             bool saved = PlatformRules.Ios;
+            // The career service always has a standing (a starting rating), so the lobby is
+            // checked with one: "no standing" never happens in the app.
+            var standing = new Carrom.Game.Progression.RankedInfo { Rating = 1000, Division = "silver", DivisionName = "Silver", NextDivisionAt = 1200 };
+            List<string> Labels() => app.Ui.Overlay.Query<Label>().ToList().Select(l => l.text ?? "").ToList();
             try
             {
                 PlatformRules.Ios = true;
-                app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView { PlayerName = "Arjun", Mode = Mode.Classic, Players = 2, Back = app.GoHome }));
+                app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView { PlayerName = "Arjun", Ranked = standing, Mode = Mode.Classic, Players = 2, Back = app.GoHome }));
                 yield return Frames(3);
-                var labels = app.Ui.Overlay.Query<Label>().ToList().Select(l => l.text ?? "").ToList();
+                var labels = Labels();
                 Assert.That(ButtonLabelled(app.Ui.Overlay, "QUICK MATCH"), Is.Null, "quick match is not open: on iOS its button would only say Coming soon (guideline 2.1)");
                 Assert.That(labels.Any(l => l.IndexOf("quick match", System.StringComparison.OrdinalIgnoreCase) >= 0), Is.False,
                     "nor does any line promise quick matches");
+                Assert.That(labels.Any(l => l.IndexOf("ranked", System.StringComparison.OrdinalIgnoreCase) >= 0 || l == "DIVISIONS"), Is.False,
+                    "nor a ranked standing or the divisions, which only promise ranked play, even though the career always has a rating");
                 Assert.That(ButtonLabelled(app.Ui.Overlay, "TOURNAMENT ROOM"), Is.Null, "tournament rooms are not open either");
                 Assert.That(ButtonLabelled(app.Ui.Overlay, "CREATE ROOM"), Is.Not.Null, "rooms with friends are the iPhone's online play");
                 Assert.That(ButtonLabelled(app.Ui.Overlay, "JOIN ROOM"), Is.Not.Null);
 
+                app.GoHome();
+                yield return Frames(3);
+                Assert.That(Labels(), Has.Member("Rooms with friends"),
+                    "Home's Online tile says what an iPhone can play, not a ranked division it cannot climb");
+
                 PlatformRules.Ios = false;
-                app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView { PlayerName = "Arjun", Mode = Mode.Classic, Players = 2, Back = app.GoHome }));
+                app.Ui.Show(OnlineScreens.Lobby(new OnlineScreens.LobbyView { PlayerName = "Arjun", Ranked = standing, Mode = Mode.Classic, Players = 2, Back = app.GoHome }));
                 yield return Frames(3);
                 Assert.That(ButtonLabelled(app.Ui.Overlay, "QUICK MATCH"), Is.Not.Null, "Android keeps its teaser");
+                Assert.That(Labels(), Has.Member("DIVISIONS"), "and its ranked standing and divisions");
             }
             finally
             {
@@ -75,8 +88,10 @@ namespace Carrom.Play.Tests
             yield return Frames(5);
             var app = Object.FindAnyObjectByType<App>();
             string opened = null;
+            // The table knows "you" by public id when signed in (an earlier test may have left a session), else by name.
+            string myId = Carrom.Game.Net.Session.Shared.User?.PublicId ?? "ME0001";
             app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { (Settings.PlayerName, true), ("Divya", false) }, true, () => { }, app.GoHome,
-                null, null, null, null, new List<string> { "ME0001", "D20002" }, id => opened = id));
+                null, null, null, null, new List<string> { myId, "D20002" }, id => opened = id));
             yield return Frames(3);
             var cards = app.Ui.Overlay.Query<Button>("room-member-card").ToList();
             Assert.That(cards.Count, Is.EqualTo(1), "a card on every other member, none on yourself");

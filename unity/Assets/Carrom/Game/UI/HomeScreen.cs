@@ -251,7 +251,9 @@ namespace Carrom.Game.UI
             var grid = Ui.Column();
             var progress = Progress.Service;
             var career = CareerMode.Service;
-            var ranked = career?.Ranked;
+            // The career always has a standing (a starting rating), but ranked play is not open:
+            // where teasers are off (iOS) the tile says what can be played instead.
+            var ranked = PlatformRules.Teasers ? career?.Ranked : null;
 
             var row1 = Ui.Row();
             row1.style.alignItems = Align.Stretch;

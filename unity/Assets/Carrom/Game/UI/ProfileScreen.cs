@@ -31,7 +31,8 @@ namespace Carrom.Game.UI
             var view = Page.Build("PROFILE", app.GoHome, BottomNav.Tab.Profile);
             var body = view.Body;
             body.Add(Hero(app, progress));
-            if (career?.Ranked != null) body.Add(RankedCard(career.Ranked));
+            // Online ranked is not open; where teasers are off (iOS) its card would promise it.
+            if (PlatformRules.Teasers && career?.Ranked != null) body.Add(RankedCard(career.Ranked));
             if (progress != null)
             {
                 body.Add(Page.Section("STATS", "bar_chart"));

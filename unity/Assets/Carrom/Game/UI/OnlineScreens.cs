@@ -289,10 +289,11 @@ namespace Carrom.Game.UI
             who.Add(playing);
             body.Add(who);
 
-            // Ranked standing. Without one, it only promises ranked play, which is not open:
-            // where teasers are off (iOS) the lobby shows what can be played.
+            // Ranked standing. It only promises ranked play, which is not open, and the career
+            // always has a standing to show (a starting rating), so where teasers are off (iOS)
+            // neither it nor the divisions show: the lobby shows what can be played.
             var ranked = v.Ranked;
-            bool promises = ranked == null && !PlatformRules.Teasers;
+            bool promises = !PlatformRules.Teasers;
             var hero = new Kit.Surface("panel");
             hero.style.paddingTop = 36;
             hero.style.paddingBottom = 40;
