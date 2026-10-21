@@ -77,11 +77,11 @@ namespace Carrom.Game.UI
                     return;
                 }
                 close?.Invoke();
-                _ = Save(name, chosen, saved);
+                Save(name, chosen, saved).Forget("profile.save");
             }, Ui.Look.Primary, "check", 150, 52);
             save.style.marginTop = 30;
             content.Add(save);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "profile_edit");
         }
 
         static VisualElement Label(string text)

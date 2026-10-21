@@ -38,12 +38,12 @@ namespace Carrom.Game.Net
 
         // Once per process, not per scene load: tests load the scene over and over.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void FetchAtStart() => _ = Refresh();
+        static void FetchAtStart() => Refresh().Forget("app_config.start");
 
         /// <summary>Asks again when the last answer is more than half an hour old (or never came).</summary>
         public static void RefreshIfStale()
         {
-            if (DateTime.UtcNow - _fetchedAt > MaxAge) _ = Refresh();
+            if (DateTime.UtcNow - _fetchedAt > MaxAge) Refresh().Forget("app_config.refresh");
         }
 
         public static async Awaitable Refresh()

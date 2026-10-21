@@ -47,7 +47,7 @@ namespace Carrom.Game.UI
             var report = Ui.KitButton("REPORT A PROBLEM", () => { close?.Invoke(); Report(); }, Ui.Look.Primary, "flag", 150, 50);
             report.style.marginTop = 40;
             content.Add(report);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "help");
         }
 
         static readonly string[] Categories = { "bug", "account", "player", "other" };
@@ -97,11 +97,11 @@ namespace Carrom.Game.UI
                     return;
                 }
                 close?.Invoke();
-                _ = Send(Categories[category], message, attach ? LogTail.Text() : null);
+                Send(Categories[category], message, attach ? LogTail.Text() : null).Forget("help.send");
             }, Ui.Look.Primary, "arrow_forward", 150, 50);
             send.style.marginTop = 34;
             content.Add(send);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "report_problem");
         }
 
         static async Awaitable Send(string category, string message, string log)
@@ -118,11 +118,21 @@ namespace Carrom.Game.UI
             {
                 await Session.Shared.Authed("POST", "/support/reports", body);
                 App.Instance?.Ui.Toast("Thanks! We got your report");
+                Reported(category, log, "sent");
             }
             catch (ApiException e)
             {
                 App.Instance?.Ui.Toast(e.Code == "too_many_reports" ? "We already have your reports from today" : "Couldn't send it. Check your connection");
+                Reported(category, log, e.Code);
             }
+        }
+
+        // The report's own words stay on the server; analytics only counts them, and the
+        // breadcrumb ties this phone's next crash report to the complaint.
+        static void Reported(string category, string log, string result)
+        {
+            Analytics.Event(EventNames.ReportProblem, ("category", category), ("with_log", log != null), ("result", result));
+            Crash.Log($"report a problem ({category}): {result}");
         }
     }
 }

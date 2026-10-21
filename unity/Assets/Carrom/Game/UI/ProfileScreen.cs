@@ -48,7 +48,7 @@ namespace Carrom.Game.UI
             }
             body.Add(Page.Section("UNLOCKS", "palette"));
             body.Add(Unlocks(progress, career));
-            app.Ui.Show(view.Screen);
+            app.Ui.Show(view.Screen, "profile");
             Page.Enter(view);
         }
 

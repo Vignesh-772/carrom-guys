@@ -62,6 +62,8 @@ namespace Carrom.Game.Progression
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 Debug.LogWarning($"[{tag}] could not save {path}: {e.Message}");
+                // A full phone, most often: progress the player made is not on disk.
+                Crash.Report(e, "save." + tag, ("file", Path.GetFileName(path)));
             }
         }
     }

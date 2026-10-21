@@ -107,7 +107,7 @@ namespace Carrom.Game.Net
         {
             if (IsQueued) Socket.Send(new ClientMsg.QueueLeave());
             IsQueued = false;
-            if (InRoom) _ = LeaveRoom();
+            if (InRoom) LeaveRoom().Forget("room.leave");
         }
 
         /// <summary>Creates a private room and returns its code (null on failure). Needs a room card.</summary>
@@ -251,7 +251,7 @@ namespace Carrom.Game.Net
         void Fail(Exception e)
         {
             NetLog.Info("lobby: " + e.Message);
-            Error?.Invoke(Friendly.Error(e));
+            Error?.Invoke(Friendly.Error(e, "lobby"));
         }
 
         async Task<string> SocketUrl()

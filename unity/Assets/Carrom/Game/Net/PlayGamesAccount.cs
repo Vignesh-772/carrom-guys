@@ -61,7 +61,7 @@ namespace Carrom.Game.Net
 
         // Once per process: the scene loads again for every test.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void StartAtLaunch() => _ = Shared.OnLaunch();
+        static void StartAtLaunch() => Shared.OnLaunch().Forget("play_games.launch");
 
         /// <summary>What a launch does with Play Games. Never throws.</summary>
         public async Awaitable OnLaunch()
@@ -81,6 +81,7 @@ namespace Carrom.Game.Net
                 }
                 var auth = await _games.IsAuthenticated();
                 Debug.Log($"[carrom] Play Games at launch: {auth}");
+                GameEvents.SignIn("play_games", "launch", Outcome(auth));
                 if (!auth.Ok) return;
                 Connect();
                 if (!_session.HasStoredSession)
@@ -134,6 +135,7 @@ namespace Carrom.Game.Net
                 }
                 var auth = await _games.IsAuthenticated();
                 if (!auth.Ok) auth = await _games.SignIn();
+                GameEvents.SignIn("play_games", "button", Outcome(auth));
                 if (auth.Status == PlayGamesStatus.Cancelled)
                 {
                     Tell?.Invoke("Play Games sign-in cancelled.");
@@ -152,6 +154,7 @@ namespace Carrom.Game.Net
             catch (Exception e)
             {
                 Debug.Log($"[carrom] Play Games sign-in: {e.Message}");
+                GameEvents.SignIn("play_games", "button", "failed", (e as ApiException)?.Code ?? e.GetType().Name);
                 Tell?.Invoke(Friendly.PlayGames(e));
             }
             finally
@@ -159,6 +162,9 @@ namespace Carrom.Game.Net
                 _flows--;
             }
         }
+
+        /// <summary>A Play Games answer as sign_in_result's status: ok, not_signed_in, cancelled, unavailable, failed.</summary>
+        static string Outcome(PlayGamesResult r) => Analytics.Snake(r.Status.ToString());
 
         /// <summary>Lets the session ask Play Games for codes: one fresh code per request.</summary>
         void Connect()
@@ -176,7 +182,7 @@ namespace Carrom.Game.Net
         /// <summary>Any other sign-in (the age gate's, a refresh): a guest made then is linked then.</summary>
         void OnSignedIn(UserInfo user)
         {
-            if (_connected && !_linking && _flows == 0) _ = LinkIfGuest(interactive: false);
+            if (_connected && !_linking && _flows == 0) LinkIfGuest(interactive: false).Forget("play_games.link");
         }
 
         async Awaitable LinkIfGuest(bool interactive)
@@ -202,6 +208,7 @@ namespace Carrom.Game.Net
                 string code = await _session.NextPlayGamesCode();
                 if (code == null)
                 {
+                    GameEvents.SignIn("play_games", "link", "no_code");
                     if (interactive) Tell?.Invoke("Play Games didn't answer. Try again.");
                     return;
                 }
@@ -209,16 +216,19 @@ namespace Carrom.Game.Net
                 {
                     await _session.LinkPlayGames(code);
                     Debug.Log("[carrom] Play Games linked to this account");
+                    GameEvents.SignIn("play_games", "link", "ok");
                     if (interactive) Tell?.Invoke("Signed in with Play Games. Your progress is safe on any phone.");
                     Changed?.Invoke();
                 }
                 catch (ApiException e) when (e.Code == ErrorCodes.IdentityTaken)
                 {
+                    GameEvents.SignIn("play_games", "link", "identity_taken");
                     await OfferSwitch(user, interactive);
                 }
                 catch (ApiException e)
                 {
                     Debug.Log($"[carrom] Play Games link refused: {e}");
+                    GameEvents.SignIn("play_games", "link", "refused", e.Code);
                     if (interactive) Tell?.Invoke(Friendly.PlayGames(e));
                 }
             }
@@ -233,6 +243,7 @@ namespace Carrom.Game.Net
             if (AskSwitch == null) return;
             if (!await AskSwitch())
             {
+                GameEvents.SignIn("play_games", "switch", "kept_guest");
                 Remember(guest.Id);
                 Debug.Log("[carrom] kept the guest; the Play Games profile stays where it is");
                 return;
@@ -241,12 +252,14 @@ namespace Carrom.Game.Net
             string code = await _session.NextPlayGamesCode();
             if (code == null)
             {
+                GameEvents.SignIn("play_games", "switch", "no_code");
                 Tell?.Invoke("Play Games didn't answer. Try again from your account.");
                 return;
             }
             try
             {
                 await _session.SignInWithPlayGames(code);
+                GameEvents.SignIn("play_games", "switch", "ok");
                 TakeName();
                 Tell?.Invoke("Welcome back! You're on your Play Games profile.");
                 Changed?.Invoke();
@@ -254,6 +267,7 @@ namespace Carrom.Game.Net
             catch (ApiException e)
             {
                 Debug.Log($"[carrom] switch to the Play Games profile failed: {e}");
+                GameEvents.SignIn("play_games", "switch", "refused", e.Code);
                 Tell?.Invoke(Friendly.PlayGames(e));
             }
         }

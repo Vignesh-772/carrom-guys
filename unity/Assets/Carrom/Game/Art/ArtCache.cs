@@ -112,9 +112,13 @@ namespace Carrom.Game.Art
             if (job.Error != null)
             {
                 UnityEngine.Debug.LogWarning($"[carrom] painting {key} failed; keeping flat colours: {job.Error.Message}");
+                // The painter's thread had the whole stack; the warning keeps only the message.
+                Crash.Report(job.Error, "art.paint", ("key", key), ("paint_ms", job.Milliseconds));
+                GameEvents.ArtPainted(key, job.Milliseconds, 0, ok: false);
                 Ready[key] = maps = null;
                 return true;
             }
+            var upload = Stopwatch.StartNew();
             maps = new Maps
             {
                 Albedo = Upload(job.Result.Albedo, key + "/albedo"),
@@ -123,6 +127,7 @@ namespace Carrom.Game.Art
             };
             Ready[key] = maps;
             UnityEngine.Debug.Log($"[carrom] painted {key} in {job.Milliseconds} ms");
+            GameEvents.ArtPainted(key, job.Milliseconds, upload.Elapsed.TotalMilliseconds, ok: true);
             return true;
         }
 
@@ -201,6 +206,7 @@ namespace Carrom.Game.Art
             catch (Exception e)
             {
                 UnityEngine.Debug.LogWarning($"[carrom] could not read the maple veneer: {e.Message}");
+                Crash.Report(e, "art.maple", ("format", src.format.ToString()), ("gfx_api", SystemInfo.graphicsDeviceType.ToString()));
                 return null;
             }
             finally

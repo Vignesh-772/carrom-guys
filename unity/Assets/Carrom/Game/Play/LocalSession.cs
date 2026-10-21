@@ -114,6 +114,7 @@ namespace Carrom.Game.Play
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     var plan = ShotPlanner.Plan(snapshot, level, seed, style);
                     UnityEngine.Debug.Log($"[carrom] computer (strength {level}, {style ?? "steady"}) planned shot {snapshot.ShotNumber} in {clock.ElapsedMilliseconds} ms");
+                    GameEvents.PlannerTimed(clock.ElapsedMilliseconds);
                     return plan;
                 });
                 return;
@@ -128,7 +129,20 @@ namespace Carrom.Game.Play
                 _planned = planned ? _thinking.Result : default;
                 if (!planned || State.Validate(_planned).HasValue)
                 {
-                    if (planned) UnityEngine.Debug.LogWarning($"[carrom] computer planned an illegal shot ({State.Validate(_planned)}); playing straight instead");
+                    // Reading the fault also observes it, so it is not left for the finaliser.
+                    if (!planned)
+                    {
+                        var fault = _thinking.Exception?.GetBaseException();
+                        UnityEngine.Debug.LogWarning($"[carrom] the computer's planner failed ({fault?.Message}); playing straight instead");
+                        Crash.Report(fault ?? new InvalidOperationException("planner " + _thinking.Status), "planner",
+                            ("level", seat.Level), ("style", seat.Style ?? "steady"), ("shot", State.ShotNumber));
+                    }
+                    else
+                    {
+                        UnityEngine.Debug.LogWarning($"[carrom] computer planned an illegal shot ({State.Validate(_planned)}); playing straight instead");
+                        Crash.Failure("PlannerIllegalShot", $"planned {State.Validate(_planned)}", "planner",
+                            ("level", seat.Level), ("style", seat.Style ?? "steady"), ("shot", State.ShotNumber));
+                    }
                     _planned = new ShotInput { Place = AimInput.DefaultPlace(State), DirX = 0, DirY = 1000, Power = 600 };
                 }
                 _hasPlan = true;

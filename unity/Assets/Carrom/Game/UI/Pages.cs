@@ -682,11 +682,12 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>Push the box over a scrim; tapping the scrim closes it too when allowed.</summary>
-        public static Action Open(VisualElement box, bool tapOutsideCloses = true, Action onClose = null)
+        /// <param name="screen">The popup's screen_view name, if it is one ("help", "age_gate").</param>
+        public static Action Open(VisualElement box, bool tapOutsideCloses = true, Action onClose = null, string screen = null)
         {
             var ui = App.Instance != null ? App.Instance.Ui : null;
             if (ui == null) return () => { };
-            var close = ui.Push(box);
+            var close = ui.Push(box, screen);
             Action closeAll = () =>
             {
                 close();

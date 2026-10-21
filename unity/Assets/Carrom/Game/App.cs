@@ -51,6 +51,7 @@ namespace Carrom.Game
             // scene objects, and an App that outlived them would hold destroyed
             // references. A scene load replaces the whole table, App included
             // (Boot creates a new one).
+            StartupTimings.Mark("app_awake", checkpoint: true);
             Instance = this;
             Application.targetFrameRate = ClientConfig.Current.TargetFrameRate;
             ClientConfig.Changed += OnClientConfig;
@@ -78,6 +79,8 @@ namespace Carrom.Game
             Ui.Hud.OnQuit = GoHome;
             Ui.BackPressed += () => { if (!_onHome) GoHome(); };
             Match.MatchEnded += ReportToProgression;
+            Match.MatchEnded += GameEvents.MatchEnded;
+            StartupTimings.Mark("app_built", checkpoint: true);
         }
 
         /// <summary>Every finished non-Journey game feeds XP, missions and stats.</summary>
@@ -140,6 +143,7 @@ namespace Carrom.Game
         {
             // Voice is for the room's screens; at home nobody should be heard, or hear this phone.
             RoomVoice.Shared.Leave();
+            GameEvents.MatchLeft(Match.Session, "home");
             Match.End();
             _onHome = true;
             Rig.TopDown = false;
@@ -154,7 +158,7 @@ namespace Carrom.Game
                 () => ShowSetup(vsComputer: false),
                 () => Open(OpenOnline, "Online play"),
                 () => Open(OpenShop, "The shop"),
-                OpenSettings));
+                OpenSettings), "home");
         }
 
         /// <summary>Settings slides up over the current screen; nothing behind it is rebuilt.</summary>
@@ -162,7 +166,7 @@ namespace Carrom.Game
         {
             Action close = null;
             close = Ui.Push(Screens.SettingsSheet(() => close?.Invoke(), null,
-                OpenAccount == null ? null : (Action)(() => { close?.Invoke(); OpenAccount(this); })));
+                OpenAccount == null ? null : (Action)(() => { close?.Invoke(); OpenAccount(this); })), "settings");
         }
 
         public void ShowSetup(bool vsComputer)
@@ -173,7 +177,7 @@ namespace Carrom.Game
                 void Play() => StartSession(new LocalSession(config, Screens.Seats(choice, vsComputer)));
                 _rematch = Play;
                 Play();
-            }, GoHome));
+            }, GoHome), vsComputer ? "setup_computer" : "setup_pass");
         }
 
         /// <summary>Start any match: local, against the computer, or online.</summary>
@@ -182,8 +186,9 @@ namespace Carrom.Game
             Debug.Log($"[carrom] session started: {session.GetType().Name}, {session.Seats.Length} seats, viewer {session.Viewer}");
             _onHome = false;
             Ui.Hud.OnRematch = rematch ?? _rematch;
+            GameEvents.MatchStarted(session);
             Match.Begin(session);
-            Ui.Show(Ui.Hud.Screen);
+            Ui.Show(Ui.Hud.Screen, "match");
         }
     }
 }

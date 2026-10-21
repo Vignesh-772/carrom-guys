@@ -73,6 +73,8 @@ namespace Carrom.Game.Net
             catch (Exception e)
             {
                 Debug.LogWarning($"[carrom] could not read the version code, saying build {BuildNumber}: {e.Message}");
+                // The server's update gate reads this number; a wrong one lets an old build in.
+                Crash.Report(e, "server_config.version_code");
             }
 #endif
             return 0;

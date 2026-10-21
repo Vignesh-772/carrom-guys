@@ -45,6 +45,31 @@ namespace Carrom.Game.Net
 
         public static string Error(Exception e) => e is ApiException a ? Error(a.Code, a.Message) : "Something went wrong. Try again.";
 
+        /// <summary>
+        /// The same words, for an action that failed at <paramref name="where"/> ("shop.buy"). Anything
+        /// that is not the server's own refusal (a bug on this side, a server error, an answer
+        /// that did not parse) also goes to Crashlytics: to the player it is only "Something
+        /// went wrong", which a dashboard would otherwise never hear about.
+        /// </summary>
+        public static string Error(Exception e, string where)
+        {
+            Noticed(e, where);
+            return Error(e);
+        }
+
+        /// <summary>Reports a failed action as <see cref="Error(Exception, string)"/> does, for a caller with words of its own.</summary>
+        public static void Noticed(Exception e, string where)
+        {
+            if (e == null) return;
+            var a = e as ApiException;
+            // A refusal the server meant (no funds, room full, offline) is the game working; these are not.
+            bool unexpected = a == null || a.Code == "internal" || a.Code == "bad_response" || a.Code == ErrorCodes.Unknown
+                              || a.Status >= 500 && a.Code != ErrorCodes.Maintenance;
+            if (unexpected) Crash.Report(e, where, ("status", a?.Status ?? 0), ("code", a?.Code ?? "client"));
+            Analytics.Event(EventNames.UiError, ("where", where), ("code", a?.Code ?? "client"), ("status", a?.Status ?? 0),
+                ("error", a == null ? e.GetType().Name : null));
+        }
+
         /// <summary>A Play Games sign-in or link the server turned down, in the player's words.</summary>
         public static string PlayGames(Exception e) => e is ApiException a && (a.Code == ErrorCodes.BadIdentityToken || a.Code == ErrorCodes.BadIdentity)
             ? "Play Games couldn't confirm your account. Try again."

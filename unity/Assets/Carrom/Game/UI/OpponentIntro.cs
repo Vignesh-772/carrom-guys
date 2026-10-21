@@ -169,7 +169,7 @@ namespace Carrom.Game.UI
             buttons.Add(go);
             panel.Add(buttons);
 
-            close = PopupPanel.Open(box, tapOutsideCloses: false);
+            close = PopupPanel.Open(box, tapOutsideCloses: false, screen: "opponent_intro");
             // A character's card fills the screen: an opaque backdrop with the style's light
             // behind the face, so nothing on the page beneath doubles the headings.
             if (box.parent != null) box.parent.style.backgroundColor = Ui.Hex("#0b0503");

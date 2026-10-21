@@ -31,13 +31,13 @@ namespace Carrom.Game.UI
         public const string UnreadClass = "inbox-unread";
         public const string JoinName = "inbox-join";
 
-        public static void Show(App app) => _ = Open(app);
+        public static void Show(App app) => Open(app).Forget("inbox.open");
 
         static async Awaitable Open(App app)
         {
             var act = ActionsFor(app);
             var box = Build(out var holder);
-            PopupPanel.Open(box);
+            PopupPanel.Open(box, screen: "inbox");
             var session = Session.Shared;
             if (!session.IsSignedIn && !session.HasStoredSession)
             {
@@ -57,13 +57,13 @@ namespace Carrom.Game.UI
             catch (Exception e)
             {
                 PopupPanel.Close(box, null);
-                app.Ui.Toast(Friendly.Error(e));
+                app.Ui.Toast(Friendly.Error(e, "inbox.load"));
                 return;
             }
             // Closed while it loaded: nothing was seen, so nothing is marked read.
             if (box.panel == null) return;
             Fill(box, holder, inbox, act);
-            if (inbox != null) _ = MarkRead();
+            if (inbox != null) MarkRead().Forget("inbox.mark_read");
         }
 
         static async Awaitable MarkRead()
@@ -81,9 +81,9 @@ namespace Carrom.Game.UI
 
         static Actions ActionsFor(App app) => new Actions
         {
-            Join = code => _ = OnlineScreens.JoinByCode(app, code),
+            Join = code => OnlineScreens.JoinByCode(app, code).Forget("inbox.join"),
             Friends = () => FriendsScreen.Show(app),
-            Connect = () => _ = Connect(app),
+            Connect = () => Connect(app).Forget("inbox.connect"),
         };
 
         static async Awaitable Connect(App app)
@@ -234,7 +234,7 @@ namespace Carrom.Game.UI
             var session = Session.Shared;
             if (!session.IsSignedIn && !session.HasStoredSession) return;
             if (!SocialApi.PollDue(Time.realtimeSinceStartupAsDouble)) return;
-            _ = Poll();
+            Poll().Forget("inbox.poll");
         }
 
         static async Awaitable Poll()

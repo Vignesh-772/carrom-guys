@@ -12,6 +12,7 @@ namespace Carrom.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Start()
         {
+            StartupTimings.Mark("after_scene", checkpoint: true);
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
             Ensure();

@@ -92,6 +92,11 @@ namespace Carrom.Game.Net
             Desyncs++;
             NetLog.Warn($"replay mismatch in match {MatchId} turn {r.Turn}: local {local}, server {r.Hash} " +
                         $"(server state hashes to {StateHash.Of(r.State)}); using the server's state");
+            // The first of a match is enough to see this build and the server's physics apart.
+            if (Desyncs > 1) return;
+            Analytics.Event(EventNames.NetDesync, ("turn", r.Turn), ("replay_failed", local.StartsWith("error", StringComparison.Ordinal)));
+            Crash.Failure("Desync", $"turn {r.Turn}: this build's replay disagrees with the server", "online.replay",
+                ("match_id", MatchId), ("turn", r.Turn), ("local_hash", local), ("server_hash", r.Hash));
         }
 
         void OnTurn(ServerMsg.TurnStarted t)
@@ -156,6 +161,7 @@ namespace Carrom.Game.Net
             catch (Exception e)
             {
                 NetLog.Warn($"game_over listener failed: {e.Message}");
+                Crash.Report(e, "online.settled");
             }
             Ended?.Invoke(new GameOverInfo
             {

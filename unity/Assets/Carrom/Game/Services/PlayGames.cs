@@ -113,6 +113,7 @@ namespace Carrom.Game.Services
                     catch (Exception e)
                     {
                         Debug.LogWarning("[carrom] Play Games bridge missing: " + e.Message);
+                        Crash.Report(e, "bridge.play_games");
                         _available = false;
                     }
                 }

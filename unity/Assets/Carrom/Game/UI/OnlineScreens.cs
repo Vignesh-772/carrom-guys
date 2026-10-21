@@ -29,17 +29,17 @@ namespace Carrom.Game.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Register()
         {
-            App.OpenOnline = app => _ = Open(app);
+            App.OpenOnline = app => Open(app).Forget("online.open");
             // The shop follows the server's `shop` flag (owner, 6 October 2026: open it for
             // coins). Off, every way into it says "Coming soon", so it can be closed again from
             // the admin dashboard without a build.
             App.OpenShop = app =>
             {
-                if (AppConfig.Current.Flag("shop")) _ = ShopScreen.Open(app);
+                if (AppConfig.Current.Flag("shop")) ShopScreen.Open(app).Forget("shop.open");
                 else ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
                     LowerFirst(AppConfig.Current.RoomCards.RefillSentence()), "storefront");
             };
-            App.OpenAccount = app => _ = OpenAccount(app);
+            App.OpenAccount = app => OpenAccount(app).Forget("account.open");
             var playGames = PlayGamesAccount.Shared;
             playGames.AskSwitch = AskSwitchToPlayGames;
             playGames.Tell = text => App.Instance?.Ui.Toast(text);
@@ -52,31 +52,47 @@ namespace Carrom.Game.UI
         /// <summary>Signs in if needed. Returns false (having told the player why) if that failed.</summary>
         public static async Awaitable<bool> SignIn(App app)
         {
+            // Only a sign-in that happened is an outcome; an open session passes silently.
+            bool was = Session.Shared.IsSignedIn;
+            string method = Session.Shared.HasStoredSession ? "stored" : "new";
             try
             {
                 await Session.Shared.EnsureSignedIn();
+                if (!was) SignedIn(method, "online");
                 return true;
             }
             catch (Exception e) when (Session.NeedsAgeBracket(e))
             {
+                GameEvents.SignIn(method, "online", "age_gate");
                 string bracket = await AskAgeBracket(app);
                 if (bracket == null) return false;
                 try
                 {
                     await Session.Shared.EnsureSignedIn(bracket, Settings.PlayerName);
+                    SignedIn(method, "age_gate");
                     return true;
                 }
                 catch (Exception again)
                 {
-                    app.Ui.Toast(Friendly.Error(again));
+                    GameEvents.SignIn(method, "age_gate", "failed", (again as ApiException)?.Code ?? again.GetType().Name);
+                    app.Ui.Toast(Friendly.Error(again, "online.sign_in"));
                     return false;
                 }
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Friendly.Error(e));
+                GameEvents.SignIn(method, "online", "failed", (e as ApiException)?.Code ?? e.GetType().Name);
+                app.Ui.Toast(Friendly.Error(e, "online.sign_in"));
                 return false;
             }
+        }
+
+        /// <summary>A game sign-in that worked, named by how: a stored session, Play Games, or this phone's guest.</summary>
+        static void SignedIn(string method, string flow)
+        {
+            var session = Session.Shared;
+            if (method == "new") method = session.PlayGamesLinked ? "play_games" : "device";
+            GameEvents.SignIn(method, flow, "ok");
         }
 
         static async Awaitable<string> AskAgeBracket(App app)
@@ -91,6 +107,10 @@ namespace Carrom.Game.UI
             Action close = null;
             void Pick(string b)
             {
+                // The player's own answer decides telemetry at once (no analytics under 13), before
+                // the server has heard it. The bracket itself never goes to analytics.
+                TelemetryHooks.AgeBracketChosen(b);
+                Analytics.Event(EventNames.AgeGateDone, ("result", "answered"));
                 done.TrySetResult(b);
                 close?.Invoke();
             }
@@ -100,7 +120,11 @@ namespace Carrom.Game.UI
                 b.style.marginTop = 16;
                 content.Add(b);
             }
-            close = PopupPanel.Open(box, tapOutsideCloses: false, onClose: () => done.TrySetResult(null));
+            close = PopupPanel.Open(box, tapOutsideCloses: false, onClose: () =>
+            {
+                if (done.TrySetResult(null)) Analytics.Event(EventNames.AgeGateDone, ("result", "dismissed"));
+            }, screen: "age_gate");
+            Analytics.Event(EventNames.AgeGateView);
             return await done.Awaitable;
         }
 
@@ -155,7 +179,7 @@ namespace Carrom.Game.UI
             go.style.marginLeft = 20;
             buttons.Add(go);
             content.Add(buttons);
-            close = PopupPanel.Open(box, tapOutsideCloses: false, onClose: () => done.TrySetResult(false));
+            close = PopupPanel.Open(box, tapOutsideCloses: false, onClose: () => done.TrySetResult(false), screen: "play_games_switch");
             bool switched = await done.Awaitable;
             return switched;
         }
@@ -167,7 +191,9 @@ namespace Carrom.Game.UI
         public static async Awaitable JoinByCode(App app, string code)
         {
             if (!await Connect(app)) return;
-            if (await _pump.Lobby.JoinRoom((code ?? "").Trim().ToUpperInvariant())) ShowRoom(app, _pump.Lobby);
+            bool joined = await _pump.Lobby.JoinRoom((code ?? "").Trim().ToUpperInvariant());
+            Analytics.Event(EventNames.RoomJoin, ("via", "invite"), ("result", joined ? "ok" : "failed"));
+            if (joined) ShowRoom(app, _pump.Lobby);
             else ShowLobby(app);
         }
 
@@ -189,7 +215,7 @@ namespace Carrom.Game.UI
                 lobby.MatchStarted += session =>
                 {
                     // A room's match keeps (or, after a trip home, rejoins) the room's voice.
-                    if (lobby.InRoom) _ = RoomVoice.Shared.Enter(lobby.RoomId);
+                    if (lobby.InRoom) RoomVoice.Shared.Enter(lobby.RoomId).Forget("voice.enter");
                     // The result's main button ("Back to room" / "Online lobby") leads to the next game.
                     app.StartSession(session, rematch: () =>
                     {
@@ -246,10 +272,10 @@ namespace Carrom.Game.UI
                     _players = p;
                 },
                 QuickMatch = () => ComingSoon.Show("Online quick match", "Rated 1v1 matches against players across India. Friendly rooms are open now.", "bolt"),
-                CreateRoom = () => _ = CreateRoom(app),
+                CreateRoom = () => CreateRoom(app).Forget("room.create"),
                 JoinRoom = () => AskCode(app),
                 Back = () => Leave(app),
-            }));
+            }), "online_lobby");
         }
 
         /// <summary>What the lobby shows and what its buttons do.</summary>
@@ -693,7 +719,7 @@ namespace Carrom.Game.UI
             {
                 lobby.Cancel();
                 ShowLobby(app);
-            }, me));
+            }, me), "searching");
             if (!await lobby.QuickMatch(_mode, _players)) ShowLobby(app);
         }
 
@@ -717,12 +743,13 @@ namespace Carrom.Game.UI
             var wait = Ui.KitButton("Keep waiting", () => close?.Invoke(), Ui.Look.Cream, "hourglass_top", 130, 42);
             wait.style.marginTop = 16;
             content.Add(wait);
-            close = PopupPanel.Open(box, tapOutsideCloses: false);
+            close = PopupPanel.Open(box, tapOutsideCloses: false, screen: "offer_computer");
         }
 
         static async Awaitable CreateRoom(App app)
         {
             var code = await _pump.Lobby.CreateRoom(_players, _mode);
+            Analytics.Event(EventNames.RoomCreate, ("players", _players), ("mode", _mode), ("result", code != null ? "ok" : "failed"));
             if (code != null) ShowRoom(app, _pump.Lobby);
         }
 
@@ -752,16 +779,18 @@ namespace Carrom.Game.UI
             {
                 string code = field.value.Trim().ToUpperInvariant();
                 close?.Invoke();
-                _ = Join(app, code);
+                Join(app, code).Forget("room.join");
             }, Ui.Look.Primary, "arrow_forward", 140, 50);
             join.style.marginTop = 34;
             content.Add(join);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "join_room");
         }
 
         static async Awaitable Join(App app, string code)
         {
-            if (await _pump.Lobby.JoinRoom(code)) ShowRoom(app, _pump.Lobby);
+            bool joined = await _pump.Lobby.JoinRoom(code);
+            Analytics.Event(EventNames.RoomJoin, ("via", "code"), ("result", joined ? "ok" : "failed"));
+            if (joined) ShowRoom(app, _pump.Lobby);
         }
 
         static void ShowRoom(App app, OnlineLobby lobby)
@@ -776,20 +805,30 @@ namespace Carrom.Game.UI
                     seatIds.Add(seat.Player?.PublicId);
                 }
             // The room's voice, from its lobby through its matches; a second call for the same room does nothing.
-            _ = RoomVoice.Shared.Enter(lobby.RoomId);
+            RoomVoice.Shared.Enter(lobby.RoomId).Forget("voice.enter");
             // The host can hand the room to anyone else who has sat down.
             var others = new List<(string name, string publicId)>();
             if (room != null && lobby.IsHost)
                 foreach (var seat in room.Seats)
                     if (seat.Player != null && seat.Seat != room.Host) others.Add((seat.Player.Name, seat.Player.PublicId));
             app.Ui.Show(Room(lobby.RoomCode, seats, lobby.IsHost,
-                () => { if (!lobby.StartRoom()) app.Ui.Toast("Waiting for everyone to join"); },
-                () => { _ = lobby.LeaveRoom(); ShowLobby(app); },
+                () =>
+                {
+                    bool started = lobby.StartRoom();
+                    Analytics.Event(EventNames.RoomStart, ("players", seats.Count), ("result", started ? "ok" : "not_full"));
+                    if (!started) app.Ui.Toast("Waiting for everyone to join");
+                },
+                () =>
+                {
+                    Analytics.Event(EventNames.RoomLeave, ("players", seats.Count));
+                    lobby.LeaveRoom().Forget("room.leave");
+                    ShowLobby(app);
+                },
                 room?.Scoreboard,
                 others,
-                publicId => _ = lobby.MakeHost(publicId),
+                publicId => lobby.MakeHost(publicId).Forget("room.make_host"),
                 () => FriendsScreen.InviteToRoom(app, lobby.RoomId),
-                seatIds));
+                seatIds), "room");
         }
 
         /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
@@ -1083,7 +1122,7 @@ namespace Carrom.Game.UI
                 var signIn = Ui.KitButton("Sign in with Play Games", () =>
                 {
                     close?.Invoke();
-                    _ = SignInWithPlayGames(app);
+                    SignInWithPlayGames(app).Forget("account.play_games");
                 }, Ui.Look.Secondary, "sports_esports", 130, 40);
                 signIn.name = "account-play-games";
                 signIn.style.marginTop = 28;
@@ -1105,7 +1144,7 @@ namespace Carrom.Game.UI
             done.style.marginLeft = 20;
             buttons.Add(done);
             content.Add(buttons);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "account");
         }
 
         static void ConfirmDelete(App app)
@@ -1126,7 +1165,7 @@ namespace Carrom.Game.UI
                 }
                 catch (Exception e)
                 {
-                    app.Ui.Toast(Friendly.Error(e));
+                    app.Ui.Toast(Friendly.Error(e, "account.delete"));
                 }
             }, Ui.Look.Danger, "block", 130, 40);
             delete.style.flexGrow = 1;

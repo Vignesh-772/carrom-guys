@@ -578,6 +578,24 @@ namespace Carrom.Telemetry.Tests
         // ---- the repository's own rules ----
 
         [Test]
+        public void NoAwaitableIsStartedWithADiscard()
+        {
+            // "_ = Foo()" drops whatever an Awaitable throws: Unity keeps the exception until it is
+            // awaited, and nobody does. MatchSocket's three loops are Tasks with catch-alls.
+            var allowed = new[] { "SendLoop(", "PingLoop(", "Supervise(" };
+            var discard = new Regex(@"(^|[^\w])_ = [\w.]+\(", RegexOptions.Multiline);
+            var found = new List<string>();
+            foreach (var path in Directory.GetFiles(Path.Combine(UnityDir(), "Assets", "Carrom", "Game"), "*.cs", SearchOption.AllDirectories))
+            {
+                string[] lines = File.ReadAllLines(path);
+                for (int i = 0; i < lines.Length; i++)
+                    if (discard.IsMatch(lines[i]) && !lines[i].TrimStart().StartsWith("//", StringComparison.Ordinal) && !allowed.Any(lines[i].Contains))
+                        found.Add($"{Path.GetFileName(path)}:{i + 1}: {lines[i].Trim()}");
+            }
+            Assert.That(found, Is.Empty, "start an Awaitable with .Forget(\"where\") so its exception is logged and reported");
+        }
+
+        [Test]
         public void TheCrashlyticsResourceAlwaysHasAMappingFileIdAndTheEditorsUnityVersion()
         {
             string unity = UnityDir();
