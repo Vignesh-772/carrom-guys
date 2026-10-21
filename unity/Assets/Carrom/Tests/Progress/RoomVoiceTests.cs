@@ -3,7 +3,8 @@
 // on; that choice is remembered; the server's no is shown and nothing connects;
 // leaving hangs up, even mid-join; a muted member is neither heard nor ringed;
 // a refused microphone permission turns the choice back off; a dropped call can
-// be retried; and a build without voice shows none.
+// be retried; a build without voice shows none; a trip to the background (iOS)
+// rejoins the same room; and a refused iOS microphone points to Settings.
 using System;
 using System.Collections.Generic;
 using Carrom.Game.Net;
@@ -52,6 +53,7 @@ namespace Carrom.Progress.Tests
         readonly List<string> _notices = new List<string>();
         Func<string, Awaitable<RoomVoiceGrant>> _answer;
         bool _savedMic;
+        bool _savedIos;
 
         FakeLink Link => _links[_links.Count - 1];
 
@@ -60,6 +62,7 @@ namespace Carrom.Progress.Tests
         {
             _savedMic = Settings.MicOn;
             Settings.MicOn = false;
+            _savedIos = PlatformRules.Ios;
             _links.Clear();
             _grants.Clear();
             _notices.Clear();
@@ -67,7 +70,11 @@ namespace Carrom.Progress.Tests
         }
 
         [TearDown]
-        public void TearDown() => Settings.MicOn = _savedMic;
+        public void TearDown()
+        {
+            Settings.MicOn = _savedMic;
+            PlatformRules.Ios = _savedIos;
+        }
 
 #pragma warning disable CS1998
         static async Awaitable<RoomVoiceGrant> Granted(string roomId) =>
@@ -218,6 +225,34 @@ namespace Carrom.Progress.Tests
             Done(voice.Enter("r1"));
             Assert.That(voice.State, Is.EqualTo(VoiceState.Off), "the mic button draws only outside Off");
             Assert.That(_grants, Is.Empty, "and the server is not asked for a token nobody can use");
+        }
+
+        [Test]
+        public void ComingBackFromTheBackgroundRejoinsTheSameRoomWithItsMutes()
+        {
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            voice.ToggleHeard("B");
+            var before = Link;
+            Done(voice.Rejoin());
+            Assert.That(before.Disconnects, Is.EqualTo(1), "the call that iOS broke in the background is hung up");
+            Assert.That((voice.State, voice.RoomId, _grants.Count), Is.EqualTo((VoiceState.Live, "r1", 2)), "and the same room joined again with a fresh token");
+            Assert.That(Link.Heard, Does.Contain(("B", false)), "the room's mutes survive the trip");
+
+            voice.Leave();
+            Done(voice.Rejoin());
+            Assert.That(_grants.Count, Is.EqualTo(2), "a player who left the room is not put back in it");
+        }
+
+        [Test]
+        public void AnIosMicrophoneRefusalPointsToSettings()
+        {
+            PlatformRules.Ios = true;
+            var voice = Voice();
+            Done(voice.Enter("r1"));
+            Link.MicError = RoomVoice.MicrophoneDenied;
+            Done(voice.SetMicrophone(true));
+            Assert.That(_notices, Has.Some.Contains("in Settings"), "iOS asks only once; after a no, only the Settings app can allow the mic");
         }
     }
 }

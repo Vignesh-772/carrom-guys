@@ -10,7 +10,8 @@
 // The audio itself is LiveKit's, behind IVoiceLink, which Carrom.Voice (the
 // assembly with the LiveKit package) installs at start-up. Without it (the
 // compile harness, the tests, a platform LiveKit does not build for) voice is
-// simply not offered, and nothing on screen mentions it.
+// simply not offered, and nothing on screen mentions it. On iOS ClientConfig's
+// voice_ios can withdraw it too (PlatformRules.Voice).
 using System;
 using System.Collections.Generic;
 using Carrom.Game.Net;
@@ -64,7 +65,7 @@ namespace Carrom.Game.Services
         public const string MicrophoneDenied = "microphone_denied";
 
         public static RoomVoice Shared { get; set; } =
-            new RoomVoice(roomId => Economy.Shared.RoomVoice(roomId), () => VoiceLinks.Create?.Invoke(), () => VoiceLinks.Create != null);
+            new RoomVoice(roomId => Economy.Shared.RoomVoice(roomId), () => VoiceLinks.Create?.Invoke(), () => VoiceLinks.Create != null && PlatformRules.Voice);
 
         readonly Func<string, Awaitable<RoomVoiceGrant>> _grant;
         readonly Func<IVoiceLink> _createLink;
@@ -114,6 +115,17 @@ namespace Carrom.Game.Services
             if (roomId == RoomId && State != VoiceState.Off) return;
             if (RoomId != null) Leave();
             RoomId = roomId;
+            await Join();
+        }
+
+        /// <summary>
+        /// Hangs up and joins the same room again, keeping its mutes: iOS breaks LiveKit's
+        /// platform audio across a trip to the background (IosLifecycle calls this).
+        /// </summary>
+        public async Awaitable Rejoin()
+        {
+            if (RoomId == null || (State != VoiceState.Live && State != VoiceState.Joining)) return;
+            Drop();
             await Join();
         }
 
@@ -231,12 +243,18 @@ namespace Carrom.Game.Services
             {
                 Talking = false;
                 if (on) Settings.MicOn = false;
-                Notice?.Invoke(error == MicrophoneDenied
-                    ? "Allow the microphone for Carrom Guys to talk in rooms."
-                    : "Couldn't turn the microphone on.");
+                Notice?.Invoke(error == MicrophoneDenied ? MicrophoneDeniedNotice : "Couldn't turn the microphone on.");
             }
             Raise();
         }
+
+        /// <summary>
+        /// What a refused microphone tells the player. iOS asks only once; after a no, only
+        /// the Settings app can turn it on.
+        /// </summary>
+        public static string MicrophoneDeniedNotice => PlatformRules.Ios
+            ? "Allow the microphone for Carrom Guys in Settings to talk in rooms."
+            : "Allow the microphone for Carrom Guys to talk in rooms.";
 
         void OnSpeakers(IReadOnlyCollection<string> ids)
         {
