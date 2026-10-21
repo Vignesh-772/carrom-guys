@@ -131,7 +131,7 @@ namespace Carrom.Progress.Tests
             return info;
         }
 
-        public void SubmitShot(ShotInput shot) { }
+        public bool SubmitShot(ShotInput shot) => false;
         public void ReportAim(ShotInput aim) { }
         public void Resign() => Ended?.Invoke(new GameOverInfo { Winners = new[] { 1 }, Reason = "resigned" });
         public void Tick(float deltaSeconds) { }

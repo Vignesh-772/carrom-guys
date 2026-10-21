@@ -40,20 +40,21 @@ namespace Carrom.Game.Play
             Viewer = humans == 1 ? Array.FindIndex(seats, s => s.Kind == SeatKind.Local) : -1;
         }
 
-        public void SubmitShot(ShotInput shot)
+        public bool SubmitShot(ShotInput shot)
         {
-            if (_over || State.Status.Over) return;
+            if (_over || State.Status.Over) return false;
             var error = State.Validate(shot);
             if (error.HasValue)
             {
                 Notice?.Invoke("That shot isn't allowed");
-                return;
+                return false;
             }
             var before = State.Clone();
             int player = State.Turn;
             var outcome = Rules.ApplyShot(State, shot);
             ShotResolved?.Invoke(new ResolvedShot { Player = player, Shot = shot, Before = before, After = State.Clone(), Outcome = outcome });
             AfterShot();
+            return true;
         }
 
         void AfterShot()

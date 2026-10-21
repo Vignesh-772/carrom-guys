@@ -8,19 +8,25 @@ namespace Carrom.Game.Net
 {
     public sealed partial class OnlineSession
     {
-        /// <summary>Applies one server message. Main thread; normally called from Tick.</summary>
-        public void Handle(ServerMsg msg)
+        /// <summary>
+        /// Applies one server message, the one the socket last handed out (its arrival time is
+        /// the socket's ReceivedAtMs). Main thread; normally called from Tick.
+        /// </summary>
+        public void Handle(ServerMsg msg) => Handle(msg, _socket.ReceivedAtMs);
+
+        /// <summary>Applies one server message that arrived at <paramref name="receivedAtMs"/> (MatchSocket.NowMs; -1: now).</summary>
+        public void Handle(ServerMsg msg, long receivedAtMs)
         {
             switch (msg)
             {
                 case ServerMsg.ShotResult r: OnShotResult(r); break;
-                case ServerMsg.TurnStarted t: OnTurn(t); break;
+                case ServerMsg.TurnStarted t: OnTurn(t, receivedAtMs); break;
                 case ServerMsg.OpponentAim a:
                     if (a.Player != Viewer)
                         AimChanged?.Invoke(a.Player, new ShotInput { Place = a.Place, DirX = a.DirX, DirY = a.DirY, Power = a.Power });
                     break;
                 case ServerMsg.TurnSkipped s: OnSkipped(s); break;
-                case ServerMsg.StateResume r: OnResume(r); break;
+                case ServerMsg.StateResume r: OnResume(r, receivedAtMs); break;
                 case ServerMsg.ShotRejected r: OnRejected(r); break;
                 case ServerMsg.PlayerDisconnected d:
                     Notice?.Invoke(d.GraceSeconds > 0
@@ -94,7 +100,7 @@ namespace Carrom.Game.Net
                         $"(server state hashes to {StateHash.Of(r.State)}); using the server's state");
         }
 
-        void OnTurn(ServerMsg.TurnStarted t)
+        void OnTurn(ServerMsg.TurnStarted t, long receivedAtMs)
         {
             if (t.TurnNumber != State.ShotNumber)
             {
@@ -103,7 +109,9 @@ namespace Carrom.Game.Net
                 _socket.Send(new ClientMsg.StateRequest());
             }
             if (_pending.HasValue && (_pending.Value.Turn != t.TurnNumber || t.Player != Viewer)) _pending = null;
-            TurnStarted?.Invoke(t.Player, t.RemainingMs);
+            // remaining_ms counts from when the server sent it, and it includes the shot's
+            // animation: the time this waited in the inbox while that played comes off.
+            TurnStarted?.Invoke(t.Player, ClockAtNow(t.RemainingMs, receivedAtMs));
         }
 
         void OnSkipped(ServerMsg.TurnSkipped s)
@@ -114,7 +122,7 @@ namespace Carrom.Game.Net
             State = s.State;
         }
 
-        void OnResume(ServerMsg.StateResume r)
+        void OnResume(ServerMsg.StateResume r, long receivedAtMs)
         {
             _resumeDeadlineMs = -1;
             TurnSeconds = r.TurnSeconds;
@@ -123,24 +131,34 @@ namespace Carrom.Game.Net
             // A shot lost with the old link: send it again if its turn is still
             // open. If it was played after all, the server answers with the stored
             // shot_result instead of playing it twice.
+            bool resent = false;
             if (_pending.HasValue)
             {
                 var (turn, shot) = _pending.Value;
                 if (State.ShotNumber == turn && State.Turn == Viewer && !State.Status.Over)
-                    _socket.Send(new ClientMsg.Shoot { Turn = turn, Shot = shot });
+                {
+                    resent = true;
+                    _pendingSentAtMs = _socket.Send(new ClientMsg.Shoot { Turn = turn, Shot = shot }) ? _clock.ElapsedMilliseconds : -1;
+                }
                 else
                     _pending = null;
             }
             StateReplaced?.Invoke(State);
-            if (!State.Status.Over) TurnStarted?.Invoke(State.Turn, r.RemainingMs);
+            // While that shot is on its way the turn is not announced again: it would hand back
+            // a striker whose next shot is dropped, the server being about to play this one.
+            if (resent) Notice?.Invoke("Sending your shot…");
+            else if (!State.Status.Over) TurnStarted?.Invoke(State.Turn, ClockAtNow(r.RemainingMs, receivedAtMs));
         }
 
         void OnRejected(ServerMsg.ShotRejected r)
         {
             if (_pending.HasValue && _pending.Value.Turn == r.Turn) _pending = null;
             Notice?.Invoke(Friendly.ShotRejected(r.Reason));
-            // Out of step with the server about whose turn it is: resynchronise.
-            if (r.Reason == "turn_over" || r.Reason == "not_yet" || r.Reason == "not_your_turn")
+            // Out of step with the server about whose turn it is: resynchronise. A shot the
+            // rules refused on a turn still ours does the same: the resume announces the turn
+            // again, which gives the striker back (it waited dead for the clock before).
+            bool stillOurs = r.Turn == State.ShotNumber && State.Turn == Viewer && !State.Status.Over;
+            if (r.Reason == "turn_over" || r.Reason == "not_yet" || r.Reason == "not_your_turn" || stillOurs)
                 _socket.Send(new ClientMsg.StateRequest());
         }
 
@@ -149,6 +167,7 @@ namespace Carrom.Game.Net
             if (IsOver) return;
             IsOver = true;
             _pending = null;
+            _socket.LeaveMatch(this);
             try
             {
                 Settled?.Invoke(g);

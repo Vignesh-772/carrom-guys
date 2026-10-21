@@ -617,7 +617,7 @@ namespace Carrom.Play.Tests
             public GameState State => _inner.State;
             public SeatInfo[] Seats => _seats;
             public int Viewer => 0;
-            public void SubmitShot(ShotInput shot) => _inner.SubmitShot(shot);
+            public bool SubmitShot(ShotInput shot) => _inner.SubmitShot(shot);
             public void ReportAim(ShotInput aim) => _inner.ReportAim(aim);
             public void Resign() => _inner.Resign();
             public void Tick(float deltaSeconds) => _inner.Tick(deltaSeconds);
