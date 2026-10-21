@@ -39,6 +39,18 @@ namespace Carrom.Progress.Tests
             Assert.That(PlatformRules.DeveloperServer(developmentBuild: false), Is.True, "Android keeps it as it was");
         }
 
+        [TestCase("7", 7)]
+        [TestCase(" 12 ", 12)]
+        [TestCase("1.0.3", ServerConfig.BuildNumber)]
+        [TestCase("", ServerConfig.BuildNumber)]
+        [TestCase(null, ServerConfig.BuildNumber)]
+        [TestCase("-4", ServerConfig.BuildNumber)]
+        public void TheIosBuildNumberIsTheWholeNumberInCFBundleVersion(string bundleVersion, int build)
+        {
+            Assert.That(ServerConfig.BuildFromBundleVersion(bundleVersion), Is.EqualTo(build),
+                "the server gates iOS by this number: the build script writes a whole number, anything else reads as build 1");
+        }
+
         [Test]
         public void WithoutPlayGamesNoTextNamesIt()
         {

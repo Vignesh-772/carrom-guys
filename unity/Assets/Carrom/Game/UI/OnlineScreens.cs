@@ -1042,6 +1042,7 @@ namespace Carrom.Game.UI
         static void ShareInvite(string code)
         {
             string text = ClientConfig.Current.Invite(code);
+            if (IosNative.Share(text)) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {

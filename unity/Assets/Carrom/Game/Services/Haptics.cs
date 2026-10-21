@@ -1,5 +1,6 @@
 // Short vibrations scaled to impact strength. Android's VibrationEffect
-// (API 26+, our minSdk) supports amplitude; elsewhere this is a no-op.
+// (API 26+, our minSdk) supports amplitude; on iOS the Taptic Engine's impact
+// intensity does the same (IosNative); elsewhere this is a no-op.
 // Like sound, haptics are decoration and fail silently.
 using System;
 using UnityEngine;
@@ -48,6 +49,8 @@ namespace Carrom.Game.Services
             {
                 // Decoration only.
             }
+#elif UNITY_IOS && !UNITY_EDITOR
+            IosNative.Impact(strength);
 #endif
         }
     }
