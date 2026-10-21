@@ -4,8 +4,9 @@
 // strengths map onto the computer's 1–10 scale, dev services never displace
 // real ones, the HUD never covers the board square, the menus register on
 // App's hooks, a grant celebrates once and only off the table, story beats
-// queue, a drag scrolls a list without pressing what is under it, and a popup
-// a screen change takes still answers whoever awaits it.
+// queue, a drag scrolls a list without pressing what is under it, a popup a
+// screen change takes still answers whoever awaits it, and the profile redrawn
+// after a sign-in keeps the toast that says how it went.
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -573,6 +574,26 @@ namespace Carrom.Play.Tests
             app.GoHome();
             yield return null;
             Assert.That(closed, Is.EqualTo(1), "a popup closed the usual way says so once, not again when it leaves the panel");
+        }
+
+        [UnityTest]
+        public IEnumerator TheProfileRedrawnAfterAPlayGamesSignInKeepsTheToastThatSaysHowItWent()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                ProfileScreen.Show(app);
+                for (int i = 0; i < 3; i++) yield return null;
+                var before = app.Ui.Overlay[0];
+                app.Ui.Toast("Play Games sign-in didn't finish. You can try again any time.");
+                int withToast = app.Ui.Overlay.childCount;
+                ProfileScreen.Redraw(app, before.Q<Label>());
+                yield return null;
+                Assert.That(app.Ui.Overlay[0], Is.Not.SameAs(before), "the profile is drawn again, its button no longer locked");
+                Assert.That(app.Ui.Overlay.childCount, Is.EqualTo(withToast),
+                    "and the toast that says how the sign-in went is still over it: Ui.Show would have cleared it in the same frame");
+            }
         }
 
         [UnityTest]

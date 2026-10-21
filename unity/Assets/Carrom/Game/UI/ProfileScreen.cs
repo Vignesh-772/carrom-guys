@@ -23,7 +23,21 @@ namespace Carrom.Game.UI
             App.OpenProfile = Show;
         }
 
-        public static void Show(App app)
+        public static void Show(App app) => Draw(app, null);
+
+        /// <summary>
+        /// The profile drawn again in place of the screen holding <paramref name="inside"/>. Not
+        /// through Ui.Show, which clears the overlay: a Play Games sign-in says how it went in a
+        /// toast just before the redraw, and the toast must outlive it.
+        /// </summary>
+        public static void Redraw(App app, VisualElement inside)
+        {
+            var screen = inside;
+            while (screen != null && screen.parent != app.Ui.Overlay) screen = screen.parent;
+            Draw(app, screen);
+        }
+
+        static void Draw(App app, VisualElement replacing)
         {
             DevServices.Ensure();
             var progress = Progress.Service;
@@ -48,6 +62,11 @@ namespace Carrom.Game.UI
             }
             body.Add(Page.Section("UNLOCKS", "palette"));
             body.Add(Unlocks(progress, career));
+            if (replacing != null)
+            {
+                app.Ui.Replace(replacing, view.Screen);
+                return;
+            }
             app.Ui.Show(view.Screen);
             Page.Enter(view);
         }
@@ -115,7 +134,7 @@ namespace Carrom.Game.UI
                     }
                     finally
                     {
-                        if (playGames.panel != null) Show(app);
+                        if (playGames.panel != null) Redraw(app, playGames);
                     }
                 }, Ui.Look.Secondary, "sports_esports", 120, 38);
                 playGames.name = "profile-play-games";
@@ -127,7 +146,7 @@ namespace Carrom.Game.UI
                     SigningIn(playGames);
                     playGames.schedule.Execute(() =>
                     {
-                        if (!account.Busy) Show(app);
+                        if (!account.Busy) Redraw(app, playGames);
                     }).Every(500).Until(() => playGames.panel == null);
                 }
                 card.Add(playGames);
