@@ -48,6 +48,15 @@ namespace Carrom.Core.Tests
         }
 
         [Test]
+        public void TheRulesVersionMatchesTheRustAuthority()
+        {
+            var rust = (int?)Repo.Corpus()["rules_version"];
+            Assert.That(rust, Is.EqualTo(Params.RulesVersion),
+                $"Params.RulesVersion is {Params.RulesVersion} but core-rs RULES_VERSION is {rust}: the phone would " +
+                "tell the server it plays rules it does not");
+        }
+
+        [Test]
         public void TheOpeningLayoutMatchesTheRustAuthority()
         {
             var corpus = Repo.Corpus();

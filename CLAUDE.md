@@ -45,6 +45,18 @@ changing architecture; each ADR says what would make us reverse it.
 - **Tuning constants live in two files.** `core-rs/src/params.rs` and
   `Carrom.Core/Params.cs`. The corpus embeds the Rust values and the C#
   test compares them by name, so a one-sided change fails loudly.
+- **Rules versions keep old apps playing.** `RULES_VERSION` (`params.rs`,
+  `Params.RulesVersion`) covers everything a server replay depends on: the
+  physics, `Params`, the rules, the opening and the Journey stages. The phone
+  sends it (docs/api.md, "Rules versions"; absent means 1) and the server
+  plays each match, room, queue and Journey claim on that version's own core.
+  Once a version has shipped, changing any of that is a bump, never a quiet
+  edit: freeze the current core as `core-rs-v{N}` (as `core-rs-v1` was made),
+  copy the corpus to `conformance/v{N}/`, have the server link it, then bump
+  both cores and regenerate. Copying the corpus to `conformance/v{N}/` is what
+  marks N shipped: from then on `a_frozen_rules_version_never_changes` fails
+  on any change to how its cases play. Version 2 is unfrozen until this
+  release ships, so the follow-up physics branches land without a bump.
 - **`core-rs-v1` is frozen forever.** It is main's core at f8374c5 (sources
   byte-identical but for `RULES_VERSION = 1`), and the server plays every
   match, room and Journey claim from apps on rules 1 with it. Edit it only to

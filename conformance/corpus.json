@@ -5989,5 +5989,6 @@
     "pocket_inset": 6400000,
     "striker_mass": 15000,
     "striker_radius": 5888000
-  }
+  },
+  "rules_version": 2
 }
