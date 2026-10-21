@@ -120,5 +120,5 @@ tool/unity.sh open      # Settings → Server: http://localhost:8080 (editor) / 
   - Real AdMob (with UMP consent) behind `IRewardedAds`.
   - Unity IAP (Play Billing) behind `IStore`.
   - Google sign-in through Credential Manager.
-  - Firebase Crashlytics.
+  - Firebase Analytics and Crashlytics are in (docs/analytics.md); still to do: enable Crashlytics in the console, register the GA4 custom definitions, a forced native crash on a device, and an iOS sink.
 - **Feel:** play it and retune `params.rs` / `Params.cs` together (`cargo run --release --example feel` prints the numbers).
