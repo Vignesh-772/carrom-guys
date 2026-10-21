@@ -32,6 +32,8 @@ namespace Carrom.Game.Net
             // Classic and Disc Pool are white against black, so 3 play Freestyle only.
             "bad_players" => "3 players play Freestyle. Start as Freestyle, or wait for a fourth.",
             "bad_seats" => "A room has 2 or 4 seats, or 3 for Freestyle.",
+            // The socket's carries no numbers; REST's are told by RulesVersions with both.
+            RulesVersions.MismatchCode => RulesVersions.OtherVersionHere,
             "no_such_product" => "That pack isn't sold any more.",
             "purchase_invalid" or "purchase_mismatch" => "The store couldn't confirm that purchase.",
             "purchase_not_paid" => "That purchase hasn't been paid yet.",

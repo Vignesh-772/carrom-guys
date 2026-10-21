@@ -197,6 +197,16 @@ changing architecture; each ADR says what would make us reverse it.
   server enforces belongs in `AppConfig`, never there. A new setting goes in
   `ClientConfig.Keys`, its parser and the template together: a test fails
   until the template's defaults are the compiled ones and all parse.
+- **The forced update is a screen, not a toast** (`UpdateScreen`): socket 4001,
+  any REST 426, and a 4006 or 409 `rules_mismatch` with this app behind. It
+  sits on `UiRoot.Root`, above the overlay, because a failed connect goes
+  home straight after the refusal and `Ui.Show` clears the overlay. Its store
+  button is the Play listing on Android and Remote Config's `app_store_url` on
+  iOS, which stays empty (no button) until the App Store listing exists and is
+  only ever an https App Store page. An iPhone build that fetches no Remote
+  Config plays by the compiled default, so once the listing exists, set it in
+  `ClientConfig` and the template together. A refusal with the server behind
+  the app never sends anyone to the store.
 - **Firebase starts from strings, not the Google services plugin.**
   `RemoteConfig.androidlib/res/values/firebase-ids.xml` holds what the plugin
   would generate from `Assets/google-services.json`; a test keeps them equal.

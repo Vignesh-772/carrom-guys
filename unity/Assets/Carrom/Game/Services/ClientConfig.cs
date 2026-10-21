@@ -47,6 +47,12 @@ namespace Carrom.Game.Services
 
         public string PrivacyUrl = "https://carrom-guys.web.app/privacy";
         public string TermsUrl = "https://carrom-guys.web.app/terms";
+        /// <summary>
+        /// The App Store page the iPhone app's update screen opens (Android opens its Play
+        /// listing). Empty until the app is listed: the screen then says where to update
+        /// and shows no button.
+        /// </summary>
+        public string AppStoreUrl = "";
         /// <summary>The room invite; <c>{code}</c> is the room code, and must be there.</summary>
         public string InviteMessage = "Join my Carrom Guys room! Open the game, tap Online, then Join room, and enter {code}.";
 
@@ -84,7 +90,7 @@ namespace Carrom.Game.Services
         /// <summary>Every Remote Config parameter the app reads; the template has exactly these.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
-            "privacy_url", "terms_url", "invite_message",
+            "privacy_url", "terms_url", "app_store_url", "invite_message",
             "computer_levels", "computer_names",
             "matchmaking_tips", "matchmaking_tip_seconds",
             "play_games_auto_sign_in",
@@ -137,6 +143,7 @@ namespace Carrom.Game.Services
 
             c.PrivacyUrl = Read("privacy_url", Https, c.PrivacyUrl);
             c.TermsUrl = Read("terms_url", Https, c.TermsUrl);
+            c.AppStoreUrl = Read("app_store_url", AppStore, c.AppStoreUrl);
             c.InviteMessage = Read("invite_message", Invitation, c.InviteMessage);
 
             c.ComputerLevels = Read("computer_levels", Levels, c.ComputerLevels);
@@ -172,7 +179,7 @@ namespace Carrom.Game.Services
 
         /// <summary>Every setting equal.</summary>
         public bool SameAs(ClientConfig o) =>
-            PrivacyUrl == o.PrivacyUrl && TermsUrl == o.TermsUrl && InviteMessage == o.InviteMessage
+            PrivacyUrl == o.PrivacyUrl && TermsUrl == o.TermsUrl && AppStoreUrl == o.AppStoreUrl && InviteMessage == o.InviteMessage
             && ComputerLevels.SequenceEqual(o.ComputerLevels) && ComputerNames.SequenceEqual(o.ComputerNames)
             && MatchmakingTips.SequenceEqual(o.MatchmakingTips) && MatchmakingTipSeconds == o.MatchmakingTipSeconds
             && PlayGamesAutoSignIn == o.PlayGamesAutoSignIn && TargetFrameRate == o.TargetFrameRate
@@ -185,6 +192,18 @@ namespace Carrom.Game.Services
         {
             s = s?.Trim();
             return !string.IsNullOrEmpty(s) && Uri.TryCreate(s, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? s : null;
+        }
+
+        /// <summary>
+        /// Empty (not listed yet), or an https App Store page: a forced update sends every
+        /// player there, so one console typo must not send them to some other site.
+        /// </summary>
+        static string AppStore(string s)
+        {
+            s = s?.Trim();
+            if (s == "") return "";
+            return Https(s) != null && Uri.TryCreate(s, UriKind.Absolute, out var uri)
+                   && (uri.Host == "apps.apple.com" || uri.Host == "itunes.apple.com") ? s : null;
         }
 
         static string Invitation(string s)

@@ -59,6 +59,9 @@ namespace Carrom.Game.Net
                         case CloseCode.Replaced:
                             End(Kind.Replaced);
                             return;
+                        case CloseCode.RulesUnsupported:
+                            End(Kind.RulesUnsupported);
+                            return;
                         case CloseCode.SessionExpired:
                             // A fresh token that is refused again means the problem is
                             // not the token's age (wrong server, deleted account).
@@ -202,6 +205,8 @@ namespace Carrom.Game.Net
                 {
                     int code = (int)(result.CloseStatus ?? 0);
                     NetLog.Info($"socket closed by server: {code} {result.CloseStatusDescription}");
+                    // 4006 names the versions in its reason; kept before End() raises it.
+                    _closeReason = result.CloseStatusDescription;
                     try
                     {
                         using var bye = new CancellationTokenSource(TimeSpan.FromSeconds(1));

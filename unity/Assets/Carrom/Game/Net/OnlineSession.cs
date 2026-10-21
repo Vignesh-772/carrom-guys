@@ -108,6 +108,7 @@ namespace Carrom.Game.Net
             _socket.UpdateRequired += OnUpdateRequired;
             _socket.SessionExpired += OnSessionExpired;
             _socket.Restricted += OnRestricted;
+            _socket.RulesUnsupported += OnRulesUnsupported;
         }
 
         /// <summary>A new match. Its first `turn` message follows on the socket.</summary>
@@ -214,6 +215,8 @@ namespace Carrom.Game.Net
         void OnUpdateRequired() => EndHere("update_required", Friendly.Error(ErrorCodes.UpdateRequired));
         void OnSessionExpired() => EndHere("signed_out", Friendly.Error(ErrorCodes.SignedOut));
         void OnRestricted() => EndHere("restricted", Friendly.Error("restricted"));
+        void OnRulesUnsupported(RulesRefusal? r) =>
+            EndHere("rules_unsupported", r?.AppBehind == false ? RulesVersions.ServerBehind : Friendly.Error(ErrorCodes.UpdateRequired));
 
         /// <summary>Ends the match on this device only, with no winners: the result is not known here.</summary>
         void EndHere(string reason, string text)
@@ -252,6 +255,7 @@ namespace Carrom.Game.Net
             _socket.UpdateRequired -= OnUpdateRequired;
             _socket.SessionExpired -= OnSessionExpired;
             _socket.Restricted -= OnRestricted;
+            _socket.RulesUnsupported -= OnRulesUnsupported;
         }
     }
 }

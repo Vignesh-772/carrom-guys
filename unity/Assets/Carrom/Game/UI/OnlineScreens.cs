@@ -47,6 +47,27 @@ namespace Carrom.Game.UI
 
         static string LowerFirst(string s) => string.IsNullOrEmpty(s) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
 
+        // Any request answered 426 (below the build floor) means the same update. Unasked for (a
+        // background sync), it does not come back once dismissed; trying online again shows it.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void WatchForUpdates()
+        {
+            Api.UpdateRequired -= ShowUpdateUnasked;
+            Api.UpdateRequired += ShowUpdateUnasked;
+        }
+
+        static void ShowUpdateUnasked() => UpdateScreen.Show(unlessDismissed: true);
+
+        /// <summary>
+        /// 4006: this app's version is behind the server's (update), or ahead of it (the
+        /// server is still being deployed: try again later). With no versions named, update.
+        /// </summary>
+        static void ShowRulesRefusal(App app, RulesRefusal? refusal)
+        {
+            if (refusal is RulesRefusal r && !r.AppBehind) app.Ui.Toast(RulesVersions.ServerBehind, 4f);
+            else UpdateScreen.Show(refusal is RulesRefusal behind ? RulesVersions.UpdateLine(behind) : null);
+        }
+
         static LobbyPump _pump;
 
         /// <summary>Signs in if needed. Returns false (having told the player why) if that failed.</summary>
@@ -206,12 +227,19 @@ namespace Carrom.Game.UI
                 lobby.RoomLeft += () => RoomVoice.Shared.Leave();
                 VoiceUi.ShowNotices(app.Ui);
                 lobby.OfferBotGame += () => OfferComputer(app);
-                lobby.UpdateRequired += () => app.Ui.Toast("Please update Carrom Guys to play online");
+                lobby.UpdateRequired += () => UpdateScreen.Show();
+                lobby.RulesUnsupported += refusal => ShowRulesRefusal(app, refusal);
+                lobby.RulesMismatch += (refusal, text) =>
+                {
+                    if (refusal.AppBehind) UpdateScreen.Show(text);
+                    else app.Ui.Toast(text, 5f);
+                };
                 lobby.Replaced += () => app.Ui.Toast("You signed in on another device");
             }
             if (!await _pump.Lobby.Connect())
             {
-                app.Ui.Toast("Couldn't reach the server");
+                // A socket that stopped for a reason has said it (the update screen, a version line).
+                if (!_pump.Lobby.StoppedWithReason) app.Ui.Toast("Couldn't reach the server");
                 app.GoHome();
                 return false;
             }

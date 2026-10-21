@@ -27,7 +27,7 @@ static class Program
 {
     static int failures;
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "PASS " : "FAIL ") + what); if (!ok) failures++; }
-    static string Url(string token, int build = 1) => $"{Http.Ws}/ws?token={Uri.EscapeDataString(token)}&platform=android&build={build}&rules={Params.RulesVersion}";
+    static string Url(string token, int build = 1, int rules = Params.RulesVersion) => $"{Http.Ws}/ws?token={Uri.EscapeDataString(token)}&platform=android&build={build}&rules={rules}";
 
     static void Pump(MatchSocket s, Action<ServerMsg> onMsg = null) { while (s.TryDequeue(out var m)) onMsg?.Invoke(m); }
 
@@ -67,6 +67,14 @@ static class Program
         old.UpdateRequired += () => update = true; old.Start();
         Until(() => update, 10, () => Pump(old));
         Check(update && !old.IsRunning, "close 4001 (build 0) -> UpdateRequired, socket stopped");
+
+        // A version no server plays yet: 4006, naming both, with this app the one ahead.
+        RulesRefusal? refused = null; bool unsupported = false;
+        var ahead = new MatchSocket(() => Task.FromResult(Url((string)a["access_token"], rules: 999)), () => Task.FromResult(true));
+        ahead.RulesUnsupported += r => { unsupported = true; refused = r; }; ahead.Start();
+        Until(() => unsupported, 10, () => Pump(ahead));
+        Check(unsupported && !ahead.IsRunning && refused?.Yours == 999 && refused?.AppBehind == false,
+            $"close 4006 (rules 999) -> RulesUnsupported ({refused}), the server behind, socket stopped");
 
         await Match.Run(a, b, Check);
         Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");

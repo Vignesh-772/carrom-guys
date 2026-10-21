@@ -1,9 +1,10 @@
-// Rooms and three players on screen: a friendly room's result says it was a
-// friendly and shows nothing it did not pay; the pickers keep 3 players to
-// Freestyle; a 3-player game fits the HUD round the board and turns the
-// camera to each side; a room seats 3 where the game does and tells the host
-// a 4-seat room of 3 starts as Freestyle; and a 3-player result reads as
-// standings.
+// Rooms, three players and the forced update on screen: a friendly room's
+// result says it was a friendly and shows nothing it did not pay; the update
+// screen says why, offers the store and survives a screen change; the pickers
+// keep 3 players to Freestyle; a 3-player game fits the HUD round the board
+// and turns the camera to each side; a room seats 3 where the game does and
+// tells the host a 4-seat room of 3 starts as Freestyle; and a 3-player
+// result reads as standings.
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -84,8 +85,9 @@ namespace Carrom.Play.Tests
             }
         }
 
+        // Kit buttons draw their labels in capitals.
         static Button Labelled(VisualElement root, string text) =>
-            root.Query<Button>().ToList().FirstOrDefault(b => b.Query<Label>().ToList().Any(l => l.text == text));
+            root.Query<Button>().ToList().FirstOrDefault(b => b.Query<Label>().ToList().Any(l => string.Equals(l.text, text, System.StringComparison.OrdinalIgnoreCase)));
 
         static void Press(Button b)
         {
@@ -207,6 +209,43 @@ namespace Carrom.Play.Tests
             for (int i = 0; i < 3; i++) yield return null;
             Assert.That(Labels(app).Any(l => l.Contains("Start now")), Is.False, "only the host, who can start, is told how");
             app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator TheUpdateScreenSaysWhyOffersTheStoreAndOutlivesAScreenChange()
+        {
+            App app = null;
+            yield return Boot(a => app = a);
+            try
+            {
+                UpdateScreen.Show("Online play is on version 3 of the game rules, and this app plays version 2.");
+                yield return null;
+                var layer = app.Ui.Root.Q<VisualElement>("update-screen");
+                Assert.That(layer, Is.Not.Null, "a refused version brings up the update screen");
+                Assert.That(layer.Q<Label>("update-line").text, Does.Contain("version 3"), "saying why");
+                Assert.That(Labelled(layer, UpdateScreen.UpdateButton), Is.Not.Null, "with a button to the store (the editor goes to Play)");
+
+                app.GoHome();
+                yield return null;
+                Assert.That(UpdateScreen.Showing, Is.True, "a failed connect goes home next, and the reason must still be on screen");
+
+                Press(Labelled(layer, UpdateScreen.LaterButton));
+                yield return null;
+                Assert.That(UpdateScreen.Showing, Is.False, "Not now leaves the rest of the game to play");
+                UpdateScreen.Show(unlessDismissed: true);
+                yield return null;
+                Assert.That(UpdateScreen.Showing, Is.False, "a background request's 426 does not bring it back once dismissed");
+                UpdateScreen.Show();
+                yield return null;
+                Assert.That(UpdateScreen.Showing, Is.True, "trying online again does");
+                Assert.That(app.Ui.Root.Query<VisualElement>("update-screen").ToList().Count, Is.EqualTo(1), "one at a time");
+            }
+            finally
+            {
+                var layer = app.Ui.Root.Q<VisualElement>("update-screen");
+                if (layer != null) Press(Labelled(layer, UpdateScreen.LaterButton));
+                app.GoHome();
+            }
         }
 
         [UnityTest]

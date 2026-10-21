@@ -97,6 +97,7 @@ A **rules version** names how a shot plays: the physics and its constants, the t
   - A Journey claim with `yours < required` was played on a version the server no longer plays, so it can never be verified. Drop it and tell the player.
 - **`message`** must read right on its own: builds from before versions show it as it comes, without the numbers.
 - **On the socket** the same code arrives as `error{code:"rules_mismatch", message}`, without numbers.
+- **What the player sees** (rules-2 app): a room refusal names both versions ("This room is on version 1 of the game rules; you have 2. Ask the host to update the app." or "...Update the app to join."). Wherever this app is the one behind (4001, any `426`, 4006 or `409 rules_mismatch` with `yours < required`) it shows an update screen with a store button: the Play listing on Android, the App Store page from Remote Config's `app_store_url` on iOS (no button while that is empty). A server behind the app says "Online play is being updated. Try again in a little while." and sends no one to the store.
 
 ### What the app does with the version
 - **Sends** `Params.RulesVersion` as `rules` on the socket, `x-client-rules` on REST, and in the body of every Journey claim, stamped when the claim was queued.
