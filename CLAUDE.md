@@ -86,6 +86,11 @@ changing architecture; each ADR says what would make us reverse it.
 - **Without a UI theme, nothing sizes the document root.** The default theme
   is what stretches a UIDocument's root over the panel; `UiRoot` does it in
   code (`_root.Fill()`). Remove that and every screen collapses into a strip.
+- **`Ui.Show` clears the whole overlay,** popups and toasts included, and
+  calls no popup's close. `PopupPanel.Open` runs `onClose` when its popup
+  leaves the panel unclosed, so a flow awaiting an answer (the age gate, a
+  Play Games prompt) never waits for good. A screen redrawn just after a
+  toast goes through `Ui.Replace`, or the toast is gone in the same frame.
 - **App belongs to its scene.** The board, camera and lights it builds are
   scene objects, so App must not be DontDestroyOnLoad; `Boot` creates one on
   every scene load that lacks it.

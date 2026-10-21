@@ -74,7 +74,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   | exchange | `400 unknown_provider` | no Play Games client secret, or a server too old to know `play_games` | "Not switched on yet"; stays a guest and stops offering Play Games for the process |
   | link | `501 provider_not_configured` | the same, on link | the same |
   | both | `503 provider_unavailable` | the server could not finish with Google (unreachable, or Google refused our client) | "Play Games isn't answering right now"; not retried at once. A phone with no account of its own makes no guest (below) |
-  | both | `400 age_bracket_required` | a new Play Games player | The age gate, then the same exchange with a fresh code |
+  | exchange | `400 age_bracket_required` | a new Play Games player | The age gate, then the same exchange with a fresh code |
 - **What the app does** (`Game/Net/PlayGamesAccount.cs`, `Game/Net/Session.cs`):
   - At launch, when Play Games has signed the player in by itself: a phone with no session and no guest of its own signs in with Play Games, which brings an account back after a reinstall. A new player is asked their age first, as always: the age gate's sign-in then goes through Play Games with a fresh code.
   - A guest not yet linked is linked. On `identity_taken` the player is asked whether to switch; declining keeps the guest, and later launches stop asking.
