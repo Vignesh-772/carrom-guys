@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the app's manifest. Firebase's libraries bring their own
+     providers and permissions (Analytics: INTERNET, ACCESS_NETWORK_STATE,
+     WAKE_LOCK and the advertising-id ones, kept for the ads; Play's Data
+     safety form must say so). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The game is one Activity: Analytics would report every screen as that one.
+             UiRoot logs screen_view by hand instead. -->
+        <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
+        <!-- Off until the game has read the player's consent (Settings, age bracket, build);
+             TelemetryBridge turns it on, and the SDK remembers the answer between launches. -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <!-- No ad personalisation from Analytics' data until the ads' consent flow exists. -->
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+        <!-- Crashlytics stays on from the first instant (a crash before Unity draws is the one
+             most worth seeing); a player who opts out turns it off for later launches too. -->
+    </application>
+</manifest>

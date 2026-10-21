@@ -35,6 +35,8 @@ namespace Carrom.Editor
             PlayerSettings.Android.useCustomKeystore = false;
             PlayerSettings.Android.minifyRelease = false;
             UserBuildSettings.DebugSymbols.level = DebugSymbolLevel.None;
+            // Not minified, so no mapping to file: the library's default Crashlytics id will do.
+            CrashlyticsBuildId.Pending = null;
             Build(Arg("-output") ?? "../build/carrom-dev.apk", BuildOptions.Development);
         }
 
@@ -52,7 +54,22 @@ namespace Carrom.Editor
             UserBuildSettings.DebugSymbols.level = DebugSymbolLevel.SymbolTable;
             UserBuildSettings.DebugSymbols.format = DebugSymbolFormat.IncludeInBundle;
             Sign();
-            Build(Arg("-output") ?? "../build/carrom.aab", BuildOptions.None);
+            string output = Arg("-output") ?? "../build/carrom.aab";
+            // Crashlytics files this build's R8 mapping under its own id; the same id goes
+            // next to the bundle for tool/crashlytics_upload.sh.
+            CrashlyticsBuildId.Pending = Guid.NewGuid().ToString("N");
+            string idFile = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output)) ?? ".", "crashlytics-build-id.xml");
+            Directory.CreateDirectory(Path.GetDirectoryName(idFile) ?? ".");
+            File.WriteAllText(idFile, CrashlyticsBuildId.Xml(CrashlyticsBuildId.Pending));
+            Debug.Log($"[carrom-build] Crashlytics build id {CrashlyticsBuildId.Pending} ({idFile})");
+            try
+            {
+                Build(output, BuildOptions.None);
+            }
+            finally
+            {
+                CrashlyticsBuildId.Pending = null;
+            }
         }
 
         static void Configure(bool development)

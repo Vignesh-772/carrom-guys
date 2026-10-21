@@ -30,6 +30,7 @@ case "${1:-}" in
       -executeMethod Carrom.Editor.BuildScript.AndroidRelease -versionCode "$2" -versionName "${3:-0.1.0}" \
       -output "$PWD/build/carrom.aab" -logFile build/unity-aab.log
     ls -lh build/carrom.aab
+    echo "Next: tool/crashlytics_upload.sh sends this build's R8 mapping and native symbols to Crashlytics"
     ;;
   capture)
     rm -rf build/screens

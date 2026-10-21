@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Sends a release's R8 mapping and native symbol tables to Crashlytics, so its
+# Java and IL2CPP stacks read as code. This is the Crashlytics Gradle plugin's
+# job, which this build does without (Telemetry.androidlib/build.gradle says
+# why); the firebase CLI does it from the bundle instead.
+#
+#   tool/unity.sh aab CODE NAME          # writes build/carrom.aab and build/crashlytics-build-id.xml
+#   tool/crashlytics_upload.sh [AAB]     # default build/carrom.aab
+#
+# Run it once per release, from a machine whose firebase CLI (npm i -g
+# firebase-tools) is logged in to the carrom-guys project with Crashlytics
+# access. The symbol upload runs Java (17 is fine) and reads ~76 MB for arm64
+# libil2cpp alone. DRY_RUN=1 builds the native symbols without sending them.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+AAB="${1:-build/carrom.aab}"
+OUT="build/crashlytics"
+ID_XML="$(dirname "$AAB")/crashlytics-build-id.xml"
+IDS=unity/Assets/Plugins/Android/RemoteConfig.androidlib/res/values/firebase-ids.xml
+
+command -v firebase >/dev/null || { echo "firebase CLI not found (npm i -g firebase-tools)"; exit 1; }
+[ -f "$AAB" ] || { echo "no bundle at $AAB: run tool/unity.sh aab first"; exit 1; }
+[ -f "$ID_XML" ] || { echo "no $ID_XML: BuildScript.AndroidRelease writes it with the bundle"; exit 1; }
+APP="$(sed -n 's/.*name="google_app_id"[^>]*>\([^<]*\)<.*/\1/p' "$IDS")"
+[ -n "$APP" ] || { echo "no google_app_id in $IDS"; exit 1; }
+ID="$(sed -n 's/.*mapping_file_id"[^>]*>\([^<]*\)<.*/\1/p' "$ID_XML")"
+
+# The mapping is filed under the id the bundle carries; one that does not match
+# the bundle uploads fine and then deobfuscates nothing.
+if ! unzip -p "$AAB" base/resources.pb | LC_ALL=C grep -aq "$ID"; then
+    echo "$AAB does not carry Crashlytics build id $ID (from $ID_XML): build and upload from the same run"
+    exit 1
+fi
+
+rm -rf "$OUT"
+mkdir -p "$OUT/symbols"
+# Unity copies R8's mapping next to the bundle; the bundle has its own copy too.
+MAPPING="$(dirname "$AAB")/$(basename "$AAB" .aab)_mapping.txt"
+if [ ! -f "$MAPPING" ]; then
+    MAPPING="$OUT/mapping.txt"
+    unzip -p "$AAB" BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map > "$MAPPING"
+fi
+[ -s "$MAPPING" ] || { echo "no R8 mapping in or beside $AAB (is minifyRelease on?)"; exit 1; }
+
+# The CLI only reads files named *.so: the bundle's symbol tables are *.so.sym.
+unzip -q "$AAB" 'BUNDLE-METADATA/com.android.tools.build.debugsymbols/*' -d "$OUT/raw"
+for sym in "$OUT"/raw/BUNDLE-METADATA/com.android.tools.build.debugsymbols/*/*.so.sym; do
+    abi="$(basename "$(dirname "$sym")")"
+    mkdir -p "$OUT/symbols/$abi"
+    cp "$sym" "$OUT/symbols/$abi/$(basename "$sym" .sym)"
+done
+ls -R "$OUT/symbols" | head -20
+
+if [ "${DRY_RUN:-0}" = 1 ]; then
+    firebase crashlytics:symbols:upload --app="$APP" --dry-run "$OUT/symbols"
+    echo "dry run: nothing sent (mapping $MAPPING, build id $ID)"
+    exit 0
+fi
+firebase crashlytics:mappingfile:upload --app="$APP" --resource-file="$ID_XML" "$MAPPING"
+firebase crashlytics:symbols:upload --app="$APP" "$OUT/symbols"
+echo "Crashlytics has build $ID's mapping and native symbols."

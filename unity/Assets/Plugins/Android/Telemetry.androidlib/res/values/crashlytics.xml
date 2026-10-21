@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the Crashlytics Gradle plugin would generate, which this build does not use.
+     Crashlytics throws at every launch, before Unity starts, when mapping_file_id is
+     missing or empty: this default is what keeps a development build (or a release whose
+     per-build id failed to apply) starting. A release build overrides it from the launcher
+     module (Editor/CrashlyticsBuildId.cs); a test keeps this one non-empty.
+     unity_version marks the reports as a Unity game's; a test keeps it the editor's. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="com.google.firebase.crashlytics.mapping_file_id" translatable="false" tools:ignore="UnusedResources,TypographyDashes">carrom-guys-unversioned</string>
+    <string name="com.google.firebase.crashlytics.unity_version" translatable="false" tools:ignore="UnusedResources">6000.3.25f1</string>
+</resources>

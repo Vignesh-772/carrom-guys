@@ -1,0 +1,49 @@
+// Firebase Analytics and Crashlytics (with native crashes) for the game's
+// telemetry (Assets/Carrom/Game/Telemetry), with the Firebase Android SDK
+// alone: no Firebase Unity SDK and no Crashlytics Gradle plugin. Unity builds
+// this folder as a library module, as it does RemoteConfig.androidlib, on the
+// same BoM so the Firebase libraries agree.
+//
+// Without the Gradle plugin, the plugin's one job the app cannot do without
+// is the build id: Crashlytics refuses to start, at every launch, when the
+// string com.google.firebase.crashlytics.mapping_file_id is missing or empty.
+// res/values/crashlytics.xml carries a fixed default so that never happens;
+// a release build replaces it from the launcher module with one id per build
+// (Editor/CrashlyticsBuildId.cs), the id tool/crashlytics_upload.sh uploads
+// the R8 mapping under.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'in.vickyapp.carromguys.telemetry'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        // Only JNI reaches TelemetryBridge, so R8 would strip it from a minified release.
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation 'com.google.firebase:firebase-analytics'
+    implementation 'com.google.firebase:firebase-crashlytics'
+    implementation 'com.google.firebase:firebase-crashlytics-ndk'
+}
