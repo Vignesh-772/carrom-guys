@@ -152,6 +152,25 @@ namespace Carrom.Game.Net
         public RoomCardRules RoomCards = new RoomCardRules();
         /// <summary>The flags as served; read them through <see cref="Flag"/>.</summary>
         public Dictionary<string, bool> Flags = new Dictionary<string, bool>();
+        /// <summary>
+        /// The rules versions the server plays, ascending (docs/api.md, Rules versions). A server
+        /// from before versions sends none and plays only 1. Null until a server's document (or
+        /// the one cached from it) is known: then nothing is known to be unplayable.
+        /// </summary>
+        public IReadOnlyList<int> Rules;
+
+        /// <summary>
+        /// Whether the server replays a claim played on <paramref name="rules"/> on that version's
+        /// own core. True while no server has said: a claim queued before the first answer is
+        /// sent once the app knows, and with no answer at all nothing is sent anyway.
+        /// </summary>
+        public bool PlaysRules(int rules)
+        {
+            if (Rules == null) return true;
+            foreach (int r in Rules)
+                if (r == rules) return true;
+            return false;
+        }
 
         /// <summary>The compiled-in document: what the app plays by until a server has answered.</summary>
         public static AppConfig Defaults => new AppConfig();
@@ -192,7 +211,24 @@ namespace Carrom.Game.Net
             if (o["flags"] is JObject flags)
                 foreach (var p in flags.Properties())
                     if (p.Value.Type == JTokenType.Boolean) c.Flags[p.Name] = (bool)p.Value;
+            c.Rules = RulesFrom(o["rules"]) ?? new[] { 1 };
             return c;
+        }
+
+        /// <summary>A list of positive whole versions, ascending; anything else (or an empty list) is null.</summary>
+        static IReadOnlyList<int> RulesFrom(JToken t)
+        {
+            if (!(t is JArray a)) return null;
+            var list = new List<int>();
+            foreach (var v in a)
+            {
+                long? n = v.Type == JTokenType.Integer ? (long)v : (long?)null;
+                if (n == null || n < 1 || n > int.MaxValue) return null;
+                if (!list.Contains((int)n)) list.Add((int)n);
+            }
+            if (list.Count == 0) return null;
+            list.Sort();
+            return list;
         }
     }
 }

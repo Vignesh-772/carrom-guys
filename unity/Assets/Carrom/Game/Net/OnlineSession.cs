@@ -38,6 +38,14 @@ namespace Carrom.Game.Net
         /// like a friendly but is not one.
         /// </summary>
         public bool IsFriendly => Kind == MatchKind.Friendly || (Kind == null && RoomCode != null);
+        /// <summary>The rules version the server plays this match on; a server before versions plays 1.</summary>
+        public int RulesVersion { get; }
+        /// <summary>
+        /// The server plays this match on another version than this phone's core (it was
+        /// deployed out of order). The phone then cannot animate a shot the way the server
+        /// played it, so each shot's result is shown as the server sends it.
+        /// </summary>
+        public bool PlaysOtherRules => RulesVersion != RulesVersions.Mine;
         public IReadOnlyList<PlayerView> Players { get; private set; }
         /// <summary>game_over has arrived; the socket belongs to the lobby again.</summary>
         public bool IsOver { get; private set; }
@@ -79,7 +87,7 @@ namespace Carrom.Game.Net
         ShotInput? _unsentAim;
 
         OnlineSession(MatchSocket socket, Action<ServerMsg> passThrough, string matchId, int you,
-            List<PlayerView> players, GameState state, int turnSeconds, string roomCode, MatchKind? kind)
+            List<PlayerView> players, GameState state, int turnSeconds, string roomCode, MatchKind? kind, int? rules)
         {
             _socket = socket ?? throw new ArgumentNullException(nameof(socket));
             _passThrough = passThrough;
@@ -89,6 +97,10 @@ namespace Carrom.Game.Net
             TurnSeconds = turnSeconds;
             RoomCode = roomCode;
             Kind = kind;
+            RulesVersion = rules ?? 1;
+            if (PlaysOtherRules)
+                NetLog.Warn($"match {matchId} is played on rules {RulesVersion} and this app plays {RulesVersions.Mine}; " +
+                            "showing each shot's result as the server sends it, unanimated");
             SetPlayers(players);
             _socket.Connected += OnConnected;
             _socket.Disconnected += OnDisconnected;
@@ -100,11 +112,11 @@ namespace Carrom.Game.Net
 
         /// <summary>A new match. Its first `turn` message follows on the socket.</summary>
         public static OnlineSession FromMatchFound(MatchSocket socket, ServerMsg.MatchFound m, Action<ServerMsg> passThrough = null) =>
-            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, m.RoomCode, m.Kind);
+            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, m.RoomCode, m.Kind, m.Rules);
 
         /// <summary>A match in progress (reconnect or relaunch). The first Tick announces the turn.</summary>
         public static OnlineSession FromResume(MatchSocket socket, ServerMsg.StateResume m, Action<ServerMsg> passThrough = null) =>
-            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, null, m.Kind)
+            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, null, m.Kind, m.Rules)
             {
                 _resumeRemainingMs = m.RemainingMs,
             };

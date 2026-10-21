@@ -2,7 +2,9 @@
 // builds on it. Main thread only: UnityWebRequest must be created there.
 //
 // Every request carries x-client-platform / x-client-build so the server's
-// version gate can answer 426 update_required. Failures always surface as an
+// version gate can answer 426 update_required, and x-client-rules, the rules
+// version this app plays, which a room takes and joining one must match
+// (docs/api.md, Rules versions). Failures always surface as an
 // ApiException: the server's {error, message}, or code "network" (status 0)
 // when no answer arrived at all.
 using System;
@@ -46,8 +48,7 @@ namespace Carrom.Game.Net
                 request.SetRequestHeader("Content-Type", "application/json");
             }
             request.SetRequestHeader("Accept", "application/json");
-            request.SetRequestHeader("x-client-platform", ServerConfig.Platform);
-            request.SetRequestHeader("x-client-build", ServerConfig.Build.ToString());
+            foreach (var (name, value) in ClientHeaders()) request.SetRequestHeader(name, value);
             if (!string.IsNullOrEmpty(bearer)) request.SetRequestHeader("Authorization", "Bearer " + bearer);
             request.timeout = TimeoutSeconds;
 
@@ -86,11 +87,20 @@ namespace Carrom.Game.Net
             throw error;
         }
 
+        /// <summary>Who this build is, on every request: what the server's gates read.</summary>
+        public static (string Name, string Value)[] ClientHeaders() => new[]
+        {
+            ("x-client-platform", ServerConfig.Platform),
+            ("x-client-build", ServerConfig.Build.ToString()),
+            ("x-client-rules", RulesVersions.Mine.ToString()),
+        };
+
         /// <summary>{"error": code, "message": text}, or an http_NNN code when the body is not that.</summary>
         public static ApiException ParseError(int status, string body, string fallbackMessage)
         {
             string code = "http_" + status;
             string message = fallbackMessage;
+            JObject fields = null;
             if (!string.IsNullOrWhiteSpace(body))
             {
                 try
@@ -99,6 +109,7 @@ namespace Carrom.Game.Net
                     {
                         code = (string)o["error"] ?? code;
                         message = (string)o["message"] ?? message;
+                        fields = o;
                     }
                 }
                 catch (JsonException)
@@ -106,7 +117,7 @@ namespace Carrom.Game.Net
                     // A proxy's HTML error page, say: keep the status-derived code.
                 }
             }
-            return new ApiException(status, code, message);
+            return new ApiException(status, code, message, fields);
         }
 
         /// <summary>Percent-encodes a query value.</summary>

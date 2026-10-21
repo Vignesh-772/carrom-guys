@@ -156,7 +156,22 @@ changing architecture; each ADR says what would make us reverse it.
   `Carrom.NetCheck` builds `ProgressApi`, `ProgressSnapshot`,
   `ProgressionService`, `ProgressStore`, `SafeFile`, `GameData` and
   `Contracts` over the stand-ins in `UnityStubs.cs` and `NetStubs.cs`. Any
-  other Unity API those files start to use needs a stand-in there.
+  other Unity API those files start to use needs a stand-in there. The Net
+  files it compiles (`AppConfig`, `RulesVersions`, `ApiException`, the socket
+  and session) are listed in its csproj, not globbed: a new file they need
+  goes there too. `Api.cs` is not among them (UnityWebRequest), so the checks
+  build an `ApiException` themselves.
+- **The phone's rules version travels in three places** (docs/api.md, "Where
+  the version travels"): `&rules=` on the socket, `x-client-rules` on every
+  request (`Api.ClientHeaders`), and a Journey claim's body. The claim's is
+  `QueuedReport.Rules`, stamped when the win is queued and saved with it,
+  never the app's current version. The queue passes over a claim whose
+  version the server's `/app-config` `rules` does not list
+  (`ProgressionService.Held`) and still sends the reports after it.
+  `AppConfig.Rules` is null until a server document is fetched or cached, so a
+  first launch holds nothing. A match whose `rules` differ from the app's
+  (`OnlineSession.PlaysOtherRules`, a server deployed out of order) adopts
+  each server state unanimated: this core would play the shot differently.
 - **The projection credits only what the server will.** Pass and play counts
   nothing, not even a game played, and a report holds one game's worth
   (cushion pots up to the pieces, a multi-pot two pieces each, a clean sweep

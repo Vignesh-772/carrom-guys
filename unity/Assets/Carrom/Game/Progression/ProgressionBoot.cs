@@ -47,6 +47,8 @@ namespace Carrom.Game.Progression
             OnlineSession.Settled += OnSettled;
             Session.Shared.SignedIn += OnSignedIn;
             Session.Shared.AccountChanged += OnAccountChanged;
+            AppConfig.Changed += OnAppConfig;
+            _progress.Told += OnTold;
             _progress.Refresh();
         }
 
@@ -55,6 +57,8 @@ namespace Carrom.Game.Progression
             OnlineSession.Settled -= OnSettled;
             Session.Shared.SignedIn -= OnSignedIn;
             Session.Shared.AccountChanged -= OnAccountChanged;
+            AppConfig.Changed -= OnAppConfig;
+            if (_progress != null) _progress.Told -= OnTold;
             _career?.Dispose();
             _progress?.Dispose();
             _career = null;
@@ -62,6 +66,11 @@ namespace Carrom.Game.Progression
         }
 
         static void OnSettled(Carrom.Core.ServerMsg.GameOver g) => _progress?.OnGameOver(g);
+
+        // A server that now lists a held Journey claim's rules version can be sent it.
+        static void OnAppConfig(AppConfig config) => _progress?.OnServerConfig();
+
+        static void OnTold(string text) => App.Instance?.Ui.Toast(text, 5f);
 
         static void OnSignedIn(UserInfo user)
         {

@@ -26,7 +26,7 @@ namespace Carrom.Progress.Tests
             OnlineSession.FromMatchFound(new MatchSocket(() => Task.FromResult("ws://127.0.0.1:9/ws"), null), new ServerMsg.MatchFound
             {
                 MatchId = "m1", You = 0, State = new GameState(new GameConfig(Mode.Freestyle, 2)), TurnSeconds = 20,
-                RoomCode = roomCode, Kind = kind,
+                RoomCode = roomCode, Kind = kind, Rules = Params.RulesVersion,
                 Players = new List<PlayerView>
                 {
                     new PlayerView { Player = 0, PublicId = "a", Name = "Ann" },

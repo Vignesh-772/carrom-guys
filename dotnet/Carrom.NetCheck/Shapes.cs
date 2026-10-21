@@ -106,7 +106,7 @@ static class Shapes
     {
         var problems = new List<string>();
         Need(problems, c, "app_config", ("config_version", Int), ("flags", Obj), ("turn_seconds", Int), ("online_aim_guide", Str),
-            ("economy", Obj), ("room_cards", Obj));
+            ("economy", Obj), ("room_cards", Obj), ("rules", Arr));
         Need(problems, c?["economy"], "app_config.economy", ("daily_coins", Int), ("daily_room_cards", Int), ("win_coins", Int),
             ("win_coins_daily_cap", Int), ("ad_coins", Int), ("ad_room_cards", Int), ("ad_daily_cap", Int));
         Need(problems, c?["room_cards"], "app_config.room_cards", ("refill_when_below", Int), ("refill_to", Int), ("refill_step", Int),
@@ -114,6 +114,14 @@ static class Shapes
         if (c?["flags"] is JObject flags)
             foreach (var f in flags.Properties())
                 if (!Is(f.Value, Bool)) problems.Add($"app_config.flags.{f.Name}: {Describe(f.Value)}, the client reads boolean");
+        // The rules versions the server plays: without this one listed, the app holds its Journey claims.
+        if (c?["rules"] is JArray rules)
+        {
+            for (int i = 0; i < rules.Count; i++)
+                if (!Is(rules[i], Int)) problems.Add($"app_config.rules[{i}]: {Describe(rules[i])}, the client reads integer");
+            if (!rules.Any(r => r.Type == JTokenType.Integer && (long)r == Params.RulesVersion))
+                problems.Add($"app_config.rules: {rules.ToString(Newtonsoft.Json.Formatting.None)} does not list this app's version {Params.RulesVersion}");
+        }
         return problems;
     }
 

@@ -27,7 +27,7 @@ static class Program
 {
     static int failures;
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "PASS " : "FAIL ") + what); if (!ok) failures++; }
-    static string Url(string token, int build = 1) => $"{Http.Ws}/ws?token={Uri.EscapeDataString(token)}&platform=android&build={build}";
+    static string Url(string token, int build = 1) => $"{Http.Ws}/ws?token={Uri.EscapeDataString(token)}&platform=android&build={build}&rules={Params.RulesVersion}";
 
     static void Pump(MatchSocket s, Action<ServerMsg> onMsg = null) { while (s.TryDequeue(out var m)) onMsg?.Invoke(m); }
 
@@ -41,6 +41,7 @@ static class Program
     static async Task<int> Main(string[] args)
     {
         Offline.Run(Check);
+        MainThread.Run(() => OfflineProgress.Run(Check));
         if (args.Length > 0 && args[0] == "offline") { Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED"); return failures == 0 ? 0 : 1; }
         var a = await Http.Guest("NetCheckA");
         var b = await Http.Guest("NetCheckB");

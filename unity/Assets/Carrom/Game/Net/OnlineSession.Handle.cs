@@ -60,6 +60,13 @@ namespace Carrom.Game.Net
                 Replace(r.State);
                 return;
             }
+            if (PlaysOtherRules)
+            {
+                // Animated from this phone's core, the shot would pot coins the server's version
+                // never potted, and they would jump back: show where it really left the board.
+                Replace(r.State);
+                return;
+            }
 
             var before = State.Clone();
             CheckReplay(before, r);
