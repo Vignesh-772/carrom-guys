@@ -4,6 +4,7 @@ __pycache__/
 
 # Rust
 core-rs/target/
+core-rs-v1/core-rs/target/
 
 # .NET
 dotnet/**/bin/
