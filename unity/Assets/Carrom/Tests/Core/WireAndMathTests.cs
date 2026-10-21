@@ -39,6 +39,53 @@ namespace Carrom.Core.Tests
             Assert.That(Wire.ParseServer("{\"t\":\"from_the_future\",\"x\":1}"), Is.Null,
                 "a newer server must never break an older client");
         }
+
+        static JObject Golden(string name) =>
+            JObject.Parse(File.ReadAllText(Path.Combine(Repo.Root(), "conformance", "wire", name)));
+
+        [Test]
+        public void AnOlderServersMatchHasNoKindAndNoRulesVersion()
+        {
+            foreach (var name in new[] { "server_match_found.json", "server_state_resume.json" })
+            {
+                var frame = Golden(name);
+                Assert.That(frame["kind"], Is.Not.Null, $"{name}: the golden should carry a kind, or this test proves nothing");
+                frame.Remove("kind");
+                frame.Remove("rules");
+                var msg = Wire.ParseServer(frame);
+                var (kind, rules) = msg switch
+                {
+                    ServerMsg.MatchFound m => (m.Kind, m.Rules),
+                    ServerMsg.StateResume r => (r.Kind, r.Rules),
+                    _ => throw new AssertionException($"{name} parsed as {msg?.GetType().Name}"),
+                };
+                Assert.That(kind, Is.Null, $"{name}: no kind from a server that predates kinds");
+                Assert.That(rules, Is.Null, $"{name}: no rules version means the server plays rules 1, not this build's");
+                var written = Wire.ToJson(msg);
+                Assert.That(written.ContainsKey("kind") || written.ContainsKey("rules"), Is.False,
+                    $"{name}: absent fields stay absent when written back, as the server's serde leaves them");
+            }
+        }
+
+        [Test]
+        public void AMatchKindThisBuildDoesNotKnowReadsAsAbsent()
+        {
+            var frame = Golden("server_match_found.json");
+            frame["kind"] = "league";
+            var msg = (ServerMsg.MatchFound)Wire.ParseServer(frame);
+            Assert.That(msg.Kind, Is.Null, "a newer server's kind must not break this build's match_found");
+            Assert.That(msg.Rules, Is.EqualTo(Params.RulesVersion), "the rest of the frame still reads");
+        }
+
+        [Test]
+        public void ARoomStartWithoutAModeIsWrittenAsBeforeModes()
+        {
+            var json = Wire.ToJson(new ClientMsg.RoomStart { RoomId = "r1" });
+            Assert.That(JToken.DeepEquals(json, JObject.Parse("{\"t\":\"room_start\",\"room_id\":\"r1\"}")), Is.True,
+                $"no mode is left out, so a server before modes plays the room's own: {json}");
+            var asked = Wire.ToJson(new ClientMsg.RoomStart { RoomId = "r1", Mode = Mode.Freestyle });
+            Assert.That((string)asked["mode"], Is.EqualTo("freestyle"), "a host starting 3 of 4 seats asks for Freestyle");
+        }
     }
 
     public class FixedTests

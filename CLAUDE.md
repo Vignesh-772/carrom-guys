@@ -57,6 +57,13 @@ changing architecture; each ADR says what would make us reverse it.
   marks N shipped: from then on `a_frozen_rules_version_never_changes` fails
   on any change to how its cases play. Version 2 is unfrozen until this
   release ships, so the follow-up physics branches land without a bump.
+- **The wire has no version of its own.** `PROTOCOL_VERSION` was never sent
+  and is gone. Messages change only additively (new fields optional and left
+  out when absent, unknown types and fields ignored both ways), the build
+  floor retires builds, and the rules version is the one number that decides
+  who may play whom. A Journey claim carries the version it was **played** on,
+  stamped when the win is queued, never the app's current one: a claim queued
+  before an update must still replay on the old core.
 - **Three players are Freestyle only.** `team_of` is `player % 2`, so Classic
   or Disc Pool with 3 would be two against one. `GameConfig::is_supported`
   (`IsSupported` in C#) is the one rule: both cores, the server's queues and

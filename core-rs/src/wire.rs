@@ -1,18 +1,24 @@
 //! The online protocol: JSON text frames tagged by `t`, snake_case.
 //!
-//! Both directions ignore message types they do not know, so a newer server
-//! never breaks an older client. Golden samples of every message are written
-//! to `conformance/wire/` by `examples/gen_wire_golden.rs`; the C# twin must
-//! parse each one and write it back unchanged.
+//! Both directions ignore message types and fields they do not know, so a
+//! newer server never breaks an older client, nor a newer client an older
+//! server. Golden samples of every message are written to `conformance/wire/`
+//! by `examples/gen_wire_golden.rs`; the C# twin must parse each one and write
+//! it back unchanged.
+//!
+//! The protocol has no version number of its own (the old, never-sent
+//! `PROTOCOL_VERSION` is gone): messages only ever change additively, with new
+//! fields optional, and the server's build floor retires builds. What must
+//! match exactly between a phone and the server is the rules version,
+//! [`crate::params::RULES_VERSION`], which the phone sends as `&rules=` when it
+//! opens the socket (docs/api.md, "Rules versions").
 
 use serde::{Deserialize, Serialize};
 
 use crate::rules::{GameState, Mode, ShotInput, ShotOutcome};
 
-pub const PROTOCOL_VERSION: u32 = 1;
-
 /// WebSocket close codes. Same numbers as ChessMate so the shared gateway
-/// treats every app alike.
+/// treats every app alike; ChessMate stops at 4004.
 pub mod close_code {
     /// The client build is below `min_supported_build`.
     pub const UPDATE_REQUIRED: u16 = 4001;
@@ -24,6 +30,23 @@ pub mod close_code {
     pub const ATTESTATION: u16 = 4004;
     /// The same account connected from somewhere else.
     pub const REPLACED: u16 = 4005;
+    /// The server does not play the rules version the socket asked for. Not
+    /// 4001: the build may be current and the server the one behind. The close
+    /// reason is `{"required":R,"yours":Y}`; Y above R means the server is
+    /// behind (try again later), Y below R that this app must update.
+    pub const RULES_UNSUPPORTED: u16 = 4006;
+}
+
+/// What a match is, as `match_found` and `state_resume` say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MatchKind {
+    /// From the quick-match queue: strangers, rated.
+    Quick,
+    /// A private room's game among friends.
+    Friendly,
+    /// A game in a tournament room's bracket. Reserved: none run yet.
+    Tournament,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,12 +123,19 @@ pub struct GrantReward {
 pub enum ClientMsg {
     QueueJoin {
         mode: Mode,
+        /// 2 or 4, or 3 in Freestyle (`GameConfig::is_supported`).
         players: u8,
     },
     QueueLeave,
-    /// Host starts a private room once the seats are filled.
+    /// Host starts a private room's next game: every seat filled, or 3 of a
+    /// 4-seat room's seats, which play Freestyle.
     RoomStart {
         room_id: String,
+        /// The mode of this game only. Absent plays the room's own mode. A host
+        /// starting a 4-seat room with 3 present sends `freestyle`, so a
+        /// Classic room never turns into Freestyle without being asked.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mode: Option<Mode>,
     },
     /// Live aim, at most ten a second. Relayed, never trusted.
     Aim {
@@ -137,6 +167,14 @@ pub enum ServerMsg {
         state: GameState,
         turn_seconds: u32,
         room_code: Option<String>,
+        /// Absent from older servers: a room code then means friendly.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<MatchKind>,
+        /// The rules version the server plays this match on. Absent from
+        /// servers that predate versions, which play rules 1. A phone on
+        /// another version cannot animate the match as the server decides it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rules: Option<u32>,
     },
     RoomUpdate {
         room_id: String,
@@ -197,6 +235,12 @@ pub enum ServerMsg {
         state: GameState,
         turn_seconds: u32,
         remaining_ms: u64,
+        /// As in `match_found`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<MatchKind>,
+        /// As in `match_found`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rules: Option<u32>,
     },
     GameOver {
         match_id: String,
@@ -220,4 +264,79 @@ pub enum ServerMsg {
         code: String,
         message: String,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::rules::GameConfig;
+
+    fn match_found() -> ServerMsg {
+        ServerMsg::MatchFound {
+            match_id: "m1".into(),
+            you: 0,
+            players: Vec::new(),
+            state: GameState::new(GameConfig::new(Mode::Freestyle, 3)),
+            turn_seconds: 20,
+            room_code: Some("QX7KD".into()),
+            kind: Some(MatchKind::Friendly),
+            rules: Some(crate::params::RULES_VERSION),
+        }
+    }
+
+    #[test]
+    fn an_older_apps_room_start_plays_the_rooms_own_mode() {
+        let start: ClientMsg = serde_json::from_str(r#"{"t":"room_start","room_id":"r1"}"#)
+            .expect("a room_start without a mode still parses");
+        assert_eq!(
+            start,
+            ClientMsg::RoomStart {
+                room_id: "r1".into(),
+                mode: None
+            },
+            "no mode means the room's own"
+        );
+        assert_eq!(
+            serde_json::to_value(&start).unwrap(),
+            json!({"t": "room_start", "room_id": "r1"}),
+            "an absent mode is left out, so the frame reads as it always did"
+        );
+    }
+
+    #[test]
+    fn an_older_servers_match_found_has_no_kind_or_rules() {
+        let mut frame = serde_json::to_value(match_found()).unwrap();
+        let fields = frame.as_object_mut().unwrap();
+        fields.remove("kind");
+        fields.remove("rules");
+        let parsed: ServerMsg = serde_json::from_value(frame).expect("still parses");
+        assert!(
+            matches!(
+                parsed,
+                ServerMsg::MatchFound {
+                    kind: None,
+                    rules: None,
+                    ..
+                }
+            ),
+            "absent kind and rules read as absent (rules 1), not as an error"
+        );
+    }
+
+    #[test]
+    fn fields_from_a_newer_peer_are_ignored() {
+        let mut frame = serde_json::to_value(match_found()).unwrap();
+        frame["from_the_future"] = Value::from(1);
+        let parsed: ServerMsg = serde_json::from_value(frame).expect("an unknown field is ignored");
+        assert_eq!(parsed, match_found(), "and changes nothing else");
+        let start: Result<ClientMsg, _> = serde_json::from_str(
+            r#"{"t":"room_start","room_id":"r1","mode":"freestyle","seats":3}"#,
+        );
+        assert!(
+            start.is_ok(),
+            "a newer app's extra field must not make the server drop its start"
+        );
+    }
 }
