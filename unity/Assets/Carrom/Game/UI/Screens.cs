@@ -98,15 +98,13 @@ namespace Carrom.Game.UI
             sheet.Add(LinkRow("support_agent", "Help and support", null, () => { back(); HelpScreen.Show(); }));
             sheet.Add(LinkRow("flag", "Report a problem", null, () => { back(); HelpScreen.Report(); }));
             // On unless the player turns it off (owner, 21 October 2026); off sends nothing at all.
+            // One row and no note: the sheet does not scroll, so every row costs height on a
+            // short phone; the privacy policy just below says what is sent.
             sheet.Add(Toggle("bar_chart", "Share usage and crash data", Settings.ShareUsage, v =>
             {
                 Settings.ShareUsage = v;
                 TelemetryHooks.ApplyConsent();
             }));
-            var share = Ui.Body("Which screens you use, how games go, how fast the game runs and where it crashes. It helps us fix bugs.", 26, Ui.Dim);
-            share.style.whiteSpace = WhiteSpace.Normal;
-            share.style.marginTop = 8;
-            sheet.Add(share);
             sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(ClientConfig.Current.PrivacyUrl)));
             sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(ClientConfig.Current.TermsUrl)));
 
