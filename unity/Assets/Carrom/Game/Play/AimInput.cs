@@ -91,7 +91,10 @@ namespace Carrom.Game.Play
         public void PointerDown(int pointer, Vector2 screen)
         {
             var mm = Millimetres(screen);
-            _gesture.Down(pointer, BoardPoint(screen), mm.x, mm.y);
+            // A touch that is taken starts with nothing armed. If it took over a drawn pull (the
+            // same finger again after a lift that never came), that pull's guide goes too: left
+            // up, it showed a shot that a lift would not play.
+            if (_gesture.Down(pointer, BoardPoint(screen), mm.x, mm.y)) _board.HideAim();
         }
 
         public void PointerMove(int pointer, Vector2 screen)

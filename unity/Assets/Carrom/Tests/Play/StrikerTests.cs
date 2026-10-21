@@ -180,6 +180,34 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
+        public IEnumerator AFingerThatStartsOverLeavesNoGuideForAShotItWillNotPlay()
+        {
+            App app = null;
+            yield return Boot(a => app = a);
+            var board = new TestBoard();
+            app.StartSession(board);
+            yield return WaitFor(() => app.Match.Aim.Enabled, 10f);
+            var aim = app.Match.Aim;
+            long place = aim.Place;
+            // The shot arrow: drawn for any armed pull, guide setting or not.
+            var arrow = app.Board.transform.Find("ShotArrowShadow");
+            Assert.That(arrow, Is.Not.Null, "the board has a shot arrow");
+
+            aim.PointerDown(1, OnScreen(app, place, 0, 0));
+            for (int k = 1; k <= 8; k++) aim.PointerMove(1, OnScreen(app, place, 0, -10 * k));
+            Assert.That(aim.Armed && arrow.gameObject.activeSelf, Is.True, "a pull is armed and drawn");
+
+            // Its lift never came: the same finger lands again and lifts without moving.
+            aim.PointerDown(1, OnScreen(app, place, 0, 100));
+            Assert.That(aim.Armed, Is.False, "the lost pull is disarmed");
+            Assert.That(arrow.gameObject.activeSelf, Is.False,
+                "and no longer drawn: its arrow stayed up, showing a shot that the lift would not play");
+            aim.PointerUp(1, OnScreen(app, place, 0, 100));
+            Assert.That(board.Submitted, Is.EqualTo(0), "the tap plays nothing");
+            app.GoHome();
+        }
+
+        [UnityTest]
         public IEnumerator AHudThatThrowsDoesNotCostTheTurn()
         {
             App app = null;
