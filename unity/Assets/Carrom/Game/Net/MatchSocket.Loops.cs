@@ -235,7 +235,7 @@ namespace Carrom.Game.Net
                         NetLog.Warn($"unreadable frame ({e.Message}): {text}");
                     }
                     // Unknown types parse to null; pongs only matter to Touch().
-                    if (msg != null && !(msg is ServerMsg.Pong)) _inbox.Enqueue(new Item(Kind.Message, msg));
+                    if (msg != null && !(msg is ServerMsg.Pong)) _inbox.Enqueue(new Item(Kind.Message, msg, 0, NowMs));
                 }
                 frame.SetLength(0);
             }
@@ -268,13 +268,15 @@ namespace Carrom.Game.Net
         async Task PingLoop(ClientWebSocket ws, CancellationToken ct)
         {
             var sincePing = TimeSpan.Zero;
-            var step = TimeSpan.FromSeconds(5);
+            // Fine enough for the in-match check; a one-second wake-up costs nothing.
+            var step = TimeSpan.FromSeconds(1);
             try
             {
                 while (!ct.IsCancellationRequested)
                 {
                     await Task.Delay(step, ct).ConfigureAwait(false);
-                    if (SilentSeconds() > SilenceSeconds)
+                    bool inMatch = InMatch;
+                    if (SilentTooLong(SilentSeconds(), inMatch))
                     {
                         // A phone that changed networks can leave a socket open on
                         // a path that no longer exists; nothing would ever wake it.
@@ -283,7 +285,7 @@ namespace Carrom.Game.Net
                         return;
                     }
                     sincePing += step;
-                    if (sincePing.TotalSeconds >= PingSeconds)
+                    if (sincePing.TotalSeconds >= PingEvery(inMatch))
                     {
                         sincePing = TimeSpan.Zero;
                         Send(new ClientMsg.Ping());
