@@ -159,6 +159,8 @@ namespace Carrom.Game.Net
             if (InRoom) _ = LeaveRoom();
         }
 
+        public const string ThreeSeatsNotOpen = "Rooms for 3 aren't open yet. Make a room for 2 or 4.";
+
         /// <summary>Creates a private room and returns its code (null on failure). Needs a room card.</summary>
         public async Awaitable<string> CreateRoom(int seats, Mode mode)
         {
@@ -176,6 +178,13 @@ namespace Carrom.Game.Net
             {
                 // A version this server does not play: the app is behind it, or it behind the app.
                 Mismatch(r, r.AppBehind ? RulesVersions.UpdateLine(r) : RulesVersions.ServerBehind);
+                return null;
+            }
+            catch (ApiException e) when (e.Code == "bad_seats" && seats == 3 && mode == Mode.Freestyle)
+            {
+                // A playable room refused: a server from before three-player rooms.
+                NetLog.Info("lobby: " + e.Message);
+                Error?.Invoke(ThreeSeatsNotOpen);
                 return null;
             }
             catch (Exception e)
