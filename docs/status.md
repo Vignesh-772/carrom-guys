@@ -117,7 +117,7 @@ tool/unity.sh open      # Settings → Server: http://localhost:8080 (editor) / 
   - Point DNS for `api.vickyapp.in` at the box and add the Caddy site with the `/v1` → `/chess/v1` rewrite.
   - Open a PR from `feat/multi-app-platform`.
 - **SDKs:**
-  - Real AdMob (with UMP consent) behind `IRewardedAds`.
+  - Real AdMob (with UMP consent) behind `IRewardedAds`: built (`Ads.androidlib`, `RewardedAds`); release builds offer ads once the owner supplies the AdMob ids (`docs/ads-setup.md`).
   - Unity IAP (Play Billing) behind `IStore`.
   - Google sign-in through Credential Manager.
   - Firebase Crashlytics.

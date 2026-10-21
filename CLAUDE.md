@@ -167,10 +167,25 @@ changing architecture; each ADR says what would make us reverse it.
   The result's "Back to room" is what leaves.
 - **The shop follows the server's `shop` flag** (open for coins since 6
   October 2026; off shows "Coming soon", so the dashboard can close it). Coin
-  packs show only with `iap` on, and the watch-an-ad offers only in
-  development builds: the ads behind them are still `FakeRewardedAds`, whose
-  reward a production server refuses. Real AdMob or Play Billing replaces the
-  fakes behind `IRewardedAds` / `IStore` before either opens.
+  packs show only with `iap` on, and Play Billing replaces `FakeStore` behind
+  `IStore` before they open. The watch-an-ad offers show where
+  `AdOffer.Shown` says (below).
+- **Rewarded ads are AdMob through `Ads.androidlib`, with no Unity plugin**
+  (`docs/ads-setup.md`). The SDK crashes the app at launch without an
+  APPLICATION_ID. The id comes from the build (`CARROM_ADMOB_APP_ID` or
+  `-admobAppId`, which `AdMobBuild` writes into a Gradle property for the
+  manifest placeholder). A build given none leaves the SDK out completely,
+  with no dependency, manifest entry or bridge, and offers no ads. A release
+  refuses Google's sample ids. The reward is the server's, after AdMob's SSV
+  callback, so the app polls `/wallet` afterwards (`RewardArrival`); the
+  SDK's "earned" credits nothing. Google's test units never call any server,
+  so a development build against the live server takes no ticket. A ticket is
+  taken only once an ad has loaded, so a no-fill never uses up the daily cap.
+  The unit the app loads is ClientConfig's, but a release offers it only if
+  the server's `ads.rewarded_ad_units` would credit it (`AdRules.Credits`).
+  `AndroidAdNetwork` checks the platform at run time rather than with `#if
+  UNITY_ANDROID`, so the compile harness still sees it. Minors' requests
+  (`AdsBridge.configuration`) are never personalised, and a test pins that.
 - **Equipped cosmetics apply in every mode through `Cosmetics`,** the phone's
   copy of the server's answer (`/me`, `/shop/equip`), so offline modes use
   them too. Online, each player's striker is the server's word
