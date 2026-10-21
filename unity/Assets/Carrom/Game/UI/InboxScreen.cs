@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using Carrom.Game.Net;
+using Carrom.Game.Services;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -62,6 +63,8 @@ namespace Carrom.Game.UI
             }
             // Closed while it loaded: nothing was seen, so nothing is marked read.
             if (box.panel == null) return;
+            // A blocked player's friend requests are not shown.
+            inbox?.Notifications.RemoveAll(n => Blocklist.Shared.IsBlocked(SocialApi.ReadId(n.Data?["public_id"])));
             Fill(box, holder, inbox, act);
             if (inbox != null) _ = MarkRead();
         }

@@ -41,6 +41,8 @@ namespace Carrom.Game.UI
                 else app.Ui.Toast("The store is closed right now");
             };
             App.OpenAccount = app => _ = OpenAccount(app);
+            // A blocked player's name never shows in a match either (HUD, result).
+            OnlineSession.ShownName = (publicId, name) => Blocklist.Shared.Shown(publicId, name);
             var playGames = PlayGamesAccount.Shared;
             playGames.AskSwitch = AskSwitchToPlayGames;
             playGames.Tell = text => App.Instance?.Ui.Toast(text);
@@ -780,12 +782,17 @@ namespace Carrom.Game.UI
         {
             var seats = new List<(string name, bool host)>();
             var seatIds = new List<string>();
+            // Real names for the player card's report; the screen shows blocked players' hidden.
+            var names = new Dictionary<string, string>();
+            var blocks = Blocklist.Shared;
             var room = lobby.Room;
             if (room != null)
                 foreach (var seat in room.Seats)
                 {
-                    seats.Add((seat.Player?.Name, seat.Seat == room.Host));
-                    seatIds.Add(seat.Player?.PublicId);
+                    var player = seat.Player;
+                    seats.Add((player == null ? null : blocks.Shown(player.PublicId, player.Name), seat.Seat == room.Host));
+                    seatIds.Add(player?.PublicId);
+                    if (player?.PublicId != null) names[player.PublicId] = player.Name;
                 }
             // The room's voice, from its lobby through its matches; a second call for the same room does nothing.
             _ = RoomVoice.Shared.Enter(lobby.RoomId);
@@ -793,24 +800,28 @@ namespace Carrom.Game.UI
             var others = new List<(string name, string publicId)>();
             if (room != null && lobby.IsHost)
                 foreach (var seat in room.Seats)
-                    if (seat.Player != null && seat.Seat != room.Host) others.Add((seat.Player.Name, seat.Player.PublicId));
+                    if (seat.Player != null && seat.Seat != room.Host) others.Add((blocks.Shown(seat.Player.PublicId, seat.Player.Name), seat.Player.PublicId));
+            var scores = room?.Scoreboard?.Select(r => new RoomScore { PublicId = r.PublicId, Name = blocks.Shown(r.PublicId, r.Name), Wins = r.Wins, Games = r.Games }).ToList();
             app.Ui.Show(Room(lobby.RoomCode, seats, lobby.IsHost,
                 () => { if (!lobby.StartRoom()) app.Ui.Toast("Waiting for everyone to join"); },
                 () => { _ = lobby.LeaveRoom(); ShowLobby(app); },
-                room?.Scoreboard,
+                scores,
                 others,
                 publicId => _ = lobby.MakeHost(publicId),
                 () => FriendsScreen.InviteToRoom(app, lobby.RoomId),
-                seatIds));
+                seatIds,
+                publicId => MemberCard.Show(publicId, names.TryGetValue(publicId, out var real) ? real : null, lobby.RoomCode,
+                    () => { if (lobby.InRoom && !app.Match.InMatch) ShowRoom(app, lobby); })));
         }
 
         /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
         public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave) =>
             Room(code, seats, isHost, start, leave, null, null, null);
 
+        /// <param name="memberCard">Opens another member's card (Report, Block) by public id; null draws no card button.</param>
         public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave,
             IReadOnlyList<RoomScore> scoreboard, IReadOnlyList<(string name, string publicId)> handTo, Action<string> makeHost,
-            Action inviteFriend = null, IReadOnlyList<string> seatIds = null)
+            Action inviteFriend = null, IReadOnlyList<string> seatIds = null, Action<string> memberCard = null)
         {
             var view = Page.Build("PRIVATE ROOM", leave);
             var body = view.Body;
@@ -861,7 +872,7 @@ namespace Carrom.Game.UI
             body.Add(card);
 
             body.Add(Page.Section("PLAYERS", "groups"));
-            body.Add(Table(seats, seatIds));
+            body.Add(Table(seats, seatIds, memberCard));
             if (scoreboard != null && scoreboard.Count > 0)
             {
                 body.Add(Page.Section("ROOM SCOREBOARD", "emoji_events"));
@@ -955,7 +966,7 @@ namespace Carrom.Game.UI
         /// The room as a table: the board in the middle and a seat on each side it is played
         /// from (you at the bottom, then round the board), each taken by a face or waiting.
         /// </summary>
-        static VisualElement Table(IReadOnlyList<(string name, bool host)> seats, IReadOnlyList<string> seatIds = null)
+        static VisualElement Table(IReadOnlyList<(string name, bool host)> seats, IReadOnlyList<string> seatIds = null, Action<string> memberCard = null)
         {
             var table = new VisualElement { name = "room-table", pickingMode = PickingMode.Ignore };
             table.style.height = 900;
@@ -989,11 +1000,12 @@ namespace Carrom.Game.UI
                 seat.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent));
                 if (name != null)
                 {
-                    bool me = name == Settings.PlayerName || name == Session.Shared.User?.Name;
+                    string publicId = seatIds != null && i < seatIds.Count ? seatIds[i] : null;
+                    string myId = Session.Shared.User?.PublicId;
+                    bool me = myId != null && publicId != null ? publicId == myId : name == Settings.PlayerName || name == Session.Shared.User?.Name;
                     var face = new VisualElement { pickingMode = PickingMode.Ignore };
                     face.Size(150, 150);
                     face.Add(Widgets.Portrait(me ? Portraits.Player : Portraits.ForComputer(name), 150, host ? "gold" : "wood"));
-                    string publicId = seatIds != null && i < seatIds.Count ? seatIds[i] : null;
                     VoiceUi.SpeakingRing(face, publicId, 150);
                     if (!me && publicId != null)
                     {
@@ -1002,6 +1014,16 @@ namespace Carrom.Game.UI
                         mute.style.right = -24;
                         mute.style.bottom = -10;
                         face.Add(mute);
+                        if (memberCard != null)
+                        {
+                            // Report and Block live on the member's card (App Store guideline 1.2).
+                            var more = Ui.IconButton("more_vert", () => memberCard(publicId), "cream", 64);
+                            more.name = "room-member-card";
+                            more.style.position = Position.Absolute;
+                            more.style.right = -24;
+                            more.style.top = -10;
+                            face.Add(more);
+                        }
                     }
                     if (host)
                     {

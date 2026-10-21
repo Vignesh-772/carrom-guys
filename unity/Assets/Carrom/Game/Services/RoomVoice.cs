@@ -12,6 +12,9 @@
 // compile harness, the tests, a platform LiveKit does not build for) voice is
 // simply not offered, and nothing on screen mentions it. On iOS ClientConfig's
 // voice_ios can withdraw it too (PlatformRules.Voice).
+//
+// A player this phone has blocked (Blocklist) is never heard, in any room,
+// and cannot be unmuted until unblocked.
 using System;
 using System.Collections.Generic;
 using Carrom.Game.Net;
@@ -70,16 +73,21 @@ namespace Carrom.Game.Services
         readonly Func<string, Awaitable<RoomVoiceGrant>> _grant;
         readonly Func<IVoiceLink> _createLink;
         readonly Func<bool> _supported;
+        readonly Blocklist _blocks;
         readonly HashSet<string> _muted = new HashSet<string>();
+        /// <summary>The blocked ids the live link has been told not to play.</summary>
+        HashSet<string> _blockedOnLink = new HashSet<string>();
         HashSet<string> _speaking = new HashSet<string>();
         IVoiceLink _link;
         int _attempt;
 
-        public RoomVoice(Func<string, Awaitable<RoomVoiceGrant>> grant, Func<IVoiceLink> createLink, Func<bool> supported)
+        public RoomVoice(Func<string, Awaitable<RoomVoiceGrant>> grant, Func<IVoiceLink> createLink, Func<bool> supported, Blocklist blocks = null)
         {
             _grant = grant;
             _createLink = createLink;
             _supported = supported;
+            _blocks = blocks ?? Blocklist.Shared;
+            _blocks.Changed += ApplyBlocks;
         }
 
         /// <summary>False when this build has no voice: the screens then show none of it.</summary>
@@ -102,7 +110,7 @@ namespace Carrom.Game.Services
         public event Action<string> Notice;
 
         public bool IsSpeaking(string publicId) => publicId != null && _speaking.Contains(publicId);
-        public bool IsMuted(string publicId) => publicId != null && _muted.Contains(publicId);
+        public bool IsMuted(string publicId) => publicId != null && (_muted.Contains(publicId) || _blocks.IsBlocked(publicId));
 
         /// <summary>
         /// Joins the voice of that room, listening; the microphone follows the saved choice.
@@ -192,6 +200,8 @@ namespace Carrom.Game.Services
             }
             State = VoiceState.Live;
             foreach (var id in _muted) link.SetHeard(id, false);
+            _blockedOnLink = new HashSet<string>(_blocks.All);
+            foreach (var id in _blockedOnLink) link.SetHeard(id, false);
             Raise();
             if (Settings.MicOn) await ApplyMicrophone(true, attempt);
         }
@@ -217,10 +227,10 @@ namespace Carrom.Game.Services
             if (State == VoiceState.Live) await ApplyMicrophone(on, _attempt);
         }
 
-        /// <summary>Mutes or unmutes one member for the rest of this room.</summary>
+        /// <summary>Mutes or unmutes one member for the rest of this room. A blocked one stays muted.</summary>
         public void ToggleHeard(string publicId)
         {
-            if (string.IsNullOrEmpty(publicId)) return;
+            if (string.IsNullOrEmpty(publicId) || _blocks.IsBlocked(publicId)) return;
             bool heard = _muted.Contains(publicId);
             if (heard) _muted.Remove(publicId);
             else _muted.Add(publicId);
@@ -256,11 +266,27 @@ namespace Carrom.Game.Services
             ? "Allow the microphone for Carrom Guys in Settings to talk in rooms."
             : "Allow the microphone for Carrom Guys to talk in rooms.";
 
+        /// <summary>A block or unblock while live: the link stops (or starts again) playing that member.</summary>
+        void ApplyBlocks()
+        {
+            var now = new HashSet<string>(_blocks.All);
+            var link = State == VoiceState.Live ? _link : null;
+            foreach (var id in now)
+            {
+                _speaking.Remove(id);
+                if (link != null && !_blockedOnLink.Contains(id)) link.SetHeard(id, false);
+            }
+            foreach (var id in _blockedOnLink)
+                if (link != null && !now.Contains(id)) link.SetHeard(id, !_muted.Contains(id));
+            if (link != null) _blockedOnLink = now;
+            Raise();
+        }
+
         void OnSpeakers(IReadOnlyCollection<string> ids)
         {
             var now = new HashSet<string>();
             foreach (var id in ids)
-                if (!_muted.Contains(id)) now.Add(id);
+                if (!_muted.Contains(id) && !_blocks.IsBlocked(id)) now.Add(id);
             if (now.SetEquals(_speaking)) return;
             _speaking = now;
             Raise();

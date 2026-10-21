@@ -74,5 +74,31 @@ namespace Carrom.Progress.Tests
             Assert.That((PlatformRules.CoinPacks, PlatformRules.RewardedAds, PlatformRules.Teasers), Is.EqualTo((true, true, true)),
                 "Android keeps them (each still behind its server flag)");
         }
+
+        [Test]
+        public void APlayerReportGoesToTheRouteTheServerHasWithWhoAndWhere()
+        {
+            var body = PlayerReport.Body("K7Q2P9", "Raju", "voice", new string('x', 5000), "AB12", "ios", 7);
+            Assert.That((string)body["category"], Is.EqualTo("player"), "POST /support/reports accepts bug, account, player or other");
+            string message = (string)body["message"];
+            Assert.That(message, Does.Contain("K7Q2P9").And.Contain("Raju").And.Contain("AB12").And.Contain("voice"),
+                "the dashboard can tell who was reported, for what, and in which room");
+            Assert.That(message.Length, Is.LessThanOrEqualTo(2000), "the server refuses a message over 2000 characters");
+            Assert.That(PlayerReport.Reasons.Length, Is.EqualTo(PlayerReport.ReasonNames.Length));
+        }
+
+        [Test]
+        public void ABlockIsRememberedAndHidesTheName()
+        {
+            string saved = "";
+            var blocks = new Blocklist(() => saved, text => saved = text);
+            blocks.Block("K7Q2P9");
+            var later = new Blocklist(() => saved, text => saved = text);
+            Assert.That(later.IsBlocked("K7Q2P9"), Is.True, "a block outlives the session");
+            Assert.That((later.Shown("K7Q2P9", "Raju"), later.Shown("A1B2C3", "Divya")), Is.EqualTo((Blocklist.HiddenName, "Divya")),
+                "only the blocked player's name is hidden");
+            later.Unblock("K7Q2P9");
+            Assert.That(new Blocklist(() => saved, text => saved = text).IsBlocked("K7Q2P9"), Is.False);
+        }
     }
 }

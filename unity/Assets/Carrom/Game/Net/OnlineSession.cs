@@ -100,6 +100,13 @@ namespace Carrom.Game.Net
                 _resumeRemainingMs = m.RemainingMs,
             };
 
+        /// <summary>
+        /// The name a seat shows for a player, by public id and name. The interface sets it so a
+        /// blocked player's name stays hidden in matches too (Services/Blocklist); as it stands,
+        /// the name.
+        /// </summary>
+        public static Func<string, string, string> ShownName = (publicId, name) => name;
+
         void SetPlayers(List<PlayerView> players)
         {
             Players = players ?? new List<PlayerView>();
@@ -109,7 +116,7 @@ namespace Carrom.Game.Net
                 var p = Players.FirstOrDefault(v => v.Player == i);
                 return new SeatInfo
                 {
-                    Name = p?.Name ?? $"Player {i + 1}",
+                    Name = (p == null ? null : ShownName(p.PublicId, p.Name)) ?? $"Player {i + 1}",
                     Kind = i == Viewer ? SeatKind.Local : SeatKind.Remote,
                     StrikerSkin = p?.StrikerSkin,
                 };

@@ -1,5 +1,7 @@
 // The screens as the iPhone app shows them: the online lobby offers only what
-// can be played (no quick match or tournament teaser).
+// can be played (no quick match or tournament teaser), and every other member
+// of a room, every friend and every friend request has a card with Report and
+// Block (App Store guideline 1.2).
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -64,6 +66,72 @@ namespace Carrom.Play.Tests
                 PlatformRules.Ios = saved;
                 app.GoHome();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryOtherRoomMemberHasACardWithReportAndBlock()
+        {
+            SceneManager.LoadScene("Main");
+            yield return Frames(5);
+            var app = Object.FindAnyObjectByType<App>();
+            string opened = null;
+            app.Ui.Show(OnlineScreens.Room("K7Q2", new List<(string, bool)> { (Settings.PlayerName, true), ("Divya", false) }, true, () => { }, app.GoHome,
+                null, null, null, null, new List<string> { "ME0001", "D20002" }, id => opened = id));
+            yield return Frames(3);
+            var cards = app.Ui.Overlay.Query<Button>("room-member-card").ToList();
+            Assert.That(cards.Count, Is.EqualTo(1), "a card on every other member, none on yourself");
+            Press(cards[0]);
+            yield return null;
+            Assert.That(opened, Is.EqualTo("D20002"), "the card is that member's");
+
+            MemberCard.Show("D20002", "Divya", "K7Q2", null);
+            yield return Frames(3);
+            Assert.That(ButtonLabelled(app.Ui.Overlay, "REPORT"), Is.Not.Null, "a member can be reported (guideline 1.2)");
+            var block = ButtonLabelled(app.Ui.Overlay, "BLOCK");
+            Assert.That(block, Is.Not.Null, "and blocked");
+            Press(block);
+            yield return Frames(3);
+            Assert.That(app.Ui.Overlay.Query<Label>().ToList().Any(l => l.text == "BLOCK PLAYER?"), Is.True,
+                "blocking says what it does and asks first");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator EveryFriendAndFriendRequestOpensTheirCard()
+        {
+            SceneManager.LoadScene("Main");
+            yield return Frames(5);
+            var app = Object.FindAnyObjectByType<App>();
+            var opened = new List<string>();
+            var list = new Carrom.Game.Net.FriendList
+            {
+                Friends = { new Carrom.Game.Net.Friend { PublicId = "D2XK9P", Name = "Divya", Avatar = "avatar_07", Online = true } },
+                RequestsIn = { new Carrom.Game.Net.FriendRequest { Id = "41", PublicId = "N5PQ2W", Name = "Nisha" } },
+            };
+            app.Ui.Show(FriendsScreen.Build(new FriendsScreen.View
+            {
+                MyCode = "K7Q2MX",
+                List = list,
+                Back = app.GoHome,
+                Connect = () => { },
+                AddFriend = () => { },
+                Accept = _ => { },
+                Decline = _ => { },
+                Remove = _ => { },
+                Card = (publicId, name, avatar) => opened.Add($"{publicId} {name} {avatar}"),
+            }));
+            yield return Frames(3);
+            var faces = app.Ui.Overlay.Query(FriendsScreen.CardFaceName).ToList();
+            Assert.That(faces.Count, Is.EqualTo(2), "a friend's face and a requester's face each open a card: a stranger's request can be reported and blocked");
+            foreach (var face in faces)
+                using (var e = ClickEvent.GetPooled())
+                {
+                    e.target = face;
+                    face.SendEvent(e);
+                }
+            yield return null;
+            Assert.That(opened, Is.EquivalentTo(new[] { "D2XK9P Divya avatar_07", "N5PQ2W Nisha " }), "each card is that player's");
+            app.GoHome();
         }
     }
 }
