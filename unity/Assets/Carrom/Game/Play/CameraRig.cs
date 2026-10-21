@@ -172,6 +172,7 @@ namespace Carrom.Game.Play
         {
             if (_shakeTime <= 0) return Vector3.zero;
             _shakeTime -= Time.deltaTime;
+            FramePace.Poke();
             float k = Mathf.Clamp01(_shakeTime / _shakeDuration);
             return new Vector3(UnityEngine.Random.Range(-1f, 1f), 0, UnityEngine.Random.Range(-1f, 1f)) * (_shakeAmplitude * k);
         }

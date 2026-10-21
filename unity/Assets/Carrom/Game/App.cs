@@ -73,8 +73,9 @@ namespace Carrom.Game
             Sound = gameObject.AddComponent<SoundBank>();
             Ui = gameObject.AddComponent<UiRoot>();
             Ui.Build();
-            // Under an opaque page the camera draws nothing.
+            // Under an opaque page the camera draws nothing; idle frames are drawn at half rate.
             Ui.TableCoveredChanged += covered => Rig.Covered = covered;
+            gameObject.AddComponent<FramePace>();
             Match = gameObject.AddComponent<MatchController>();
             Match.Init(Board, Rig, Sound, Ui.Hud);
             Ui.Hud.Controller = Match;

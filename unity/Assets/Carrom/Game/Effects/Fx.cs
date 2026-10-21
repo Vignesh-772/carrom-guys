@@ -642,9 +642,11 @@ namespace Carrom.Game.Effects
         void Update()
         {
             float dt = Time.deltaTime;
+            bool moving = _flakes.Count > 0 || _follows.Count > 0;
             foreach (var s in _sprites)
             {
                 if (!s.Active) continue;
+                moving = true;
                 s.Age += dt;
                 if (s.Age >= s.Life)
                 {
@@ -656,6 +658,8 @@ namespace Carrom.Game.Effects
                 Animate(s, dt);
             }
             UpdateConfetti(dt);
+            // An effect on the table is motion: every frame is drawn while one lives.
+            if (moving) Play.FramePace.Poke();
         }
 
         // After the coroutines have moved the striker this frame, so the ribbon ends at it.

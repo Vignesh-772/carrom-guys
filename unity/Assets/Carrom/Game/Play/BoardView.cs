@@ -573,6 +573,8 @@ namespace Carrom.Game.Play
         public void Place(int id, long x, long y, bool visible)
         {
             _placed[id]++;
+            // Pieces move only when something happens; the frame after shows it at the full rate.
+            FramePace.Poke();
             var p = _pieces[id];
             p.gameObject.SetActive(visible);
             _shadows[id].gameObject.SetActive(visible);
@@ -618,6 +620,7 @@ namespace Carrom.Game.Play
         /// <summary>Interpolated placement used during playback.</summary>
         public void PlaceWorld(int id, Vector3 w)
         {
+            FramePace.Poke();
             _pieces[id].localPosition = w;
             var o = ShadowOffset;
             _shadows[id].localPosition = new Vector3(w.x + o.x, Mathf.Max(0.0004f, w.y + 0.0004f), w.z + o.y);
@@ -687,6 +690,7 @@ namespace Carrom.Game.Play
             for (float t = 0; t < 1; t += Time.deltaTime / SinkSeconds)
             {
                 if (_placed[id] != placed) yield break;
+                FramePace.Poke();
                 // Quick off the mark, settling into the hole.
                 float e = 1f - (1f - t) * (1f - t);
                 p.localPosition = Vector3.Lerp(start, down, e);
@@ -727,6 +731,7 @@ namespace Carrom.Game.Play
                     shadow.localScale = shadowSize;
                     yield break;
                 }
+                FramePace.Poke();
                 float k = t < 0.3f ? 1f + 0.1f * (t / 0.3f) : 1.1f * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 0.7f));
                 p.localScale = new Vector3(k, k, k);
                 shadow.localScale = shadowSize * Mathf.Min(1f, k);
@@ -794,6 +799,7 @@ namespace Carrom.Game.Play
             float size = 1f;
             for (float t = 0; t < 1f; t += Time.deltaTime / seconds)
             {
+                FramePace.Poke();
                 // Eased in and out along a quadratic arc: out of the pocket, over the board, into the panel.
                 float e = t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
                 var a = Vector3.Lerp(from, lift, e);
@@ -1027,6 +1033,8 @@ namespace Carrom.Game.Play
         /// </summary>
         public void ShowAim(Vector3 from, Vector3 contact, Vector3? deflectTo, float power01, bool guide)
         {
+            // An opponent's aim arrives without a touch on this phone: it moves all the same.
+            FramePace.Poke();
             var up = Vector3.up * AimLift;
             var shadeShift = new Vector3(Lighting.ShadowDirection.x * 0.0011f, -0.0002f, Lighting.ShadowDirection.y * 0.0011f);
             var travel = contact - from;

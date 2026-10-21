@@ -47,6 +47,7 @@ namespace Carrom.Game.UI
             }
             long start = Now + delayMs;
             const float life = 2.6f, gravity = 1900f, drag = 1.6f;
+            Play.FramePace.Poke(delayMs / 1000f + life);
             IVisualElementScheduledItem tick = null;
             tick = layer.schedule.Execute(() =>
             {
@@ -120,6 +121,8 @@ namespace Carrom.Game.UI
         {
             var overlay = ui?.Overlay;
             if (overlay == null || overlay.panel == null) return;
+            // Each coin starts 70 ms after the last and flies for 720.
+            Play.FramePace.Poke((delayMs + count * 70 + 720) / 1000f);
             var layer = new VisualElement { pickingMode = PickingMode.Ignore, name = "fx-coins" }.Fill();
             overlay.Add(layer);
             var target = overlay.Q(CoinTarget);

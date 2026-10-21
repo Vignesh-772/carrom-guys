@@ -6,9 +6,14 @@
 //
 // One tween runs per element and channel ("scale", "opacity", ...): starting
 // another on the same channel replaces it, so rapid taps never fight.
+//
+// A tween keeps every frame drawn while it runs (FramePace); the endless
+// loops (a pulse, a spin) do not, and are drawn at the idle rate between
+// touches.
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Carrom.Game.Play;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -58,6 +63,7 @@ namespace Carrom.Game.UI
             ease ??= Ease.OutCubic;
             var table = Running.GetOrCreateValue(e);
             if (table.TryGetValue(channel, out var old)) old.Pause();
+            FramePace.Poke((delayMs + Math.Max(0, ms)) / 1000f + FramePace.Linger);
             long start = -1;
             bool finished = false;
             step(ease(0));

@@ -138,6 +138,12 @@ namespace Carrom.Game.UI
             // LegacyRuntime if the file is missing, so text never goes invisible).
             _root.style.unityFontDefinition = Fonts.Body;
             _root.style.color = Ui.Ink;
+            // Every finger on the screen, whatever it lands on, keeps the frame rate up
+            // (FramePace): aiming, scrolling and pressing all answer at the full rate.
+            _root.RegisterCallback<PointerDownEvent>(_ => FramePace.PointerDown(), TrickleDown.TrickleDown);
+            _root.RegisterCallback<PointerMoveEvent>(_ => FramePace.PointerMove(), TrickleDown.TrickleDown);
+            _root.RegisterCallback<PointerUpEvent>(_ => FramePace.PointerUp(), TrickleDown.TrickleDown);
+            _root.RegisterCallback<PointerCancelEvent>(_ => FramePace.PointerUp(), TrickleDown.TrickleDown);
 
             _touch = new VisualElement().Fill();
             _touch.pickingMode = PickingMode.Position;

@@ -195,6 +195,8 @@ namespace Carrom.Game.UI
 
         void Apply(float offset)
         {
+            // A coasting fling is motion: drawn at the full rate (FramePace).
+            if (offset != _offset) Play.FramePace.Poke();
             _offset = offset;
             _content.style.translate = new Translate(0, -offset);
         }
@@ -478,6 +480,7 @@ namespace Carrom.Game.UI
 
         void Apply(float offset)
         {
+            if (offset != _offset) Play.FramePace.Poke();
             _offset = offset;
             _content.style.translate = new Translate(-offset, 0);
         }

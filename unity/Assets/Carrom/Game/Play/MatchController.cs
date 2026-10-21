@@ -160,6 +160,8 @@ namespace Carrom.Game.Play
         void Update()
         {
             if (_session == null) return;
+            // The countdown and a shot's playback are motion from first frame to last.
+            if (_animating) FramePace.Poke();
             while (!_animating && _pending.Count > 0) _pending.Dequeue()();
             // The session only moves on once the table has caught up: the computer's
             // visible line-up (and any queued network message) waits for the last
