@@ -148,6 +148,31 @@ changing architecture; each ADR says what would make us reverse it.
   `Session.PlayGamesCodes` for a fresh one per exchange or link, including
   the switch after `identity_taken`, and never retry with the same code.
   `Session.LinkPlayGames` skips `Authed`'s refresh-and-retry for that reason.
+  Send codes through `Session.WithFreshPlayGamesCode`: it retries a refused
+  code (`bad_identity`/`bad_identity_token`) exactly once with a new one, and
+  `NextPlayGamesCode` will not hand out a code this process has already sent
+  (it asks once more with `forceRefreshToken`, then gives up).
+- **Play Games v2 says "not authenticated" for almost every failed sign-in,**
+  a player backing out included: a signing key the console lacks, a
+  non-tester, an old Play Store. The bridge passes facts (status code, how long
+  Google's screens hid the game, time taken) and `PlayGamesFacts` decides in C#,
+  under EditMode tests. Never map a bare false to "cancelled" in Java again.
+  Every step goes to `SignInLog` (`[signin]` in logcat, `Reported` for
+  telemetry); docs/signin-checklist.md reads the lines.
+- **The device id is kept only once the server has made its guest.** A phone
+  with no saved id signs in through Play Games first, so an id kept for a
+  sign-in that stopped at the age gate, or failed, would end Play Games
+  restores for good. For the same reason a Play Games or server failure that
+  may pass (network, timeout, `provider_unavailable`, 5xx) throws
+  `play_games_unreachable` rather than falling through to a new guest;
+  `OnlineScreens.SignIn` then offers Try again or Play as guest. Builds
+  before October 2026 saved the id at once; a saved id the server answers
+  with `age_bracket_required` was nobody's guest, so it is dropped and Play
+  Games tried first.
+- **PlayGamesAccount's time limits run on Unity's clock**
+  (`Awaitable.WaitForSecondsAsync`), which stands still while Google's screens
+  pause the game's activity, so time spent on the account picker does not
+  count. Tests pass their own clock; the sign-in limit is 120 s of game time.
 - **AndroidJavaProxy picks the C# method by the arguments' runtime types,** so
   a Java callback passing `null` never matches by reflection. Override
   `Invoke(string, object[])` instead (`PlayGames.cs`), and keep Java classes
@@ -190,6 +215,10 @@ changing architecture; each ADR says what would make us reverse it.
 - `tool/check.sh` does not compile `Tests/Play` (no NUnit/TestTools in the
   harness). After merging branches, run `tool/unity.sh test`: two branches
   once each added a `JourneyData` and only the play tests saw the clash.
+- To compile-check EditMode tests without Unity, build them as their own
+  assembly that references `Carrom.UnityCompile` (plus NUnit and a `LogAssert`
+  stand-in). Compiled into the game's assembly, their `Carrom.Progress`
+  namespace hides the game's `Progress` class and nothing builds.
 - New behaviour ships with tests that state the rule they protect in the
   name, with a failure message. Any non-obvious constraint you hit goes here.
 - Comments explain why, not what.
