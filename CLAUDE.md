@@ -50,13 +50,15 @@ changing architecture; each ADR says what would make us reverse it.
   physics, `Params`, the rules, the opening and the Journey stages. The phone
   sends it (docs/api.md, "Rules versions"; absent means 1) and the server
   plays each match, room, queue and Journey claim on that version's own core.
-  Once a version has shipped, changing any of that is a bump, never a quiet
-  edit: freeze the current core as `core-rs-v{N}` (as `core-rs-v1` was made),
-  copy the corpus to `conformance/v{N}/`, have the server link it, then bump
-  both cores and regenerate. Copying the corpus to `conformance/v{N}/` is what
-  marks N shipped: from then on `a_frozen_rules_version_never_changes` fails
-  on any change to how its cases play. Version 2 is unfrozen until this
-  release ships, so the follow-up physics branches land without a bump.
+  Once a version has shipped, changing how any shot or existing stage plays
+  is a bump, never a quiet edit: freeze the current core as `core-rs-v{N}`
+  (as `core-rs-v1` was made, README there), have the server link it, then
+  bump both cores and regenerate. Adding a stage is not a change. When a
+  version ships, copy `corpus.json` and `journey_corpus.json` to
+  `conformance/v{N}/`: that marks N shipped, and from then on
+  `a_frozen_rules_version_never_changes` fails on any frozen case that plays
+  differently. Version 2 stays unfrozen until this release ships, so the
+  follow-up physics branches land without a bump.
 - **The wire has no version of its own.** `PROTOCOL_VERSION` was never sent
   and is gone. Messages change only additively (new fields optional and left
   out when absent, unknown types and fields ignored both ways), the build

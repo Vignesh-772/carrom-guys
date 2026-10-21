@@ -15,18 +15,35 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
+fn read(relative: &str) -> Option<Value> {
+    let text = std::fs::read_to_string(repo().join(relative)).ok()?;
+    Some(serde_json::from_str(&text).unwrap_or_else(|e| panic!("{relative} is not JSON: {e}")))
+}
+
 fn corpus() -> Value {
-    let path = repo().join("conformance/corpus.json");
-    let text = std::fs::read_to_string(&path)
-        .expect("corpus.json exists — run `cargo run --example gen_corpus`");
-    serde_json::from_str(&text).expect("corpus.json is valid JSON")
+    read("conformance/corpus.json")
+        .expect("corpus.json exists — run `cargo run --example gen_corpus`")
 }
 
 /// `conformance/v{n}/corpus.json`, the corpus of a rules version that shipped.
 fn frozen_corpus(version: u32) -> Option<Value> {
-    let path = repo().join(format!("conformance/v{version}/corpus.json"));
-    let text = std::fs::read_to_string(path).ok()?;
-    Some(serde_json::from_str(&text).expect("a frozen corpus is valid JSON"))
+    read(&format!("conformance/v{version}/corpus.json"))
+}
+
+/// Every case of `frozen` must still be in `now`, unchanged. New cases may be
+/// authored after a version ships; old ones must keep playing as they did.
+fn assert_frozen_cases_unchanged(frozen: &Value, now: &Value, file: &str) {
+    let cases = now["cases"].as_array().expect("cases");
+    for case in frozen["cases"].as_array().expect("frozen cases") {
+        let name = case["name"].as_str().expect("name");
+        let current = cases.iter().find(|c| c["name"] == case["name"]);
+        assert_eq!(
+            current,
+            Some(case),
+            "rules {RULES_VERSION} has shipped and is frozen, but {file} case {name} now plays \
+             differently: bump RULES_VERSION and freeze this core first (CLAUDE.md)"
+        );
+    }
 }
 
 #[test]
@@ -67,9 +84,10 @@ fn every_older_rules_version_is_frozen_for_the_server() {
 
 #[test]
 fn a_frozen_rules_version_never_changes() {
-    // Freezing the current version (copying the corpus to conformance/v{n}/)
-    // is what marks it shipped. From then on any change to how a shot plays
-    // must come with a new RULES_VERSION, or old apps would replay it apart.
+    // Freezing the current version (copying the corpora to conformance/v{n}/)
+    // is what marks it shipped. From then on any change to how a shot or a
+    // stage plays must come with a new RULES_VERSION, or old apps would
+    // replay it apart from the server.
     assert!(
         frozen_corpus(RULES_VERSION + 1).is_none(),
         "conformance/v{} is frozen, but RULES_VERSION is still {RULES_VERSION}",
@@ -79,23 +97,17 @@ fn a_frozen_rules_version_never_changes() {
         return;
     };
     let now = corpus();
-    let bump = "bump RULES_VERSION and freeze this core first (CLAUDE.md)";
     for field in ["params", "opening_hash"] {
         assert_eq!(
             frozen[field], now[field],
-            "rules {RULES_VERSION} has shipped and is frozen, but `{field}` changed: {bump}"
+            "rules {RULES_VERSION} has shipped and is frozen, but `{field}` changed: bump \
+             RULES_VERSION and freeze this core first (CLAUDE.md)"
         );
     }
-    // New cases may be authored; every frozen one must still play as it did.
-    let cases = now["cases"].as_array().expect("cases");
-    for case in frozen["cases"].as_array().expect("frozen cases") {
-        let name = case["name"].as_str().expect("name");
-        let current = cases.iter().find(|c| c["name"] == case["name"]);
-        assert_eq!(
-            current,
-            Some(case),
-            "rules {RULES_VERSION} has shipped and is frozen, but case {name} now plays differently: {bump}"
-        );
+    assert_frozen_cases_unchanged(&frozen, &now, "corpus.json");
+    if let Some(frozen) = read(&format!("conformance/v{RULES_VERSION}/journey_corpus.json")) {
+        let now = read("conformance/journey_corpus.json").expect("journey_corpus.json exists");
+        assert_frozen_cases_unchanged(&frozen, &now, "journey_corpus.json");
     }
 }
 
