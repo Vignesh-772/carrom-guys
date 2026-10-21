@@ -163,7 +163,22 @@ namespace Carrom.Game.Effects
             // the striker's head as a dark crescent.
             _trailGlow = Ribbon("StrikerTrail", _ribbon, 0, additive: false);
             _trailCore = Ribbon("StrikerTrailCore", _ribbonCore, 1, additive: true);
+            // About as wide as the striker at its head (which covers it), narrowing to
+            // nothing: the taper, not a fade, carries it out, so its colour stays clear
+            // to the tip instead of thinning to grey over the maple. Set once: both used to be
+            // made afresh every frame the striker flew.
+            var taper = new AnimationCurve(new Keyframe(0f, 0f, 0f, 1.6f), new Keyframe(0.5f, 0.74f), new Keyframe(1f, 1f, 0.4f, 0f));
+            _trailGlow.widthCurve = taper;
+            _trailCore.widthCurve = taper;
+            var g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.3f), new GradientAlphaKey(1f, 1f) });
+            _trailGlow.colorGradient = g;
+            _trailCore.colorGradient = g;
         }
+
+        readonly List<Vector3> _trailPoints = new List<Vector3>();
 
         Texture2D _ghostRing;
 
@@ -830,7 +845,9 @@ namespace Carrom.Game.Effects
                     ghost.Angle = 0f;
                 }
             }
-            var points = new List<Vector3> { head };
+            var points = _trailPoints;
+            points.Clear();
+            points.Add(head);
             float run = 0;
             for (int i = _history.Count - 1; i >= 0 && run < reach; i--)
             {
@@ -862,21 +879,10 @@ namespace Carrom.Game.Effects
                 _trailGlow.SetPosition(i, points[i]);
                 _trailCore.SetPosition(i, points[i]);
             }
-            // About as wide as the striker at its head (which covers it), narrowing to
-            // nothing: the taper, not a fade, carries it out, so its colour stays clear
-            // to the tip instead of thinning to grey over the maple.
+            // The taper and the gradient are set once (Init); the width follows the speed.
             float r = Play.BoardView.StrikerRadius;
             _trailGlow.widthMultiplier = r * 1.9f * (0.7f + 0.3f * strength);
             _trailCore.widthMultiplier = r * 1.1f * (0.7f + 0.3f * strength);
-            var taper = new AnimationCurve(new Keyframe(0f, 0f, 0f, 1.6f), new Keyframe(0.5f, 0.74f), new Keyframe(1f, 1f, 0.4f, 0f));
-            _trailGlow.widthCurve = taper;
-            _trailCore.widthCurve = taper;
-            var g = new Gradient();
-            g.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.3f), new GradientAlphaKey(1f, 1f) });
-            _trailGlow.colorGradient = g;
-            _trailCore.colorGradient = g;
             var c = _trailColour;
             var core = Color.Lerp(c, Color.white, 0.75f);
             Materials.SetTint(_trailGlow.sharedMaterial, Grade.Paint(new Color(c.r, c.g, c.b, 0.95f * alpha)));

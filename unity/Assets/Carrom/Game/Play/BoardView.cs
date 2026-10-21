@@ -212,6 +212,8 @@ namespace Carrom.Game.Play
         {
             Grade.Changed -= Repaint;
             QualityTier.Changed -= OnTier;
+            foreach (var m in _gauge)
+                if (m != null) Destroy(m);
         }
 
         /// <summary>
@@ -876,7 +878,10 @@ namespace Carrom.Game.Play
         MeshFilter _powerMesh;
         Mesh _shotMesh, _shotEdgeMesh;
         float _powerScale = 1f, _shotScale = 1f;
-        float _lastPower = -1;
+        /// <summary>The power ring fills in this many steps, each its own mesh once shown.</summary>
+        const int GaugeSteps = 48;
+        readonly Mesh[] _gauge = new Mesh[GaugeSteps + 1];
+        int _lastPower = -1;
         float _haloSince;
         bool _haloValid = true;
 
@@ -931,7 +936,8 @@ namespace Carrom.Game.Play
             _trackMat = Materials.Overlay(null, Color.white);
             _powerTrack = Spawn("PowerTrack", ProceduralMeshes.Ring(StrikerRadius * TrackInner, StrikerRadius * TrackOuter, 96), _trackMat, root, Vector3.zero, shadows: false);
             _powerMat = Materials.Overlay(null, Color.white);
-            _power = Spawn("Power", ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, 0.02f), _powerMat, root, Vector3.zero, shadows: false);
+            _gauge[0] = ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, 0.02f);
+            _power = Spawn("Power", _gauge[0], _powerMat, root, Vector3.zero, shadows: false);
             _powerMesh = _power.GetComponent<MeshFilter>();
             Order(_powerTrack, 0);
             Order(_power, 1);
@@ -1120,12 +1126,15 @@ namespace Carrom.Game.Play
             _powerTrack.gameObject.SetActive(showPower);
             _power.localPosition = new Vector3(from.x, 0.0009f, from.z);
             _powerTrack.localPosition = new Vector3(from.x, 0.0008f, from.z);
-            float stepped = Mathf.Round(power01 * 48f) / 48f;
-            if (!Mathf.Approximately(stepped, _lastPower))
+            int step = Mathf.RoundToInt(Mathf.Clamp01(power01) * GaugeSteps);
+            if (step != _lastPower)
             {
-                _lastPower = stepped;
-                if (_powerMesh.sharedMesh != null) Destroy(_powerMesh.sharedMesh);
-                _powerMesh.sharedMesh = ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, Mathf.Max(0.02f, stepped));
+                _lastPower = step;
+                // One mesh per step, made once and kept: a drag used to make and destroy one per step.
+                var arc = _gauge[step];
+                if (arc == null)
+                    _gauge[step] = arc = ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, Mathf.Max(0.02f, step / (float)GaugeSteps));
+                _powerMesh.sharedMesh = arc;
             }
             // GaugeArc is centred on +x: turn it so its middle sits on the pull, behind the striker.
             var back = -dir;
@@ -1166,9 +1175,13 @@ namespace Carrom.Game.Play
             float headLength = width * 1.25f, headHalf = width * 1.05f;
             float shaft = Mathf.Max(width * 0.3f, length - headLength);
             float hw = width / 2f + o, hh = headHalf + o * 1.6f;
-            var v = new List<Vector3>();
-            var uv = new List<Vector2>();
-            var tri = new List<int>();
+            // Rebuilt at every move of a finger: the lists are kept, not made each time.
+            var v = ArrowVerts;
+            var uv = ArrowUvs;
+            var tri = ArrowTris;
+            v.Clear();
+            uv.Clear();
+            tri.Clear();
             const float neckU = 0.8f;
             float total = shaft + hw;
             float U(float z) => Mathf.Clamp01((z + hw) / total) * neckU;
@@ -1183,7 +1196,7 @@ namespace Carrom.Game.Play
                 var p = new Vector3(Mathf.Cos(a) * hw, 0f, Mathf.Sin(a) * hw);
                 v.Add(p);
                 uv.Add(new Vector2(U(p.z), 0.5f + p.x / (2f * hw)));
-                if (i > 0) tri.AddRange(new[] { centre, centre + i + 1, centre + i });
+                if (i > 0) Tri(tri, centre, centre + i + 1, centre + i);
             }
             // The shaft.
             int s = v.Count;
@@ -1191,22 +1204,35 @@ namespace Carrom.Game.Play
             v.Add(new Vector3(hw, 0f, 0f)); uv.Add(new Vector2(U(0f), 1f));
             v.Add(new Vector3(hw, 0f, shaft)); uv.Add(new Vector2(neckU, 1f));
             v.Add(new Vector3(-hw, 0f, shaft)); uv.Add(new Vector2(neckU, 0f));
-            tri.AddRange(new[] { s, s + 3, s + 2, s, s + 2, s + 1 });
+            Tri(tri, s, s + 3, s + 2);
+            Tri(tri, s, s + 2, s + 1);
             // The head.
             int h = v.Count;
             float tip = shaft + headLength + o * 2.2f;
             v.Add(new Vector3(-hh, 0f, shaft)); uv.Add(new Vector2(neckU, 0f));
             v.Add(new Vector3(hh, 0f, shaft)); uv.Add(new Vector2(neckU, 1f));
             v.Add(new Vector3(0f, 0f, tip)); uv.Add(new Vector2(1f, 0.5f));
-            tri.AddRange(new[] { h, h + 2, h + 1 });
+            Tri(tri, h, h + 2, h + 1);
+            var normals = ArrowNormals;
+            while (normals.Count < v.Count) normals.Add(Vector3.up);
+            if (normals.Count > v.Count) normals.RemoveRange(v.Count, normals.Count - v.Count);
             mesh.Clear();
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
-            var normals = new Vector3[v.Count];
-            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
-            mesh.normals = normals;
+            mesh.SetNormals(normals);
             mesh.SetTriangles(tri, 0);
             mesh.RecalculateBounds();
+        }
+
+        static readonly List<Vector3> ArrowVerts = new List<Vector3>(), ArrowNormals = new List<Vector3>();
+        static readonly List<Vector2> ArrowUvs = new List<Vector2>();
+        static readonly List<int> ArrowTris = new List<int>();
+
+        static void Tri(List<int> tri, int a, int b, int c)
+        {
+            tri.Add(a);
+            tri.Add(b);
+            tri.Add(c);
         }
 
         /// <summary>The coin on the board nearest <paramref name="at"/>, within <paramref name="within"/> (-1: none).</summary>
@@ -1268,10 +1294,11 @@ namespace Carrom.Game.Play
             }
         }
 
-        static void SetLine(LineRenderer line, params Vector3[] points)
+        static void SetLine(LineRenderer line, Vector3 a, Vector3 b)
         {
-            line.positionCount = points.Length;
-            line.SetPositions(points);
+            if (line.positionCount != 2) line.positionCount = 2;
+            line.SetPosition(0, a);
+            line.SetPosition(1, b);
         }
 
         public void HideAim()
