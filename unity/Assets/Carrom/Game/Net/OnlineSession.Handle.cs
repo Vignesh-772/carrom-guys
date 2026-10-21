@@ -170,8 +170,9 @@ namespace Carrom.Game.Net
                 Reason = ReasonName(g.Reason),
                 RewardCoins = g.RewardCoins,
                 Friendly = IsFriendly,
-                // The result's main button goes back to where the next game starts.
-                ContinueLabel = RoomCode != null ? "Back to room" : "Online lobby",
+                // The result's main button goes back to where the next game starts. A resumed
+                // room match has no code, but its kind says it came from a room.
+                ContinueLabel = RoomCode != null || IsFriendly ? "Back to room" : "Online lobby",
             });
         }
 

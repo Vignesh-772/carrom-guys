@@ -50,8 +50,9 @@ namespace Carrom.Progress.Tests
                 "a room's result must say friendly, so it shows no rewards");
             Assert.That(EndWithNothing(Found("K7Q2P", null)).Friendly, Is.True,
                 "a server from before match kinds sends only the room code, and a room's match is a friendly");
-            Assert.That(EndWithNothing(Found(null, MatchKind.Friendly)).Friendly, Is.True,
-                "the kind decides even without a room code (a resumed room match has none)");
+            var resumed = EndWithNothing(Found(null, MatchKind.Friendly));
+            Assert.That(resumed.Friendly, Is.True, "the kind decides even without a room code (a resumed room match has none)");
+            Assert.That(resumed.ContinueLabel, Is.EqualTo("Back to room"), "and the result leads back to the room it came from");
             Assert.That(EndWithNothing(Found(null, MatchKind.Quick)).Friendly, Is.False, "a quick match pays and shows what it paid");
             Assert.That(EndWithNothing(Found(null, null)).Friendly, Is.False, "no room and no kind is an older server's quick match");
             Assert.That(EndWithNothing(Found(null, MatchKind.Tournament)).Friendly, Is.False,
