@@ -2,7 +2,9 @@
 // under it when there is one), both players with the final score, the
 // rewards counting up as the progression service grants them, and the main
 // button (GameOverInfo.ContinueLabel, else "Rematch") beside Home. A Journey
-// stage shows its stars popping in one by one instead of the players.
+// stage shows its stars popping in one by one instead of the players. A
+// friendly room's match says it was friendly in place of the rewards: it
+// earns nothing, so there is no XP bar or level-up to show.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,10 +18,15 @@ namespace Carrom.Game.UI
 {
     public static class ResultScreen
     {
+        /// <summary>The heading a friendly room's result shows where others show REWARDS.</summary>
+        public const string FriendlyTitle = "FRIENDLY MATCH";
+        public const string FriendlyLine = "Just for fun: no XP, coins or rating.\nThe room keeps the score.";
+
         /// <summary>Shows the result; returns a callback that adds grants arriving later.</summary>
         public static Action<Grant> Show(UiRoot ui, GameOverInfo info, IMatchSession session, IReadOnlyList<Grant> earlier, Action rematch, Action home)
         {
             bool stage = !string.IsNullOrEmpty(info.StageId);
+            bool friendly = info.Friendly && !stage;
             bool hasWinners = info.Winners != null && info.Winners.Length > 0;
             bool won = session.Viewer >= 0 && hasWinners && info.Winners.Contains(session.Viewer);
             string title, colour;
@@ -104,24 +111,27 @@ namespace Carrom.Game.UI
             divider.style.marginBottom = 18;
             panel.Add(divider);
 
-            var rewardsTitle = Ui.Body("REWARDS", 28, Ui.Gold, semibold: true);
+            var rewardsTitle = Ui.Body(friendly ? FriendlyTitle : "REWARDS", 28, Ui.Gold, semibold: true);
             rewardsTitle.style.letterSpacing = 4;
             panel.Add(rewardsTitle);
             var rewards = Ui.Column();
             rewards.style.alignItems = Align.Center;
             rewards.style.minHeight = 110;
             panel.Add(rewards);
-            var none = Ui.Body("Practice games pay no coins.\nPlay online or on the Journey to earn.", 30, Ui.Dim);
+            var none = Ui.Body(friendly ? FriendlyLine : "Practice games pay no coins.\nPlay the career or the Journey to earn.", 30, Ui.Dim);
             none.style.marginTop = 16;
             rewards.Add(none);
 
-            // The XP bar fills toward the next level as the XP comes in.
-            var xp = XpBar(out var refreshXp);
+            // The XP bar fills toward the next level as the XP comes in. A friendly earns none.
+            Action<long, int> refreshXp = (_, __) => { };
+            var xp = friendly ? null : XpBar(out refreshXp);
             int delay = 600;
             long xpGained = 0;
             void AddGrant(Grant g)
             {
-                if (g == null || g.Reward == null) return;
+                // Nothing is paid for a friendly; a server from before that rule may still send
+                // grants, and showing them would contradict the line above.
+                if (friendly || g == null || g.Reward == null) return;
                 none.style.display = DisplayStyle.None;
                 if (g.Source == "level_up") rewards.Add(LevelUp(g, delay));
                 var rows = RewardPopup.Rows(g.Reward, delay);

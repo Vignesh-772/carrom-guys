@@ -156,6 +156,14 @@ changing architecture; each ADR says what would make us reverse it.
   nothing, not even a game played, and a report holds one game's worth
   (cushion pots up to the pieces, a multi-pot two pieces each, a clean sweep
   only in a win). Both go through `GameReportBody.Credited*`.
+- **A friendly room's match earns and counts nothing** (owner, 21 October
+  2026): no coins, XP, levels, missions, badges or rating, on the server or
+  here. What a match pays is its kind (`match_found.kind`; an older server's
+  room code means friendly), never inferred from a room: a tournament match
+  settles like a friendly but is not one. `App.ReportedFromThePhone` keeps
+  every online game off `/games/report`, the dev `FakeProgression` credits
+  computer games only, and a friendly's result ignores any grant an older
+  server still sends rather than contradict "no XP".
 - **Server numbers come from `AppConfig`, never from copies.** Room-card
   rules, prices and payouts are served by `GET /app-config`, from the
   server's own database (edited on the admin dashboard). Text that states one — Help, the store note,

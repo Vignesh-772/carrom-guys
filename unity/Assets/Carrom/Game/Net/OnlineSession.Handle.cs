@@ -162,6 +162,7 @@ namespace Carrom.Game.Net
                 Winners = g.Winners.ToArray(),
                 Reason = ReasonName(g.Reason),
                 RewardCoins = g.RewardCoins,
+                Friendly = IsFriendly,
                 // The result's main button goes back to where the next game starts.
                 ContinueLabel = RoomCode != null ? "Back to room" : "Online lobby",
             });

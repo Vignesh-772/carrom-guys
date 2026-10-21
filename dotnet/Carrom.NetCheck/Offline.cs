@@ -85,6 +85,15 @@ static class Offline
 
         s.Handle(Wired(new ServerMsg.GameOver { MatchId = "m1", Winners = new List<int> { 1 }, Reason = EndReason.Resigned, RewardCoins = null }));
         check(over != null && s.IsOver && over.Winners.SequenceEqual(new[] { 1 }) && over.Reason == "resigned" && over.RewardCoins == null, "offline: game_over -> Ended");
+        check(!over.Friendly, "offline: a match with no room and no kind is not a friendly");
+
+        var room = OnlineSession.FromMatchFound(socket, (ServerMsg.MatchFound)Wired(new ServerMsg.MatchFound
+            { MatchId = "m3", You = 0, Players = players, State = start, TurnSeconds = 20, RoomCode = "K7Q2P", Kind = MatchKind.Friendly }));
+        GameOverInfo roomOver = null;
+        room.Ended += i => roomOver = i;
+        room.Handle(Wired(new ServerMsg.GameOver { MatchId = "m3", Winners = new List<int> { 0 }, Reason = EndReason.Finished }));
+        check(room.IsFriendly && roomOver != null && roomOver.Friendly && roomOver.RewardCoins == null, "offline: a room's game_over ends as a friendly that paid nothing");
+        room.Dispose();
 
         var resumed = OnlineSession.FromResume(socket, (ServerMsg.StateResume)Wired(new ServerMsg.StateResume
             { MatchId = "m2", You = 1, Players = players, State = after, TurnSeconds = 20, RemainingMs = 999 }));

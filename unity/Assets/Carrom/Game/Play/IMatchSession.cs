@@ -100,6 +100,11 @@ namespace Carrom.Game.Play
         public int[] Winners;
         public string Reason;
         public long? RewardCoins;
+        /// <summary>
+        /// A friendly room's match: it earns and counts nothing (docs/api.md, Online matches),
+        /// so the result says so and shows no rewards, XP or level-up.
+        /// </summary>
+        public bool Friendly;
         /// <summary>Journey stages only: the stage played and the stars earned (0 when failed).</summary>
         public string StageId;
         public int Stars;

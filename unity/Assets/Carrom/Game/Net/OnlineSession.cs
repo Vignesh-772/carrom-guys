@@ -30,6 +30,14 @@ namespace Carrom.Game.Net
         public int TurnSeconds { get; private set; }
         /// <summary>The private room's code, or null for a quick match.</summary>
         public string RoomCode { get; }
+        /// <summary>What the server says this match is; null from servers before kinds.</summary>
+        public MatchKind? Kind { get; }
+        /// <summary>
+        /// A friendly room's match, which earns and counts nothing. Servers before kinds
+        /// send only the room code, which then means friendly; a tournament match settles
+        /// like a friendly but is not one.
+        /// </summary>
+        public bool IsFriendly => Kind == MatchKind.Friendly || (Kind == null && RoomCode != null);
         public IReadOnlyList<PlayerView> Players { get; private set; }
         /// <summary>game_over has arrived; the socket belongs to the lobby again.</summary>
         public bool IsOver { get; private set; }
@@ -71,7 +79,7 @@ namespace Carrom.Game.Net
         ShotInput? _unsentAim;
 
         OnlineSession(MatchSocket socket, Action<ServerMsg> passThrough, string matchId, int you,
-            List<PlayerView> players, GameState state, int turnSeconds, string roomCode)
+            List<PlayerView> players, GameState state, int turnSeconds, string roomCode, MatchKind? kind)
         {
             _socket = socket ?? throw new ArgumentNullException(nameof(socket));
             _passThrough = passThrough;
@@ -80,6 +88,7 @@ namespace Carrom.Game.Net
             State = state;
             TurnSeconds = turnSeconds;
             RoomCode = roomCode;
+            Kind = kind;
             SetPlayers(players);
             _socket.Connected += OnConnected;
             _socket.Disconnected += OnDisconnected;
@@ -91,11 +100,11 @@ namespace Carrom.Game.Net
 
         /// <summary>A new match. Its first `turn` message follows on the socket.</summary>
         public static OnlineSession FromMatchFound(MatchSocket socket, ServerMsg.MatchFound m, Action<ServerMsg> passThrough = null) =>
-            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, m.RoomCode);
+            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, m.RoomCode, m.Kind);
 
         /// <summary>A match in progress (reconnect or relaunch). The first Tick announces the turn.</summary>
         public static OnlineSession FromResume(MatchSocket socket, ServerMsg.StateResume m, Action<ServerMsg> passThrough = null) =>
-            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, null)
+            new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, null, m.Kind)
             {
                 _resumeRemainingMs = m.RemainingMs,
             };

@@ -843,7 +843,7 @@ namespace Carrom.Game.UI
                 friend.style.alignSelf = Align.Stretch;
                 card.Add(friend);
             }
-            var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. Each match uses one of the host's room cards."), 30, Ui.Muted);
+            var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. Each match uses one of the host's room cards. Room matches are friendly: no XP, coins or rating."), 30, Ui.Muted);
             hint.style.marginTop = 18;
             card.Add(hint);
             body.Add(card);

@@ -260,12 +260,15 @@ namespace Carrom.Game.UI.Dev
 
         public void ReportGame(GameReport report)
         {
+            // As the real service: only a game against the computer is credited from the phone.
+            // Pass and play counts nothing, and online games (a friendly room's least of all,
+            // which earns nothing anywhere) are the server's to settle.
+            if (report == null || report.Kind != "computer") return;
             _stats.Games++;
             if (report.Won) _stats.Wins++;
             _stats.PiecesPocketed += report.PiecesPocketed;
             _stats.QueensCovered += report.QueensCovered;
-            bool online = report.Kind == "online";
-            long xp = online ? (report.Won ? 100 : 40) : report.Kind == "computer" ? (report.Won ? 30 : 10) : 0;
+            long xp = report.Won ? 30 : 10;
             xp += Math.Min(60, report.PiecesPocketed * 5 + report.QueensCovered * 20);
             Give(new Grant { Source = "match", Title = report.Won ? "Victory" : "Good game", Reward = new Reward { Xp = xp } });
         }
