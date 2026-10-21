@@ -1,6 +1,9 @@
 // Touch to shot. A finger that starts on the striker and moves sideways slides
 // it along the baseline; any other drag is a slingshot pull-back — the shot
 // goes the opposite way from the finger, harder the further it is pulled.
+// The rules (which finger, slide or pull, what a tap does, where the pull is
+// measured from: AimGesture.PullFromTouchPoint) are AimGesture's; this turns
+// screen pixels into board points and millimetres of glass, and draws.
 //
 // Everything is converted to the integers the simulation takes before it is
 // shown or sent, so the guide the player sees is the shot that is played.
@@ -12,31 +15,14 @@ namespace Carrom.Game.Play
 {
     public sealed class AimInput
     {
-        // The owner found full power came too easily (20 cm of pull, ~270 px): the pull is
-        // now stiffer, 30 cm (~400 px on a phone) for full power on a steeper curve.
-        public const float MaxPull = 0.30f;  // metres of pull for full power
-        public const double PowerCurve = 1.7;
-        const float MinPull = 0.012f;    // shorter than this cancels
-        const float DecidePixels = 14f;  // movement before a drag commits to place-or-aim
-        /// <summary>
-        /// How far the aim turns for a turn of the finger round the striker, after the drag
-        /// first points it. The aim followed the finger one for one, and on a short pull a
-        /// few pixels swung it by degrees (owner, 6 October 2026: too sensitive to aim).
-        /// </summary>
-        public const double AimGain = 0.5;
-
-        enum Mode { Idle, Undecided, Placing, Aiming }
+        public const float MaxPull = AimGesture.MaxPull;
+        public const double AimGain = AimGesture.AimGain;
+        /// <summary>The pointer the overloads without one stand for: UI Toolkit's mouse.</summary>
+        public const int MousePointer = 0;
 
         readonly BoardView _board;
         readonly Func<Camera> _camera;
-        GameState _state;
-        int _seat;
-        Mode _mode;
-        Vector2 _downScreen;
-        long _place;
-        readonly AimSteering _steer = new AimSteering();
-        ShotInput _aim;
-        bool _enabled;
+        readonly AimGesture _gesture = new AimGesture();
 
         public event Action<ShotInput> Shoot;
         public event Action<ShotInput> AimChanged;
@@ -48,96 +34,94 @@ namespace Carrom.Game.Play
             _camera = camera;
         }
 
-        public bool Enabled => _enabled;
-        public long Place => _place;
+        public bool Enabled => _gesture.Enabled;
+        public long Place => _gesture.Place;
+        /// <summary>A finger on the board is sliding the striker or pulling a shot.</summary>
+        public bool Dragging => _gesture.Dragging;
+        /// <summary>A lift now would play a shot.</summary>
+        public bool Armed => _gesture.Armed;
 
         public void Begin(GameState state, long place)
         {
-            _state = state;
-            _seat = state.SeatOf(state.Turn);
-            _enabled = true;
-            _mode = Mode.Idle;
-            SetPlace(place);
+            _gesture.Begin(state, place);
+            _board.HideAim();
+            ShowStriker();
+        }
+
+        /// <summary>The same turn again with a newer state (a reconnect): the drag and the striker's spot stay.</summary>
+        public void Refresh(GameState state)
+        {
+            if (!_gesture.Enabled) return;
+            _gesture.Refresh(state);
+            ShowStriker();
         }
 
         public void End()
         {
-            _enabled = false;
-            _mode = Mode.Idle;
+            _gesture.End();
             _board.HideAim();
             _board.HideStrikerHalo();
         }
 
         /// <summary>The legal spot closest to the middle of the baseline.</summary>
-        public static long DefaultPlace(GameState s)
-        {
-            long step = Params.Pitch / 8;
-            for (long k = 0; k * step <= Params.BaselineHalf; k++)
-            {
-                if (!s.CheckPlacement(k * step).HasValue) return k * step;
-                if (!s.CheckPlacement(-k * step).HasValue) return -k * step;
-            }
-            return 0;
-        }
+        public static long DefaultPlace(GameState s) => AimGesture.DefaultPlace(s);
 
         /// <summary>Slider input: -1..1 along the baseline.</summary>
         public void SetPlaceNormalised(float t)
         {
-            if (!_enabled || _mode == Mode.Aiming) return;
-            SetPlace((long)(Mathf.Clamp(t, -1f, 1f) * Params.BaselineHalf));
+            if (!_gesture.CanSlide) return;
+            _gesture.SetPlace((long)(Mathf.Clamp(t, -1f, 1f) * Params.BaselineHalf));
+            ShowStriker();
         }
 
-        public float PlaceNormalised => _place / (float)Params.BaselineHalf;
+        public float PlaceNormalised => _gesture.Place / (float)Params.BaselineHalf;
 
-        void SetPlace(long place)
+        void ShowStriker()
         {
-            _place = Math.Max(-Params.BaselineHalf, Math.Min(Params.BaselineHalf, place));
-            var at = Layout.StrikerPosition(_seat, _place);
-            _board.ShowStriker(at, !_state.CheckPlacement(_place).HasValue);
+            var state = _gesture.State;
+            if (state == null) return;
+            var at = Layout.StrikerPosition(_gesture.Seat, _gesture.Place);
+            _board.ShowStriker(at, !state.CheckPlacement(_gesture.Place).HasValue);
         }
 
-        public void PointerDown(Vector2 screen)
+        public void PointerDown(Vector2 screen) => PointerDown(MousePointer, screen);
+        public void PointerMove(Vector2 screen) => PointerMove(MousePointer, screen);
+        public void PointerUp(Vector2 screen) => PointerUp(MousePointer, screen);
+
+        public void PointerDown(int pointer, Vector2 screen)
         {
-            if (!_enabled) return;
-            _downScreen = screen;
-            _mode = Mode.Undecided;
-            _steer.Reset();
-            var p = BoardPoint(screen);
-            if (p == null) return;
-            var striker = Layout.StrikerPosition(_seat, _place);
-            double dist = Math.Sqrt(p.Value.Sub(striker).Len2) * BoardView.MetresPerUnit;
-            if (dist > BoardView.StrikerRadius * 2.2f) _mode = Mode.Aiming;
+            var mm = Millimetres(screen);
+            _gesture.Down(pointer, BoardPoint(screen), mm.x, mm.y);
         }
 
-        public void PointerMove(Vector2 screen)
+        public void PointerMove(int pointer, Vector2 screen)
         {
-            if (!_enabled || _mode == Mode.Idle) return;
-            var p = BoardPoint(screen);
-            if (p == null) return;
-            if (_mode == Mode.Undecided)
+            if (pointer != _gesture.Pointer) return;
+            var mm = Millimetres(screen);
+            switch (_gesture.Move(pointer, BoardPoint(screen), mm.x, mm.y))
             {
-                if ((screen - _downScreen).magnitude < DecidePixels) return;
-                var localMove = Layout.WorldToSeat(_seat, p.Value.Sub(Layout.StrikerPosition(_seat, _place)));
-                _mode = Math.Abs(localMove.X) > Math.Abs(localMove.Y) * 1.5 ? Mode.Placing : Mode.Aiming;
+                case AimGesture.Change.Placed:
+                    ShowStriker();
+                    break;
+                case AimGesture.Change.Aimed:
+                    var aim = _gesture.Aim;
+                    ShowGuide(_gesture.State, aim, AimGesture.PullFraction(_gesture.PullMetres), Services.Settings.AimGuide);
+                    AimChanged?.Invoke(aim);
+                    break;
+                case AimGesture.Change.AimCleared:
+                    _board.HideAim();
+                    break;
             }
-            if (_mode == Mode.Placing)
-            {
-                var local = Layout.WorldToSeat(_seat, p.Value);
-                SetPlace(local.X);
-                return;
-            }
-            UpdateAim(p.Value);
         }
 
-        public void PointerUp(Vector2 screen)
+        public void PointerUp(int pointer, Vector2 screen)
         {
-            if (!_enabled) return;
-            var mode = _mode;
-            _mode = Mode.Idle;
-            if (mode != Mode.Aiming) return;
-            _board.HideAim();
-            if (_aim.Power <= 0) return;
-            var error = _state.Validate(_aim);
+            if (pointer != _gesture.Pointer) return;
+            bool drawn = _gesture.Current == AimGesture.Mode.Aiming;
+            var shot = _gesture.Up(pointer);
+            if (drawn) _board.HideAim();
+            if (shot == null) return;
+            var error = _gesture.State.Validate(shot.Value);
             if (error.HasValue)
             {
                 Rejected?.Invoke(error.Value switch
@@ -146,48 +130,37 @@ namespace Carrom.Game.Play
                     ShotError.BadDirection => "Aim forward",
                     _ => "That shot isn't allowed",
                 });
-                _aim.Power = 0;
                 return;
             }
-            var shot = _aim;
-            _aim.Power = 0;
-            Shoot?.Invoke(shot);
+            Shoot?.Invoke(shot.Value);
         }
 
-        void UpdateAim(V2 finger)
+        /// <summary>The OS took the touch back (a notification, the shade, a call): the drag ends, nothing is played.</summary>
+        public void PointerCancel(int pointer)
         {
-            var striker = Layout.StrikerPosition(_seat, _place);
-            var pull = striker.Sub(finger);
-            double pullMetres = Math.Sqrt(pull.Len2) * BoardView.MetresPerUnit;
-            if (pullMetres < MinPull)
-            {
-                _aim.Power = 0;
-                _board.HideAim();
-                return;
-            }
-            var local = Layout.WorldToSeat(_seat, pull);
-            double angle = _steer.Next(Math.Atan2(local.Y, local.X));
-            float power01 = PullFraction(pullMetres);
-            _aim = new ShotInput
-            {
-                Place = _place,
-                DirX = (long)Math.Round(Math.Cos(angle) * 100_000),
-                DirY = Math.Max(0, (long)Math.Round(Math.Sin(angle) * 100_000)),
-                Power = PowerFor(pullMetres),
-            };
-            ShowGuide(_state, _aim, power01, Services.Settings.AimGuide);
-            AimChanged?.Invoke(_aim);
+            if (_gesture.Cancel(pointer)) Disarmed();
+        }
+
+        /// <summary>The app lost focus: whatever drag was on ends with nothing played.</summary>
+        public void CancelDrag()
+        {
+            if (_gesture.CancelAny()) Disarmed();
+        }
+
+        void Disarmed()
+        {
+            _board.HideAim();
+            if (_gesture.Enabled) ShowStriker();
         }
 
         /// <summary>How far through the full pull a pull of this length is, 0–1.</summary>
-        public static float PullFraction(double pullMetres) => Mathf.Clamp01((float)(pullMetres / MaxPull));
+        public static float PullFraction(double pullMetres) => AimGesture.PullFraction(pullMetres);
 
         /// <summary>
         /// The shot power (1..MaxPower) for a pull. On the 1.7 curve a typical pot (~21%
         /// power) needs about 40% of the full pull, leaving room for fine control.
         /// </summary>
-        public static int PowerFor(double pullMetres) =>
-            Math.Max(1, (int)Math.Round(Math.Pow(PullFraction(pullMetres), PowerCurve) * GameState.MaxPower));
+        public static int PowerFor(double pullMetres) => AimGesture.PowerFor(pullMetres);
 
         /// <summary>Draw the guide for any shot — ours while aiming, or someone else's aim relayed to us.</summary>
         public void ShowGuide(GameState state, ShotInput aim, float power01, bool guide = true)
@@ -248,6 +221,13 @@ namespace Carrom.Game.Play
             return Math.Max(0, t);
         }
 
+        /// <summary>Screen pixels to millimetres of glass, from the screen's own density.</summary>
+        static Vector2 Millimetres(Vector2 screen)
+        {
+            float perMm = (float)AimGesture.PixelsPerMm(Screen.dpi, Screen.width, Screen.height);
+            return screen / perMm;
+        }
+
         V2? BoardPoint(Vector2 screen)
         {
             var cam = _camera();
@@ -257,38 +237,5 @@ namespace Carrom.Game.Play
             if (!plane.Raycast(ray, out float enter)) return null;
             return BoardView.ToBoard(ray.GetPoint(enter));
         }
-    }
-
-    /// <summary>
-    /// The aim angle for the finger's angle round the striker, both in the seat's frame
-    /// (forward is +π/2): a drag's first point sets it, and from then on it turns by
-    /// <see cref="AimInput.AimGain"/> of the finger's turn. It never points backwards.
-    /// </summary>
-    public sealed class AimSteering
-    {
-        const double Edge = 0.0001;
-        double _aim = double.NaN, _last;
-
-        /// <summary>A new drag: its first angle points the aim again.</summary>
-        public void Reset() => _aim = double.NaN;
-
-        public double Next(double raw)
-        {
-            if (double.IsNaN(_aim))
-            {
-                // Pulling toward the opponent would shoot backwards: start sideways instead.
-                _aim = Clamp(raw < -Math.PI / 2 ? Math.PI : raw < 0 ? 0 : raw);
-                _last = raw;
-                return _aim;
-            }
-            double delta = raw - _last;
-            if (delta > Math.PI) delta -= 2 * Math.PI;
-            else if (delta < -Math.PI) delta += 2 * Math.PI;
-            _last = raw;
-            _aim = Clamp(_aim + delta * AimInput.AimGain);
-            return _aim;
-        }
-
-        static double Clamp(double a) => Math.Max(Edge, Math.Min(Math.PI - Edge, a));
     }
 }

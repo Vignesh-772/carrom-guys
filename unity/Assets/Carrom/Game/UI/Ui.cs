@@ -534,12 +534,17 @@ namespace Carrom.Game.UI
                 e.StopPropagation();
             });
             track.RegisterCallback<PointerMoveEvent>(e => { if (dragging) Report(e.localPosition); });
-            track.RegisterCallback<PointerUpEvent>(e =>
+            void Let(int pointerId)
             {
+                if (!dragging) return;
                 dragging = false;
-                track.ReleasePointer(e.pointerId);
+                track.ReleasePointer(pointerId);
                 Tween.Scale(thumb, 1.1f, 1f, 160, Ease.OutBack);
-            });
+            }
+            track.RegisterCallback<PointerUpEvent>(e => Let(e.pointerId));
+            // A touch the OS takes back (the shade, a call) ends with a cancel, not a lift: left
+            // dragging, the next finger to cross the track moved the striker on its own.
+            track.RegisterCallback<PointerCancelEvent>(e => Let(e.pointerId));
             return track;
         }
     }
