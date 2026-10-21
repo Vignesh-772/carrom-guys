@@ -175,7 +175,11 @@ namespace Carrom.Game.UI
             App.Instance?.Ui.Toast("Unblocked");
         }
 
-        static async Awaitable Unfriend(string publicId)
+        /// <summary>
+        /// Ends a friendship on the server, quietly. The Friends page calls it again for a
+        /// blocked player it still finds there (the block was made offline, or this failed).
+        /// </summary>
+        public static async Awaitable Unfriend(string publicId)
         {
             if (!Session.Shared.IsSignedIn && !Session.Shared.HasStoredSession) return;
             try
@@ -184,7 +188,7 @@ namespace Carrom.Game.UI
             }
             catch (Exception)
             {
-                // Not friends (or offline): nothing to end.
+                // Not friends (or offline): nothing to end, or the Friends page tries again.
             }
         }
     }

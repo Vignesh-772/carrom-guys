@@ -73,6 +73,10 @@ namespace Carrom.Game.UI
                 var list = await SocialApi.Shared.Friends();
                 // A blocked player's requests are not shown (blocking also ended any friendship).
                 list.RequestsIn.RemoveAll(r => Blocklist.Shared.IsBlocked(r.PublicId));
+                // A block made offline, or whose unfriend failed, left the friendship on the
+                // server, and a friend can still invite: end it now.
+                foreach (var f in list.Friends.Where(f => Blocklist.Shared.IsBlocked(f.PublicId)).ToList())
+                    _ = MemberCard.Unfriend(f.PublicId);
                 list.Friends.RemoveAll(f => Blocklist.Shared.IsBlocked(f.PublicId));
                 return list;
             }
@@ -476,7 +480,7 @@ namespace Carrom.Game.UI
                 app.Ui.Toast(Friendly.Error(e));
                 return;
             }
-            InvitePopup(list.OnlineFriends.ToList(), f => SendInvite(app, roomId, f));
+            InvitePopup(list.OnlineFriends.Where(f => !Blocklist.Shared.IsBlocked(f.PublicId)).ToList(), f => SendInvite(app, roomId, f));
         }
 
         static async Awaitable<bool> SendInvite(App app, string roomId, Friend f)
