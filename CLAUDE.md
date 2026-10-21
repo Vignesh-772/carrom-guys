@@ -74,7 +74,10 @@ changing architecture; each ADR says what would make us reverse it.
   refuses 3, so three-player games exist only from rules 2.
 - **`core-rs-v1` is frozen forever.** It is main's core at f8374c5 (sources
   byte-identical but for `RULES_VERSION = 1`), and the server plays every
-  match, room and Journey claim from apps on rules 1 with it. Edit it only to
+  match, room and Journey claim from apps on rules 1 with it. Rules 1 is the
+  core since the 6 October piece change (b5e36fd): builds 1–5 send no version
+  either but predate it, and versions do not bring them back in step (only the
+  build floor or a core of their own would; docs/api.md). Edit it only to
   keep it compiling and lint-clean; its v1 corpus (`conformance/v1/`) and
   Journey replay must pass untouched. The phone only ever runs the current
   version; the server runs both. The crate sits in `core-rs-v1/core-rs/` so

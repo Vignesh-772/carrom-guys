@@ -26,6 +26,10 @@ it cannot drift; the cost is a second crate in the server build.
 a bump, and a bump first freezes the current core (CLAUDE.md). Rooms and
 queues split by version until old apps update. Message shapes must stay the
 same across the versions the server runs, or it needs per-version wire types.
+It does not rescue builds 1–5: they send no version either, so the server takes
+them for rules 1, whose core (`core-rs-v1`) is the one after the piece change
+they missed. Only the build floor or a frozen core chosen by build number
+reaches them (docs/api.md, "Rules versions").
 
 **Reverse if:** the frozen cores pile up (retire a version by raising the build
 floor once few players remain on it), or the physics moves somewhere both
