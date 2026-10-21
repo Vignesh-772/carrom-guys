@@ -507,13 +507,13 @@
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 99,
-          "replay": 50,
-          "difficulty": 34,
+          "robustness": 100,
+          "replay": 41,
+          "difficulty": 31,
           "solution": [
-            { "place": 46720000, "dir_x": 18061, "dir_y": 148997, "power": 623 },
-            { "place": -56064000, "dir_x": 25201, "dir_y": 238292, "power": 327 },
-            { "place": -38400000, "dir_x": -69578, "dir_y": 278199, "power": 655 }
+            { "place": 18880000, "dir_x": -120798, "dir_y": 238292, "power": 744 },
+            { "place": -55040000, "dir_x": 189419, "dir_y": 251577, "power": 276 },
+            { "place": -27776000, "dir_x": 134669, "dir_y": 251577, "power": 735 }
           ]
         },
         {
@@ -1210,11 +1210,11 @@
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 78,
-          "replay": 77,
-          "difficulty": 52,
+          "robustness": 98,
+          "replay": 99,
+          "difficulty": 41,
           "solution": [
-            { "place": 18688000, "dir_x": -210000, "dir_y": 178032, "power": 840 }
+            { "place": -18688000, "dir_x": 210206, "dir_y": 117712, "power": 1000 }
           ]
         },
         {

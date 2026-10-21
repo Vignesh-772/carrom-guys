@@ -35,8 +35,22 @@ changing architecture; each ADR says what would make us reverse it.
   was chosen so the largest squared distance on the board is ~7e16. Finer
   units need a different plan, not a quick change.
 - **The order of operations in a physics step is contract.** Move → piece
-  contacts (i ascending, j ascending) → cushions → pockets → friction. The
+  contacts → cushions → pockets → friction. Contacts go earliest touch
+  first (equal times: lower i, then lower j). Each is rewound along the
+  step's paths to the moment of touch, takes its normal from the line of
+  centres there, and both pieces finish the step on their new velocities;
+  then only the two pieces' pairs with the others are checked again, and a
+  pair resolves at most 3 times a step. A cushion reflects the step's
+  overshoot (× `e_cushion`) instead of stopping the piece on the line. The
+  touch quadratic is solved in micrometres: that is what keeps its squares
+  in i64 (`physics.rs`, `touch`). Taking the normal after the overlap, in id
+  order, thinned full-power cuts by up to 10° and let ids decide breaks. The
   order of `returned` coins and of centre-return spots is observable too.
+- **C# `Physics` keeps one step's working memory per thread** (a
+  `[ThreadStatic]` scratch), so a simulation allocates nothing per step: the
+  planner simulates on a pool thread while the table replays on the main
+  one. Nothing in it may outlive a step, or a nested `Simulate` from an
+  `onStep` callback would clobber the outer one.
 - **Two implementations exist on purpose; the corpus keeps them honest.**
   Change a formula in Rust → `cd core-rs && cargo run --example gen_corpus`
   → port it to C# → `tool/check.sh`. Never hand-edit `corpus.json`; author
@@ -92,7 +106,12 @@ changing architecture; each ADR says what would make us reverse it.
   editing `journey.json`, run `journey_tool` (it solves, measures and writes
   back `solution`, `par`, `stars`, `replay`, `difficulty`), then
   `gen_journey_corpus`. Never hand-edit those fields. A full `generate` takes
-  about 70 minutes; `JT_CACHE=<file>` keeps draws between runs.
+  about 70 minutes; `JT_CACHE=<file>` keeps draws between runs. When a
+  physics change breaks a stored solution between generates, re-solve only
+  those stages (`journey_tool -- 2-11`); if their new numbers miss the
+  replay floor or the difficulty ramp, which only `generate` can restore,
+  list them in `challenge.rs`'s `AWAITING_GENERATE`. A test fails once a
+  listed stage fits again, so the next `generate` empties the list.
 - **The story is data; its structure is contract.** Names, dialogue and
   strengths in `career.json` / `characters.json` / `story.json` change freely.
   Adding, removing or reordering events, or changing reward numbers, needs
