@@ -71,11 +71,13 @@ A **rules version** names how a shot plays: the physics and its constants, the t
 | Journey claim | `"rules": 2` in the body of `POST /journey/verify` | The version the stage was **played** on, stamped when the win was queued, never the app's current one: a claim queued before an app update keeps its version. The header is not read on this route. |
 
 ### What the server does with it
-- **The socket:** a version the server does not play is upgraded and then closed with **`4006`** (`close_code::RULES_UNSUPPORTED`). The close reason is `{"required": R, "yours": Y}` (JSON, under 123 bytes), where `R` is the server's newest version when `Y` is above it, and its oldest when `Y` is below. It is not 4001, because the build may be current and the server the one behind.
+- **The socket:** a version the server does not play is upgraded and then closed with **`4006`** (`close_code::RULES_UNSUPPORTED`). The close reason is `{"required": R, "yours": Y}` (JSON, under 123 bytes), where `R` is the server's newest version when `Y` is above it, and otherwise the oldest version it plays above `Y`, so `Y < R` always means update. It is not 4001, because the build may be current and the server the one behind. A build below `min_supported_build` gets 4001 first, whatever its version.
 - **Quick match:** queues are kept per mode, players and version.
 - **Rooms:** a room takes the version of the `POST /rooms` that created it. Joining with another version answers `409 rules_mismatch`, with `required` set to the room's version.
 - **Matches** run on their version's core, and `match_found` and `state_resume` say which (`rules`).
-- **Journey claims** replay on the claim's version, against that version's own stages, so a v1 win is checked on v1's layouts and physics. Stars and rewards are then granted from the live tables by stage id; a stage id the live tables do not have answers `404 no_such_stage`.
+- **Journey claims** replay on the claim's version, against that version's own stages, so a v1 win is checked on v1's layouts and physics.
+  - **The star count is that replay's** (`Won {stars}`), from that version's own `stars` thresholds, which were measured on its physics; never re-scored against the live stage's.
+  - **What the stars pay comes from the live tables:** the stage is looked up there by id for the `stage:{id}:star{n}` grants and any Star Road step. A stage id the live tables do not have answers `404 no_such_stage`, and so does one the claim's version does not have.
 - **An app updated in the middle of things:**
   - **In a match:** a socket whose version differs from its live match's gets no `state_resume`. It gets `error{code:"rules_mismatch"}`, and the seat stays away from that match (the disconnect grace, then a forfeit), because the new app cannot play the old match's shots.
   - **In a room:** a member whose socket's version differs from the room's is taken out of the room, as `DELETE /rooms/{id}` would, and told `error{code:"rules_mismatch"}`.
@@ -87,7 +89,7 @@ A **rules version** names how a shot plays: the physics and its constants, the t
 {"error": "rules_mismatch", "message": "This room is on a newer version of Carrom Guys. Update the app to join it.", "required": 2, "yours": 1}
 ```
 - **Status** `409`, on `POST /rooms/join` (another version's room), `POST /rooms` and `POST /journey/verify` (a version this server does not play).
-- **`required`** is the version the request needed: the room's, or for a version the server does not play, the server's nearest (its newest when `yours` is above it, its oldest when below). **`yours`** is the version the server read, 1 when absent.
+- **`required`** is the version the request needed: the room's, or for a version the server does not play, the same `R` as the 4006 close reason (its newest when `yours` is above it, otherwise the oldest it plays above `yours`). **`yours`** is the version the server read, 1 when absent.
 - **What the app does:**
   - `yours < required`: this app is behind. Ask the player to update.
   - `yours > required`, room: the host's app is behind ("Ask the host to update Carrom Guys").
@@ -290,7 +292,7 @@ Friendly rooms, per the owner's rules of 3 October 2026:
 - **Keepalive:** the client sends `ping` every 15 s. The server closes a socket that has been silent for 45 s.
 - **Duplicate connections:** a second socket for the same account closes the first with code `4005 replaced`.
 - **Reconnecting:** a reconnect within the grace period gets `state_resume` before anything else, unless the app has changed rules version since (then `error{code:"rules_mismatch"}`, and the seat stays away).
-- **Close codes:** `4001` the build is below `min_supported_build` (update); `4002` the session expired (sign in again); `4003` the account is restricted; `4004` attestation failed; `4005` replaced by a newer socket; `4006` the server does not play this rules version, reason `{"required": R, "yours": Y}` (update when `Y < R`, try again later when `Y > R`).
+- **Close codes:** `4001` the build is below `min_supported_build` (update); `4002` the session expired (sign in again); `4003` the account is restricted; `4004` attestation failed; `4005` replaced by a newer socket; `4006` the server does not play this rules version, reason `{"required": R, "yours": Y}` (update when `Y < R`, try again later when `Y > R`). A socket that fails both the build floor and the rules version gets 4001.
 - **Quick match:** `queue_join {mode, players}` takes 2 or 4 players in any mode, or 3 in Freestyle (`error{code:"bad_players"}` otherwise). Queues are kept per mode, players and rules version, first come first seated. The match is `kind: "quick"`.
 - **`match_found` and `state_resume`** carry:
   - `kind`: `"quick"` (the queue), `"friendly"` (a room) or `"tournament"` (reserved: no tournament rooms run yet). Absent from older servers, where a `room_code` means friendly. A kind the app does not know reads as absent.
