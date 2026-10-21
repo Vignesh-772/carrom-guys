@@ -99,10 +99,10 @@ namespace Carrom.Game.Play
             _session.Notice += text => _hud.Flash(text);
             _session.Ended += info => Enqueue(() => OnEnded(info));
             _board.Fx?.Clear();
-            _board.ApplyTheme(ThemeFor(session));
             // A board comes with its own coins; an equipped set other than the classic one
-            // replaces them, except on a Journey stage, whose look is its chapter's.
-            if (!(session is IChallengeSession) && Cosmetics.Coins != Art.Skins.DefaultCoins) _board.SetCoinSet(Cosmetics.Coins);
+            // replaces them, except on a Journey stage, whose look is its chapter's. Passed in,
+            // so the board's own set is never painted only to be swapped out.
+            _board.ApplyTheme(ThemeFor(session), session is IChallengeSession ? null : Cosmetics.Coins);
             _board.ShowState(session.State);
             _hud.Bind(session);
             _hud.ShowScores(session.State);

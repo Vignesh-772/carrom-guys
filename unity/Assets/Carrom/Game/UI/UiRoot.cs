@@ -1,6 +1,12 @@
 // The one UIDocument. Two layers: a full-screen touch layer under everything
 // that feeds the board's aim input, and an overlay for screens and sheets.
 // Anything not covered by a screen lets touches fall through to the board.
+//
+// It also says when the table cannot be seen at all: a layer marked opaque
+// (the lobby wall every page stands on, a story beat, a character's card) is
+// fully shown and spans the screen. The camera then draws nothing behind it.
+// Fading in, sliding or half off the screen, it does not count yet; gone, it
+// stops counting at once, before the frame draws.
 using System;
 using System.Collections.Generic;
 using Carrom.Game.Play;
@@ -23,6 +29,86 @@ namespace Carrom.Game.UI
         public const string NoEntrance = "carrom-own-entrance";
         public AimInput Aim { get; set; }
         public event Action BackPressed;
+
+        /// <summary>Set on layers that paint every pixel they cover (see <see cref="MarkOpaque{T}"/>).</summary>
+        public const string OpaqueClass = "carrom-opaque";
+
+        /// <summary>The opaque layers on some panel now. Few: a page's wall, a story beat.</summary>
+        static readonly List<VisualElement> Opaque = new List<VisualElement>();
+        static readonly List<UiRoot> Live = new List<UiRoot>();
+
+        /// <summary>
+        /// Mark <paramref name="e"/> as painting every pixel it covers, with no see-through
+        /// part: while it is fully shown over the whole screen, the table under it is not drawn.
+        /// Only for layers that truly hide everything beneath (an opaque colour or picture).
+        /// </summary>
+        public static T MarkOpaque<T>(T e) where T : VisualElement
+        {
+            if (e == null || e.ClassListContains(OpaqueClass)) return e;
+            e.AddToClassList(OpaqueClass);
+            e.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                if (!Opaque.Contains(e)) Opaque.Add(e);
+            });
+            e.RegisterCallback<DetachFromPanelEvent>(_ =>
+            {
+                Opaque.Remove(e);
+                // At once: the screen that replaced it may be the table's, and must not
+                // open on a frame of nothing.
+                foreach (var ui in Live) ui.CheckCover();
+            });
+            if (e.panel != null && !Opaque.Contains(e)) Opaque.Add(e);
+            return e;
+        }
+
+        /// <summary>An opaque layer hides the whole screen: nothing of the table can be seen.</summary>
+        public bool TableCovered { get; private set; }
+
+        /// <summary>Raised when <see cref="TableCovered"/> changes.</summary>
+        public event Action<bool> TableCoveredChanged;
+
+        void OnEnable()
+        {
+            if (!Live.Contains(this)) Live.Add(this);
+        }
+
+        void OnDisable() => Live.Remove(this);
+
+        void CheckCover()
+        {
+            bool covered = Covers();
+            if (covered == TableCovered) return;
+            TableCovered = covered;
+            TableCoveredChanged?.Invoke(covered);
+        }
+
+        bool Covers()
+        {
+            // Drawn into a texture (a capture), the interface is not on the screen at all.
+            if (_overlay == null || _doc == null || _doc.panelSettings == null || _doc.panelSettings.targetTexture != null) return false;
+            var panel = _overlay.panel;
+            if (panel == null) return false;
+            // The safe area: outside it (a camera cutout) the camera's clear shows either way.
+            var screen = _overlay.LocalToWorld(_overlay.contentRect);
+            if (screen.width <= 1 || screen.height <= 1) return false;
+            foreach (var e in Opaque)
+                if (e.panel == panel && FullyShown(e) && Spans(e.worldBound, screen)) return true;
+            return false;
+        }
+
+        /// <summary>Displayed, visible and at full opacity, itself and every parent.</summary>
+        static bool FullyShown(VisualElement e)
+        {
+            for (var v = e; v != null; v = v.hierarchy.parent)
+            {
+                var s = v.resolvedStyle;
+                if (s.display == DisplayStyle.None || s.visibility != Visibility.Visible || s.opacity < 0.999f) return false;
+            }
+            return true;
+        }
+
+        static bool Spans(Rect r, Rect screen) =>
+            r.xMin <= screen.xMin + 1 && r.yMin <= screen.yMin + 1 && r.xMax >= screen.xMax - 1 && r.yMax >= screen.yMax - 1;
 
         public void Build()
         {
@@ -79,6 +165,7 @@ namespace Carrom.Game.UI
         void Update()
         {
             ApplySafeArea();
+            CheckCover();
 #if ENABLE_INPUT_SYSTEM
             // Android's back button arrives as Escape.
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
@@ -91,7 +178,7 @@ namespace Carrom.Game.UI
         void ApplySafeArea()
         {
             if (_overlay == null) return;
-            var safe = Screen.safeArea;
+            var safe = SafeInScreen(Screen.safeArea, Screen.width, Screen.height, Display.main != null ? Display.main.systemWidth : 0, Display.main != null ? Display.main.systemHeight : 0);
             if (safe == _lastSafe || Screen.width == 0) return;
             _lastSafe = safe;
             float scale = 1080f / Screen.width;
@@ -99,6 +186,22 @@ namespace Carrom.Game.UI
             _overlay.style.paddingBottom = safe.yMin * scale;
             _overlay.style.paddingLeft = safe.xMin * scale;
             _overlay.style.paddingRight = (Screen.width - safe.xMax) * scale;
+        }
+
+        /// <summary>
+        /// The safe area in the pixels the app renders at. A tier that renders below the
+        /// screen's own size (DeviceTier.RenderSize) shrinks Screen.width; should the OS still
+        /// report the safe area in the panel's own pixels, larger than the render, it is scaled
+        /// down to match, or the padding would push every screen off the edge.
+        /// </summary>
+        public static Rect SafeInScreen(Rect safe, int width, int height, int nativeWidth, int nativeHeight)
+        {
+            if (width <= 0 || height <= 0 || nativeWidth <= 0 || nativeHeight <= 0) return safe;
+            if (safe.xMax <= width + 1 && safe.yMax <= height + 1) return safe;
+            // The native size in the orientation the render has now.
+            if ((nativeWidth < nativeHeight) != (width < height)) (nativeWidth, nativeHeight) = (nativeHeight, nativeWidth);
+            float kx = width / (float)nativeWidth, ky = height / (float)nativeHeight;
+            return new Rect(safe.x * kx, safe.y * ky, safe.width * kx, safe.height * ky);
         }
 
         /// <summary>Panel coordinates (top-left origin, reference pixels) to screen pixels (bottom-left origin).</summary>

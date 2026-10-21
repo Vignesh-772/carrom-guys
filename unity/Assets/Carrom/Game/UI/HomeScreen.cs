@@ -19,14 +19,17 @@ namespace Carrom.Game.UI
             public Action VsComputer, PassAndPlay, Online, Shop, Settings;
         }
 
-        /// <summary>The lobby wall: the generated backdrop, stretched over the whole panel.</summary>
+        /// <summary>
+        /// The lobby wall: the generated backdrop, stretched over the whole panel. Opaque
+        /// (an opaque picture on an opaque colour), so the table is not drawn behind it.
+        /// </summary>
         public static VisualElement Backdrop()
         {
             var b = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("backdrop"));
             b.style.position = Position.Absolute;
             b.style.left = b.style.right = b.style.top = b.style.bottom = 0;
             b.style.backgroundColor = Ui.Hex("#2a1508");
-            return b;
+            return UiRoot.MarkOpaque(b);
         }
 
         public static VisualElement Build(Actions act)

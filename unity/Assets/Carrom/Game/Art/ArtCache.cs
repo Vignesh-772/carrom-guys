@@ -11,7 +11,9 @@
 //
 // Unity APIs stay on the main thread: anything the painter needs from an
 // imported texture (the maple veneer) is copied to plain pixels first, and
-// finished pixels — mip chain included — are uploaded in TryGet.
+// finished pixels — mip chain included — are uploaded in TryGet. The upload
+// drops the CPU copy (the GPU texture is all that is kept); on Low the
+// veneer's pixels are let go too, once the board they were for is painted.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -40,6 +42,9 @@ namespace Carrom.Game.Art
 
         static readonly Dictionary<string, Job> Pending = new Dictionary<string, Job>();
         static readonly Dictionary<string, Maps> Ready = new Dictionary<string, Maps>();
+        /// <summary>When each ready result was last asked for (a counter, not a clock), for <see cref="Trim"/>.</summary>
+        static readonly Dictionary<string, long> LastUse = new Dictionary<string, long>();
+        static long _uses;
         static readonly Queue<Job> Queue = new Queue<Job>();
         static readonly object Lock = new object();
         static readonly AutoResetEvent Wake = new AutoResetEvent(false);
@@ -106,7 +111,11 @@ namespace Carrom.Game.Art
         /// </summary>
         public static bool TryGet(string key, out Maps maps)
         {
-            if (Ready.TryGetValue(key, out maps)) return true;
+            if (Ready.TryGetValue(key, out maps))
+            {
+                LastUse[key] = ++_uses;
+                return true;
+            }
             if (!Pending.TryGetValue(key, out var job) || !job.Done) return false;
             Pending.Remove(key);
             if (job.Error != null)
@@ -122,6 +131,7 @@ namespace Carrom.Game.Art
                 Gloss = Upload(job.Result.Gloss, key + "/gloss"),
             };
             Ready[key] = maps;
+            LastUse[key] = ++_uses;
             UnityEngine.Debug.Log($"[carrom] painted {key} in {job.Milliseconds} ms");
             return true;
         }
@@ -131,6 +141,7 @@ namespace Carrom.Game.Art
         {
             if (!Ready.TryGetValue(key, out var maps)) return;
             Ready.Remove(key);
+            LastUse.Remove(key);
             if (maps == null) return;
             if (maps.Albedo != null) Object.Destroy(maps.Albedo);
             if (maps.Normal != null) Object.Destroy(maps.Normal);
@@ -145,6 +156,24 @@ namespace Carrom.Game.Art
                 if (k.StartsWith(prefix, StringComparison.Ordinal) && Array.IndexOf(keep, k) < 0) drop.Add(k);
             foreach (var k in drop) Release(k);
         }
+
+        /// <summary>
+        /// Keep only the <paramref name="keep"/> results whose key starts with
+        /// <paramref name="prefix"/> that were asked for most recently; release the rest
+        /// (an opponent's striker from three matches ago).
+        /// </summary>
+        public static void Trim(string prefix, int keep)
+        {
+            var keys = new List<string>();
+            foreach (var k in Ready.Keys)
+                if (k.StartsWith(prefix, StringComparison.Ordinal)) keys.Add(k);
+            if (keys.Count <= keep) return;
+            keys.Sort((a, b) => (LastUse.TryGetValue(b, out var ub) ? ub : 0).CompareTo(LastUse.TryGetValue(a, out var ua) ? ua : 0));
+            for (int i = keep; i < keys.Count; i++) Release(keys[i]);
+        }
+
+        /// <summary>Let go of the veneer's pixels; the next board asks for them again.</summary>
+        public static void ForgetMaple() => _maple = null;
 
         static Texture2D Upload(Pixels px, string name)
         {

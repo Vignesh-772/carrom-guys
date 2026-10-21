@@ -98,11 +98,32 @@ namespace Carrom.Progress.Tests
         [Test]
         public void TheCacheAndTheBridgeReadTheSameJsonAndShrugOffGarbage()
         {
-            Assert.That(ClientConfig.FromJson("{\"target_frame_rate\":\"30\",\"board_4k_min_ram_mb\":4096}").TargetFrameRate, Is.EqualTo(30));
-            Assert.That(ClientConfig.FromJson("{\"board_4k_min_ram_mb\":4096}").Board4kMinRamMb, Is.EqualTo(3000),
+            Assert.That(ClientConfig.FromJson("{\"target_frame_rate\":\"30\",\"low_tier_ram_mb\":4096}").TargetFrameRate, Is.EqualTo(30));
+            Assert.That(ClientConfig.FromJson("{\"low_tier_ram_mb\":4096}").LowTierRamMb, Is.EqualTo(3500),
                 "Remote Config values are strings; a number where a string belongs is not one the bridge sent");
             Assert.That(ClientConfig.FromJson("<html>").SameAs(ClientConfig.Defaults), Is.True);
             Assert.That(ClientConfig.FromJson(null).SameAs(ClientConfig.Defaults), Is.True);
+        }
+
+        [Test]
+        public void ATierCutOffTheAppCannotUseCostsOnlyItself()
+        {
+            var refused = new List<string>();
+            var c = ClientConfig.From(new Dictionary<string, string>
+            {
+                ["low_tier_gpus"] = "Mali-G52",
+                ["low_tier_render_width"] = "100",
+                ["medium_tier_render_width"] = "0",
+                ["idle_frame_rate"] = "5",
+                ["low_tier_ram_mb"] = "3000",
+            }, refused);
+            CollectionAssert.AreEquivalent(new[] { "low_tier_gpus", "low_tier_render_width", "idle_frame_rate" }, refused, "the log names each refused value");
+            Assert.That(c.LowTierGpus, Is.EqualTo(ClientConfig.Defaults.LowTierGpus), "a GPU list that is not a JSON list keeps the default list");
+            Assert.That(c.LowTierRenderWidth, Is.EqualTo(720), "a render width that would blur everything keeps the default");
+            Assert.That(c.MediumTierRenderWidth, Is.EqualTo(0), "0 is allowed: it turns the cap off");
+            Assert.That(c.IdleFrameRate, Is.EqualTo(30), "an idle rate below 10 would make the first touch feel dead");
+            Assert.That(c.LowTierRamMb, Is.EqualTo(3000), "the good values beside the bad ones still apply");
+            Assert.That(ClientConfig.From(new Dictionary<string, string> { ["low_tier_gpus"] = "[]" }).LowTierGpus, Is.Empty, "an empty list singles out no GPU");
         }
 
         [Test]

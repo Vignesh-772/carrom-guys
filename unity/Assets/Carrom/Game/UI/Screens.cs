@@ -86,12 +86,14 @@ namespace Carrom.Game.UI
 
             sheet.Add(Section("GRAPHICS"));
             var levels = (Quality[])Enum.GetValues(typeof(Quality));
-            var names = Array.ConvertAll(levels, q => q.ToString());
+            // Auto says what it picked for this phone, so a player on Low knows why the table looks plainer.
+            var auto = DeviceTier.Resolve(Quality.Auto, QualityTier.Detected, QualityTier.Cap);
+            var names = Array.ConvertAll(levels, q => DeviceTier.Label(q, auto));
             sheet.Add(Ui.Segmented(names, Math.Max(0, Array.IndexOf(levels, Settings.Quality)), i =>
             {
                 Settings.Quality = levels[i];
                 onQualityChanged?.Invoke();
-            }, 120, 36));
+            }, 120, 32));
 
             sheet.Add(Section("HELP AND LEGAL"));
             sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));

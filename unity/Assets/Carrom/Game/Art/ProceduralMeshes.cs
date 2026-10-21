@@ -178,23 +178,9 @@ namespace Carrom.Game.Art
         /// </summary>
         public static Mesh PocketRim(float holeRadius, float width, int segments = 72)
         {
-            // (inward from the outer edge, height), in fractions of the width.
-            var shape = new[]
-            {
-                new Vector2(0f, 0f), new Vector2(0.09f, 0.045f), new Vector2(0.2f, 0.113f), new Vector2(0.345f, 0.145f),
-                new Vector2(0.49f, 0.113f), new Vector2(0.6f, 0.036f), new Vector2(0.71f, -0.09f), new Vector2(0.82f, -0.29f),
-                new Vector2(0.91f, -0.545f), new Vector2(0.965f, -0.78f), new Vector2(1f, -1f),
-            };
+            var shape = FrameShape.RimShape;
             int count = shape.Length;
-            var normals = new Vector2[count];
-            for (int k = 0; k < count; k++)
-            {
-                Vector2 n = Vector2.zero;
-                // Going inward, (-t.y, t.x) faces up and out of the wood.
-                if (k > 0) n += Perp(shape[k] - shape[k - 1]);
-                if (k < count - 1) n += Perp(shape[k + 1] - shape[k]);
-                normals[k] = n.normalized;
-            }
+            var normals = FrameShape.RimNormals();
             var b = new Builder();
             float outer = holeRadius + width;
             var prev = new int[count];
@@ -216,12 +202,6 @@ namespace Carrom.Game.Art
                 prev = row;
             }
             return b.Build("PocketRim");
-        }
-
-        static Vector2 Perp(Vector2 t)
-        {
-            t.Normalize();
-            return new Vector2(-t.y, t.x);
         }
 
         /// <summary>The inside of a pocket below its lip: an inward-facing wall (submesh 0) and the net floor (submesh 1).</summary>

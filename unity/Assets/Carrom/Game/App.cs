@@ -62,15 +62,19 @@ namespace Carrom.Game
                 cam = new GameObject("Main Camera").AddComponent<Camera>();
                 cam.tag = "MainCamera";
             }
-            Art.Lighting.SetUp(Settings.Quality);
+            Art.Lighting.SetUp(QualityTier.Look);
 
             Board = new GameObject("Board").AddComponent<BoardView>();
-            Board.Build(TextureSize());
+            // The player's own board, coins and striker are painted first (the painter takes one
+            // job at a time): they are what the first match shows.
+            Board.Build(Cosmetics.Board, Cosmetics.Coins, Cosmetics.Striker);
             Rig = cam.gameObject.AddComponent<CameraRig>();
             Rig.Attach(cam);
             Sound = gameObject.AddComponent<SoundBank>();
             Ui = gameObject.AddComponent<UiRoot>();
             Ui.Build();
+            // Under an opaque page the camera draws nothing.
+            Ui.TableCoveredChanged += covered => Rig.Covered = covered;
             Match = gameObject.AddComponent<MatchController>();
             Match.Init(Board, Rig, Sound, Ui.Hud);
             Ui.Hud.Controller = Match;
@@ -121,20 +125,11 @@ namespace Carrom.Game
 
         void Start() => GoHome();
 
-        // The frame rate follows a fetch at once; the quality cut-off is read as the table is
-        // built, so a new one shows from the next launch.
+        // The frame rate follows a fetch at once; the tier cut-offs are read as the table is
+        // built (QualityTier), so new ones show from the next launch.
         static void OnClientConfig(ClientConfig c) => Application.targetFrameRate = c.TargetFrameRate;
 
         void OnDestroy() => ClientConfig.Changed -= OnClientConfig;
-
-        static int TextureSize()
-        {
-            var q = Settings.Quality;
-            if (q == Quality.Auto) q = SystemInfo.systemMemorySize >= ClientConfig.Current.HighQualityMinRamMb ? Quality.High : Quality.Medium;
-            // A phone shows the board roughly 1000 pixels across, so 1024 is about
-            // one texel per pixel; 2048 cost seconds of painting for no visible gain.
-            return q == Quality.Low ? 512 : 1024;
-        }
 
         public void GoHome()
         {
@@ -147,7 +142,7 @@ namespace Carrom.Game
             Board.ShowState(new GameState(new GameConfig(Mode.Freestyle, 2)));
             // The menus sit over the player's own board and coins (a Journey stage may have
             // left its chapter's). Painted only when it differs: a theme takes a moment.
-            if (Board.ThemeId != Cosmetics.Board) Board.ApplyTheme(Cosmetics.Board);
+            if (Board.ThemeId != Cosmetics.Board) Board.ApplyTheme(Cosmetics.Board, Cosmetics.Coins);
             if (Cosmetics.Coins != Art.Skins.DefaultCoins && Board.CoinSetId != Cosmetics.Coins) Board.SetCoinSet(Cosmetics.Coins);
             Ui.Show(Screens.Home(
                 () => ShowSetup(vsComputer: true),

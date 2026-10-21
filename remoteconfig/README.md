@@ -3,8 +3,9 @@
 Firebase Remote Config for **the app's own settings only**: the client template
 of the `carrom-guys` project, read by `ClientConfig.cs` through
 `RemoteConfig.androidlib`. Links, the invite text, the computer's ladder and
-names, lobby tips, the frame rate, the memory cut-offs for quality, and whether
-a launch signs in with Play Games on its own.
+names, lobby tips, the frame rates (busy and idle), the cut-offs Auto uses to
+put a phone on the Low, Medium or High graphics tier, and whether a launch
+signs in with Play Games on its own.
 
 Nothing the server enforces goes here. Room cards, prices, payouts, timers and
 feature flags are the server's config, edited on the admin dashboard
@@ -24,7 +25,8 @@ add a parameter or change a default. `ClientConfigTests` fails until the two
 agree and every value parses.
 
 A phone fetches at most hourly (a development build at every launch) and uses
-what it fetched at once; the frame rate changes on the spot, the quality
-cut-offs from the next launch. A value the app cannot use (a link that is not
-https, an invite without `{code}`, a ladder of six steps) is refused on its own
-and logged, and the app keeps its default for that one setting.
+what it fetched at once; the frame rates change on the spot, the tier
+cut-offs and render widths from the next launch. A value the app cannot use (a
+link that is not https, an invite without `{code}`, a ladder of six steps) is
+refused on its own and logged, and the app keeps its default for that one
+setting.

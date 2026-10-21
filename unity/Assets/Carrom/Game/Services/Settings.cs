@@ -23,11 +23,21 @@ namespace Carrom.Game.Services
         /// <summary>The room-voice microphone. Off until the player turns it on, and remembered after.</summary>
         public static bool MicOn { get => Bool("mic_on", false); set => SetBool("mic_on", value); }
 
+        /// <summary>The graphics tier the player picked (Auto: QualityTier decides). QualityTier.Current is the one in force.</summary>
         public static Quality Quality
         {
             get => (Quality)PlayerPrefs.GetInt("quality", 0);
-            set { PlayerPrefs.SetInt("quality", (int)value); PlayerPrefs.Save(); }
+            set
+            {
+                if (value == Quality) return;
+                PlayerPrefs.SetInt("quality", (int)value);
+                PlayerPrefs.Save();
+                QualityChanged?.Invoke();
+            }
         }
+
+        /// <summary>Raised when the player picks another graphics tier.</summary>
+        public static event System.Action QualityChanged;
 
         public static string PlayerName
         {

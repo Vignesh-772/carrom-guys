@@ -18,6 +18,11 @@
 // the frame's corner instead of being cut to a quarter by it. Powder and the
 // striker's ribbon lie on the board, under the pieces. Nothing but the
 // confetti outlives about half a second.
+//
+// The hot sprites are the only things on the table bright enough to pass the
+// bloom threshold, so the rendering setup runs bloom only while one is alive
+// (AnyHot): its passes cost about a third of a frame's bandwidth, and for
+// the rest of the game they would add nothing.
 using System;
 using System.Collections.Generic;
 using Carrom.Game.Art;
@@ -62,6 +67,8 @@ namespace Carrom.Game.Effects
             public float Spin, Angle;
             public Color Colour, Colour1;
             public float Fade; // exponent on the fade-out
+            /// <summary>A hot sprite (ring, star, spark): bright enough for bloom.</summary>
+            public bool Hot;
         }
 
         sealed class Flake
@@ -104,6 +111,27 @@ namespace Carrom.Game.Effects
         }
 
         readonly List<Follow> _follows = new List<Follow>();
+
+        static readonly List<Fx> Live = new List<Fx>();
+        int _hot;
+
+        /// <summary>A hot sprite is alive on some table: bloom has something to do.</summary>
+        public static bool AnyHot
+        {
+            get
+            {
+                foreach (var fx in Live)
+                    if (fx._hot > 0) return true;
+                return false;
+            }
+        }
+
+        void OnEnable()
+        {
+            if (!Live.Contains(this)) Live.Add(this);
+        }
+
+        void OnDisable() => Live.Remove(this);
 
         /// <summary>Raised for every pocket burst (tests time their captures on it).</summary>
         public event Action<Vector3, BurstKind> Burst;
@@ -422,8 +450,10 @@ namespace Carrom.Game.Effects
         /// gone in about four seconds. For the match to call when the local
         /// player wins; <paramref name="centre"/> is kept for callers and unused.
         /// </summary>
-        public void Confetti(Vector3 centre, int count = 140)
+        public void Confetti(Vector3 centre, int count = -1)
         {
+            // Each flake is an object of its own; an old phone's tier asks for fewer.
+            if (count < 0) count = Services.QualityTier.Look.Confetti;
             var cam = ViewCamera();
             var up = Lighting.ScreenUp;
             var right = Lighting.ScreenRight;
@@ -557,6 +587,7 @@ namespace Carrom.Game.Effects
                 s.Active = false;
                 s.T.gameObject.SetActive(false);
             }
+            _hot = 0;
             foreach (var f in _flakes) Release(f);
             _flakes.Clear();
             _recentBursts.Clear();
@@ -586,6 +617,8 @@ namespace Carrom.Game.Effects
                 _sprites.Add(s);
             }
             s.M.SetTexture("_BaseMap", tex);
+            s.Hot = tex == _ring || tex == _star || tex == _spark;
+            if (s.Hot) _hot++;
             s.Active = true;
             s.T.gameObject.SetActive(true);
             s.Age = 0;
@@ -617,6 +650,7 @@ namespace Carrom.Game.Effects
                 {
                     s.Active = false;
                     s.T.gameObject.SetActive(false);
+                    if (s.Hot) _hot--;
                     continue;
                 }
                 Animate(s, dt);

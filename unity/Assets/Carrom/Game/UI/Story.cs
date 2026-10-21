@@ -286,6 +286,8 @@ namespace Carrom.Game.UI
             root.name = "story";
             root.style.overflow = Overflow.Hidden;
             root.style.backgroundColor = Ui.Hex("#0c0502");
+            // A scene of its own over an opaque ground: the table is not drawn behind it.
+            UiRoot.MarkOpaque(root);
             _root = root;
 
             // The place, pushed in a little whenever the speaker changes.
