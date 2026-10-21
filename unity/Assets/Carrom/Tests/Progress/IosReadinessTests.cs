@@ -91,6 +91,8 @@ namespace Carrom.Progress.Tests
             Assert.That(PlayerSettings.iOS.targetDevice, Is.EqualTo(iOSTargetDevice.iPhoneOnly),
                 "iPhone only for v1 (owner): an iPad build needs iPad screenshots and a layout nobody has checked");
             Assert.That(PlayerSettings.iOS.targetOSVersionString, Is.EqualTo(IosBuild.MinimumIos), "the same floor the build script sets");
+            Assert.That(new Version(IosBuild.MinimumIos), Is.GreaterThanOrEqualTo(new Version(16, 0)),
+                "LiveKit 2.1.0's objc_video_frame_buffer.o imports objc_release_x21, which iOS 15's libobjc lacks: the app would not launch there");
             Assert.That(PlayerSettings.iOS.requiresFullScreen, Is.True, "the game is full screen, never split view");
             Assert.That(PlayerSettings.iOS.deferSystemGesturesMode,
                 Is.EqualTo(UnityEngine.iOS.SystemGestureDeferMode.TopEdge | UnityEngine.iOS.SystemGestureDeferMode.BottomEdge),

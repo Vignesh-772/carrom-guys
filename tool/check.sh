@@ -29,7 +29,7 @@ fi
 if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
   echo "== the iOS native plugin compiles against the iOS SDK"
   mkdir -p build
-  xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -arch arm64 -miphoneos-version-min=15.0 \
+  xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 \
     -Wall -Wextra -Werror -c unity/Assets/Plugins/iOS/CarromNative.mm -o build/CarromNative.o
 fi
 

@@ -197,6 +197,12 @@ changing architecture; each ADR says what would make us reverse it.
   late for it. `tool/check.sh` compiles it against the iOS module's Xcode API.
   Keep the privacy manifest (`IosBuild.CollectedData`) equal to the App
   Privacy label in App Store Connect (`docs/ios-release.md`).
+- **The iOS floor is 16.0, and LiveKit sets it** (`IosBuild.MinimumIos`).
+  Its WebRTC objects say minos 14, but its own C++ bridge was built for
+  26.5 and imports `objc_release_x21`, which libobjc has only from iOS 16:
+  on iOS 15 the app would not launch. Before lowering the floor or updating
+  LiveKit, check `nm -u` of the archive's members whose `otool -l` minos is
+  above the floor.
 - **Unity's microphone permission is not ours on iOS.**
   `Application.RequestUserAuthorization(Microphone)` answers "denied" unless
   a script uses Unity's `Microphone` class (`UNITY_USES_MICROPHONE`), and

@@ -10,7 +10,7 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
 `Editor/IosBuild.cs`, `Editor/BuildScript.cs`):
 
 - **iPhone only.** No iPad build, so no iPad screenshots and no iPad review.
-  Portrait, full screen, iOS 15.0 or later, arm64, Metal.
+  Portrait, full screen, iOS 16.0 or later (LiveKit's library needs 16), arm64, Metal.
 - **Guest accounts.** The account lives on the phone. There is no Play Games
   on iOS, so no third-party sign-in is offered and Sign in with Apple is not
   required yet (guideline 4.8). Account and Help text never mention Play Games,

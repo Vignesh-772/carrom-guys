@@ -33,11 +33,15 @@ namespace Carrom.Editor
     public static class IosBuild
     {
         /// <summary>
-        /// The oldest iOS the app installs on. LiveKit's WebRTC objects are built for iOS 14
-        /// (`otool -l liblivekit_ffi.a`: minos 14.0; its bundled C libraries say 26.5 only
-        /// because they were built without a target, and call no OS API), Unity 6 needs 13.
+        /// The oldest iOS the app installs on: 16, set by LiveKit 2.1.0. Its WebRTC objects say
+        /// minos 14.0 (`otool -l liblivekit_ffi.a`), but its own C++ bridge was built for 26.5,
+        /// and one file of it, objc_video_frame_buffer.o, imports `objc_release_x21`: ARC's
+        /// register-specific release, which libobjc has only from iOS 16 (clang emits it only
+        /// for a 16+ target). On iOS 15 dyld would refuse to load UnityFramework at launch.
+        /// Check `nm -u` of the 26.5 members again before lowering this or updating LiveKit.
+        /// Unity 6 itself needs 13.
         /// </summary>
-        public const string MinimumIos = "15.0";
+        public const string MinimumIos = "16.0";
 
         public const string MicrophoneUsage = "Carrom Guys uses the microphone for voice chat in friends' rooms. Your microphone stays off until you turn it on.";
         public const string CameraUsage = "Carrom Guys never uses the camera. Its voice chat library contains camera code, which iOS asks every app to explain.";
