@@ -10,6 +10,9 @@
 // Release signing comes from CARROM_KEYSTORE, CARROM_KEYSTORE_PASS,
 // CARROM_KEY_ALIAS and CARROM_KEY_PASS. A release build without them fails
 // rather than quietly producing a debug-signed bundle Play would reject.
+//
+// The AdMob app id comes from -admobAppId or CARROM_ADMOB_APP_ID (AdMobBuild).
+// A release without one builds, with no ads; one with Google's sample id fails.
 using System;
 using System.IO;
 using System.Linq;
@@ -41,6 +44,8 @@ namespace Carrom.Editor
         public static void AndroidRelease()
         {
             Configure(development: false);
+            // Refused before the long build, as missing signing is.
+            AdMobBuild.Resolve(development: false);
             var code = Arg("-versionCode") ?? throw new ArgumentException("-versionCode is required for a release");
             PlayerSettings.Android.bundleVersionCode = int.Parse(code);
             PlayerSettings.bundleVersion = Arg("-versionName") ?? PlayerSettings.bundleVersion;
@@ -103,7 +108,7 @@ namespace Carrom.Editor
             if (Application.isBatchMode) EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
         }
 
-        static string Arg(string name)
+        internal static string Arg(string name)
         {
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, name);
