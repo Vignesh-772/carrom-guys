@@ -2,8 +2,8 @@
 
 Carrom Guys is a 3D carrom game for Android, with iOS to follow. It is built in Unity 6 with URP.
 
-- **Game modes:** you can play against the computer at five levels, pass-and-play with 2 or 4 players, or play online.
-  - Online offers quick match, and private rooms joined by code that cost a room card.
+- **Game modes:** you can play against the computer at five levels, pass-and-play with 2 to 4 players (3 play Freestyle), or play online.
+  - Online offers quick match, and friendly private rooms (2 to 4 seats) joined by code; each match uses a room card and earns no XP or coins.
 - **Rule sets:** Freestyle, Classic (ICF-lite) and Disc Pool.
 
 ## Layout

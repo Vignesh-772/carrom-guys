@@ -285,12 +285,19 @@ namespace Carrom.Game.UI
             var seats = session.Seats;
             if (seats.Length > 2)
             {
+                // Three or four at the board: the standings, best first, each with its place.
                 var list = Ui.Column();
-                for (int p = 0; p < seats.Length; p++)
+                list.name = "standings";
+                var places = Places(s, info.Winners, seats.Length);
+                foreach (int p in Standings(s, info.Winners, seats.Length))
                 {
                     bool winner = info.Winners != null && info.Winners.Contains(p);
                     var row = Ui.Row();
                     row.style.height = 96;
+                    var place = Ui.Title(places[p].ToString(), 40, places[p] == 1 ? Ui.Gold : Ui.Dim);
+                    place.name = "standing-place";
+                    place.style.width = 56;
+                    row.Add(place);
                     row.Add(Widgets.Portrait(PortraitOf(seats[p]), 84, winner ? "gold" : "wood"));
                     var name = Ui.Body(seats[p].Name, 32, winner ? Ui.Ink : Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft).Grow();
                     name.style.marginLeft = 20;
@@ -453,6 +460,34 @@ namespace Carrom.Game.UI
 
         static string Score(GameState s, int p) =>
             s.Config.Mode == Mode.Freestyle ? s.Scores[p].ToString() : $"{s.OwnPocketed(s.TeamOf(p))}/9";
+
+        /// <summary>Points for the standings: Freestyle's score, a colour game's own coins off the board.</summary>
+        static int Points(GameState s, int p) => s.Config.Mode == Mode.Freestyle ? s.Scores[p] : s.OwnPocketed(s.TeamOf(p));
+
+        /// <summary>
+        /// Seats best first: the winners, then by points, then in seat order. Winners lead even
+        /// on fewer points, since a seat that resigned or left keeps its points but cannot win.
+        /// </summary>
+        public static int[] Standings(GameState s, int[] winners, int count) =>
+            Enumerable.Range(0, count)
+                .OrderBy(p => winners != null && winners.Contains(p) ? 0 : 1)
+                .ThenByDescending(p => Points(s, p))
+                .ThenBy(p => p)
+                .ToArray();
+
+        /// <summary>Each seat's place, 1 for the first; seats level on both counts share one.</summary>
+        public static int[] Places(GameState s, int[] winners, int count)
+        {
+            var order = Standings(s, winners, count);
+            var places = new int[count];
+            for (int i = 0; i < order.Length; i++)
+            {
+                int p = order[i], q = i > 0 ? order[i - 1] : -1;
+                bool level = q >= 0 && (winners != null && winners.Contains(p)) == (winners != null && winners.Contains(q)) && Points(s, p) == Points(s, q);
+                places[p] = level ? places[q] : i + 1;
+            }
+            return places;
+        }
 
         static VisualElement LevelUp(Grant g, int delay)
         {

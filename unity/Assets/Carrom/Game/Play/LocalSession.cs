@@ -84,10 +84,23 @@ namespace Carrom.Game.Play
             if (_over) return;
             _over = true;
             int me = Viewer >= 0 ? Viewer : State.Turn;
-            var winners = Enumerable.Range(0, Seats.Length)
-                .Where(p => State.Config.Mode == Mode.Freestyle ? p != me : State.TeamOf(p) != State.TeamOf(me))
-                .ToArray();
+            var winners = ResignWinners(State, me);
             Ended?.Invoke(new GameOverInfo { Winners = winners, Reason = "resigned" });
+        }
+
+        /// <summary>
+        /// Who wins when <paramref name="resigner"/> gives up. Colour games go to the other side.
+        /// Freestyle goes to the best score among the rest, ties sharing: with 3 or 4 at the
+        /// board, crowning everyone else would make a winner of someone behind on points, and
+        /// the server decides a Freestyle game that ends a player short the same way.
+        /// </summary>
+        public static int[] ResignWinners(GameState state, int resigner)
+        {
+            var others = Enumerable.Range(0, state.Config.Players).Where(p => p != resigner).ToArray();
+            if (state.Config.Mode != Mode.Freestyle)
+                return others.Where(p => state.TeamOf(p) != state.TeamOf(resigner)).ToArray();
+            int best = others.Max(p => state.Scores[p]);
+            return others.Where(p => state.Scores[p] == best).ToArray();
         }
 
         public void Tick(float dt)

@@ -91,7 +91,22 @@ namespace Carrom.Game.Net
             return true;
         }
 
-        /// <summary>Joins the quick-match queue for a mode and player count (2 or 4).</summary>
+        /// <summary>
+        /// The mode a start asks for: Freestyle when 3 of a 4-seat room's seats are taken, the
+        /// only game 3 can play; otherwise none, so the room plays its own. The host's START
+        /// says so before it is pressed (docs/api.md: a Classic room never turns Freestyle
+        /// unasked), and a room this phone did not make has no mode it could check first.
+        /// </summary>
+        public static Mode? StartMode(ServerMsg.RoomUpdate room)
+        {
+            if (room?.Seats == null) return null;
+            int present = 0;
+            foreach (var seat in room.Seats)
+                if (seat.Player != null) present++;
+            return room.Seats.Count == 4 && present == 3 ? Mode.Freestyle : (Mode?)null;
+        }
+
+        /// <summary>Joins the quick-match queue for a mode and player count (2 or 4, or 3 in Freestyle).</summary>
         public async Awaitable<bool> QuickMatch(Mode mode, int players)
         {
             if (!await Connect()) return false;
@@ -150,7 +165,10 @@ namespace Carrom.Game.Net
             }
         }
 
-        /// <summary>The host starts the room's game (every seat must be filled). Refusals arrive as Error.</summary>
+        /// <summary>
+        /// The host starts the room's game: every seat filled, or 3 of a 4-seat room's, who play
+        /// Freestyle (see <see cref="StartMode"/>). Refusals arrive as Error.
+        /// </summary>
         public bool StartRoom()
         {
             if (!InRoom)
@@ -158,7 +176,7 @@ namespace Carrom.Game.Net
                 Error?.Invoke(Friendly.Error(ErrorCodes.NoSuchRoom));
                 return false;
             }
-            if (Socket.Send(new ClientMsg.RoomStart { RoomId = RoomId })) return true;
+            if (Socket.Send(new ClientMsg.RoomStart { RoomId = RoomId, Mode = StartMode(Room) })) return true;
             Error?.Invoke(Friendly.Error(ErrorCodes.Network));
             return false;
         }

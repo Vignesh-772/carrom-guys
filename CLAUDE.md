@@ -71,7 +71,12 @@ changing architecture; each ADR says what would make us reverse it.
   (`IsSupported` in C#) is the one rule: both cores, the server's queues and
   rooms and the app's pickers ask it, never `== 2 || == 4`. Three sit bottom,
   right and top; the left side stays empty. Rules 1 (`core-rs-v1`) still
-  refuses 3, so three-player games exist only from rules 2.
+  refuses 3, so three-player games exist only from rules 2. On the phone,
+  `GamePicker` (the setup sheet and room creation) keeps every pair playable:
+  picking 3 switches to Freestyle, and Classic or Disc Pool with 3 chosen
+  moves to 4. A 4-seat room of 3 starts only as Freestyle, which
+  `OnlineLobby.StartMode` sends in `room_start` and the room screen tells the
+  host before START (`OnlineScreens.StartsWithThree`); keep the two agreeing.
 - **`core-rs-v1` is frozen forever.** It is main's core at f8374c5 (sources
   byte-identical but for `RULES_VERSION = 1`), and the server plays every
   match, room and Journey claim from apps on rules 1 with it. Rules 1 is the

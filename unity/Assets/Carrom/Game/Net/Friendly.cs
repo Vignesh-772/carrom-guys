@@ -29,7 +29,9 @@ namespace Carrom.Game.Net
             ErrorCodes.RoomClosed => "The host closed the room.",
             ErrorCodes.AlreadyPlaying => "Finish your current game first.",
             ErrorCodes.NotHost => "Only the host can start the game.",
-            "bad_players" => "Carrom is played by 2 or 4.",
+            // Classic and Disc Pool are white against black, so 3 play Freestyle only.
+            "bad_players" => "3 players play Freestyle. Start as Freestyle, or wait for a fourth.",
+            "bad_seats" => "A room has 2 or 4 seats, or 3 for Freestyle.",
             "no_such_product" => "That pack isn't sold any more.",
             "purchase_invalid" or "purchase_mismatch" => "The store couldn't confirm that purchase.",
             "purchase_not_paid" => "That purchase hasn't been paid yet.",

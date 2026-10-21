@@ -263,8 +263,6 @@ namespace Carrom.Game.UI
             public Action QuickMatch, CreateRoom, JoinRoom, Back;
         }
 
-        static readonly Mode[] Modes = { Mode.Freestyle, Mode.Classic, Mode.DiscPool };
-
         /// <summary>The online lobby: ranked standing, game choice, quick match, private rooms and the divisions.</summary>
         public static VisualElement Lobby(LobbyView v)
         {
@@ -334,23 +332,20 @@ namespace Carrom.Game.UI
             body.Add(hero);
 
             body.Add(Page.Section("GAME", "sports_esports"));
-            var describe = Ui.Body(Ui.NoOrphan(Screens.Describe(mode)), 30, Ui.Muted);
-            describe.style.minHeight = 90;
-            describe.style.marginTop = 14;
-            body.Add(Ui.Segmented(new[] { "Freestyle", "Classic", "Disc Pool" }, Math.Max(0, Array.IndexOf(Modes, mode)), i =>
+            // The room's game: mode and seats move together, as offline (3 play Freestyle only).
+            var game = GamePicker.Build(mode, players, (m, p) =>
             {
-                mode = Modes[i];
-                describe.text = Ui.NoOrphan(Screens.Describe(mode));
-                v.Changed?.Invoke(mode, players);
-            }));
-            body.Add(describe);
-            var seats = Ui.Segmented(new[] { "2 Players", "4 Players" }, players == 4 ? 1 : 0, i =>
-            {
-                players = i == 0 ? 2 : 4;
+                mode = m;
+                players = p;
                 v.Changed?.Invoke(mode, players);
             });
-            seats.style.marginTop = 12;
-            body.Add(seats);
+            game.Describe.style.minHeight = 90;
+            game.Describe.style.marginTop = 14;
+            body.Add(game.ModePicker);
+            body.Add(game.Describe);
+            game.PlayerPicker.style.marginTop = 12;
+            body.Add(game.PlayerPicker);
+            body.Add(game.Note);
 
             var quick = Ui.KitButton("QUICK MATCH", v.QuickMatch, Ui.Look.Primary, "bolt", 176, 64);
             quick.style.marginTop = 44;
@@ -792,6 +787,14 @@ namespace Carrom.Game.UI
                 seatIds));
         }
 
+        /// <summary>START's label while 3 of a 4-seat room's seats are taken.</summary>
+        public const string StartWithThree = "START WITH 3";
+        public const string ThreeOfFourNote = "Three are here. Start now and you play Freestyle, each for yourself, with the left side empty. Or wait for a fourth.";
+
+        /// <summary>3 of a 4-seat room's seats taken: the one case a room starts short, as Freestyle.</summary>
+        public static bool StartsWithThree(IReadOnlyList<(string name, bool host)> seats) =>
+            seats != null && seats.Count == 4 && seats.Count(s => s.name != null) == 3;
+
         /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
         public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave) =>
             Room(code, seats, isHost, start, leave, null, null, null);
@@ -850,6 +853,17 @@ namespace Carrom.Game.UI
 
             body.Add(Page.Section("PLAYERS", "groups"));
             body.Add(Table(seats, seatIds));
+            // Three of four: the host may start now, and the game they start is Freestyle
+            // (OnlineLobby.StartMode). Said before START is pressed, so it is never a surprise.
+            bool three = StartsWithThree(seats);
+            if (isHost && three)
+            {
+                var note = Ui.Body(Ui.NoOrphan(ThreeOfFourNote), 30, Ui.Gold, semibold: true);
+                note.name = "room-three-note";
+                note.style.whiteSpace = WhiteSpace.Normal;
+                note.style.marginTop = 6;
+                body.Add(note);
+            }
             if (scoreboard != null && scoreboard.Count > 0)
             {
                 body.Add(Page.Section("ROOM SCOREBOARD", "emoji_events"));
@@ -897,7 +911,7 @@ namespace Carrom.Game.UI
             dock.Add(leaveButton);
             if (isHost)
             {
-                var go = Ui.KitButton("START", start, Ui.Look.Primary, "play_arrow", 150, 54);
+                var go = Ui.KitButton(three ? StartWithThree : "START", start, Ui.Look.Primary, "play_arrow", 150, 54);
                 go.style.flexGrow = 1.5f;
                 go.style.flexBasis = 0;
                 go.style.marginLeft = 22;
