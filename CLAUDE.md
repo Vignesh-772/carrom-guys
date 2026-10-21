@@ -180,6 +180,42 @@ changing architecture; each ADR says what would make us reverse it.
 - **`ServerConfig.Build` is the APK's versionCode,** read once on the main
   thread before the first scene (JNI needs an attached thread). The editor
   says `BuildNumber` (1).
+- **Graphics tiers change the picture, never the game.** Low / Medium /
+  High come from `DeviceTier.Detect` (cut-offs in `ClientConfig`), the
+  player's pick in Settings, or a step-down; what each draws is `TierLook`.
+  Read the tier in force from `QualityTier.Current` / `.Look`, never from
+  `Settings.Quality` (that is the pick, Auto included). Low is the lite
+  board: no real-time shadows (the contact blobs grow to stand in), no HDR,
+  MSAA or post, the key light alone, 1024 board, 128 pieces, 720 px render.
+- **Per-tier URP settings only ever turn a feature off or down.** MSAA and
+  the shadow map size are set on the loaded `Mobile_RPAsset` in players only
+  (in the editor that object is the project's file and would be saved);
+  HDR, MSAA, shadows and post are per-camera switches. URP strips shader
+  variants by the shipped assets, so a feature switched *on* at runtime that
+  no asset ships (soft-shadow quality Low, say) has no shader on the phone.
+  With off-variants stripped, URP keeps `_ADDITIONAL_LIGHTS` on with zero
+  lights and samples an empty shadow map: Low relies on both.
+- **Nothing draws the table under an opaque page.** A layer that hides every
+  pixel under it is marked `UiRoot.MarkOpaque` (the lobby wall
+  `HomeScreen.Backdrop`, a story beat, a character card); fully shown over
+  the safe area, it culls the camera (`CameraRig.Covered`). Never mark a
+  see-through layer, and never stand a screen that should show the board on
+  the backdrop. Captures render the UI into a texture, which never covers.
+- **Idle frames are drawn at half rate** (`FramePace`, `idle_frame_rate`).
+  Whatever moves calls `FramePace.Poke()`: tweens, scrolling, pieces,
+  flights, effects, the camera's shake and touches already do. A new mover
+  that forgets judders at 30 fps. Endless UI loops (`Tween.Pulse`) do not
+  poke, on purpose. Off in the editor unless a test sets
+  `FramePace.InEditor`, so captures never read a skipped frame. A step-down
+  is earned on phones only and kept in PlayerPrefs per app version.
+- **The board texture is sized to the screen** (`BoardView.BoardTextureSize`,
+  about one texel a pixel, at most 2048, 1024 on Low): this camera never
+  samples a larger one's top mip. Store art asks for more outright
+  (`PaintBoardAt(4096)` in `CaptureMarketing`); play never does.
+- **`Carrom.ArtPreview` compiles a fixed list of `Art/` files** (painters,
+  `FrameShape`, `Grade`, …) and `tool/check.sh` does not build it. A painter
+  may only call into that list: geometry shared by a mesh and its paint goes
+  in `FrameShape` (the pocket rim's profile lives there for this).
 
 ## Working in this repo
 
