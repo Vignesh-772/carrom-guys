@@ -49,6 +49,7 @@ namespace Carrom.Game.UI
         IMatchSession _session;
         IChallengeSession _challenge;
         long _turnEndsAtMs = -1;
+        bool _mirrored;
         float _turnSeconds;
         int _turn = -1;
         IProgression _progress;
@@ -233,9 +234,12 @@ namespace Carrom.Game.UI
             placeRow.style.height = 150;
             placeRow.style.flexShrink = 0;
             placeRow.style.justifyContent = Justify.Center;
-            _placement = Ui.Slider(0.5f, v => Controller?.Aim.SetPlaceNormalised(v * 2 - 1), out _setSlider);
+            // Left-handed mirrors the slider as drawn. The slider reads the finger in its own,
+            // mirrored, frame: undone here, or the striker went the opposite way to the finger.
+            _mirrored = Settings.LeftHanded;
+            _placement = Ui.Slider(0.5f, v => Controller?.Aim.SetPlaceNormalised(PlaceFromSlider(v, _mirrored)), out _setSlider);
             _placement.style.display = DisplayStyle.None;
-            if (Settings.LeftHanded) _placement.style.scale = new Scale(new Vector3(-1, 1, 1));
+            if (_mirrored) _placement.style.scale = new Scale(new Vector3(-1, 1, 1));
             placeRow.Add(_placement);
             _bottom.Add(placeRow);
             _hint = Ui.Body("", 30, Ui.Muted, semibold: true);
@@ -851,11 +855,24 @@ namespace Carrom.Game.UI
 
         public void Flash(string text) => _ui.Toast(text, 1.4f);
 
+        /// <summary>
+        /// The striker's place (-1..1, left to right as the player sees it) for the slider's
+        /// reading (0..1 in its own frame, which a left-handed slider mirrors).
+        /// </summary>
+        public static float PlaceFromSlider(float value01, bool mirrored) => (mirrored ? 1f - value01 : value01) * 2f - 1f;
+
+        /// <summary>The slider's own reading (0..1) for the striker's place: the inverse of PlaceFromSlider.</summary>
+        public static float SliderFromPlace(float normalised, bool mirrored)
+        {
+            float v = (normalised + 1f) / 2f;
+            return mirrored ? 1f - v : v;
+        }
+
         public void ShowPlacement(bool visible, float normalised)
         {
             bool was = _placement.style.display == DisplayStyle.Flex;
             _placement.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-            _setSlider?.Invoke((normalised + 1) / 2);
+            _setSlider?.Invoke(SliderFromPlace(normalised, _mirrored));
             if (visible && !was)
             {
                 _placement.style.opacity = 0;

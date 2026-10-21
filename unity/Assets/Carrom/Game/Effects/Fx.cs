@@ -6,6 +6,8 @@
 //   - a ring of carrom powder on hard hits;
 //   - a soft tapered ribbon behind a fast striker, in its skin's colour,
 //     longer the faster it goes, fading once it slows;
+//   - a short streak behind a fast coin, so a hard contact or a pot stays
+//     readable when a coin crosses several of its widths in one frame;
 //   - a thin tapering trail and a pop for a coin flying to the scorer's panel;
 //   - confetti for a win, falling over the whole screen from above its top.
 // All of it is pooled flat quads and a few line ribbons with generated
@@ -104,6 +106,16 @@ namespace Carrom.Game.Effects
         }
 
         readonly List<Follow> _follows = new List<Follow>();
+
+        sealed class CoinStreak
+        {
+            public LineRenderer Line;
+            public int Frame = -1;
+        }
+
+        readonly Dictionary<int, CoinStreak> _streaks = new Dictionary<int, CoinStreak>();
+        /// <summary>A coin's streak covers this much of its travel (seconds), up to StreakMaxLength (metres).</summary>
+        const float StreakSeconds = 0.025f, StreakMaxLength = 0.12f;
 
         /// <summary>Raised for every pocket burst (tests time their captures on it).</summary>
         public event Action<Vector3, BurstKind> Burst;
@@ -340,6 +352,50 @@ namespace Carrom.Game.Effects
             f.Line.colorGradient = g;
             Materials.SetTint(f.Line.sharedMaterial, colour);
             _follows.Add(f);
+        }
+
+        /// <summary>
+        /// A fast coin's streak this frame: a tapered ribbon on the board back along its path
+        /// from <paramref name="head"/> (world), about 25 ms of its travel long. Called each
+        /// frame it should show; a frame without a call and it is gone.
+        /// </summary>
+        public void Streak(int id, Vector3 head, Vector3 velocity)
+        {
+            float speed = velocity.magnitude;
+            if (speed < 1e-4f) return;
+            if (!_streaks.TryGetValue(id, out var s))
+            {
+                s = new CoinStreak { Line = Ribbon("CoinStreak", _thread, 0, additive: false) };
+                s.Line.widthMultiplier = Play.BoardView.CoinRadius * 1.6f;
+                s.Line.widthCurve = new AnimationCurve(new Keyframe(0f, 0f, 0f, 1.2f), new Keyframe(1f, 1f));
+                var g = new Gradient();
+                g.SetKeys(
+                    new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 1f) });
+                s.Line.colorGradient = g;
+                // The coin's own colour, laid thinly: a white streak behind a black coin read as a scratch.
+                var kind = Carrom.Core.Layout.KindOf(id);
+                var tint = kind == Carrom.Core.Kind.Black ? new Color(0.12f, 0.1f, 0.09f, 0.4f)
+                    : kind == Carrom.Core.Kind.Queen ? new Color(0.86f, 0.14f, 0.1f, 0.5f)
+                    : new Color(1f, 0.97f, 0.9f, 0.55f);
+                Materials.SetTint(s.Line.sharedMaterial, Grade.Paint(tint));
+                _streaks[id] = s;
+            }
+            float length = Mathf.Min(StreakMaxLength, speed * StreakSeconds);
+            var back = -velocity / speed;
+            var tip = new Vector3(head.x, Surface + 0.0002f, head.z);
+            var tail = tip + new Vector3(back.x, 0f, back.z) * length;
+            s.Line.positionCount = 2;
+            s.Line.SetPosition(0, tail);
+            s.Line.SetPosition(1, tip);
+            s.Line.enabled = true;
+            s.Frame = Time.frameCount;
+        }
+
+        void UpdateStreaks()
+        {
+            foreach (var s in _streaks.Values)
+                if (s.Frame != Time.frameCount && s.Line.enabled) s.Line.enabled = false;
         }
 
         // ------------------------------------------------------------------
@@ -629,6 +685,7 @@ namespace Carrom.Game.Effects
         {
             UpdateTrail();
             UpdateFollows();
+            UpdateStreaks();
         }
 
         static void Animate(Sprite s, float dt)
