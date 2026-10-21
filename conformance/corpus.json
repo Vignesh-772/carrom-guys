@@ -5817,6 +5817,1751 @@
         }
       ],
       "why": "Four freestyle scorers."
+    },
+    {
+      "final_state": {
+        "config": {
+          "mode": "freestyle",
+          "players": 3,
+          "target_points": 160
+        },
+        "credited_to": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          0,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "dues": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pieces": [
+          {
+            "on_board": false,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "on_board": true,
+            "x": -14683961,
+            "y": 14548504
+          },
+          {
+            "on_board": true,
+            "x": -9973623,
+            "y": -4490668
+          },
+          {
+            "on_board": true,
+            "x": -41505731,
+            "y": 6734672
+          },
+          {
+            "on_board": true,
+            "x": -17733615,
+            "y": 28709979
+          },
+          {
+            "on_board": true,
+            "x": -23174259,
+            "y": 65122053
+          },
+          {
+            "on_board": true,
+            "x": 35168047,
+            "y": -96100
+          },
+          {
+            "on_board": true,
+            "x": 58193299,
+            "y": -84944815
+          },
+          {
+            "on_board": true,
+            "x": -30771131,
+            "y": -29647096
+          },
+          {
+            "on_board": true,
+            "x": -50853780,
+            "y": 13158301
+          },
+          {
+            "on_board": true,
+            "x": 85177801,
+            "y": -32022840
+          },
+          {
+            "on_board": false,
+            "x": 83327773,
+            "y": 84372569
+          },
+          {
+            "on_board": true,
+            "x": -19721735,
+            "y": 2622494
+          },
+          {
+            "on_board": true,
+            "x": -5321762,
+            "y": 66995333
+          },
+          {
+            "on_board": true,
+            "x": 42698633,
+            "y": 67890064
+          },
+          {
+            "on_board": true,
+            "x": -17719699,
+            "y": -66494875
+          },
+          {
+            "on_board": true,
+            "x": -19046917,
+            "y": -21466229
+          },
+          {
+            "on_board": true,
+            "x": -37878289,
+            "y": -16996494
+          },
+          {
+            "on_board": true,
+            "x": -24581315,
+            "y": 19341525
+          },
+          {
+            "on_board": true,
+            "x": -8586098,
+            "y": 6146783
+          }
+        ],
+        "queen": {
+          "state": "on_board"
+        },
+        "scores": [
+          10,
+          0,
+          0,
+          0
+        ],
+        "shot_number": 5,
+        "status": {
+          "state": "playing"
+        },
+        "turn": 1
+      },
+      "mode": "freestyle",
+      "name": "three_player_round",
+      "players": 3,
+      "steps": [
+        {
+          "hash": "6812a426d4460b5a",
+          "outcome": {
+            "continues": false,
+            "first_contact": 16,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 432
+          },
+          "shot": {
+            "dir_x": 0,
+            "dir_y": 1000,
+            "place": 0,
+            "power": 250
+          }
+        },
+        {
+          "hash": "80ce22873da9c4b4",
+          "outcome": {
+            "continues": false,
+            "first_contact": 14,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 702
+          },
+          "shot": {
+            "dir_x": -60,
+            "dir_y": 1000,
+            "place": 12800000,
+            "power": 300
+          }
+        },
+        {
+          "hash": "5a58c403f12d1189",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 824
+          },
+          "shot": {
+            "dir_x": 200,
+            "dir_y": 1000,
+            "place": -25600000,
+            "power": 300
+          }
+        },
+        {
+          "hash": "8b5c1347131ab6c4",
+          "outcome": {
+            "continues": true,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1178
+          },
+          "shot": {
+            "dir_x": -30,
+            "dir_y": 1000,
+            "place": 6400000,
+            "power": 900
+          }
+        },
+        {
+          "hash": "c3d3c9c645a36abc",
+          "outcome": {
+            "continues": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1198
+          },
+          "shot": {
+            "dir_x": 80,
+            "dir_y": 1000,
+            "place": -1216000,
+            "power": 700
+          }
+        }
+      ],
+      "why": "Three freestyle seats: bottom, right and top shoot in turn, the left side stays empty, and play wraps back to the first."
+    },
+    {
+      "final_state": {
+        "config": {
+          "mode": "freestyle",
+          "players": 3,
+          "target_points": 160
+        },
+        "credited_to": [
+          -1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          2,
+          0,
+          2,
+          2,
+          0,
+          1,
+          2,
+          2,
+          1,
+          1,
+          2,
+          0,
+          1,
+          0
+        ],
+        "dues": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pieces": [
+          {
+            "on_board": false,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "on_board": false,
+            "x": 83457431,
+            "y": -84183748
+          },
+          {
+            "on_board": false,
+            "x": 88634985,
+            "y": 81962888
+          },
+          {
+            "on_board": false,
+            "x": -83907298,
+            "y": 84267049
+          },
+          {
+            "on_board": false,
+            "x": -82280007,
+            "y": -87439028
+          },
+          {
+            "on_board": false,
+            "x": 82042389,
+            "y": 88480668
+          },
+          {
+            "on_board": false,
+            "x": 88368646,
+            "y": 81976903
+          },
+          {
+            "on_board": false,
+            "x": -83139894,
+            "y": 84725467
+          },
+          {
+            "on_board": false,
+            "x": 84188573,
+            "y": -83459724
+          },
+          {
+            "on_board": false,
+            "x": 85753536,
+            "y": 82668828
+          },
+          {
+            "on_board": false,
+            "x": 82052789,
+            "y": -87347236
+          },
+          {
+            "on_board": false,
+            "x": 85028977,
+            "y": 82880003
+          },
+          {
+            "on_board": false,
+            "x": -82064683,
+            "y": 87881790
+          },
+          {
+            "on_board": false,
+            "x": -82517693,
+            "y": 85726875
+          },
+          {
+            "on_board": false,
+            "x": -85623000,
+            "y": 82544986
+          },
+          {
+            "on_board": false,
+            "x": -83255694,
+            "y": 84705394
+          },
+          {
+            "on_board": false,
+            "x": 82278986,
+            "y": -86220501
+          },
+          {
+            "on_board": false,
+            "x": -84289638,
+            "y": 83721270
+          },
+          {
+            "on_board": false,
+            "x": -82264946,
+            "y": 87314952
+          },
+          {
+            "on_board": false,
+            "x": -82724092,
+            "y": 85258552
+          }
+        ],
+        "queen": {
+          "by": 0,
+          "state": "covered"
+        },
+        "scores": [
+          90,
+          80,
+          150,
+          0
+        ],
+        "shot_number": 71,
+        "status": {
+          "state": "over",
+          "winners": [
+            2
+          ]
+        },
+        "turn": 1
+      },
+      "mode": "freestyle",
+      "name": "seeded_freestyle_3p",
+      "players": 3,
+      "steps": [
+        {
+          "hash": "2046f18914a8dae1",
+          "outcome": {
+            "continues": false,
+            "first_contact": 16,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1276
+          },
+          "shot": {
+            "dir_x": 52648,
+            "dir_y": 55162,
+            "place": -37202943,
+            "power": 801
+          }
+        },
+        {
+          "hash": "31cc8cebb633bdcd",
+          "outcome": {
+            "continues": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              18
+            ],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1169
+          },
+          "shot": {
+            "dir_x": -32600,
+            "dir_y": 61900,
+            "place": 40017193,
+            "power": 803
+          }
+        },
+        {
+          "hash": "e0de057a4e3e2c30",
+          "outcome": {
+            "continues": false,
+            "first_contact": 16,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1311
+          },
+          "shot": {
+            "dir_x": -15538,
+            "dir_y": 82270,
+            "place": 11484079,
+            "power": 987
+          }
+        },
+        {
+          "hash": "e0824f3aa08bb199",
+          "outcome": {
+            "continues": true,
+            "first_contact": 4,
+            "foul": false,
+            "pocketed": [
+              6,
+              5
+            ],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1317
+          },
+          "shot": {
+            "dir_x": -27608,
+            "dir_y": 6340,
+            "place": 40392292,
+            "power": 959
+          }
+        },
+        {
+          "hash": "b2c3f8b29a44967f",
+          "outcome": {
+            "continues": false,
+            "first_contact": 14,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1098
+          },
+          "shot": {
+            "dir_x": -45257,
+            "dir_y": 5474,
+            "place": 26197175,
+            "power": 699
+          }
+        },
+        {
+          "hash": "61c02a4d92c9aa2d",
+          "outcome": {
+            "continues": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              17,
+              19
+            ],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1237
+          },
+          "shot": {
+            "dir_x": 40366,
+            "dir_y": 79068,
+            "place": -9323039,
+            "power": 926
+          }
+        },
+        {
+          "hash": "fa573ba935cda627",
+          "outcome": {
+            "continues": true,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [
+              9
+            ],
+            "returned": [],
+            "shooter": 0,
+            "steps": 744
+          },
+          "shot": {
+            "dir_x": -97781,
+            "dir_y": 61008,
+            "place": 20218778,
+            "power": 386
+          }
+        },
+        {
+          "hash": "53d2c78dcfd59ad8",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1176
+          },
+          "shot": {
+            "dir_x": 116082,
+            "dir_y": 12559,
+            "place": -30619969,
+            "power": 771
+          }
+        },
+        {
+          "hash": "94b9da3985704fe6",
+          "outcome": {
+            "continues": false,
+            "first_contact": 13,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1295
+          },
+          "shot": {
+            "dir_x": 5800,
+            "dir_y": 27615,
+            "place": -22194541,
+            "power": 956
+          }
+        },
+        {
+          "hash": "c0aa87e55593a8aa",
+          "outcome": {
+            "continues": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              4,
+              16
+            ],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1001
+          },
+          "shot": {
+            "dir_x": 33115,
+            "dir_y": 150551,
+            "place": 24866868,
+            "power": 862
+          }
+        },
+        {
+          "hash": "60a077cb1ce71048",
+          "outcome": {
+            "continues": false,
+            "first_contact": 8,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 906
+          },
+          "shot": {
+            "dir_x": -73239,
+            "dir_y": 74013,
+            "place": -13914190,
+            "power": 292
+          }
+        },
+        {
+          "hash": "042191f9ab172d50",
+          "outcome": {
+            "continues": false,
+            "first_contact": 3,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 879
+          },
+          "shot": {
+            "dir_x": -77753,
+            "dir_y": 129890,
+            "place": 23024987,
+            "power": 341
+          }
+        },
+        {
+          "hash": "27417954d3ebe56c",
+          "outcome": {
+            "continues": true,
+            "first_contact": 13,
+            "foul": false,
+            "pocketed": [
+              3
+            ],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1315
+          },
+          "shot": {
+            "dir_x": 21459,
+            "dir_y": 98173,
+            "place": 44298207,
+            "power": 734
+          }
+        },
+        {
+          "hash": "b8f5659d2cf5a274",
+          "outcome": {
+            "continues": true,
+            "first_contact": 14,
+            "foul": false,
+            "pocketed": [
+              14
+            ],
+            "returned": [],
+            "shooter": 1,
+            "steps": 953
+          },
+          "shot": {
+            "dir_x": -116205,
+            "dir_y": 27496,
+            "place": 46174411,
+            "power": 417
+          }
+        },
+        {
+          "hash": "1aa18372e0e2b541",
+          "outcome": {
+            "continues": false,
+            "first_contact": 7,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1000
+          },
+          "shot": {
+            "dir_x": 50930,
+            "dir_y": 11182,
+            "place": 36490156,
+            "power": 383
+          }
+        },
+        {
+          "hash": "f5ff5d17983aa5aa",
+          "outcome": {
+            "continues": false,
+            "first_contact": 12,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1069
+          },
+          "shot": {
+            "dir_x": -37875,
+            "dir_y": 132524,
+            "place": 4478418,
+            "power": 348
+          }
+        },
+        {
+          "hash": "d9dff52ca196d864",
+          "outcome": {
+            "continues": false,
+            "first_contact": 12,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1013
+          },
+          "shot": {
+            "dir_x": 68484,
+            "dir_y": 46959,
+            "place": 2822051,
+            "power": 319
+          }
+        },
+        {
+          "hash": "31fbc45495f1c5a6",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 985
+          },
+          "shot": {
+            "dir_x": 79479,
+            "dir_y": 88337,
+            "place": -6675758,
+            "power": 392
+          }
+        },
+        {
+          "hash": "01715fc0f507f669",
+          "outcome": {
+            "continues": true,
+            "first_contact": 8,
+            "foul": false,
+            "pocketed": [
+              8
+            ],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1413
+          },
+          "shot": {
+            "dir_x": -27589,
+            "dir_y": 145441,
+            "place": -30948301,
+            "power": 969
+          }
+        },
+        {
+          "hash": "74b7c2a7e5ffd058",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1247
+          },
+          "shot": {
+            "dir_x": -10523,
+            "dir_y": 2298,
+            "place": 50615107,
+            "power": 514
+          }
+        },
+        {
+          "hash": "84d4770bd8bfa855",
+          "outcome": {
+            "continues": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1309
+          },
+          "shot": {
+            "dir_x": -25740,
+            "dir_y": 136132,
+            "place": 4700118,
+            "power": 853
+          }
+        },
+        {
+          "hash": "fcf0b0d875f4aa49",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 844
+          },
+          "shot": {
+            "dir_x": 43130,
+            "dir_y": 120972,
+            "place": 1802555,
+            "power": 256
+          }
+        },
+        {
+          "hash": "c923d5cae291aa53",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1176
+          },
+          "shot": {
+            "dir_x": -50971,
+            "dir_y": 95085,
+            "place": 20937155,
+            "power": 914
+          }
+        },
+        {
+          "hash": "4a996ad063d409a5",
+          "outcome": {
+            "continues": false,
+            "first_contact": 1,
+            "foul": true,
+            "pocketed": [
+              0
+            ],
+            "returned": [
+              17
+            ],
+            "shooter": 0,
+            "steps": 1409
+          },
+          "shot": {
+            "dir_x": 84290,
+            "dir_y": 79343,
+            "place": -44809999,
+            "power": 775
+          }
+        },
+        {
+          "hash": "cbff7d85cd70977d",
+          "outcome": {
+            "continues": false,
+            "first_contact": null,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1072
+          },
+          "shot": {
+            "dir_x": -20927,
+            "dir_y": 150941,
+            "place": -46797827,
+            "power": 462
+          }
+        },
+        {
+          "hash": "c3724d0f4942caf6",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 894
+          },
+          "shot": {
+            "dir_x": 121241,
+            "dir_y": 118899,
+            "place": -35614289,
+            "power": 387
+          }
+        },
+        {
+          "hash": "fe730113c61bb10b",
+          "outcome": {
+            "continues": false,
+            "first_contact": 13,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1282
+          },
+          "shot": {
+            "dir_x": 9622,
+            "dir_y": 148576,
+            "place": 8167390,
+            "power": 686
+          }
+        },
+        {
+          "hash": "4db7a576f2816afc",
+          "outcome": {
+            "continues": false,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 948
+          },
+          "shot": {
+            "dir_x": -132583,
+            "dir_y": 10479,
+            "place": 53711917,
+            "power": 434
+          }
+        },
+        {
+          "hash": "eba7c9ceabbab629",
+          "outcome": {
+            "continues": false,
+            "first_contact": 12,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1321
+          },
+          "shot": {
+            "dir_x": -61925,
+            "dir_y": 19234,
+            "place": 18407109,
+            "power": 919
+          }
+        },
+        {
+          "hash": "5409d437c45aad2d",
+          "outcome": {
+            "continues": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1259
+          },
+          "shot": {
+            "dir_x": 117804,
+            "dir_y": 56161,
+            "place": -46379236,
+            "power": 806
+          }
+        },
+        {
+          "hash": "7e908002037c5c18",
+          "outcome": {
+            "continues": false,
+            "first_contact": 15,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 919
+          },
+          "shot": {
+            "dir_x": -55486,
+            "dir_y": 150941,
+            "place": -5549626,
+            "power": 464
+          }
+        },
+        {
+          "hash": "a211e702961caf07",
+          "outcome": {
+            "continues": true,
+            "first_contact": 15,
+            "foul": false,
+            "pocketed": [
+              12
+            ],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1253
+          },
+          "shot": {
+            "dir_x": 126763,
+            "dir_y": 58664,
+            "place": -55796271,
+            "power": 935
+          }
+        },
+        {
+          "hash": "de0c5d4a60c3736b",
+          "outcome": {
+            "continues": false,
+            "first_contact": 15,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1393
+          },
+          "shot": {
+            "dir_x": 81849,
+            "dir_y": 27691,
+            "place": -18090503,
+            "power": 742
+          }
+        },
+        {
+          "hash": "c21e8290f37d85f4",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": true,
+            "pocketed": [
+              0
+            ],
+            "returned": [
+              9
+            ],
+            "shooter": 0,
+            "steps": 1420
+          },
+          "shot": {
+            "dir_x": -44500,
+            "dir_y": 128947,
+            "place": -34383737,
+            "power": 775
+          }
+        },
+        {
+          "hash": "6d7bd0584aebcd96",
+          "outcome": {
+            "continues": false,
+            "first_contact": 15,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1190
+          },
+          "shot": {
+            "dir_x": 120087,
+            "dir_y": 61593,
+            "place": -45022217,
+            "power": 597
+          }
+        },
+        {
+          "hash": "6e50f2dfb01248d5",
+          "outcome": {
+            "continues": false,
+            "first_contact": 7,
+            "foul": true,
+            "pocketed": [
+              0
+            ],
+            "returned": [
+              16
+            ],
+            "shooter": 2,
+            "steps": 1075
+          },
+          "shot": {
+            "dir_x": -38914,
+            "dir_y": 89437,
+            "place": 312798,
+            "power": 422
+          }
+        },
+        {
+          "hash": "4dc121a63452bcab",
+          "outcome": {
+            "continues": false,
+            "first_contact": 16,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1412
+          },
+          "shot": {
+            "dir_x": 32812,
+            "dir_y": 70837,
+            "place": -40508485,
+            "power": 547
+          }
+        },
+        {
+          "hash": "dd879120c772ed09",
+          "outcome": {
+            "continues": true,
+            "first_contact": 17,
+            "foul": false,
+            "pocketed": [
+              15
+            ],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1141
+          },
+          "shot": {
+            "dir_x": 66692,
+            "dir_y": 1513,
+            "place": -20669014,
+            "power": 881
+          }
+        },
+        {
+          "hash": "f2054d07afbf2462",
+          "outcome": {
+            "continues": false,
+            "first_contact": 13,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1363
+          },
+          "shot": {
+            "dir_x": 18003,
+            "dir_y": 147417,
+            "place": -26107742,
+            "power": 649
+          }
+        },
+        {
+          "hash": "b4cb4d3f5a34433e",
+          "outcome": {
+            "continues": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1038
+          },
+          "shot": {
+            "dir_x": -88835,
+            "dir_y": 72334,
+            "place": 32191391,
+            "power": 331
+          }
+        },
+        {
+          "hash": "aa5ad364ef238601",
+          "outcome": {
+            "continues": false,
+            "first_contact": 16,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1057
+          },
+          "shot": {
+            "dir_x": -55632,
+            "dir_y": 65921,
+            "place": -24506463,
+            "power": 918
+          }
+        },
+        {
+          "hash": "553d8dc8cfcae83c",
+          "outcome": {
+            "continues": false,
+            "first_contact": 7,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1302
+          },
+          "shot": {
+            "dir_x": -5806,
+            "dir_y": 84007,
+            "place": 17181749,
+            "power": 613
+          }
+        },
+        {
+          "hash": "715720d0d507e41c",
+          "outcome": {
+            "continues": true,
+            "first_contact": 1,
+            "foul": false,
+            "pocketed": [
+              13
+            ],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1010
+          },
+          "shot": {
+            "dir_x": 91342,
+            "dir_y": 141606,
+            "place": -32057568,
+            "power": 794
+          }
+        },
+        {
+          "hash": "80a82e964a66b361",
+          "outcome": {
+            "continues": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              1
+            ],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1230
+          },
+          "shot": {
+            "dir_x": -100215,
+            "dir_y": 150373,
+            "place": 51353210,
+            "power": 844
+          }
+        },
+        {
+          "hash": "6f4bc17239f0f48c",
+          "outcome": {
+            "continues": false,
+            "first_contact": 9,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1125
+          },
+          "shot": {
+            "dir_x": -58267,
+            "dir_y": 50294,
+            "place": -26365938,
+            "power": 643
+          }
+        },
+        {
+          "hash": "f75ea9c36e9bb122",
+          "outcome": {
+            "continues": true,
+            "first_contact": 17,
+            "foul": false,
+            "pocketed": [
+              17
+            ],
+            "returned": [],
+            "shooter": 0,
+            "steps": 697
+          },
+          "shot": {
+            "dir_x": -21212,
+            "dir_y": 91984,
+            "place": -34714996,
+            "power": 344
+          }
+        },
+        {
+          "hash": "34157a3091f8485e",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1326
+          },
+          "shot": {
+            "dir_x": 56035,
+            "dir_y": 130988,
+            "place": -48802553,
+            "power": 707
+          }
+        },
+        {
+          "hash": "a5b488615bd1b51d",
+          "outcome": {
+            "continues": false,
+            "first_contact": 10,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1513
+          },
+          "shot": {
+            "dir_x": -104608,
+            "dir_y": 102680,
+            "place": 14929641,
+            "power": 831
+          }
+        },
+        {
+          "hash": "6191090dec45eb1b",
+          "outcome": {
+            "continues": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              16
+            ],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1244
+          },
+          "shot": {
+            "dir_x": 16496,
+            "dir_y": 130972,
+            "place": -32206758,
+            "power": 592
+          }
+        },
+        {
+          "hash": "8981112ac75a808c",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 698
+          },
+          "shot": {
+            "dir_x": -34020,
+            "dir_y": 17480,
+            "place": -38814553,
+            "power": 281
+          }
+        },
+        {
+          "hash": "05c37c4842302848",
+          "outcome": {
+            "continues": true,
+            "first_contact": 7,
+            "foul": false,
+            "pocketed": [
+              10
+            ],
+            "returned": [],
+            "shooter": 0,
+            "steps": 833
+          },
+          "shot": {
+            "dir_x": 86149,
+            "dir_y": 4240,
+            "place": -47224166,
+            "power": 264
+          }
+        },
+        {
+          "hash": "0c1ba6941f3ff337",
+          "outcome": {
+            "continues": false,
+            "first_contact": 7,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1191
+          },
+          "shot": {
+            "dir_x": 86353,
+            "dir_y": 38455,
+            "place": 223354,
+            "power": 954
+          }
+        },
+        {
+          "hash": "2f27420d69c1b182",
+          "outcome": {
+            "continues": false,
+            "first_contact": 7,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1289
+          },
+          "shot": {
+            "dir_x": -64390,
+            "dir_y": 96623,
+            "place": -6403145,
+            "power": 613
+          }
+        },
+        {
+          "hash": "0ce1e04edae52566",
+          "outcome": {
+            "continues": false,
+            "first_contact": 9,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1386
+          },
+          "shot": {
+            "dir_x": -43100,
+            "dir_y": 51650,
+            "place": 18727607,
+            "power": 913
+          }
+        },
+        {
+          "hash": "c6828dfe25f688fc",
+          "outcome": {
+            "continues": true,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              7
+            ],
+            "returned": [],
+            "shooter": 0,
+            "steps": 964
+          },
+          "shot": {
+            "dir_x": -88026,
+            "dir_y": 147184,
+            "place": 12557401,
+            "power": 376
+          }
+        },
+        {
+          "hash": "4446eac7a79615e2",
+          "outcome": {
+            "continues": false,
+            "first_contact": 9,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1507
+          },
+          "shot": {
+            "dir_x": 771,
+            "dir_y": 132745,
+            "place": -17706216,
+            "power": 848
+          }
+        },
+        {
+          "hash": "ae9762156cebb49d",
+          "outcome": {
+            "continues": false,
+            "first_contact": 9,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 965
+          },
+          "shot": {
+            "dir_x": 84085,
+            "dir_y": 106236,
+            "place": -7800296,
+            "power": 319
+          }
+        },
+        {
+          "hash": "7cb61d7f33f273bd",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 971
+          },
+          "shot": {
+            "dir_x": -3854,
+            "dir_y": 144847,
+            "place": -48636374,
+            "power": 375
+          }
+        },
+        {
+          "hash": "582bc180244364e4",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1317
+          },
+          "shot": {
+            "dir_x": 45644,
+            "dir_y": 25118,
+            "place": -38318531,
+            "power": 509
+          }
+        },
+        {
+          "hash": "d608b99ea9382482",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1389
+          },
+          "shot": {
+            "dir_x": 50611,
+            "dir_y": 149877,
+            "place": -52812854,
+            "power": 526
+          }
+        },
+        {
+          "hash": "404cb64e04ab6328",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1533
+          },
+          "shot": {
+            "dir_x": 47036,
+            "dir_y": 62163,
+            "place": 39005480,
+            "power": 890
+          }
+        },
+        {
+          "hash": "af8f79c635dd8905",
+          "outcome": {
+            "continues": false,
+            "first_contact": 9,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 1564
+          },
+          "shot": {
+            "dir_x": -109558,
+            "dir_y": 136716,
+            "place": 48510760,
+            "power": 918
+          }
+        },
+        {
+          "hash": "a61d64abd1d7c6b3",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1241
+          },
+          "shot": {
+            "dir_x": -46890,
+            "dir_y": 104536,
+            "place": -29545691,
+            "power": 615
+          }
+        },
+        {
+          "hash": "bed43e7088f6db70",
+          "outcome": {
+            "continues": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              9
+            ],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1185
+          },
+          "shot": {
+            "dir_x": -49027,
+            "dir_y": 115342,
+            "place": -39383242,
+            "power": 874
+          }
+        },
+        {
+          "hash": "dc9d827231ed860f",
+          "outcome": {
+            "continues": false,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1361
+          },
+          "shot": {
+            "dir_x": -124318,
+            "dir_y": 122028,
+            "place": 46730166,
+            "power": 867
+          }
+        },
+        {
+          "hash": "701a1c2a66f34593",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 986
+          },
+          "shot": {
+            "dir_x": 123583,
+            "dir_y": 113063,
+            "place": -40385351,
+            "power": 347
+          }
+        },
+        {
+          "hash": "ef75225e55a46e07",
+          "outcome": {
+            "continues": true,
+            "first_contact": 2,
+            "foul": false,
+            "pocketed": [
+              2
+            ],
+            "returned": [],
+            "shooter": 1,
+            "steps": 623
+          },
+          "shot": {
+            "dir_x": 50822,
+            "dir_y": 1557,
+            "place": 18704743,
+            "power": 335
+          }
+        },
+        {
+          "hash": "6e4063192e339dd1",
+          "outcome": {
+            "continues": false,
+            "first_contact": null,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1135
+          },
+          "shot": {
+            "dir_x": 0,
+            "dir_y": 1000,
+            "place": -56064000,
+            "power": 600
+          }
+        },
+        {
+          "hash": "027972b65c1883f6",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 2,
+            "steps": 1003
+          },
+          "shot": {
+            "dir_x": -92689,
+            "dir_y": 2100,
+            "place": 6267112,
+            "power": 920
+          }
+        },
+        {
+          "hash": "b43a164c06682a3f",
+          "outcome": {
+            "continues": false,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [],
+            "returned": [],
+            "shooter": 0,
+            "steps": 869
+          },
+          "shot": {
+            "dir_x": 83461,
+            "dir_y": 102978,
+            "place": -7635379,
+            "power": 435
+          }
+        },
+        {
+          "hash": "46360f25b3545b44",
+          "outcome": {
+            "continues": true,
+            "first_contact": 11,
+            "foul": false,
+            "pocketed": [
+              11
+            ],
+            "returned": [],
+            "shooter": 1,
+            "steps": 1136
+          },
+          "shot": {
+            "dir_x": 11257,
+            "dir_y": 6908,
+            "place": 55219098,
+            "power": 661
+          }
+        }
+      ],
+      "why": "Three freestyle scorers to the end of a game: turns wrap round three seats and the winner is the best of the three."
     }
   ],
   "generated_by": "cd core-rs && cargo run --example gen_corpus",

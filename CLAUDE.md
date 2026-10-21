@@ -57,6 +57,12 @@ changing architecture; each ADR says what would make us reverse it.
   marks N shipped: from then on `a_frozen_rules_version_never_changes` fails
   on any change to how its cases play. Version 2 is unfrozen until this
   release ships, so the follow-up physics branches land without a bump.
+- **Three players are Freestyle only.** `team_of` is `player % 2`, so Classic
+  or Disc Pool with 3 would be two against one. `GameConfig::is_supported`
+  (`IsSupported` in C#) is the one rule: both cores, the server's queues and
+  rooms and the app's pickers ask it, never `== 2 || == 4`. Three sit bottom,
+  right and top; the left side stays empty. Rules 1 (`core-rs-v1`) still
+  refuses 3, so three-player games exist only from rules 2.
 - **`core-rs-v1` is frozen forever.** It is main's core at f8374c5 (sources
   byte-identical but for `RULES_VERSION = 1`), and the server plays every
   match, room and Journey claim from apps on rules 1 with it. Edit it only to

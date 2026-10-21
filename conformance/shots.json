@@ -40,5 +40,18 @@
   {"name": "seeded_freestyle_2p", "why": "Long random game: aims at real coins so pockets, fouls and returns all happen.", "mode": "freestyle", "players": 2, "seed": 1, "shots_count": 60},
   {"name": "seeded_classic_2p", "why": "Classic rules under a long random sequence: dues, queen cover, last-coin returns.", "mode": "classic", "players": 2, "seed": 7, "shots_count": 60},
   {"name": "seeded_disc_pool_4p", "why": "Four seats, relaxed colour rules, long sequence.", "mode": "disc_pool", "players": 4, "seed": 42, "shots_count": 60},
-  {"name": "seeded_freestyle_4p", "why": "Four freestyle scorers.", "mode": "freestyle", "players": 4, "seed": 2026, "shots_count": 80}
+  {"name": "seeded_freestyle_4p", "why": "Four freestyle scorers.", "mode": "freestyle", "players": 4, "seed": 2026, "shots_count": 80},
+  {
+    "name": "three_player_round",
+    "why": "Three freestyle seats: bottom, right and top shoot in turn, the left side stays empty, and play wraps back to the first.",
+    "mode": "freestyle", "players": 3,
+    "shots": [
+      {"place": 0, "dir_x": 0, "dir_y": 1000, "power": 250},
+      {"place": 12800000, "dir_x": -60, "dir_y": 1000, "power": 300},
+      {"place": -25600000, "dir_x": 200, "dir_y": 1000, "power": 300},
+      {"place": 6400000, "dir_x": -30, "dir_y": 1000, "power": 900},
+      {"place": -12800000, "dir_x": 80, "dir_y": 1000, "power": 700}
+    ]
+  },
+  {"name": "seeded_freestyle_3p", "why": "Three freestyle scorers to the end of a game: turns wrap round three seats and the winner is the best of the three.", "mode": "freestyle", "players": 3, "seed": 3, "shots_count": 150}
 ]
