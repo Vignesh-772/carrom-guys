@@ -34,7 +34,7 @@ namespace Carrom.Game.UI
             var career = CareerMode.Service;
             if (career == null)
             {
-                app.Ui.Toast("The career is coming soon");
+                app.Ui.Toast(Services.PlatformRules.Teasers ? "The career is coming soon" : "The career isn't available right now");
                 return;
             }
             career.Refresh();

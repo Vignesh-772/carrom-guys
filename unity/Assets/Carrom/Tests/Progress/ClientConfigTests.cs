@@ -74,6 +74,32 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
+        public void IosRoomVoiceIsOnUnlessTheConsoleSwitchesItOffAndAndroidIgnoresTheSwitch()
+        {
+            bool savedIos = PlatformRules.Ios;
+            var saved = ClientConfig.Current;
+            try
+            {
+                Assert.That(ClientConfig.Defaults.VoiceOnIos, Is.True, "room voice ships on iOS (owner): a phone that never fetched offers it");
+                var refused = new List<string>();
+                Assert.That(ClientConfig.From(new Dictionary<string, string> { ["voice_ios"] = "sometimes" }, refused).VoiceOnIos, Is.True,
+                    "a typo in the console keeps voice on rather than taking it away");
+                Assert.That(refused, Is.EqualTo(new[] { "voice_ios" }));
+
+                ClientConfig.Adopt(ClientConfig.From(new Dictionary<string, string> { ["voice_ios"] = "false" }));
+                PlatformRules.Ios = true;
+                Assert.That(PlatformRules.Voice, Is.False, "voice_ios=false withdraws voice from the iPhone app");
+                PlatformRules.Ios = false;
+                Assert.That(PlatformRules.Voice, Is.True, "and only from the iPhone app: Android follows the server's flag alone");
+            }
+            finally
+            {
+                PlatformRules.Ios = savedIos;
+                ClientConfig.Adopt(saved);
+            }
+        }
+
+        [Test]
         public void AnInviteWithoutTheRoomCodeIsNotSent()
         {
             var c = ClientConfig.From(new Dictionary<string, string> { ["invite_message"] = "Play Carrom Guys with me!" });

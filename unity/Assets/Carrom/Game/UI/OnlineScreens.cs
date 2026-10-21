@@ -36,8 +36,9 @@ namespace Carrom.Game.UI
             App.OpenShop = app =>
             {
                 if (AppConfig.Current.Flag("shop")) _ = ShopScreen.Open(app);
-                else ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
+                else if (PlatformRules.Teasers) ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
                     LowerFirst(AppConfig.Current.RoomCards.RefillSentence()), "storefront");
+                else app.Ui.Toast("The store is closed right now");
             };
             App.OpenAccount = app => _ = OpenAccount(app);
             var playGames = PlayGamesAccount.Shared;
@@ -286,14 +287,16 @@ namespace Carrom.Game.UI
             who.Add(playing);
             body.Add(who);
 
-            // Ranked standing.
+            // Ranked standing. Without one, it only promises ranked play, which is not open:
+            // where teasers are off (iOS) the lobby shows what can be played.
+            var ranked = v.Ranked;
+            bool promises = ranked == null && !PlatformRules.Teasers;
             var hero = new Kit.Surface("panel");
             hero.style.paddingTop = 36;
             hero.style.paddingBottom = 40;
             hero.style.paddingLeft = 34;
             hero.style.paddingRight = 40;
             var row = Ui.Row().NoPick();
-            var ranked = v.Ranked;
             row.Add(Widgets.DivisionBadge(ranked?.Division ?? "silver", 210));
             var text = Ui.Column().NoPick();
             text.style.marginLeft = 36;
@@ -331,7 +334,7 @@ namespace Carrom.Game.UI
             }
             row.Add(text);
             hero.Add(row);
-            body.Add(hero);
+            if (!promises) body.Add(hero);
 
             body.Add(Page.Section("GAME", "sports_esports"));
             var describe = Ui.Body(Ui.NoOrphan(Screens.Describe(mode)), 30, Ui.Muted);
@@ -352,12 +355,15 @@ namespace Carrom.Game.UI
             seats.style.marginTop = 12;
             body.Add(seats);
 
-            var quick = Ui.KitButton("QUICK MATCH", v.QuickMatch, Ui.Look.Primary, "bolt", 176, 64);
-            quick.style.marginTop = 44;
-            body.Add(quick);
-            var note = Ui.Body("Ranked matches open soon. Play your friends in a room meanwhile.", 30, Ui.Muted, semibold: true);
-            note.style.marginTop = 10;
-            body.Add(note);
+            if (PlatformRules.Teasers)
+            {
+                var quick = Ui.KitButton("QUICK MATCH", v.QuickMatch, Ui.Look.Primary, "bolt", 176, 64);
+                quick.style.marginTop = 44;
+                body.Add(quick);
+                var note = Ui.Body("Ranked matches open soon. Play your friends in a room meanwhile.", 30, Ui.Muted, semibold: true);
+                note.style.marginTop = 10;
+                body.Add(note);
+            }
 
             body.Add(Page.Section("PLAY WITH FRIENDS", "groups"));
             var friends = new Kit.Surface("card");
@@ -375,9 +381,12 @@ namespace Carrom.Game.UI
             join.style.marginLeft = 22;
             buttons.Add(join);
             friends.Add(buttons);
-            var tournament = Ui.KitButton("Tournament room", () => ComingSoon.Show("Tournament rooms", "Run your own knockout for your friends, with a bracket and a champion.", "emoji_events"), Ui.Look.Cream, "emoji_events", 136, 42);
-            tournament.style.marginTop = 22;
-            friends.Add(tournament);
+            if (PlatformRules.Teasers)
+            {
+                var tournament = Ui.KitButton("Tournament room", () => ComingSoon.Show("Tournament rooms", "Run your own knockout for your friends, with a bracket and a champion.", "emoji_events"), Ui.Look.Cream, "emoji_events", 136, 42);
+                tournament.style.marginTop = 22;
+                friends.Add(tournament);
+            }
             var cost = Ui.Row().NoPick();
             cost.style.marginTop = 22;
             cost.style.justifyContent = Justify.Center;
@@ -398,8 +407,11 @@ namespace Carrom.Game.UI
             friends.Add(outOf);
             body.Add(friends);
 
-            body.Add(Page.Section("DIVISIONS", "military_tech"));
-            body.Add(DivisionStrip(ranked));
+            if (!promises)
+            {
+                body.Add(Page.Section("DIVISIONS", "military_tech"));
+                body.Add(DivisionStrip(ranked));
+            }
             Page.Enter(view);
             return view.Screen;
         }
@@ -1068,12 +1080,7 @@ namespace Carrom.Game.UI
                 content.Add(id);
             }
             var playGames = PlayGamesAccount.Shared;
-            string noteText = playGames.Linked
-                ? "Signed in with Play Games. Your coins and items follow you to a new phone."
-                : user != null && !user.Guest
-                    ? "Your progress is saved on our server."
-                    : "Guest accounts live on this phone. Sign in with Play Games to keep your coins and items on a new phone.";
-            var note = Ui.Body(noteText, 30, Ui.Muted);
+            var note = Ui.Body(AccountNote(playGames.Available, playGames.Linked, user == null || user.Guest), 30, Ui.Muted);
             note.style.whiteSpace = WhiteSpace.Normal;
             note.style.marginTop = 18;
             content.Add(note);
@@ -1107,6 +1114,17 @@ namespace Carrom.Game.UI
             content.Add(buttons);
             close = PopupPanel.Open(box);
         }
+
+        /// <summary>
+        /// What the account popup says about keeping the account. Play Games is named only
+        /// where this phone has it: an iPhone has no way to carry a guest to a new phone yet,
+        /// and App Review refuses text about another platform's service.
+        /// </summary>
+        public static string AccountNote(bool playGamesHere, bool linked, bool guest) =>
+            linked ? "Signed in with Play Games. Your coins and items follow you to a new phone."
+            : !guest ? "Your progress is saved on our server."
+            : playGamesHere ? "Guest accounts live on this phone. Sign in with Play Games to keep your coins and items on a new phone."
+            : "Guest accounts live on this phone. Keep the game installed to keep your coins and items.";
 
         static void ConfirmDelete(App app)
         {

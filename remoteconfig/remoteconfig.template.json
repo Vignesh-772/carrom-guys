@@ -76,6 +76,18 @@
         }
       }
     },
+    "Room voice": {
+      "description": "Voice chat in friends' rooms. The server's voice flag still decides for everyone.",
+      "parameters": {
+        "voice_ios": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "description": "Whether the iPhone app offers room voice. Off hides the mic in rooms on iOS only; Android is unaffected.",
+          "valueType": "BOOLEAN"
+        }
+      }
+    },
     "Performance": {
       "description": "Frame rate and the memory cut-offs for quality.",
       "parameters": {

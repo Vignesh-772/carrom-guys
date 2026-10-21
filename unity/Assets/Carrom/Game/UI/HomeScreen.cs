@@ -256,7 +256,7 @@ namespace Carrom.Game.UI
             var row1 = Ui.Row();
             row1.style.alignItems = Align.Stretch;
             row1.Add(Tile("teal", "art_break", "VS COMPUTER", ComputerLadder(), act.VsComputer, tileH));
-            var online = Tile("blue", null, "ONLINE", ranked != null ? $"{ranked.DivisionName} · {ranked.Rating:N0}" : "Quick match & rooms", act.Online, tileH);
+            var online = Tile("blue", null, "ONLINE", ranked != null ? $"{ranked.DivisionName} · {ranked.Rating:N0}" : PlatformRules.Teasers ? "Quick match & rooms" : "Rooms with friends", act.Online, tileH);
             if (ranked != null)
             {
                 var shield = Widgets.DivisionBadge(ranked.Division, compact ? 104 : 128);

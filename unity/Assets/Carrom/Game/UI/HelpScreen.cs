@@ -16,7 +16,10 @@ namespace Carrom.Game.UI
         /// config (or its defaults offline), so Help never describes a rule the server
         /// stopped playing.
         /// </summary>
-        public static (string q, string a)[] Faq(AppConfig config)
+        public static (string q, string a)[] Faq(AppConfig config) => Faq(config, PlayGames.Shared.Available);
+
+        /// <summary>The answers, naming Play Games only where this phone has it (never on an iPhone).</summary>
+        public static (string q, string a)[] Faq(AppConfig config, bool playGamesHere)
         {
             var cards = config.RoomCards;
             string howToGet = (cards.WelcomeSentence() + " " + cards.RefillSentence()).Trim();
@@ -24,7 +27,9 @@ namespace Carrom.Game.UI
             {
                 ("How do I get room cards?", howToGet),
                 ("Rooms are free?", "Opening a room with friends is free. A match uses one room card when it starts."),
-                ("Will I lose my progress?", "Progress is saved on our server. Sign in with Play Games to keep it when you change phones."),
+                ("Will I lose my progress?", playGamesHere
+                    ? "Progress is saved on our server. Sign in with Play Games to keep it when you change phones."
+                    : "Progress is saved on our server, for the account on this phone. Keep the game installed to keep it."),
                 ("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."),
             };
         }

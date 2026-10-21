@@ -3,8 +3,14 @@
 Firebase Remote Config for **the app's own settings only**: the client template
 of the `carrom-guys` project, read by `ClientConfig.cs` through
 `RemoteConfig.androidlib`. Links, the invite text, the computer's ladder and
-names, lobby tips, the frame rate, the memory cut-offs for quality, and whether
-a launch signs in with Play Games on its own.
+names, lobby tips, the frame rate, the memory cut-offs for quality, whether
+a launch signs in with Play Games on its own, and whether the iPhone app offers
+room voice (`voice_ios`).
+
+Only the Android app fetches it today. The iPhone app has no Firebase yet, so
+it plays by the compiled defaults: `voice_ios` reaches iPhones once the iOS app
+fetches Remote Config. Until then the server's `voice` flag is the remote off
+switch for room voice, on both platforms.
 
 Nothing the server enforces goes here. Room cards, prices, payouts, timers and
 feature flags are the server's config, edited on the admin dashboard
