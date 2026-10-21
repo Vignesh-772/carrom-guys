@@ -165,60 +165,11 @@ namespace Carrom.Game.Play
         /// <summary>Draw the guide for any shot — ours while aiming, or someone else's aim relayed to us.</summary>
         public void ShowGuide(GameState state, ShotInput aim, float power01, bool guide = true)
         {
-            int seat = state.SeatOf(state.Turn);
-            var start = Layout.StrikerPosition(seat, aim.Place);
-            var dirWorld = Layout.SeatToWorld(seat, new V2(aim.DirX, aim.DirY));
-            double dl = Math.Sqrt((double)dirWorld.X * dirWorld.X + (double)dirWorld.Y * dirWorld.Y);
-            if (dl <= 0) return;
-            double dx = dirWorld.X / dl, dy = dirWorld.Y / dl;
-
-            // First coin the striker's circle would touch along the ray.
-            double best = double.MaxValue;
-            int hit = -1;
-            double reach = Params.StrikerRadius + Params.CoinRadius;
-            for (int id = 1; id < Layout.BodyCount; id++)
-            {
-                if (!state.Pieces[id].OnBoard) continue;
-                double px = state.Pieces[id].X - start.X, py = state.Pieces[id].Y - start.Y;
-                double along = px * dx + py * dy;
-                if (along <= 0) continue;
-                double perp2 = px * px + py * py - along * along;
-                if (perp2 > reach * reach) continue;
-                double t = along - Math.Sqrt(reach * reach - perp2);
-                if (t < best)
-                {
-                    best = t;
-                    hit = id;
-                }
-            }
-            // Otherwise, where it meets the cushion.
-            double wall = WallDistance(start, dx, dy, Params.StrikerRadius);
-            double travel = Math.Min(best, wall);
-            var contact = new V2(start.X + (long)(dx * travel), start.Y + (long)(dy * travel));
-            Vector3? deflect = null;
-            if (hit >= 0 && best <= wall)
-            {
-                var coin = state.Pieces[hit].Pos;
-                double cx = coin.X - contact.X, cy = coin.Y - contact.Y;
-                double cl = Math.Sqrt(cx * cx + cy * cy);
-                if (cl > 0)
-                {
-                    double length = Fixed.Mm(140);
-                    deflect = BoardView.ToWorld(new V2(coin.X + (long)(cx / cl * length), coin.Y + (long)(cy / cl * length)));
-                }
-            }
-            _board.ShowAim(BoardView.ToWorld(start), BoardView.ToWorld(contact), deflect, power01, guide);
-        }
-
-        static double WallDistance(V2 from, double dx, double dy, long radius)
-        {
-            double h = Params.BoardHalf - radius;
-            double t = double.MaxValue;
-            if (dx > 0) t = Math.Min(t, (h - from.X) / dx);
-            if (dx < 0) t = Math.Min(t, (-h - from.X) / dx);
-            if (dy > 0) t = Math.Min(t, (h - from.Y) / dy);
-            if (dy < 0) t = Math.Min(t, (-h - from.Y) / dy);
-            return Math.Max(0, t);
+            var line = AimGuide.Predict(state, aim);
+            if (line == null) return;
+            var l = line.Value;
+            Vector3? deflect = l.DeflectTo.HasValue ? BoardView.ToWorld(l.DeflectTo.Value) : (Vector3?)null;
+            _board.ShowAim(BoardView.ToWorld(l.Start), BoardView.ToWorld(l.Contact), deflect, power01, guide, unsure: l.Unsure);
         }
 
         /// <summary>Screen pixels to millimetres of glass, from the screen's own density.</summary>

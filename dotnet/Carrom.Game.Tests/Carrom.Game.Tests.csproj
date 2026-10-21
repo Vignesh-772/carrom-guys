@@ -17,8 +17,8 @@
   <PropertyGroup><Repo>$(MSBuildThisFileDirectory)../../unity/Assets/Carrom</Repo></PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Repo)/Core/**/*.cs" />
-    <Compile Include="$(Repo)/Game/Play/AimGesture.cs" />
-    <Compile Include="$(Repo)/Tests/Progress/AimGestureTests.cs;$(Repo)/Tests/Progress/AimSteeringTests.cs" />
+    <Compile Include="$(Repo)/Game/Play/AimGesture.cs;$(Repo)/Game/Play/AimGuide.cs" />
+    <Compile Include="$(Repo)/Tests/Progress/AimGestureTests.cs;$(Repo)/Tests/Progress/AimSteeringTests.cs;$(Repo)/Tests/Progress/AimGuideTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

@@ -772,6 +772,11 @@ namespace Carrom.Game.Play
         const float TrackInner = 1.42f, TrackOuter = 1.9f, PowerInner = 1.5f, PowerOuter = 1.82f;
         /// <summary>The turn halo while a pull shows the power gauge: gone, so the gauge reads on its own (dimmed, it muddied the track).</summary>
         const float HaloWhilePulling = 0f;
+        /// <summary>
+        /// The struck coin's line when that coin already touches another or a cushion: one
+        /// contact is all the guide models, so there it is a guess and is drawn faint.
+        /// </summary>
+        const float UnsureDeflect = 0.35f;
         /// <summary>Above the coins (7.5 mm), so the arrow and the coin's path are never hidden by the pack.</summary>
         const float AimLift = 0.0082f;
         /// <summary>Under the coins' tops: the striker's onward dots pass under the pieces, as a path on the board.</summary>
@@ -795,6 +800,7 @@ namespace Carrom.Game.Play
         float _lastPower = -1;
         float _haloSince;
         bool _haloValid = true;
+        bool _deflectUnsure;
 
         void BuildAim(Transform root)
         {
@@ -858,15 +864,10 @@ namespace Carrom.Game.Play
         void PaintOverlays()
         {
             if (_guide == null) return;
-            var shade = Grade.Paint(new Color(Ink.r, Ink.g, Ink.b, 0.42f));
             Materials.SetTint(_guideShade.sharedMaterial, Grade.Paint(new Color(Ink.r, Ink.g, Ink.b, 0.32f)));
-            Materials.SetTint(_deflectShade.sharedMaterial, shade);
-            Materials.SetTint(_arrowShadeMat, shade);
             Materials.SetTint(_guide.sharedMaterial, Grade.Paint(GuideWhite));
             Materials.SetTint(_guideGlow.sharedMaterial, Grade.Paint(new Color(1f, 1f, 1f, 0.28f)));
-            Materials.SetTint(_deflect.sharedMaterial, Grade.Paint(DeflectGold));
-            Materials.SetTint(_deflectGlow.sharedMaterial, Grade.Paint(new Color(DeflectGold.r, DeflectGold.g, DeflectGold.b, 0.35f)));
-            Materials.SetTint(_arrowMat, Grade.Paint(DeflectGold));
+            PaintDeflect();
             Materials.SetTint(_ghostMat, Grade.Paint(new Color(1f, 1f, 1f, 0.95f)));
             Materials.SetTint(_ghostFillMat, Grade.Paint(new Color(1f, 1f, 1f, 0.2f)));
             Materials.SetTint(_trackMat, Grade.Paint(new Color(0.05f, 0.03f, 0.02f, 0.6f)));
@@ -880,6 +881,18 @@ namespace Carrom.Game.Play
             Materials.SetTint(_shotMat, Grade.Scale(_shotScale));
             Materials.SetTint(_shotEdgeMat, Grade.Paint(new Color(ArrowEdge.r, ArrowEdge.g, ArrowEdge.b, 0.92f)));
             Materials.SetTint(_shotShade.sharedMaterial, Grade.Paint(new Color(0f, 0f, 0f, 0.3f)));
+        }
+
+        /// <summary>The struck coin's line and arrowhead, faint when <see cref="_deflectUnsure"/>.</summary>
+        void PaintDeflect()
+        {
+            float a = _deflectUnsure ? UnsureDeflect : 1f;
+            var shade = Grade.Paint(new Color(Ink.r, Ink.g, Ink.b, 0.42f * a));
+            Materials.SetTint(_deflectShade.sharedMaterial, shade);
+            Materials.SetTint(_arrowShadeMat, shade);
+            Materials.SetTint(_deflect.sharedMaterial, Grade.Paint(new Color(DeflectGold.r, DeflectGold.g, DeflectGold.b, a)));
+            Materials.SetTint(_deflectGlow.sharedMaterial, Grade.Paint(new Color(DeflectGold.r, DeflectGold.g, DeflectGold.b, 0.35f * a)));
+            Materials.SetTint(_arrowMat, Grade.Paint(new Color(DeflectGold.r, DeflectGold.g, DeflectGold.b, a)));
         }
 
         static void Order(Transform t, int order) => t.GetComponent<MeshRenderer>().sortingOrder = order;
@@ -957,8 +970,10 @@ namespace Carrom.Game.Play
         /// gold with an arrowhead; and a power ring round the striker filling
         /// round both sides from the pull, green through yellow to red.
         /// <paramref name="contact"/> is the striker's centre at that touch.
+        /// <paramref name="unsure"/>: the struck coin touches another or a cushion, so its
+        /// line is a guess and is drawn faint.
         /// </summary>
-        public void ShowAim(Vector3 from, Vector3 contact, Vector3? deflectTo, float power01, bool guide)
+        public void ShowAim(Vector3 from, Vector3 contact, Vector3? deflectTo, float power01, bool guide, bool unsure = false)
         {
             var up = Vector3.up * AimLift;
             var shadeShift = new Vector3(Lighting.ShadowDirection.x * 0.0011f, -0.0002f, Lighting.ShadowDirection.y * 0.0011f);
@@ -998,6 +1013,11 @@ namespace Carrom.Game.Play
             }
 
             bool showDeflect = guide && deflectTo.HasValue;
+            if (showDeflect && unsure != _deflectUnsure)
+            {
+                _deflectUnsure = unsure;
+                PaintDeflect();
+            }
             _deflect.gameObject.SetActive(showDeflect);
             _deflectGlow.gameObject.SetActive(showDeflect);
             _arrow.gameObject.SetActive(showDeflect);
