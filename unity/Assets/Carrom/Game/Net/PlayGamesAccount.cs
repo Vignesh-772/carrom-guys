@@ -266,11 +266,22 @@ namespace Carrom.Game.Net
             SignInLog.Report(SignInLog.Button, PlayGamesStep.Update, result, clock.ElapsedMilliseconds);
         }
 
-        /// <summary>One call to Play Games, with a time limit, reported to SignInLog.</summary>
+        /// <summary>
+        /// One call to Play Games (whether it has signed the player in, or the sign-in), with a time
+        /// limit, reported to SignInLog. A sign-in Play Games confirms only after the limit is still
+        /// taken up: on a slow first launch after a reinstall, the next sign-in then goes through
+        /// Play Games and brings the account back, instead of making a guest in its place.
+        /// </summary>
         async Awaitable<PlayGamesResult> Ask(PlayGamesStep step, Func<Awaitable<PlayGamesResult>> call, float seconds)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var result = await Timed(call, seconds);
+            string flow = _session.PlayGamesFlow;
+            var result = await Timed(call, seconds, late =>
+            {
+                SignInLog.Report(flow, step, new PlayGamesResult(late.Status, null,
+                    "answered after the time limit" + (late.Message == null ? "" : ": " + late.Message), late.Code, late.AwayMs), clock.ElapsedMilliseconds);
+                if (late.Ok) Connect();
+            });
             SignInLog.Report(_session.PlayGamesFlow, step, result, clock.ElapsedMilliseconds);
             return result;
         }
@@ -278,18 +289,20 @@ namespace Carrom.Game.Net
         /// <summary>
         /// The call's answer, or Timeout after <paramref name="seconds"/>: a Play Games task that
         /// never completes must not hold the button, or the links waiting behind it, for good.
-        /// An answer that comes after the limit is dropped.
+        /// An answer that comes after the limit goes to <paramref name="late"/>, if any, and is
+        /// otherwise dropped (a server code that comes late is never sent).
         /// </summary>
-        async Awaitable<PlayGamesResult> Timed(Func<Awaitable<PlayGamesResult>> call, float seconds)
+        async Awaitable<PlayGamesResult> Timed(Func<Awaitable<PlayGamesResult>> call, float seconds, Action<PlayGamesResult> late = null)
         {
             var answer = new AwaitableCompletionSource<PlayGamesResult>();
             var answered = new CancellationTokenSource();
-            _ = Relay(call, answer, answered);
+            _ = Relay(call, answer, answered, late);
             if (!answered.IsCancellationRequested) _ = Expire(seconds, answer, answered.Token);
             return await answer.Awaitable;
         }
 
-        static async Awaitable Relay(Func<Awaitable<PlayGamesResult>> call, AwaitableCompletionSource<PlayGamesResult> answer, CancellationTokenSource answered)
+        static async Awaitable Relay(Func<Awaitable<PlayGamesResult>> call, AwaitableCompletionSource<PlayGamesResult> answer, CancellationTokenSource answered,
+                                     Action<PlayGamesResult> late)
         {
             PlayGamesResult result;
             try
@@ -302,7 +315,7 @@ namespace Carrom.Game.Net
             }
             // Stop the clock before answering: the answer runs the rest of the flow.
             answered.Cancel();
-            answer.TrySetResult(result);
+            if (!answer.TrySetResult(result)) late?.Invoke(result);
         }
 
         async Awaitable Expire(float seconds, AwaitableCompletionSource<PlayGamesResult> answer, CancellationToken answered)

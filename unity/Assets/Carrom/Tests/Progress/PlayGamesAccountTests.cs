@@ -164,6 +164,8 @@ namespace Carrom.Progress.Tests
             public bool StaleEvenWhenForced;
             /// <summary>When set, SignIn waits for the test to answer it (or never answers).</summary>
             public AwaitableCompletionSource<PlayGamesResult> PendingSignIn;
+            /// <summary>When set, IsAuthenticated waits for the test to answer it.</summary>
+            public AwaitableCompletionSource<PlayGamesResult> PendingCheck;
             /// <summary>When set, the next code request waits for the test to answer it.</summary>
             public AwaitableCompletionSource<PlayGamesResult> PendingCode;
             public int Checks, SignIns, Codes, Forced, Updates;
@@ -172,11 +174,13 @@ namespace Carrom.Progress.Tests
             public bool PlayServicesNeedUpdate => !Ready && Outdated;
 
 #pragma warning disable CS1998
-            public async Awaitable<PlayGamesResult> IsAuthenticated()
+            public Awaitable<PlayGamesResult> IsAuthenticated()
             {
                 Checks++;
-                return new PlayGamesResult(SignedIn ? PlayGamesStatus.Ok : PlayGamesStatus.NotSignedIn);
+                return PendingCheck != null ? PendingCheck.Awaitable : Check();
             }
+
+            async Awaitable<PlayGamesResult> Check() => new PlayGamesResult(SignedIn ? PlayGamesStatus.Ok : PlayGamesStatus.NotSignedIn);
 
             public Awaitable<PlayGamesResult> SignIn()
             {
@@ -657,6 +661,29 @@ namespace Carrom.Progress.Tests
             Done(account.SignInFromButton());
             Assert.That(_games.SignIns, Is.EqualTo(2), "and a press starts a new sign-in");
             Assert.That(account.Linked, Is.True);
+        }
+
+        [Test]
+        public void APlayGamesThatSignsInOnlyAfterTheLaunchsTimeLimitStillBringsTheAccountBack()
+        {
+            _server.PlayGamesOwner = "pg-owner";
+            _games.PendingCheck = new AwaitableCompletionSource<PlayGamesResult>();
+            var (session, account) = Launch();
+            var launch = account.OnLaunch();
+            Assert.That(_clock.Asked, Has.Member(PlayGamesAccount.CallSeconds), "the launch's check runs against a time limit");
+            LogAssert.Expect(LogType.Warning, Logged("flow=launch step=check outcome=timeout "));
+            _clock.RunOut();
+            Done(launch);
+            Assert.That(session.PlayGamesCodes, Is.Null, "the launch stopped waiting");
+
+            // A slow first launch: Play Games signs the player in after the limit.
+            _games.PendingCheck.SetResult(new PlayGamesResult(PlayGamesStatus.Ok));
+            Assert.That(session.PlayGamesCodes, Is.Not.Null, "the late answer is still taken up");
+            Assert.That(_heard.Last().Step == PlayGamesStep.Check && _heard.Last().Status == PlayGamesStatus.Ok, Is.True, "and reported, so the log shows it came late");
+
+            var user = Done(session.EnsureSignedIn());
+            Assert.That(user.Id, Is.EqualTo("pg-owner"), "so going online brings the account back");
+            Assert.That(_server.Exchanges("device"), Is.Empty, "instead of making a guest in its place");
         }
 
         [Test]

@@ -178,6 +178,9 @@ changing architecture; each ADR says what would make us reverse it.
   (`Awaitable.WaitForSecondsAsync`), which stands still while Google's screens
   pause the game's activity, so time spent on the account picker does not
   count. Tests pass their own clock; the sign-in limit is 120 s of game time.
+  A check or sign-in Play Games confirms after its limit still connects the
+  session, so a slow first launch after a reinstall makes no guest; a code
+  that comes late is dropped, never sent.
 - **AndroidJavaProxy picks the C# method by the arguments' runtime types,** so
   a Java callback passing `null` never matches by reflection. Override
   `Invoke(string, object[])` instead (`PlayGames.cs`), and keep Java classes
