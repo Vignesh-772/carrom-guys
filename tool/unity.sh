@@ -5,7 +5,11 @@
 #   tool/unity.sh aab CODE    signed release AAB -> build/carrom.aab (needs CARROM_KEYSTORE…)
 #   tool/unity.sh capture     render the game to build/screens/*.png (PlayMode Capture tests)
 #   tool/unity.sh open        open the project in the editor
-# Needs a Unity licence: sign in to Unity Hub once (Personal is free).
+#   tool/unity.sh ios BUILD [VERSION]  App Store Xcode project -> build/ios (needs CARROM_APPLE_TEAM_ID)
+#   tool/unity.sh ios-dev [sim]        development Xcode project -> build/ios-dev (sim: for the Simulator)
+#   tool/unity.sh ios-upload           archive build/ios, sign it and upload it to App Store Connect (Xcode 26)
+# Needs a Unity licence: sign in to Unity Hub once (Personal is free). iOS needs
+# Unity's iOS Build Support and Xcode; docs/ios-release.md has the whole path.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="$(grep m_EditorVersion: unity/ProjectSettings/ProjectVersion.txt 2>/dev/null | awk '{print $2}')"
@@ -41,6 +45,42 @@ case "${1:-}" in
   open)
     "$UNITY" -projectPath unity &
     ;;
+  ios)
+    : "${2:?usage: tool/unity.sh ios BUILD_NUMBER [VERSION_NAME]}"
+    : "${CARROM_APPLE_TEAM_ID:?set CARROM_APPLE_TEAM_ID (developer.apple.com, Membership details)}"
+    # -buildTarget iOS: the Xcode post-process (Editor/IosBuild.cs) compiles only for that target.
+    "$UNITY" -batchmode -nographics -quit -buildTarget iOS -projectPath unity \
+      -executeMethod Carrom.Editor.BuildScript.IOSRelease -buildNumber "$2" -versionName "${3:-0.1.0}" \
+      -output "$PWD/build/ios" -logFile build/unity-ios.log
+    ls -d build/ios/Unity-iPhone.xcodeproj
+    ;;
+  ios-dev)
+    SDK=()
+    [[ "${2:-}" == sim ]] && SDK=(-iosSdk simulator)
+    "$UNITY" -batchmode -nographics -quit -buildTarget iOS -projectPath unity \
+      -executeMethod Carrom.Editor.BuildScript.IOSDev ${SDK[@]+"${SDK[@]}"} \
+      -output "$PWD/build/ios-dev" -logFile build/unity-ios-dev.log
+    ls -d build/ios-dev/Unity-iPhone.xcodeproj
+    ;;
+  ios-upload)
+    : "${CARROM_APPLE_TEAM_ID:?set CARROM_APPLE_TEAM_ID}"
+    [[ -d build/ios/Unity-iPhone.xcodeproj ]] || { echo "export the project first: tool/unity.sh ios BUILD"; exit 1; }
+    # An App Store Connect API key (ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID) signs in without
+    # a person; without one, xcodebuild uses the Apple ID signed in to Xcode (Settings, Accounts).
+    AUTH=()
+    if [[ -n "${ASC_KEY_PATH:-}" ]]; then
+      AUTH=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "${ASC_KEY_ID:?}" -authenticationKeyIssuerID "${ASC_ISSUER_ID:?}")
+    fi
+    rm -rf build/carrom.xcarchive build/ios-export
+    xcodebuild -project build/ios/Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
+      -destination 'generic/platform=iOS' -archivePath build/carrom.xcarchive \
+      -allowProvisioningUpdates ${AUTH[@]+"${AUTH[@]}"} DEVELOPMENT_TEAM="$CARROM_APPLE_TEAM_ID" archive
+    cp tool/ios-export.plist build/ios-export.plist
+    plutil -replace teamID -string "$CARROM_APPLE_TEAM_ID" build/ios-export.plist
+    # destination=upload in the options: this sends the signed build to App Store Connect.
+    xcodebuild -exportArchive -archivePath build/carrom.xcarchive -exportOptionsPlist build/ios-export.plist \
+      -exportPath build/ios-export -allowProvisioningUpdates ${AUTH[@]+"${AUTH[@]}"}
+    ;;
   *)
-    sed -n '2,8p' "$0"; exit 2 ;;
+    sed -n '2,12p' "$0"; exit 2 ;;
 esac

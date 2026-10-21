@@ -16,4 +16,21 @@ echo "== Carrom.Core (C#): corpus replay, wire goldens, AI"
 echo "== Unity runtime and editor scripts compile against the engine"
 "$DOTNET" build dotnet/Carrom.UnityEditorCompile -v q --nologo
 
+# The same scripts as an iPhone build sees them (UNITY_IOS), so the iOS-only
+# branches compile too, and the Xcode post-process against the iOS module.
+UNITY_IOS_MODULE="/Applications/Unity/Hub/Editor/6000.3.25f1/PlaybackEngines/iOSSupport"
+if [[ -d "$UNITY_IOS_MODULE" ]]; then
+  echo "== Unity scripts and the Xcode post-process as the iOS target compiles them"
+  "$DOTNET" build dotnet/Carrom.UnityEditorCompile.iOS -v q --nologo
+else
+  echo "== Unity scripts as the iOS target compiles them (no iOS Build Support: Xcode post-process unchecked)"
+  "$DOTNET" build dotnet/Carrom.UnityCompile.iOS -v q --nologo
+fi
+if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
+  echo "== the iOS native plugin compiles against the iOS SDK"
+  mkdir -p build
+  xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -arch arm64 -miphoneos-version-min=15.0 \
+    -Wall -Wextra -Werror -c unity/Assets/Plugins/iOS/CarromNative.mm -o build/CarromNative.o
+fi
+
 echo "All checks passed."

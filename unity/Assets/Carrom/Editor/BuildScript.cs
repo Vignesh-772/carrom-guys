@@ -6,11 +6,24 @@
 //         -output ../build/carrom-dev.apk
 //   Unity -batchmode -quit -projectPath unity -executeMethod Carrom.Editor.BuildScript.AndroidRelease \
 //         -versionCode 7 -versionName 0.1.0 -output ../build/carrom.aab
+//   Unity -batchmode -quit -buildTarget iOS -projectPath unity -executeMethod Carrom.Editor.BuildScript.IOSRelease \
+//         -buildNumber 7 -versionName 0.1.0 -output ../build/ios
 //
 // Release signing comes from CARROM_KEYSTORE, CARROM_KEYSTORE_PASS,
 // CARROM_KEY_ALIAS and CARROM_KEY_PASS. A release build without them fails
 // rather than quietly producing a debug-signed bundle Play would reject.
+//
+// iOS builds export an Xcode project, which xcodebuild archives, signs and
+// uploads (tool/unity.sh ios-upload, docs/ios-release.md). Signing is Xcode's
+// automatic signing for the team in CARROM_APPLE_TEAM_ID; a release without
+// it fails. They start the editor on the iOS target (-buildTarget iOS): the
+// Xcode post-process (IosBuild) compiles only there, and switching targets
+// inside the run comes too late for it.
+//
+// Every build sets the app icon from Assets/Carrom/Icons (painted from the
+// game's art by dotnet/Carrom.ArtPreview, "icon").
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -18,6 +31,7 @@ using UnityEditor.Android;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 using DebugSymbolFormat = Unity.Android.Types.DebugSymbolFormat;
 using DebugSymbolLevel = Unity.Android.Types.DebugSymbolLevel;
 
@@ -26,6 +40,10 @@ namespace Carrom.Editor
     public static class BuildScript
     {
         public const string ApplicationId = "in.vickyapp.carromguys";
+
+        public const string IconPath = "Assets/Carrom/Icons/icon-1024.png";
+        public const string IconBackgroundPath = "Assets/Carrom/Icons/icon-background-1024.png";
+        public const string IconForegroundPath = "Assets/Carrom/Icons/icon-foreground-1024.png";
 
         [MenuItem("Carrom/Build Android dev APK")]
         public static void AndroidDev()
@@ -72,6 +90,7 @@ namespace Carrom.Editor
             // from the emulator); release builds only ever use HTTPS.
             PlayerSettings.insecureHttpOption = development ? InsecureHttpOption.DevelopmentOnly : InsecureHttpOption.NotAllowed;
             EditorUserBuildSettings.development = development;
+            SetIcons(NamedBuildTarget.Android);
         }
 
         static void Sign()
@@ -86,22 +105,111 @@ namespace Carrom.Editor
             PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("CARROM_KEY_PASS");
         }
 
-        static void Build(string output, BuildOptions options)
+        static void Build(string output, BuildOptions options, BuildTarget target = BuildTarget.Android)
         {
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new InvalidOperationException("No scenes in the build settings");
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)) ?? ".");
+            // An Xcode export starts clean, so nothing from the last one (or a hand edit) rides along.
+            if (target == BuildTarget.iOS && Directory.Exists(Path.Combine(output, "Unity-iPhone.xcodeproj"))) Directory.Delete(output, true);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = scenes,
                 locationPathName = output,
-                target = BuildTarget.Android,
+                target = target,
                 options = options,
             });
             var summary = report.summary;
             Debug.Log($"[carrom-build] {summary.result}: {output} ({summary.totalSize / (1024 * 1024)} MB, {summary.totalErrors} errors)");
             if (Application.isBatchMode) EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
         }
+
+        /// <summary>
+        /// An Xcode project for a phone, or with -iosSdk simulator for the Simulator (which needs
+        /// no signing). -buildNumber defaults to 1.
+        /// </summary>
+        [MenuItem("Carrom/Export iOS dev Xcode project")]
+        public static void IOSDev()
+        {
+            ConfigureIos(development: true, Arg("-buildNumber") ?? "1");
+            bool simulator = Arg("-iosSdk") == "simulator";
+            PlayerSettings.iOS.sdkVersion = simulator ? iOSSdkVersion.SimulatorSDK : iOSSdkVersion.DeviceSDK;
+            // LiveKit ships its Simulator library for Apple silicon only (IosBuild links it in).
+            if (simulator) PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
+            Build(Arg("-output") ?? "../build/ios-dev", BuildOptions.Development, BuildTarget.iOS);
+        }
+
+        /// <summary>The App Store's Xcode project: -buildNumber (CFBundleVersion, the server's build gate) is required.</summary>
+        public static void IOSRelease()
+        {
+            ConfigureIos(development: false, Arg("-buildNumber") ?? throw new ArgumentException("-buildNumber is required for a release"));
+            PlayerSettings.bundleVersion = Arg("-versionName") ?? PlayerSettings.bundleVersion;
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
+            Build(Arg("-output") ?? "../build/ios", BuildOptions.None, BuildTarget.iOS);
+        }
+
+        static void ConfigureIos(bool development, string buildNumber)
+        {
+            if (!IosBuild.PostProcessCompiled)
+                throw new InvalidOperationException("Start Unity with -buildTarget iOS (tool/unity.sh ios): the Xcode post-process compiles only for the iOS target.");
+            // CFBundleVersion is what the server's version gate reads (ServerConfig.Build): a whole number, rising.
+            if (!int.TryParse(buildNumber, NumberStyles.None, CultureInfo.InvariantCulture, out int build) || build < 1)
+                throw new ArgumentException($"-buildNumber must be a positive whole number, not '{buildNumber}'");
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS);
+            PlayerSettings.productName = "Carrom Guys";
+            PlayerSettings.companyName = "vickyapp";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, ApplicationId);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetArchitecture(NamedBuildTarget.iOS, 1); // ARM64
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.iOS, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.iOS, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.iOS.buildNumber = build.ToString(CultureInfo.InvariantCulture);
+            // iPhone only for v1 (owner): no iPad screenshots, and the layout is phone-shaped.
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneOnly;
+            PlayerSettings.iOS.targetOSVersionString = IosBuild.MinimumIos;
+            PlayerSettings.iOS.requiresFullScreen = true;
+            // Aiming is a drag that may start at the screen's edge: the first swipe there is the
+            // game's, a second one opens Notification Centre or goes home.
+            PlayerSettings.iOS.deferSystemGesturesMode = UnityEngine.iOS.SystemGestureDeferMode.TopEdge | UnityEngine.iOS.SystemGestureDeferMode.BottomEdge;
+            PlayerSettings.iOS.microphoneUsageDescription = IosBuild.MicrophoneUsage;
+            PlayerSettings.iOS.cameraUsageDescription = IosBuild.CameraUsage;
+            PlayerSettings.statusBarHidden = true;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.SplashScreen.show = false;
+            // Dev builds may talk to a laptop server over plain HTTP; release builds only use HTTPS (no ATS exceptions).
+            PlayerSettings.insecureHttpOption = development ? InsecureHttpOption.DevelopmentOnly : InsecureHttpOption.NotAllowed;
+            EditorUserBuildSettings.development = development;
+            // Xcode signs, automatically, for the owner's team: nothing secret is in the project.
+            string team = Environment.GetEnvironmentVariable("CARROM_APPLE_TEAM_ID");
+            PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+            if (!string.IsNullOrEmpty(team)) PlayerSettings.iOS.appleDeveloperTeamID = team;
+            else if (!development) throw new InvalidOperationException("Release builds must be signed: set CARROM_APPLE_TEAM_ID (developer.apple.com, Membership details).");
+            SetIcons(NamedBuildTarget.iOS);
+        }
+
+        /// <summary>
+        /// The painted icon on every icon slot of the platform, and as the default icon: Unity
+        /// scales the 1024 px image to each size. Android's adaptive slots take their two layers
+        /// (background, then foreground).
+        /// </summary>
+        static void SetIcons(NamedBuildTarget target)
+        {
+            var icon = LoadIcon(IconPath);
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(target))
+            {
+                var slots = PlayerSettings.GetPlatformIcons(target, kind);
+                foreach (var slot in slots)
+                {
+                    if (slot.maxLayerCount >= 2) slot.SetTextures(LoadIcon(IconBackgroundPath), LoadIcon(IconForegroundPath));
+                    else slot.SetTexture(icon);
+                }
+                PlayerSettings.SetPlatformIcons(target, kind, slots);
+            }
+        }
+
+        static Texture2D LoadIcon(string path) =>
+            AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? throw new FileNotFoundException("The app icon is missing; paint it with: dotnet run --project dotnet/Carrom.ArtPreview -c Release -- icon", path);
 
         static string Arg(string name)
         {

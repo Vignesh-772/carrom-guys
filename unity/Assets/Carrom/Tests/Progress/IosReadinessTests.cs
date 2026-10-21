@@ -8,6 +8,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using Carrom.Editor;
 using Carrom.Game.Net;
 using Carrom.Game.Services;
 using Carrom.Game.UI;
@@ -27,6 +28,80 @@ namespace Carrom.Progress.Tests
 
         [TearDown]
         public void TearDown() => PlatformRules.Ios = _savedIos;
+
+        /// <summary>A PNG's width, height and colour type, from its IHDR chunk.</summary>
+        static (int width, int height, int colourType) Png(string assetPath)
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(Application.dataPath, "..", assetPath));
+            Assert.That(bytes.Take(8), Is.EqualTo(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }), $"{assetPath} is a PNG");
+            int Be(int at) => bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3];
+            return (Be(16), Be(20), bytes[25]);
+        }
+
+        [Test]
+        public void TheAppStoreIconIsA1024SquareWithNoAlpha()
+        {
+            Assert.That(Png(BuildScript.IconPath), Is.EqualTo((1024, 1024, 2)),
+                "App Store Connect refuses a marketing icon that is not 1024 px or carries an alpha channel (colour type 2 is RGB)");
+            Assert.That(Png(BuildScript.IconBackgroundPath), Is.EqualTo((1024, 1024, 2)), "Android's adaptive background fills its square");
+            Assert.That(Png(BuildScript.IconForegroundPath), Is.EqualTo((1024, 1024, 6)), "Android's adaptive foreground floats over it, so it has alpha");
+        }
+
+        [Test]
+        public void ThePrivacyManifestDeclaresNoTrackingAndTheRequiredReasonApisTheGameUses()
+        {
+            var dict = XDocument.Parse(IosBuild.PrivacyManifest()).Root.Element("dict");
+            var keys = dict.Elements("key").Select(k => k.Value).ToList();
+            XElement ValueOf(string key) => (XElement)dict.Elements("key").First(k => k.Value == key).NextNode;
+            Assert.That(ValueOf("NSPrivacyTracking").Name.LocalName, Is.EqualTo("false"), "the game tracks no one: no ads and no analytics on iOS");
+            Assert.That(ValueOf("NSPrivacyTrackingDomains").Elements(), Is.Empty);
+            string text = ValueOf("NSPrivacyAccessedAPITypes").ToString();
+            foreach (var (category, reason) in new[]
+            {
+                ("NSPrivacyAccessedAPICategoryUserDefaults", "CA92.1"),
+                ("NSPrivacyAccessedAPICategoryFileTimestamp", "C617.1"),
+                ("NSPrivacyAccessedAPICategorySystemBootTime", "35F9.1"),
+            })
+            {
+                Assert.That(text, Does.Contain(category).And.Contain(reason),
+                    $"{category} is reached by the game's own code (PlayerPrefs, SafeFile, Stopwatch); without it App Store Connect sends ITMS-91053");
+            }
+            Assert.That(ValueOf("NSPrivacyCollectedDataTypes").ToString(), Does.Contain("NSPrivacyCollectedDataTypeDeviceID"),
+                "the device fingerprint (a hash of the vendor ID) is collected, and the label must say so");
+        }
+
+        [Test]
+        public void RoomVoiceOnIosHasAMicrophonePurposeStringAndTheLinkerFlagLiveKitNeeds()
+        {
+            Assert.That(IosBuild.InfoPlist["NSMicrophoneUsageDescription"] as string, Is.Not.Empty,
+                "iOS kills an app that opens the microphone without a purpose string, and room voice ships on iOS");
+            Assert.That(IosBuild.InfoPlist["NSCameraUsageDescription"] as string, Is.Not.Empty,
+                "LiveKit's library links camera code; App Store Connect asks for a camera string from any binary that does");
+            Assert.That(IosBuild.LinkerFlag, Is.EqualTo("-ObjC"), "without -ObjC the linker drops WebRTC's Objective-C categories and voice crashes");
+            Assert.That(IosBuild.Frameworks, Does.Contain("VideoToolbox").And.Contain("Network").And.Contain("MetalKit"),
+                "the system frameworks LiveKit's static library calls into");
+            Assert.That(IosBuild.InfoPlist["UISupportedInterfaceOrientations"], Is.EqualTo(new[] { "UIInterfaceOrientationPortrait" }), "the game is portrait only");
+        }
+
+        [Test]
+        public void TheProjectIsSetUpForAnIphoneOnlyAppStoreBuild()
+        {
+            Assert.That(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS), Is.EqualTo(BuildScript.ApplicationId),
+                "the bundle id registered with Apple is the Play package name");
+            Assert.That(PlayerSettings.iOS.targetDevice, Is.EqualTo(iOSTargetDevice.iPhoneOnly),
+                "iPhone only for v1 (owner): an iPad build needs iPad screenshots and a layout nobody has checked");
+            Assert.That(PlayerSettings.iOS.targetOSVersionString, Is.EqualTo(IosBuild.MinimumIos), "the same floor the build script sets");
+            Assert.That(PlayerSettings.iOS.requiresFullScreen, Is.True, "the game is full screen, never split view");
+            Assert.That(PlayerSettings.iOS.deferSystemGesturesMode,
+                Is.EqualTo(UnityEngine.iOS.SystemGestureDeferMode.TopEdge | UnityEngine.iOS.SystemGestureDeferMode.BottomEdge),
+                "an aim that starts at the top or bottom edge is the game's, not Notification Centre's or the home gesture's");
+            Assert.That((PlayerSettings.iOS.microphoneUsageDescription, PlayerSettings.iOS.cameraUsageDescription),
+                Is.EqualTo((IosBuild.MicrophoneUsage, IosBuild.CameraUsage)),
+                "a build made from the editor's menu carries the same purpose strings as the build script's");
+            var icons = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+            Assert.That(icons.Length > 0 && icons[0] != null ? AssetDatabase.GetAssetPath(icons[0]) : null, Is.EqualTo(BuildScript.IconPath),
+                "the painted icon is the default icon, so no build ships Unity's placeholder");
+        }
 
         [Test]
         public void AnAppStoreBuildHasNoHiddenDeveloperSettings()
