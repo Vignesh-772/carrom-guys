@@ -66,6 +66,8 @@ public final class AdsBridge {
      */
     private static final long EARNED_GRACE_MS = 400L;
 
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
     // All state below is touched on the Android main thread only, except the volatile reads
     // that Unity's thread makes through isLoaded.
     private static boolean initialised;
@@ -157,32 +159,43 @@ public final class AdsBridge {
             waiting = new ArrayList<>();
             waiting.add(once);
             waitingForLoad.put(key, waiting);
-            initialise(activity, () -> {
-                try {
-                    // Set just before this request: the configuration is global, and another
-                    // audience's load may have set its own since this one was asked for.
-                    MobileAds.setRequestConfiguration(configuration(audience));
-                    RewardedAd.load(activity, adUnitId, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
-                        @Override
-                        public void onAdLoaded(RewardedAd ad) {
-                            loaded = ad;
-                            loadedKey = key;
-                            loadedAt = SystemClock.elapsedRealtime();
-                            loadFinished(key, OK, null, null);
-                        }
+            try {
+                // Before the SDK starts too: MobileAds.initialize reads the child-directed and
+                // under-age tags, so a child's first ad must not start the SDK without them.
+                MobileAds.setRequestConfiguration(configuration(audience));
+                initialise(activity, () -> request(activity, adUnitId, audience, key));
+            } catch (Throwable t) {
+                // Answers every call waiting on this load, not just this one, or they wait for ever.
+                loadFinished(key, FAILED, null, String.valueOf(t.getMessage()));
+            }
+        });
+    }
 
-                        @Override
-                        public void onAdFailedToLoad(LoadAdError error) {
-                            int code = error.getCode();
-                            boolean noFill = code == AdRequest.ERROR_CODE_NO_FILL || code == AdRequest.ERROR_CODE_MEDIATION_NO_FILL;
-                            loadFinished(key, noFill ? NO_FILL : FAILED, String.valueOf(code), error.getMessage());
-                        }
-                    });
-                } catch (Throwable t) {
-                    loadFinished(key, FAILED, null, String.valueOf(t.getMessage()));
+    /** The ad request itself, once the SDK is up. Main thread. */
+    private static void request(final Activity activity, final String adUnitId, final String audience, final String key) {
+        try {
+            // Set just before this request: the configuration is global, and another
+            // audience's load may have set its own since this one was asked for.
+            MobileAds.setRequestConfiguration(configuration(audience));
+            RewardedAd.load(activity, adUnitId, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+                @Override
+                public void onAdLoaded(RewardedAd ad) {
+                    loaded = ad;
+                    loadedKey = key;
+                    loadedAt = SystemClock.elapsedRealtime();
+                    loadFinished(key, OK, null, null);
+                }
+
+                @Override
+                public void onAdFailedToLoad(LoadAdError error) {
+                    int code = error.getCode();
+                    boolean noFill = code == AdRequest.ERROR_CODE_NO_FILL || code == AdRequest.ERROR_CODE_MEDIATION_NO_FILL;
+                    loadFinished(key, noFill ? NO_FILL : FAILED, String.valueOf(code), error.getMessage());
                 }
             });
-        });
+        } catch (Throwable t) {
+            loadFinished(key, FAILED, null, String.valueOf(t.getMessage()));
+        }
     }
 
     /**
@@ -275,10 +288,12 @@ public final class AdsBridge {
             return;
         }
         // Called again while the first is still starting, the SDK answers each listener once it is up.
-        MobileAds.initialize(activity.getApplicationContext(), status -> {
+        // The SDK may start on a thread of its own and answer there; an ad must be requested on the
+        // main thread, which is also the only one that touches this class's state.
+        MobileAds.initialize(activity.getApplicationContext(), status -> MAIN.post(() -> {
             initialised = true;
             then.run();
-        });
+        }));
     }
 
     private static String describe(FormError error) {

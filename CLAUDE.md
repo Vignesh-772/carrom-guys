@@ -186,6 +186,9 @@ changing architecture; each ADR says what would make us reverse it.
   `AndroidAdNetwork` checks the platform at run time rather than with `#if
   UNITY_ANDROID`, so the compile harness still sees it. Minors' requests
   (`AdsBridge.configuration`) are never personalised, and a test pins that.
+  The request configuration is set before `MobileAds.initialize` too, because
+  initialisation reads the child tags. The init callback is posted back to
+  the main thread before an ad is requested.
 - **Equipped cosmetics apply in every mode through `Cosmetics`,** the phone's
   copy of the server's answer (`/me`, `/shop/equip`), so offline modes use
   them too. Online, each player's striker is the server's word

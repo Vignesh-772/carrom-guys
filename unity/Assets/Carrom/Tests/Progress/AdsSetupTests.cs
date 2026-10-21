@@ -213,6 +213,22 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
+        public void AChildsAgeSettingsAreInPlaceBeforeTheAdsSdkStarts()
+        {
+            string java = Read(AdsLib + "src/in/vickyapp/carromguys/ads/AdsBridge.java");
+            int load = java.IndexOf("public static void load(", StringComparison.Ordinal);
+            Assert.That(load, Is.GreaterThan(0), "AdsBridge.load is where the SDK is started");
+            int configured = java.IndexOf("MobileAds.setRequestConfiguration(configuration(audience))", load, StringComparison.Ordinal);
+            int started = java.IndexOf("initialise(activity", load, StringComparison.Ordinal);
+            Assert.That(configured, Is.GreaterThan(load).And.LessThan(started),
+                "MobileAds.initialize reads the child-directed and under-age tags: a child's first ad must not start the SDK without them");
+            int init = java.IndexOf("MobileAds.initialize(", StringComparison.Ordinal);
+            Assert.That(init, Is.GreaterThan(0));
+            Assert.That(java.IndexOf("MAIN.post(", init, StringComparison.Ordinal), Is.GreaterThan(init),
+                "the SDK may answer its start on a thread of its own; the ad is requested on the main thread");
+        }
+
+        [Test]
         public void TheRewardedUnitFromRemoteConfigIsEmptyOrAnAdMobUnit()
         {
             var refused = new List<string>();
