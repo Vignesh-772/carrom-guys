@@ -32,7 +32,7 @@ namespace Carrom.Game.Services
             }
         }
 
-        /// <summary>The recent lines, oldest first.</summary>
+        /// <summary>The recent lines, oldest first, with tokens, codes and emails taken out (they leave the phone).</summary>
         public static string Text()
         {
             var sb = new StringBuilder();
@@ -40,7 +40,7 @@ namespace Carrom.Game.Services
             {
                 foreach (var line in Recent) sb.AppendLine(line);
             }
-            return sb.ToString();
+            return TelemetryScrub.Text(sb.ToString());
         }
     }
 }

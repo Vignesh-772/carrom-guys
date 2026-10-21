@@ -97,6 +97,16 @@ namespace Carrom.Game.UI
             sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
             sheet.Add(LinkRow("support_agent", "Help and support", null, () => { back(); HelpScreen.Show(); }));
             sheet.Add(LinkRow("flag", "Report a problem", null, () => { back(); HelpScreen.Report(); }));
+            // On unless the player turns it off (owner, 21 October 2026); off sends nothing at all.
+            sheet.Add(Toggle("bar_chart", "Share usage and crash data", Settings.ShareUsage, v =>
+            {
+                Settings.ShareUsage = v;
+                TelemetryHooks.ApplyConsent();
+            }));
+            var share = Ui.Body("Which screens you use, how games go, how fast the game runs and where it crashes. It helps us fix bugs.", 26, Ui.Dim);
+            share.style.whiteSpace = WhiteSpace.Normal;
+            share.style.marginTop = 8;
+            sheet.Add(share);
             sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(ClientConfig.Current.PrivacyUrl)));
             sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(ClientConfig.Current.TermsUrl)));
 
@@ -123,6 +133,14 @@ namespace Carrom.Game.UI
             var hint = Ui.Body("e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 28, Ui.Dim);
             hint.style.marginTop = 8;
             dev.Add(hint);
+            // A development build sends crash reports (keyed dev_build) but no analytics unless
+            // asked, so testers' taps stay out of the players' numbers.
+            if (Debug.isDebugBuild)
+                dev.Add(Toggle("bar_chart", "Analytics from this build", Settings.DevAnalytics, v =>
+                {
+                    Settings.DevAnalytics = v;
+                    TelemetryHooks.ApplyConsent();
+                }));
             dev.style.display = string.IsNullOrEmpty(Settings.ServerOverride) ? DisplayStyle.None : DisplayStyle.Flex;
             sheet.Add(dev);
 

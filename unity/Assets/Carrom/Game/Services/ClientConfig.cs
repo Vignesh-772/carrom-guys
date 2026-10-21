@@ -1,7 +1,8 @@
 // The app's own settings, from Firebase Remote Config (the carrom-guys
 // project's client template, remoteconfig/remoteconfig.template.json). Only
 // what the app alone decides lives here: links, words, the computer's ladder,
-// lobby tips, frame rate and quality cut-offs, launch sign-in. Anything the
+// lobby tips, frame rate and quality cut-offs, launch sign-in, telemetry's
+// switches. Anything the
 // server enforces (room cards, prices, payouts, timers, feature flags) is
 // AppConfig, served by the server from its own database; never copy one here,
 // or the app could promise a rule the server does not play.
@@ -81,6 +82,13 @@ namespace Carrom.Game.Services
         /// <summary>The board is painted at 4096 from this much memory, else 2048.</summary>
         public int Board4kMinRamMb = 3000;
 
+        /// <summary>Firebase Analytics for everyone, or for no one (crash reports are not affected).</summary>
+        public bool AnalyticsEnabled = true;
+        /// <summary>The share of installs, 0–100, that send the perf_* events (match_end always has its frame rate).</summary>
+        public int PerfSamplePercent = 100;
+        /// <summary>Different non-fatals one launch sends at most, 0–32.</summary>
+        public int NonfatalSessionCap = 8;
+
         /// <summary>Every Remote Config parameter the app reads; the template has exactly these.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
@@ -89,6 +97,7 @@ namespace Carrom.Game.Services
             "matchmaking_tips", "matchmaking_tip_seconds",
             "play_games_auto_sign_in",
             "target_frame_rate", "high_quality_min_ram_mb", "board_4k_min_ram_mb",
+            "analytics_enabled", "perf_sample_percent", "nonfatal_session_cap",
         };
 
         public static ClientConfig Defaults => new ClientConfig();
@@ -149,6 +158,10 @@ namespace Carrom.Game.Services
             c.TargetFrameRate = ReadValue("target_frame_rate", s => Int(s, 30, 120)) ?? c.TargetFrameRate;
             c.HighQualityMinRamMb = ReadValue("high_quality_min_ram_mb", s => Int(s, 0, 65536)) ?? c.HighQualityMinRamMb;
             c.Board4kMinRamMb = ReadValue("board_4k_min_ram_mb", s => Int(s, 0, 65536)) ?? c.Board4kMinRamMb;
+
+            c.AnalyticsEnabled = ReadValue("analytics_enabled", Bool) ?? c.AnalyticsEnabled;
+            c.PerfSamplePercent = ReadValue("perf_sample_percent", s => Int(s, 0, 100)) ?? c.PerfSamplePercent;
+            c.NonfatalSessionCap = ReadValue("nonfatal_session_cap", s => Int(s, 0, 32)) ?? c.NonfatalSessionCap;
             return c;
         }
 
@@ -176,7 +189,8 @@ namespace Carrom.Game.Services
             && ComputerLevels.SequenceEqual(o.ComputerLevels) && ComputerNames.SequenceEqual(o.ComputerNames)
             && MatchmakingTips.SequenceEqual(o.MatchmakingTips) && MatchmakingTipSeconds == o.MatchmakingTipSeconds
             && PlayGamesAutoSignIn == o.PlayGamesAutoSignIn && TargetFrameRate == o.TargetFrameRate
-            && HighQualityMinRamMb == o.HighQualityMinRamMb && Board4kMinRamMb == o.Board4kMinRamMb;
+            && HighQualityMinRamMb == o.HighQualityMinRamMb && Board4kMinRamMb == o.Board4kMinRamMb
+            && AnalyticsEnabled == o.AnalyticsEnabled && PerfSamplePercent == o.PerfSamplePercent && NonfatalSessionCap == o.NonfatalSessionCap;
 
         // Only https: the app hands this to the system to open, and any other scheme
         // (intent:, file:, a store deep link) would let one console edit send every
