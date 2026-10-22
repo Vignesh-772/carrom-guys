@@ -26,7 +26,7 @@
     <Compile Include="$(Repo)/Game/Net/MatchSocket.cs;$(Repo)/Game/Net/MatchSocket.Loops.cs;$(Repo)/Game/Net/OnlineSession.cs;$(Repo)/Game/Net/OnlineSession.Handle.cs;$(Repo)/Game/Net/Friendly.cs;$(Repo)/Game/Net/ApiException.cs;$(Repo)/Game/Net/Models.cs;$(Repo)/Game/Net/AppConfig.cs;$(Repo)/Game/Net/LinkCode.cs" />
     <Compile Include="$(Repo)/Game/Net/ProgressApi.cs" />
     <Compile Include="$(Repo)/Game/Progression/Contracts.cs;$(Repo)/Game/Progression/GameData.cs;$(Repo)/Game/Progression/ProgressSnapshot.cs;$(Repo)/Game/Progression/ProgressStore.cs;$(Repo)/Game/Progression/SafeFile.cs;$(Repo)/Game/Progression/ProgressionService.cs" />
-    <Compile Include="NetLogStub.cs;UnityStubs.cs;NetStubs.cs;MainThread.cs;LiveApi.cs;Shapes.cs;Program.cs;Http.cs;Rest.cs;Match.cs;Offline.cs;Progress.cs;Service.cs" />
+    <Compile Include="NetLogStub.cs;UnityStubs.cs;NetStubs.cs;MainThread.cs;LiveApi.cs;Shapes.cs;Program.cs;Http.cs;Rest.cs;Accounts.cs;Match.cs;Offline.cs;Progress.cs;Service.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

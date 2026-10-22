@@ -116,6 +116,12 @@ static class Shapes
         if (c?["flags"] is JObject flags)
             foreach (var f in flags.Properties())
                 if (!Is(f.Value, Bool)) problems.Add($"app_config.flags.{f.Name}: {Describe(f.Value)}, the client reads boolean");
+        // Absent from servers older than link codes; when present, a list of strings.
+        if (c?["auth_providers"] != null)
+        {
+            if (!Is(c["auth_providers"], Arr)) problems.Add($"app_config.auth_providers: {Describe(c["auth_providers"])}, the client reads array");
+            else Strings(problems, c["auth_providers"], "app_config.auth_providers");
+        }
         return problems;
     }
 
