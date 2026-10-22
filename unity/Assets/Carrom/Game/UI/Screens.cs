@@ -94,14 +94,15 @@ namespace Carrom.Game.UI
             }, 120, 36));
 
             sheet.Add(Section("HELP AND LEGAL"));
-            sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
+            if (PlatformRules.Teasers) sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
             sheet.Add(LinkRow("support_agent", "Help and support", null, () => { back(); HelpScreen.Show(); }));
             sheet.Add(LinkRow("flag", "Report a problem", null, () => { back(); HelpScreen.Report(); }));
             sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(ClientConfig.Current.PrivacyUrl)));
             sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(ClientConfig.Current.TermsUrl)));
 
             // The developers' server field: hidden from players, shown by seven taps on the
-            // version (or while an override is set, so nobody forgets they are on one).
+            // version (on iOS only in a development build: PlatformRules), or while an override
+            // is set, so nobody forgets they are on one.
             var dev = Ui.Column();
             dev.Add(Section("SERVER (DEVELOPERS)"));
             var server = new TextField { value = Settings.ServerOverride };
@@ -120,7 +121,9 @@ namespace Carrom.Game.UI
             }
             server.RegisterValueChangedCallback(e => Settings.ServerOverride = e.newValue.Trim());
             dev.Add(server);
-            var hint = Ui.Body("e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 28, Ui.Dim);
+            var hint = Ui.Body(PlatformRules.Ios
+                ? "e.g. http://192.168.1.20:8080, a laptop on the same Wi-Fi. Empty = production."
+                : "e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 28, Ui.Dim);
             hint.style.marginTop = 8;
             dev.Add(hint);
             dev.style.display = string.IsNullOrEmpty(Settings.ServerOverride) ? DisplayStyle.None : DisplayStyle.Flex;
@@ -147,7 +150,7 @@ namespace Carrom.Game.UI
             int taps = 0;
             version.RegisterCallback<ClickEvent>(_ =>
             {
-                if (++taps < 7) return;
+                if (++taps < 7 || !PlatformRules.DeveloperServer(Debug.isDebugBuild)) return;
                 dev.style.display = DisplayStyle.Flex;
             });
             sheet.Add(version);

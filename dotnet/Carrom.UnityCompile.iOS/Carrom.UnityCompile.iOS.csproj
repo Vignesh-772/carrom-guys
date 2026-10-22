@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The runtime compile check (Carrom.UnityCompile) as an iPhone player build
+    sees the scripts: UNITY_IOS and friends defined, UNITY_EDITOR not, so every
+    `#if UNITY_IOS && !UNITY_EDITOR` branch (CFBundleVersion, haptics, the share
+    sheet, the microphone gate) is compiled too. Same exclusions.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>CS0649;CS0414;CS0067</NoWarn>
+    <DefineConstants>$(DefineConstants);UNITY_IOS;UNITY_IPHONE;PLATFORM_IOS</DefineConstants>
+    <AssemblyName>Carrom.UnityCompile.iOS</AssemblyName>
+    <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">/Applications/Unity/Hub/Editor/6000.3.25f1</UnityEditorDir>
+    <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Carrom/**/*.cs" Exclude="../../unity/Assets/Carrom/**/Editor/**;../../unity/Assets/Carrom/Tests/**;../../unity/Assets/Carrom/**/Rendering/**;../../unity/Assets/Carrom/**/Voice/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.UIElementsModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.TextCoreTextEngineModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.TextCoreFontEngineModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.AndroidJNIModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.UnityWebRequestModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.JSONSerializeModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.ParticleSystemModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.AnimationModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.SharedInternalsModule.dll" Private="false" />
+    <Reference Include="$(UnityManaged)/UnityEngine.PropertiesModule.dll" Private="false" />
+    <!-- Unity compiles against every module: UnityEngine.Social lives here and clashes with a class of that name. -->
+    <Reference Include="$(UnityManaged)/UnityEngine.GameCenterModule.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

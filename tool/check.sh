@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Everything that can be verified without a Unity licence, in one command:
 # the Rust core (and its corpus), the frozen rules-1 core the server keeps for
-# older apps, the C# twin against the corpus, the game's engine-free rules, and
-# a compile of every Unity runtime script against the editor's engine DLLs.
+# older apps, the C# twin against the corpus, the game's engine-free rules, a
+# compile of every Unity runtime script against the editor's engine DLLs (also
+# as the iOS target sees them), and the iOS native plugin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -22,5 +23,22 @@ echo "== Carrom.Game's engine-free rules: the striker's gesture, the aim guide, 
 
 echo "== Unity runtime and editor scripts compile against the engine"
 "$DOTNET" build dotnet/Carrom.UnityEditorCompile -v q --nologo
+
+# The same scripts as an iPhone build sees them (UNITY_IOS), so the iOS-only
+# branches compile too, and the Xcode post-process against the iOS module.
+UNITY_IOS_MODULE="/Applications/Unity/Hub/Editor/6000.3.25f1/PlaybackEngines/iOSSupport"
+if [[ -d "$UNITY_IOS_MODULE" ]]; then
+  echo "== Unity scripts and the Xcode post-process as the iOS target compiles them"
+  "$DOTNET" build dotnet/Carrom.UnityEditorCompile.iOS -v q --nologo
+else
+  echo "== Unity scripts as the iOS target compiles them (no iOS Build Support: Xcode post-process unchecked)"
+  "$DOTNET" build dotnet/Carrom.UnityCompile.iOS -v q --nologo
+fi
+if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
+  echo "== the iOS native plugin compiles against the iOS SDK"
+  mkdir -p build
+  xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 \
+    -Wall -Wextra -Werror -c unity/Assets/Plugins/iOS/CarromNative.mm -o build/CarromNative.o
+fi
 
 echo "All checks passed."

@@ -7,11 +7,13 @@
 // It opened for coins on 6 October 2026: coin packs show only with the
 // server's `iap` flag on, and the watch-an-ad offers only where a working ad
 // exists (today the stand-in, in development builds against a dev server;
-// production would refuse its reward).
+// production would refuse its reward). Neither shows on iOS (PlatformRules):
+// no App Store purchase or ad SDK is behind them there.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using Carrom.Game.Net;
+using Carrom.Game.Services;
 using Carrom.Game.Services.Online;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -125,7 +127,8 @@ namespace Carrom.Game.UI
                     await Economy.Shared.Equip(it.Slot, it.Id);
                 }),
             };
-            app.Ui.Show(Build(me, catalog, actions, prices, showAds: AdsWork, showPacks: AppConfig.Current.Flag("iap")));
+            app.Ui.Show(Build(me, catalog, actions, prices, showAds: AdsWork && PlatformRules.RewardedAds,
+                showPacks: AppConfig.Current.Flag("iap") && PlatformRules.CoinPacks));
         }
 
         /// <summary>

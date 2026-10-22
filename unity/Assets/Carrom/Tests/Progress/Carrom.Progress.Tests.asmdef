@@ -1,7 +1,7 @@
 {
     "name": "Carrom.Progress.Tests",
     "rootNamespace": "Carrom.Progress.Tests",
-    "references": ["Carrom.Core", "Carrom.Game", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["Carrom.Core", "Carrom.Game", "Carrom.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

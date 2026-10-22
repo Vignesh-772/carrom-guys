@@ -36,10 +36,13 @@ namespace Carrom.Game.UI
             App.OpenShop = app =>
             {
                 if (AppConfig.Current.Flag("shop")) _ = ShopScreen.Open(app);
-                else ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
+                else if (PlatformRules.Teasers) ComingSoon.Show("The store", "Strikers, boards and room cards go on sale here soon. Until then, " +
                     LowerFirst(AppConfig.Current.RoomCards.RefillSentence()), "storefront");
+                else app.Ui.Toast("The store is closed right now");
             };
             App.OpenAccount = app => _ = OpenAccount(app);
+            // A blocked player's name never shows in a match either (HUD, result).
+            OnlineSession.ShownName = (publicId, name) => Blocklist.Shared.Shown(publicId, name);
             var playGames = PlayGamesAccount.Shared;
             playGames.AskSwitch = AskSwitchToPlayGames;
             playGames.SignInToGame = SignInForPlayGames;
@@ -340,14 +343,17 @@ namespace Carrom.Game.UI
             who.Add(playing);
             body.Add(who);
 
-            // Ranked standing.
+            // Ranked standing. It only promises ranked play, which is not open, and the career
+            // always has a standing to show (a starting rating), so where teasers are off (iOS)
+            // neither it nor the divisions show: the lobby shows what can be played.
+            var ranked = v.Ranked;
+            bool promises = !PlatformRules.Teasers;
             var hero = new Kit.Surface("panel");
             hero.style.paddingTop = 36;
             hero.style.paddingBottom = 40;
             hero.style.paddingLeft = 34;
             hero.style.paddingRight = 40;
             var row = Ui.Row().NoPick();
-            var ranked = v.Ranked;
             row.Add(Widgets.DivisionBadge(ranked?.Division ?? "silver", 210));
             var text = Ui.Column().NoPick();
             text.style.marginLeft = 36;
@@ -385,7 +391,7 @@ namespace Carrom.Game.UI
             }
             row.Add(text);
             hero.Add(row);
-            body.Add(hero);
+            if (!promises) body.Add(hero);
 
             body.Add(Page.Section("GAME", "sports_esports"));
             var describe = Ui.Body(Ui.NoOrphan(Screens.Describe(mode)), 30, Ui.Muted);
@@ -406,12 +412,15 @@ namespace Carrom.Game.UI
             seats.style.marginTop = 12;
             body.Add(seats);
 
-            var quick = Ui.KitButton("QUICK MATCH", v.QuickMatch, Ui.Look.Primary, "bolt", 176, 64);
-            quick.style.marginTop = 44;
-            body.Add(quick);
-            var note = Ui.Body("Ranked matches open soon. Play your friends in a room meanwhile.", 30, Ui.Muted, semibold: true);
-            note.style.marginTop = 10;
-            body.Add(note);
+            if (PlatformRules.Teasers)
+            {
+                var quick = Ui.KitButton("QUICK MATCH", v.QuickMatch, Ui.Look.Primary, "bolt", 176, 64);
+                quick.style.marginTop = 44;
+                body.Add(quick);
+                var note = Ui.Body("Ranked matches open soon. Play your friends in a room meanwhile.", 30, Ui.Muted, semibold: true);
+                note.style.marginTop = 10;
+                body.Add(note);
+            }
 
             body.Add(Page.Section("PLAY WITH FRIENDS", "groups"));
             var friends = new Kit.Surface("card");
@@ -429,9 +438,12 @@ namespace Carrom.Game.UI
             join.style.marginLeft = 22;
             buttons.Add(join);
             friends.Add(buttons);
-            var tournament = Ui.KitButton("Tournament room", () => ComingSoon.Show("Tournament rooms", "Run your own knockout for your friends, with a bracket and a champion.", "emoji_events"), Ui.Look.Cream, "emoji_events", 136, 42);
-            tournament.style.marginTop = 22;
-            friends.Add(tournament);
+            if (PlatformRules.Teasers)
+            {
+                var tournament = Ui.KitButton("Tournament room", () => ComingSoon.Show("Tournament rooms", "Run your own knockout for your friends, with a bracket and a champion.", "emoji_events"), Ui.Look.Cream, "emoji_events", 136, 42);
+                tournament.style.marginTop = 22;
+                friends.Add(tournament);
+            }
             var cost = Ui.Row().NoPick();
             cost.style.marginTop = 22;
             cost.style.justifyContent = Justify.Center;
@@ -452,8 +464,11 @@ namespace Carrom.Game.UI
             friends.Add(outOf);
             body.Add(friends);
 
-            body.Add(Page.Section("DIVISIONS", "military_tech"));
-            body.Add(DivisionStrip(ranked));
+            if (!promises)
+            {
+                body.Add(Page.Section("DIVISIONS", "military_tech"));
+                body.Add(DivisionStrip(ranked));
+            }
             Page.Enter(view);
             return view.Screen;
         }
@@ -822,12 +837,17 @@ namespace Carrom.Game.UI
         {
             var seats = new List<(string name, bool host)>();
             var seatIds = new List<string>();
+            // Real names for the player card's report; the screen shows blocked players' hidden.
+            var names = new Dictionary<string, string>();
+            var blocks = Blocklist.Shared;
             var room = lobby.Room;
             if (room != null)
                 foreach (var seat in room.Seats)
                 {
-                    seats.Add((seat.Player?.Name, seat.Seat == room.Host));
-                    seatIds.Add(seat.Player?.PublicId);
+                    var player = seat.Player;
+                    seats.Add((player == null ? null : blocks.Shown(player.PublicId, player.Name), seat.Seat == room.Host));
+                    seatIds.Add(player?.PublicId);
+                    if (player?.PublicId != null) names[player.PublicId] = player.Name;
                 }
             // The room's voice, from its lobby through its matches; a second call for the same room does nothing.
             _ = RoomVoice.Shared.Enter(lobby.RoomId);
@@ -835,24 +855,28 @@ namespace Carrom.Game.UI
             var others = new List<(string name, string publicId)>();
             if (room != null && lobby.IsHost)
                 foreach (var seat in room.Seats)
-                    if (seat.Player != null && seat.Seat != room.Host) others.Add((seat.Player.Name, seat.Player.PublicId));
+                    if (seat.Player != null && seat.Seat != room.Host) others.Add((blocks.Shown(seat.Player.PublicId, seat.Player.Name), seat.Player.PublicId));
+            var scores = room?.Scoreboard?.Select(r => new RoomScore { PublicId = r.PublicId, Name = blocks.Shown(r.PublicId, r.Name), Wins = r.Wins, Games = r.Games }).ToList();
             app.Ui.Show(Room(lobby.RoomCode, seats, lobby.IsHost,
                 () => { if (!lobby.StartRoom()) app.Ui.Toast("Waiting for everyone to join"); },
                 () => { _ = lobby.LeaveRoom(); ShowLobby(app); },
-                room?.Scoreboard,
+                scores,
                 others,
                 publicId => _ = lobby.MakeHost(publicId),
                 () => FriendsScreen.InviteToRoom(app, lobby.RoomId),
-                seatIds));
+                seatIds,
+                publicId => MemberCard.Show(publicId, names.TryGetValue(publicId, out var real) ? real : null, lobby.RoomCode,
+                    () => { if (lobby.InRoom && !app.Match.InMatch) ShowRoom(app, lobby); })));
         }
 
         /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
         public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave) =>
             Room(code, seats, isHost, start, leave, null, null, null);
 
+        /// <param name="memberCard">Opens another member's card (Report, Block) by public id; null draws no card button.</param>
         public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave,
             IReadOnlyList<RoomScore> scoreboard, IReadOnlyList<(string name, string publicId)> handTo, Action<string> makeHost,
-            Action inviteFriend = null, IReadOnlyList<string> seatIds = null)
+            Action inviteFriend = null, IReadOnlyList<string> seatIds = null, Action<string> memberCard = null)
         {
             var view = Page.Build("PRIVATE ROOM", leave);
             var body = view.Body;
@@ -903,7 +927,7 @@ namespace Carrom.Game.UI
             body.Add(card);
 
             body.Add(Page.Section("PLAYERS", "groups"));
-            body.Add(Table(seats, seatIds));
+            body.Add(Table(seats, seatIds, memberCard));
             if (scoreboard != null && scoreboard.Count > 0)
             {
                 body.Add(Page.Section("ROOM SCOREBOARD", "emoji_events"));
@@ -997,7 +1021,7 @@ namespace Carrom.Game.UI
         /// The room as a table: the board in the middle and a seat on each side it is played
         /// from (you at the bottom, then round the board), each taken by a face or waiting.
         /// </summary>
-        static VisualElement Table(IReadOnlyList<(string name, bool host)> seats, IReadOnlyList<string> seatIds = null)
+        static VisualElement Table(IReadOnlyList<(string name, bool host)> seats, IReadOnlyList<string> seatIds = null, Action<string> memberCard = null)
         {
             var table = new VisualElement { name = "room-table", pickingMode = PickingMode.Ignore };
             table.style.height = 900;
@@ -1031,11 +1055,12 @@ namespace Carrom.Game.UI
                 seat.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent));
                 if (name != null)
                 {
-                    bool me = name == Settings.PlayerName || name == Session.Shared.User?.Name;
+                    string publicId = seatIds != null && i < seatIds.Count ? seatIds[i] : null;
+                    string myId = Session.Shared.User?.PublicId;
+                    bool me = myId != null && publicId != null ? publicId == myId : name == Settings.PlayerName || name == Session.Shared.User?.Name;
                     var face = new VisualElement { pickingMode = PickingMode.Ignore };
                     face.Size(150, 150);
                     face.Add(Widgets.Portrait(me ? Portraits.Player : Portraits.ForComputer(name), 150, host ? "gold" : "wood"));
-                    string publicId = seatIds != null && i < seatIds.Count ? seatIds[i] : null;
                     VoiceUi.SpeakingRing(face, publicId, 150);
                     if (!me && publicId != null)
                     {
@@ -1044,6 +1069,16 @@ namespace Carrom.Game.UI
                         mute.style.right = -24;
                         mute.style.bottom = -10;
                         face.Add(mute);
+                        if (memberCard != null)
+                        {
+                            // Report and Block live on the member's card (App Store guideline 1.2).
+                            var more = Ui.IconButton("more_vert", () => memberCard(publicId), "cream", 64);
+                            more.name = "room-member-card";
+                            more.style.position = Position.Absolute;
+                            more.style.right = -24;
+                            more.style.top = -10;
+                            face.Add(more);
+                        }
                     }
                     if (host)
                     {
@@ -1084,6 +1119,7 @@ namespace Carrom.Game.UI
         static void ShareInvite(string code)
         {
             string text = ClientConfig.Current.Invite(code);
+            if (IosNative.Share(text)) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
@@ -1122,12 +1158,7 @@ namespace Carrom.Game.UI
                 content.Add(id);
             }
             var playGames = PlayGamesAccount.Shared;
-            string noteText = playGames.Linked
-                ? "Signed in with Play Games. Your coins and items follow you to a new phone."
-                : user != null && !user.Guest
-                    ? "Your progress is saved on our server."
-                    : "Guest accounts live on this phone. Sign in with Play Games to keep your coins and items on a new phone.";
-            var note = Ui.Body(noteText, 30, Ui.Muted);
+            var note = Ui.Body(AccountNote(playGames.Available, playGames.Linked, user == null || user.Guest), 30, Ui.Muted);
             note.style.whiteSpace = WhiteSpace.Normal;
             note.style.marginTop = 18;
             content.Add(note);
@@ -1164,6 +1195,17 @@ namespace Carrom.Game.UI
             content.Add(buttons);
             close = PopupPanel.Open(box);
         }
+
+        /// <summary>
+        /// What the account popup says about keeping the account. Play Games is named only
+        /// where this phone has it: an iPhone has no way to carry a guest to a new phone yet,
+        /// and App Review refuses text about another platform's service.
+        /// </summary>
+        public static string AccountNote(bool playGamesHere, bool linked, bool guest) =>
+            linked ? "Signed in with Play Games. Your coins and items follow you to a new phone."
+            : !guest ? "Your progress is saved on our server."
+            : playGamesHere ? "Guest accounts live on this phone. Sign in with Play Games to keep your coins and items on a new phone."
+            : "Guest accounts live on this phone. Keep the game installed to keep your coins and items.";
 
         static void ConfirmDelete(App app)
         {

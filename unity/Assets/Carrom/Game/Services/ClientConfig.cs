@@ -1,7 +1,8 @@
 // The app's own settings, from Firebase Remote Config (the carrom-guys
 // project's client template, remoteconfig/remoteconfig.template.json). Only
 // what the app alone decides lives here: links, words, the computer's ladder,
-// lobby tips, frame rate and quality cut-offs, launch sign-in. Anything the
+// lobby tips, frame rate and quality cut-offs, launch sign-in, and whether the
+// iOS build offers room voice. Anything the
 // server enforces (room cards, prices, payouts, timers, feature flags) is
 // AppConfig, served by the server from its own database; never copy one here,
 // or the app could promise a rule the server does not play.
@@ -75,6 +76,13 @@ namespace Carrom.Game.Services
         /// <summary>Whether a launch asks Play Games, silently, who is signed in.</summary>
         public bool PlayGamesAutoSignIn = true;
 
+        /// <summary>
+        /// Whether the iOS build offers room voice (PlatformRules.Voice). Room voice on iOS
+        /// leans on LiveKit's platform audio, which LiveKit itself lists known iOS problems
+        /// for; this withdraws it there alone. The server's <c>voice</c> flag still decides for all.
+        /// </summary>
+        public bool VoiceOnIos = true;
+
         public int TargetFrameRate = 60;
         /// <summary>Auto quality picks High from this much memory, else Medium.</summary>
         public int HighQualityMinRamMb = 4000;
@@ -88,6 +96,7 @@ namespace Carrom.Game.Services
             "computer_levels", "computer_names",
             "matchmaking_tips", "matchmaking_tip_seconds",
             "play_games_auto_sign_in",
+            "voice_ios",
             "target_frame_rate", "high_quality_min_ram_mb", "board_4k_min_ram_mb",
         };
 
@@ -145,6 +154,7 @@ namespace Carrom.Game.Services
             c.MatchmakingTipSeconds = ReadValue("matchmaking_tip_seconds", s => Int(s, 2, 60)) ?? c.MatchmakingTipSeconds;
 
             c.PlayGamesAutoSignIn = ReadValue("play_games_auto_sign_in", Bool) ?? c.PlayGamesAutoSignIn;
+            c.VoiceOnIos = ReadValue("voice_ios", Bool) ?? c.VoiceOnIos;
 
             c.TargetFrameRate = ReadValue("target_frame_rate", s => Int(s, 30, 120)) ?? c.TargetFrameRate;
             c.HighQualityMinRamMb = ReadValue("high_quality_min_ram_mb", s => Int(s, 0, 65536)) ?? c.HighQualityMinRamMb;
@@ -175,7 +185,7 @@ namespace Carrom.Game.Services
             PrivacyUrl == o.PrivacyUrl && TermsUrl == o.TermsUrl && InviteMessage == o.InviteMessage
             && ComputerLevels.SequenceEqual(o.ComputerLevels) && ComputerNames.SequenceEqual(o.ComputerNames)
             && MatchmakingTips.SequenceEqual(o.MatchmakingTips) && MatchmakingTipSeconds == o.MatchmakingTipSeconds
-            && PlayGamesAutoSignIn == o.PlayGamesAutoSignIn && TargetFrameRate == o.TargetFrameRate
+            && PlayGamesAutoSignIn == o.PlayGamesAutoSignIn && VoiceOnIos == o.VoiceOnIos && TargetFrameRate == o.TargetFrameRate
             && HighQualityMinRamMb == o.HighQualityMinRamMb && Board4kMinRamMb == o.Board4kMinRamMb;
 
         // Only https: the app hands this to the system to open, and any other scheme
