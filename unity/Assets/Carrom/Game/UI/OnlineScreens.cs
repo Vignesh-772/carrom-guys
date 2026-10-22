@@ -64,8 +64,24 @@ namespace Carrom.Game.UI
         /// </summary>
         static void ShowRulesRefusal(App app, RulesRefusal? refusal)
         {
-            if (refusal is RulesRefusal r && !r.AppBehind) app.Ui.Toast(RulesVersions.ServerBehind, 4f);
+            if (refusal is RulesRefusal r && !r.AppBehind) Say(app, RulesVersions.ServerBehind, 4f);
             else UpdateScreen.Show(refusal is RulesRefusal behind ? RulesVersions.UpdateLine(behind) : null);
+        }
+
+        // The last toast online play gave. Ui.Show clears every toast with the screen under it, and
+        // a failed step behind the Connecting screen (sign-in, the socket, joining by an invite)
+        // moves to another screen straight after saying why: it says it again over that screen.
+        static (string Text, float Seconds)? _said;
+
+        static void Say(App app, string text, float seconds = 1.8f)
+        {
+            _said = (text, seconds);
+            app.Ui.Toast(text, seconds);
+        }
+
+        static void SayAgain(App app, (string Text, float Seconds)? said)
+        {
+            if (said is { } s) app.Ui.Toast(s.Text, s.Seconds);
         }
 
         static LobbyPump _pump;
@@ -89,13 +105,13 @@ namespace Carrom.Game.UI
                 }
                 catch (Exception again)
                 {
-                    app.Ui.Toast(Friendly.Error(again));
+                    Say(app, Friendly.Error(again));
                     return false;
                 }
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Friendly.Error(e));
+                Say(app, Friendly.Error(e));
                 return false;
             }
         }
@@ -188,17 +204,27 @@ namespace Carrom.Game.UI
         public static async Awaitable JoinByCode(App app, string code)
         {
             if (!await Connect(app)) return;
+            _said = null;
             if (await _pump.Lobby.JoinRoom((code ?? "").Trim().ToUpperInvariant())) ShowRoom(app, _pump.Lobby);
-            else ShowLobby(app);
+            else
+            {
+                // The refusal (a full room, a host on another version) was said over Connecting.
+                var said = _said;
+                ShowLobby(app);
+                SayAgain(app, said);
+            }
         }
 
         /// <summary>Signs in and opens the socket, behind a Connecting screen. False (back home) if either failed.</summary>
         static async Awaitable<bool> Connect(App app)
         {
             app.Ui.Show(ShopScreen.Loading("ONLINE", "Connecting…", app.GoHome));
+            _said = null;
             if (!await SignIn(app))
             {
+                var why = _said;
                 app.GoHome();
+                SayAgain(app, why);
                 return false;
             }
             if (_pump == null)
@@ -206,7 +232,7 @@ namespace Carrom.Game.UI
                 _pump = app.gameObject.AddComponent<LobbyPump>();
                 _pump.Lobby = new OnlineLobby();
                 var lobby = _pump.Lobby;
-                lobby.Error += text => app.Ui.Toast(text);
+                lobby.Error += text => Say(app, text);
                 lobby.MatchStarted += session =>
                 {
                     // A room's match keeps (or, after a trip home, rejoins) the room's voice.
@@ -232,15 +258,21 @@ namespace Carrom.Game.UI
                 lobby.RulesMismatch += (refusal, text) =>
                 {
                     if (refusal.AppBehind) UpdateScreen.Show(text);
-                    else app.Ui.Toast(text, 5f);
+                    else Say(app, text, 5f);
                 };
-                lobby.Replaced += () => app.Ui.Toast("You signed in on another device");
+                lobby.Replaced += () => Say(app, "You signed in on another device");
             }
+            _said = null;
             if (!await _pump.Lobby.Connect())
             {
-                // A socket that stopped for a reason has said it (the update screen, a version line).
-                if (!_pump.Lobby.StoppedWithReason) app.Ui.Toast("Couldn't reach the server");
+                // Home replaces Connecting and every toast on it, so the reason is said after it:
+                // what the lobby said (the server behind this app's version, no connection), or
+                // nothing more when the update screen, which sits above home, says it.
+                var said = _said;
+                bool told = _pump.Lobby.StoppedWithReason;
                 app.GoHome();
+                if (said != null) SayAgain(app, said);
+                else if (!told) app.Ui.Toast("Couldn't reach the server");
                 return false;
             }
             return true;
