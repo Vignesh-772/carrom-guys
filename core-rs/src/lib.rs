@@ -7,6 +7,7 @@
 //! to any formula here is a change to the C# twin too, and the corpus is how
 //! you find out you forgot.
 
+pub mod bracket;
 pub mod career;
 pub mod challenge;
 pub mod fixed;

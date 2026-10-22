@@ -1,0 +1,13 @@
+{
+  "event": {
+    "match_id": "m_01HZY",
+    "reason": "finished",
+    "rewards": null,
+    "t": "game_over",
+    "winners": [
+      1
+    ]
+  },
+  "match_id": "m_01HZY",
+  "t": "spectated"
+}
