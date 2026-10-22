@@ -123,9 +123,15 @@ namespace Carrom.Core.Tests
                 @"{""id"":""t-1"",""name"":""t"",""brief"":""t"",""pieces"":[{""kind"":""white"",""x"":32254,""y"":32254}],
                    ""goal"":{""type"":""cushion_pot"",""count"":1},""shots"":3,""stars"":[1,2,3]}"));
             var state = new ChallengeState(stage);
+            // Without this the case passes vacuously once a resize moves a pocket over
+            // the white: it did, carrying numbers from before 6 October.
+            var white = new V2(state.Pieces[1].X, state.Pieces[1].Y);
+            Assert.That(Layout.Pockets().All(p => white.Sub(p).Len2 >= Params.PocketCapture * Params.PocketCapture), Is.True,
+                "the white must start outside every pocket's capture circle; re-find the position after a resize");
             var shot = new ShotInput { Place = 13529600, DirX = 281640, DirY = 600000, Power = 277 };
             var o = Challenge.ApplyShot(state, shot, out var sim);
             Assert.That(sim.Pocketed, Is.EqualTo(new List<int> { 1 }), "the white falls");
+            Assert.That(sim.FirstContact, Is.EqualTo(1), "the striker touched it");
             Assert.That(sim.Events.Any(e => (e.Kind == EventKind.Hit || e.Kind == EventKind.Cushion) && (e.A == Layout.Striker || (e.Kind == EventKind.Hit && e.B == Layout.Striker))),
                 Is.False, "the case needs a strike that records no striker event");
             Assert.That(o.CushionFirst, Is.False, "a slow direct pot must not count as banking off a cushion first");
