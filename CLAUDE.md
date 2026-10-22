@@ -1,6 +1,6 @@
 # Carrom Guys — working notes
 
-A 3D carrom game for Android (iOS later), built in Unity 6 with URP. Online
+A 3D carrom game for Android and iPhone, built in Unity 6 with URP. Online
 play runs on the shared vickyapp server (the ChessMate server, grown into a
 multi-app server at `api.vickyapp.in/{app}/v1`). Read `docs/adr/` before
 changing architecture; each ADR says what would make us reverse it.
@@ -9,9 +9,9 @@ changing architecture; each ADR says what would make us reverse it.
 
 - `core-rs/` — the **authoritative** simulation, rules and wire protocol in
   Rust. The server links it and decides every online shot.
-- `core-rs-v1/` — rules version 1 (`carrom-core-v1`), today's core as every
-  build before rules versions played it, frozen for the server so those apps
-  keep working online. The phone never runs it.
+- `core-rs-v1/` — rules version 1 (`carrom-core-v1`), the core builds played
+  from the 6 October piece change until rules versions, frozen for the server
+  so those apps keep working online. The phone never runs it.
 - `unity/Assets/Carrom/Core/` — `Carrom.Core`, the C# twin of core-rs. The
   phone uses it to animate shots, run offline games and plan the computer's
   moves. It must agree with Rust to the bit.
@@ -173,10 +173,11 @@ changing architecture; each ADR says what would make us reverse it.
 - **Remote Config is the app's alone** (owner's call, 4 October 2026).
   `ClientConfig` holds settings only the app decides (links, invite text, the
   computer's ladder and names, lobby tips, frame rate and quality cut-offs,
-  launch sign-in), from the client template in `remoteconfig/`. Anything the
-  server enforces belongs in `AppConfig`, never there. A new setting goes in
-  `ClientConfig.Keys`, its parser and the template together: a test fails
-  until the template's defaults are the compiled ones and all parse.
+  launch sign-in, room voice on iOS, the AdMob rewarded unit), from the client
+  template in `remoteconfig/`. Anything the server enforces belongs in
+  `AppConfig`, never there. A new setting goes in `ClientConfig.Keys`, its
+  parser and the template together: a test fails until the template's
+  defaults are the compiled ones and all parse.
 - **Firebase starts from strings, not the Google services plugin.**
   `RemoteConfig.androidlib/res/values/firebase-ids.xml` holds what the plugin
   would generate from `Assets/google-services.json`; a test keeps them equal.
@@ -370,7 +371,8 @@ changing architecture; each ADR says what would make us reverse it.
   After merging branches, run `tool/unity.sh test`: two branches
   once each added a `JourneyData` and only the play tests saw the clash.
 - To compile-check EditMode tests without Unity, build them as their own
-  assembly that references `Carrom.UnityCompile` (plus NUnit and a `LogAssert`
+  assembly that references `Carrom.UnityCompile` and, since they reach
+  `Carrom.Editor`, `Carrom.UnityEditorCompile` (plus NUnit and a `LogAssert`
   stand-in). Compiled into the game's assembly, their `Carrom.Progress`
   namespace hides the game's `Progress` class and nothing builds.
 - New behaviour ships with tests that state the rule they protect in the
