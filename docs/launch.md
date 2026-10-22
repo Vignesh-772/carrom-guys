@@ -9,7 +9,7 @@ phone. The launch log line (below) is how to get real numbers.
 
 | Time | Who draws it | What it shows |
 | --- | --- | --- |
-| Process start | Android | Android 12+: the system splash. Older Android: the activity's window background. Both are `#231F20`. |
+| Process start | Android | Android 12+: the system splash, `#231F20` (Unity writes the splash colour into `staticSplashScreenBackgroundColor`; checked in a built bundle's `resources.pb`). Older Android: the activity's window background, which Unity's own theme sets to black (`@android:color/black`), not the launch colour. Dark either way, never white. |
 | Engine start | Unity's static splash view | `#231F20` with no logo (`m_SplashScreenBackgroundColor`; no `androidSplashScreen` image is set). |
 | First frame | `App.Awake` | The loading view: `#231F20`, the lobby logo and a progress bar (`LoadingScreen`). |
 | After that | `App.Start`, a step at a time | Still the loading view. The table, sound, match controller and home screen are built behind it. |

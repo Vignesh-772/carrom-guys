@@ -1,7 +1,7 @@
 // Where a launch spends its time, phase by phase: App marks each step of the
 // staged start-up here, and the launch ends with one log line,
 //
-//   [carrom] launch: app_awake 812 ms, first_frame 1020 ms, ... shown 2410 ms
+//   [carrom] launch: app_awake 812 ms, first_frame 1020 ms, ... ready 2410 ms
 //
 // so `adb logcat | grep -E "Fully drawn|\[carrom\] launch"` gives numbers on
 // any phone, with no analytics attached.
