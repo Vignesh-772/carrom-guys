@@ -42,8 +42,7 @@ namespace Carrom.Play.Tests
             Directory.CreateDirectory(OutDir);
             string savedName = Settings.PlayerName;
             Settings.PlayerName = "Arjun";
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
 
@@ -190,8 +189,7 @@ namespace Carrom.Play.Tests
             Settings.PlayerName = "Arjun";
             var savedProgress = Progress.Service;
             var savedCareer = CareerMode.Service;
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
             _world = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
@@ -393,8 +391,7 @@ namespace Carrom.Play.Tests
             Settings.PlayerName = "Arjun";
             var savedProgress = Progress.Service;
             var savedCareer = CareerMode.Service;
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             _world = new RenderTexture(Width, 1920, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             _ui = new RenderTexture(Width, 1920, 0, RenderTextureFormat.ARGB32);

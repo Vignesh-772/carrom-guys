@@ -662,8 +662,7 @@ namespace Carrom.Play.Tests
 
         static IEnumerator BootApp(System.Action<App> got)
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
             got(app);

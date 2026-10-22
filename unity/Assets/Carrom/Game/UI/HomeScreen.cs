@@ -106,7 +106,8 @@ namespace Carrom.Game.UI
         /// <summary>Room kept free above the bottom bar: its raised tab and a 24 px gap.</summary>
         const float NavClearance = 72;
 
-        static VisualElement Logo(bool compact)
+        /// <summary>The brand: the striker, CARROM and the GUYS ribbon (also the loading view's).</summary>
+        public static VisualElement Logo(bool compact)
         {
             float k = compact ? 0.76f : 1f;
             var box = Ui.Column().NoPick();
