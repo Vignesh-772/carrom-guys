@@ -66,27 +66,47 @@ static void CarromAppleFinish(int state, long error, NSString* message)
     });
 }
 
+// Apple's answer, applied on the main thread, which is where the C# side reads the state
+// (Unity's main thread is UIKit's): the globals are never written while it reads them.
+// AuthenticationServices answers on the main thread today; this does not rely on it. Only
+// the request still running may answer: one abandoned (CarromAppleSignInReset) says nothing,
+// so a late answer can never pass for a newer request's, whose nonce it would not carry.
+static void CarromAppleAnswer(CarromAppleSignIn* from, int state, long error, NSString* message, NSString* token, NSString* code)
+{
+    if (![NSThread isMainThread])
+    {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            CarromAppleAnswer(from, state, error, message, token, code);
+        });
+        return;
+    }
+    if (from != carromAppleDelegate) return;
+    carromAppleToken = token;
+    carromAppleCode = code;
+    CarromAppleFinish(state, error, message);
+}
+
 @implementation CarromAppleSignIn
 - (void)authorizationController:(ASAuthorizationController*)controller didCompleteWithAuthorization:(ASAuthorization*)authorization
 {
     id credential = authorization.credential;
     if (![credential isKindOfClass:[ASAuthorizationAppleIDCredential class]])
     {
-        CarromAppleFinish(3, -1, @"not an Apple ID credential");
+        CarromAppleAnswer(self, 3, -1, @"not an Apple ID credential", nil, nil);
         return;
     }
     ASAuthorizationAppleIDCredential* apple = (ASAuthorizationAppleIDCredential*)credential;
-    carromAppleToken = apple.identityToken != nil ? [[NSString alloc] initWithData:apple.identityToken encoding:NSUTF8StringEncoding] : nil;
-    carromAppleCode = apple.authorizationCode != nil ? [[NSString alloc] initWithData:apple.authorizationCode encoding:NSUTF8StringEncoding] : nil;
-    if (carromAppleToken == nil)
-        CarromAppleFinish(3, -1, @"Apple sent no identity token");
+    NSString* token = apple.identityToken != nil ? [[NSString alloc] initWithData:apple.identityToken encoding:NSUTF8StringEncoding] : nil;
+    NSString* code = apple.authorizationCode != nil ? [[NSString alloc] initWithData:apple.authorizationCode encoding:NSUTF8StringEncoding] : nil;
+    if (token == nil)
+        CarromAppleAnswer(self, 3, -1, @"Apple sent no identity token", nil, nil);
     else
-        CarromAppleFinish(2, -1, nil);
+        CarromAppleAnswer(self, 2, -1, nil, token, code);
 }
 
 - (void)authorizationController:(ASAuthorizationController*)controller didCompleteWithError:(NSError*)error
 {
-    CarromAppleFinish(3, (long)error.code, error.localizedDescription);
+    CarromAppleAnswer(self, 3, (long)error.code, error.localizedDescription, nil, nil);
 }
 
 - (ASPresentationAnchor)presentationAnchorForAuthorizationController:(ASAuthorizationController*)controller

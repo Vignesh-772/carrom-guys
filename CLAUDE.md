@@ -259,6 +259,8 @@ changing architecture; each ADR says what would make us reverse it.
   (the controller keeps its delegate weakly, so nothing else would) until Apple
   answers, and past the delegate call until the run loop turns; C# reads the
   state once a frame (`IosAppleSignIn`), as it does the microphone permission.
+  An answer is applied on the main thread and only by the request still
+  running, so a late one never passes for a newer request's (wrong nonce).
   The app target's Sign in with Apple entitlement comes from `IosBuild`'s
   post-process: without it Apple's sheet fails at once (error 1000).
 - **The account rules' EditMode tests also run without Unity**
