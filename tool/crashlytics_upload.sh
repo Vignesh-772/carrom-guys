@@ -25,9 +25,13 @@ APP="$(sed -n 's/.*name="google_app_id"[^>]*>\([^<]*\)<.*/\1/p' "$IDS")"
 [ -n "$APP" ] || { echo "no google_app_id in $IDS"; exit 1; }
 ID="$(sed -n 's/.*mapping_file_id"[^>]*>\([^<]*\)<.*/\1/p' "$ID_XML")"
 
+[ -n "$ID" ] || { echo "no mapping_file_id in $ID_XML"; exit 1; }
+
 # The mapping is filed under the id the bundle carries; one that does not match
-# the bundle uploads fine and then deobfuscates nothing.
-if ! unzip -p "$AAB" base/resources.pb | LC_ALL=C grep -aq "$ID"; then
+# the bundle uploads fine and then deobfuscates nothing. grep reads to the end
+# (-c, not -q): under pipefail, -q stopping at the first match kills unzip with
+# SIGPIPE, and the check would refuse every bundle whose id sits early in the table.
+if ! unzip -p "$AAB" base/resources.pb | LC_ALL=C grep -ac -- "$ID" >/dev/null; then
     echo "$AAB does not carry Crashlytics build id $ID (from $ID_XML): build and upload from the same run"
     exit 1
 fi
