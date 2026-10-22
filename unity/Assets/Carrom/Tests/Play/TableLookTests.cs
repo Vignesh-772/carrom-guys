@@ -657,7 +657,8 @@ namespace Carrom.Play.Tests
                 }
             }
             // 0.3 s of rolling past the lift is plenty to see it: since top speed came down to
-            // 4.8 m/s (6 October 2026) the longest of these rolls on 0.72 s after the striker stops.
+            // 4.8 m/s (6 October 2026) the longest of these rolls on 0.72 s after the striker stops,
+            // and 0.75 s with touch-time contacts and 40 mm coins (22 October).
             Assume.That(after, Is.GreaterThan(ShotPlayer.LiftAfter + 0.3f), "one of the shots stops the striker while a coin rolls on");
             app.Board.ShowState(from);
             var player = new ShotPlayer(app.Board, null, app.Rig);
