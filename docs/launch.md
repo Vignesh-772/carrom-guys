@@ -29,7 +29,7 @@ every Android build, and `LaunchSettingsTests` checks the project file.
 - sets the camera's clear colour to the launch colour;
 - builds the interface and the loading view.
 
-Then `App.Start` runs these steps, each timed with `StartupMarks`:
+Then `App.Start` runs these steps, each timed with `StartupTimings`:
 
 1. **lighting**: the key light and the environment cubemap.
 2. **camera**: `CameraRig`.
@@ -102,9 +102,15 @@ Android's own `Fully drawn` line comes when Unity draws its first frame. That
 is now the loading view, so it measures how soon the brand is on screen; the
 `ready` mark measures how soon the home screen is.
 
-`[carrom] maple read in N ms` times the veneer read. Anything that reports
-launches can listen to `StartupMarks.Marked`. The telemetry track's
-`StartupTimings` is meant to do this.
+`[carrom] maple read in N ms` times the veneer read.
+
+The marks are `StartupTimings`, the one start-up clock: App's steps above, and
+telemetry's phases around them (`scripts`, `before_scene`, `after_scene`,
+`home_drawn`, `board_art`). Where telemetry runs (an Android player), the same
+`ready` that writes the log line sends them all as one `startup_timing` event
+(docs/analytics.md), and each step is a checkpoint: a launch that hangs in a
+step is reported by the next one as `startup_incomplete`, naming the last
+step it finished.
 
 ## Known launch failure: IL2CPP resource extraction (environmental)
 

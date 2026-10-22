@@ -1,6 +1,8 @@
 // The launch's rules that need no scene: when the loading view gives way,
 // and how the start-up marks are kept.
 using System.Collections.Generic;
+using System.Linq;
+using Carrom.Game;
 using Carrom.Game.Services;
 using NUnit.Framework;
 using UnityEngine;
@@ -12,8 +14,8 @@ namespace Carrom.Progress.Tests
         [TearDown]
         public void ForgetTheMarks()
         {
-            StartupMarks.Reset();
-            StartupMarks.Clock = () => Time.realtimeSinceStartupAsDouble * 1000.0;
+            StartupTimings.Reset();
+            StartupTimings.Clock = null;
         }
 
         [Test]
@@ -55,29 +57,38 @@ namespace Carrom.Progress.Tests
         public void AStartUpMarkCountsOnlyItsFirstTimeInOrder()
         {
             double now = 100;
-            StartupMarks.Reset();
-            StartupMarks.Clock = () => now;
-            var heard = new List<string>();
-            void Heard(string phase, long ms) => heard.Add($"{phase}@{ms}");
-            StartupMarks.Marked += Heard;
-            try
-            {
-                StartupMarks.Mark("app_awake");
-                now = 250;
-                StartupMarks.Mark("first_frame");
-                now = 900;
-                StartupMarks.Mark("app_awake");
-            }
-            finally
-            {
-                StartupMarks.Marked -= Heard;
-            }
-            Assert.That(StartupMarks.At("app_awake"), Is.EqualTo(100), "a scene loaded again is not a second launch");
-            Assert.That(StartupMarks.At("first_frame"), Is.EqualTo(250));
-            Assert.That(StartupMarks.At("home"), Is.EqualTo(-1), "a phase never reached has no time");
-            Assert.That(heard, Is.EqualTo(new[] { "app_awake@100", "first_frame@250" }), "listeners hear each phase once, as it is reached");
-            Assert.That(StartupMarks.Summary(), Is.EqualTo("launch: app_awake 100 ms, first_frame 250 ms"),
+            StartupTimings.Reset();
+            StartupTimings.Clock = () => now;
+            StartupTimings.Mark("app_awake");
+            now = 250;
+            StartupTimings.Mark("first_frame");
+            now = 900;
+            StartupTimings.Mark("app_awake");
+            Assert.That(StartupTimings.At("app_awake"), Is.EqualTo(100), "a scene loaded again is not a second launch");
+            Assert.That(StartupTimings.At("first_frame"), Is.EqualTo(250));
+            Assert.That(StartupTimings.At("home"), Is.EqualTo(-1), "a phase never reached has no time");
+            Assert.That(StartupTimings.Recorded.Select(m => m.Key), Is.EqualTo(new[] { "app_awake", "first_frame" }), "each phase once, in the order reached");
+            Assert.That(StartupTimings.Summary(), Is.EqualTo("launch: app_awake 100 ms, first_frame 250 ms"),
                 "one line a device log can be grepped for");
+        }
+
+        [Test]
+        public void TheLaunchStepsAndTelemetrysPhasesShareOneClockThatFitsOneAnalyticsEvent()
+        {
+            StartupTimings.Reset();
+            StartupTimings.Clock = () => 1;
+            // Everything a launch marks today: telemetry's phases around App, then App's own steps.
+            var phases = new[]
+            {
+                "scripts", "before_scene", "after_scene", "app_awake", "first_frame",
+                "lighting", "camera", "board", "table_drawn", "sound", "match", "home",
+                "home_drawn", "board_art", "reveal", "ready",
+            };
+            foreach (var phase in phases) StartupTimings.Mark(phase);
+            Assert.That(StartupTimings.Recorded.Count, Is.EqualTo(phases.Length),
+                "every phase of a launch fits under MaxMarks: a mark past it is lost from the log line and the event");
+            Assert.That(StartupTimings.MaxMarks + 6, Is.LessThanOrEqualTo(25),
+                "startup_timing carries six parameters besides the marks, and GA4 drops an event with more than 25");
         }
     }
 }

@@ -9,7 +9,7 @@
 // frame on a slow one, and reveals the home screen once it has been drawn
 // under the loading view and the table's launch paint is in, or after a
 // timeout whatever is missing (LaunchGate). Each step is timed
-// (StartupMarks). A step that throws is logged and the launch goes on:
+// (StartupTimings). A step that throws is logged and the launch goes on:
 // whatever it broke, the loading view must never stay up for ever.
 using System;
 using System.Collections;
@@ -95,7 +95,6 @@ namespace Carrom.Game
             // references. A scene load replaces the whole table, App included
             // (Boot creates a new one).
             StartupTimings.Mark("app_awake", checkpoint: true);
-            StartupMarks.Mark("app_awake");
             Instance = this;
             Application.targetFrameRate = ClientConfig.Current.TargetFrameRate;
             ClientConfig.Changed += OnClientConfig;
@@ -125,7 +124,7 @@ namespace Carrom.Game
             // The first frame draws the loading view alone.
             yield return null;
             LoadingOnFirstFrame = Loading != null && Loading.Shown && Board == null;
-            StartupMarks.Mark("first_frame");
+            StartupTimings.Mark("first_frame", checkpoint: true);
 
             var steps = new List<(string mark, Func<IEnumerator> run)>
             {
@@ -170,7 +169,8 @@ namespace Carrom.Game
                     yield return null;
                     budget.Restart();
                 }
-                StartupMarks.Mark(mark);
+                // A launch that hangs in a step is reported, next launch, as stopping after the last one.
+                StartupTimings.Mark(mark, checkpoint: true);
                 if (Loading != null) Loading.Progress = LaunchGate.Progress(i + 1, steps.Count);
                 if (budget.ElapsedMilliseconds < StepBudgetMs) continue;
                 FramePace.Poke();
@@ -196,7 +196,7 @@ namespace Carrom.Game
                 drawn++;
             }
 
-            StartupMarks.Mark("reveal");
+            StartupTimings.Mark("reveal", checkpoint: true);
             if (Loading != null)
             {
                 Loading.Progress = 1f;
@@ -211,8 +211,8 @@ namespace Carrom.Game
                 Loading = null;
             }
             Ready = true;
-            StartupMarks.Mark("ready");
-            StartupMarks.LogOnce(RevealTimedOut ? $"revealed by the {RevealTimeoutSeconds:0.#} s timeout" : null);
+            StartupTimings.Mark("ready");
+            StartupTimings.Finish(RevealTimedOut ? $"revealed by the {RevealTimeoutSeconds:0.#} s timeout" : null);
             Readied?.Invoke();
         }
 
