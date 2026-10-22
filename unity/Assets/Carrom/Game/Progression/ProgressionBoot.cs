@@ -16,7 +16,13 @@ namespace Carrom.Game.Progression
         static CareerService _career;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void InstallAtStart() => Install(ProgressApi.Shared, Application.persistentDataPath);
+        static void InstallAtStart()
+        {
+            // Install's first flush holds Journey claims by the rules versions the cached
+            // /app-config lists; Unity may run AppConfigLoader's own BeforeSceneLoad after this.
+            AppConfigLoader.LoadCache();
+            Install(ProgressApi.Shared, Application.persistentDataPath);
+        }
 
         /// <summary>
         /// Installs services that keep their files in <paramref name="directory"/> and

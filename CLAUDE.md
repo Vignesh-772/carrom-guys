@@ -169,7 +169,10 @@ changing architecture; each ADR says what would make us reverse it.
   version the server's `/app-config` `rules` does not list
   (`ProgressionService.Held`) and still sends the reports after it.
   `AppConfig.Rules` is null until a server document is fetched or cached, so a
-  first launch holds nothing. A match whose `rules` differ from the app's
+  first launch holds nothing. The progression's first flush runs before the
+  first scene, so `ProgressionBoot` loads the cached document itself first:
+  BeforeSceneLoad methods run in no set order, and with the defaults a held
+  claim would be sent. A match whose `rules` differ from the app's
   (`OnlineSession.PlaysOtherRules`, a server deployed out of order) adopts
   each server state unanimated: this core would play the shot differently.
 - **The projection credits only what the server will.** Pass and play counts
