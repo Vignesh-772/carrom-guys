@@ -10,9 +10,16 @@
 // Release signing comes from CARROM_KEYSTORE, CARROM_KEYSTORE_PASS,
 // CARROM_KEY_ALIAS and CARROM_KEY_PASS. A release build without them fails
 // rather than quietly producing a debug-signed bundle Play would reject.
+//
+// What a launch needs is set here too, so no build can lose it: the launch
+// colour behind Android's splash (LoadingScreen.Colour), the Vulkan filter
+// that keeps risky phones on GLES3 (VulkanFilters), game data compressed
+// with LZ4HC, which loads faster than the default ZIP, and no stack traces
+// on a release build's ordinary log lines.
 using System;
 using System.IO;
 using System.Linq;
+using Carrom.Game.UI;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEditor.Build;
@@ -67,6 +74,18 @@ namespace Carrom.Editor
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SplashScreen.show = false;
+            // Android's static splash and its Android 12 splash take this colour; the loading
+            // view that follows them is the same, so the hand-over shows nothing.
+            PlayerSettings.SplashScreen.backgroundColor = LoadingScreen.Colour;
+            VulkanFilters.Apply();
+            // A stack trace for every log line is a stack walk on a slow phone's main thread,
+            // dozens of them at launch. Errors and exceptions keep theirs; development builds
+            // keep them all.
+            var ordinary = development ? StackTraceLogType.ScriptOnly : StackTraceLogType.None;
+            PlayerSettings.SetStackTraceLogType(LogType.Log, ordinary);
+            PlayerSettings.SetStackTraceLogType(LogType.Warning, ordinary);
+            foreach (var serious in new[] { LogType.Error, LogType.Exception, LogType.Assert })
+                PlayerSettings.SetStackTraceLogType(serious, StackTraceLogType.ScriptOnly);
             PlayerSettings.Android.forceInternetPermission = true;
             // Dev builds talk to a laptop server over plain HTTP (http://10.0.2.2:8080
             // from the emulator); release builds only ever use HTTPS.
@@ -96,11 +115,22 @@ namespace Carrom.Editor
                 scenes = scenes,
                 locationPathName = output,
                 target = BuildTarget.Android,
-                options = options,
+                options = Compressed(options),
             });
             var summary = report.summary;
             Debug.Log($"[carrom-build] {summary.result}: {output} ({summary.totalSize / (1024 * 1024)} MB, {summary.totalErrors} errors)");
             if (Application.isBatchMode) EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        /// <summary>
+        /// Game data compressed with LZ4HC (LZ4 for development builds, which build faster):
+        /// Unity's default for Android is ZIP, the slowest of its options to load. The bundle
+        /// keeps data.unity3d uncompressed itself, so this is what a phone reads.
+        /// </summary>
+        public static BuildOptions Compressed(BuildOptions options)
+        {
+            options &= ~(BuildOptions.CompressWithLz4 | BuildOptions.CompressWithLz4HC);
+            return options | ((options & BuildOptions.Development) != 0 ? BuildOptions.CompressWithLz4 : BuildOptions.CompressWithLz4HC);
         }
 
         static string Arg(string name)
