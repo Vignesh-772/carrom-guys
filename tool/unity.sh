@@ -2,7 +2,7 @@
 # Run the Unity editor headless against unity/.
 #   tool/unity.sh test        EditMode + PlayMode tests (build/editmode.xml, build/playmode.xml)
 #   tool/unity.sh apk         development APK  -> build/carrom-dev.apk
-#   tool/unity.sh aab CODE    signed release AAB -> build/carrom.aab (needs CARROM_KEYSTORE…)
+#   tool/unity.sh aab CODE    signed release AAB -> build/carrom.aab (needs CARROM_KEYSTORE…; ads need CARROM_ADMOB_APP_ID)
 #   tool/unity.sh capture     render the game to build/screens/*.png (PlayMode Capture tests)
 #   tool/unity.sh open        open the project in the editor
 #   tool/unity.sh ios BUILD [VERSION]  App Store Xcode project -> build/ios (needs CARROM_APPLE_TEAM_ID)

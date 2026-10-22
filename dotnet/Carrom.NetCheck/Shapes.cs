@@ -106,7 +106,9 @@ static class Shapes
     {
         var problems = new List<string>();
         Need(problems, c, "app_config", ("config_version", Int), ("flags", Obj), ("turn_seconds", Int), ("online_aim_guide", Str),
-            ("economy", Obj), ("room_cards", Obj));
+            ("economy", Obj), ("room_cards", Obj), ("ads", Obj));
+        Need(problems, c?["ads"], "app_config.ads", ("rewarded_ad_units", Arr));
+        Strings(problems, (c?["ads"] as JObject)?["rewarded_ad_units"], "app_config.ads.rewarded_ad_units");
         Need(problems, c?["economy"], "app_config.economy", ("daily_coins", Int), ("daily_room_cards", Int), ("win_coins", Int),
             ("win_coins_daily_cap", Int), ("ad_coins", Int), ("ad_room_cards", Int), ("ad_daily_cap", Int));
         Need(problems, c?["room_cards"], "app_config.room_cards", ("refill_when_below", Int), ("refill_to", Int), ("refill_step", Int),

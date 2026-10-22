@@ -38,7 +38,8 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   "room_cards": {"refill_when_below": 1, "refill_to": 10, "refill_step": 10, "refill_minutes": 30,
                  "price_coins": 100, "max_per_purchase": 50, "welcome": 10},
   "matchmaking": {"bot_offer_after_seconds": 30},
-  "match": {"disconnect_grace_seconds": 60, "timeouts_to_forfeit": 3}
+  "match": {"disconnect_grace_seconds": 60, "timeouts_to_forfeit": 3},
+  "ads": {"rewarded_ad_units": []}
 }
 ```
 - Unknown flags count as **on**, which is ChessMate's rule. So a new flag that must start off has to be written as `false` explicitly.
@@ -52,6 +53,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   - `price_coins` is the shop price of one card (the catalog's `room_card_price_coins` reads it too), `max_per_purchase` the most one `/shop/buy` takes, and `welcome` the cards a new account starts with.
   - Help, the store's "coming soon" note and the out-of-cards messages are written from these numbers, never from copies in the app.
 - **`matchmaking`** and **`match`** are the server's own timings; the app does not read them yet.
+- **`ads.rewarded_ad_units`** lists the rewarded ad units (`ca-app-pub-…/N` or just `N`) whose SSV callbacks the server credits; empty credits any unit. A release build offers ads only from a unit this list lets through (`AdRules.Credits`, the server's own rule). Which unit the app loads is Remote Config's `admob_rewarded_unit_android` (`docs/ads-setup.md`).
 - **`rules`** (`[1, 2]`) lists the rules versions this server plays, ascending; see [Rules versions](#rules-versions). The server adds it when serving the document. It is not stored: `PUT /admin/config` ignores it.
 
 ## Rules versions
@@ -207,7 +209,8 @@ The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admi
 - `GET /ads/ssv` is AdMob's server-to-server callback.
   - The server verifies the ECDSA signature against Google's published keys, then credits the ticket's reward exactly once per `transaction_id`.
   - Local runs set `ADS_SSV_MODE=insecure-dev` to skip the signature check.
-  - The client learns about the credit through a `wallet_update` message on the socket, or by polling `GET /wallet`.
+  - The client learns about the credit through a `wallet_update` message on the socket, or by polling `GET /wallet`. After a watched ad it reads the wallet 1, 3, 6, 11 and 19 seconds later (`RewardArrival`); the shop has no socket open. The SDK's own "rewarded" callback credits nothing.
+  - The client takes a ticket only once an ad has loaded, so a no-fill costs nothing against the cap, and keeps the ticket of an ad closed early for the next try at that reward while it has more than 5 minutes to live.
 
 ## Progression, Journey, career and ranked
 

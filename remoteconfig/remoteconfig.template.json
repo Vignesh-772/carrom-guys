@@ -113,6 +113,18 @@
           "valueType": "NUMBER"
         }
       }
+    },
+    "Ads": {
+      "description": "Rewarded ads (docs/ads-setup.md). The server's flag rewarded_ads and its payouts are the server's config, not these.",
+      "parameters": {
+        "admob_rewarded_unit_android": {
+          "defaultValue": {
+            "value": ""
+          },
+          "description": "The AdMob rewarded ad unit a release loads on Android: ca-app-pub-<16 digits>/<10 digits>, from the same AdMob account as the build's app id. Empty hides the ad offers. Google's sample units are refused in a release; development builds always use Google's test unit.",
+          "valueType": "STRING"
+        }
+      }
     }
   }
 }

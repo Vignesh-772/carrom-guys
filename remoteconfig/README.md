@@ -4,8 +4,9 @@ Firebase Remote Config for **the app's own settings only**: the client template
 of the `carrom-guys` project, read by `ClientConfig.cs` through
 `RemoteConfig.androidlib`. Links, the invite text, the computer's ladder and
 names, lobby tips, the frame rate, the memory cut-offs for quality, whether
-a launch signs in with Play Games on its own, and whether the iPhone app offers
-room voice (`voice_ios`).
+a launch signs in with Play Games on its own, the AdMob unit rewarded ads
+load from (`docs/ads-setup.md`), and whether the iPhone app offers room voice
+(`voice_ios`).
 
 Only the Android app fetches it today. The iPhone app has no Firebase yet, so
 it plays by the compiled defaults: `voice_ios` reaches iPhones once the iOS app

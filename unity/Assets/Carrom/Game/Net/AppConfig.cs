@@ -141,6 +141,49 @@ namespace Carrom.Game.Net
         }
     }
 
+    /// <summary>Which rewarded ads the server pays for: app-config <c>ads</c>.</summary>
+    public sealed class AdRules
+    {
+        /// <summary>
+        /// The rewarded ad units whose AdMob callbacks the server credits, as the dashboard lists
+        /// them ("ca-app-pub-…/N" or just N). Empty: the server credits any unit.
+        /// </summary>
+        public List<string> RewardedAdUnits = new List<string>();
+
+        public static AdRules From(JToken t)
+        {
+            var d = new AdRules();
+            if (!(t is JObject o) || !(o["rewarded_ad_units"] is JArray units)) return d;
+            foreach (var u in units)
+                if (u.Type == JTokenType.String) d.RewardedAdUnits.Add((string)u);
+            return d;
+        }
+
+        /// <summary>
+        /// Whether the server credits an ad from this unit: the number after its last '/' is
+        /// listed, or nothing is (a blank entry lists nothing). The server's own rule
+        /// (carrom/config.rs, Ads::check), so the app never offers an ad whose reward the server
+        /// would turn away as unknown_ad_unit.
+        /// </summary>
+        public bool Credits(string unitId)
+        {
+            var ours = new List<string>();
+            foreach (var u in RewardedAdUnits)
+            {
+                string n = Number(u);
+                if (n.Length > 0) ours.Add(n);
+            }
+            if (ours.Count == 0) return true;
+            return unitId != null && ours.Contains(Number(unitId));
+        }
+
+        static string Number(string unit)
+        {
+            unit = (unit ?? "").Trim();
+            return unit.Substring(unit.LastIndexOf('/') + 1).Trim();
+        }
+    }
+
     /// <summary>GET /app-config, every section this build reads, each falling back to its default.</summary>
     public sealed class AppConfig
     {
@@ -150,6 +193,7 @@ namespace Carrom.Game.Net
         public string OnlineAimGuide = "short";
         public EconomyNumbers Economy = new EconomyNumbers();
         public RoomCardRules RoomCards = new RoomCardRules();
+        public AdRules Ads = new AdRules();
         /// <summary>The flags as served; read them through <see cref="Flag"/>.</summary>
         public Dictionary<string, bool> Flags = new Dictionary<string, bool>();
 
@@ -189,6 +233,7 @@ namespace Carrom.Game.Net
             if (o["online_aim_guide"]?.Type == JTokenType.String) c.OnlineAimGuide = (string)o["online_aim_guide"];
             c.Economy = EconomyNumbers.From(o["economy"]);
             c.RoomCards = RoomCardRules.From(o["room_cards"]);
+            c.Ads = AdRules.From(o["ads"]);
             if (o["flags"] is JObject flags)
                 foreach (var p in flags.Properties())
                     if (p.Value.Type == JTokenType.Boolean) c.Flags[p.Name] = (bool)p.Value;

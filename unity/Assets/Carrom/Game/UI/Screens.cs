@@ -5,6 +5,7 @@ using System;
 using Carrom.Core;
 using Carrom.Game.Play;
 using Carrom.Game.Services;
+using Carrom.Game.Services.Online;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -98,6 +99,10 @@ namespace Carrom.Game.UI
             sheet.Add(LinkRow("support_agent", "Help and support", null, () => { back(); HelpScreen.Show(); }));
             sheet.Add(LinkRow("flag", "Report a problem", null, () => { back(); HelpScreen.Report(); }));
             sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(ClientConfig.Current.PrivacyUrl)));
+            // Google's form for the consent given for ads, where the law asks for one (the privacy
+            // policy promises it here). Known once ads have asked Google this session or before.
+            if (RewardedAds.Shared.PrivacyOptionsRequired)
+                sheet.Add(LinkRow("shield", "Privacy choices", null, () => _ = RewardedAds.Shared.ShowPrivacyOptions()));
             sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(ClientConfig.Current.TermsUrl)));
 
             // The developers' server field: hidden from players, shown by seven taps on the

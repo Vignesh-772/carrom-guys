@@ -22,6 +22,9 @@
 //
 // Every build sets the app icon from Assets/Carrom/Icons (painted from the
 // game's art by dotnet/Carrom.ArtPreview, "icon").
+//
+// The AdMob app id comes from -admobAppId or CARROM_ADMOB_APP_ID (AdMobBuild).
+// A release without one builds, with no ads; one with Google's sample id fails.
 using System;
 using System.Globalization;
 using System.IO;
@@ -59,6 +62,8 @@ namespace Carrom.Editor
         public static void AndroidRelease()
         {
             Configure(development: false);
+            // Refused before the long build, as missing signing is.
+            AdMobBuild.Resolve(development: false);
             var code = Arg("-versionCode") ?? throw new ArgumentException("-versionCode is required for a release");
             PlayerSettings.Android.bundleVersionCode = int.Parse(code);
             PlayerSettings.bundleVersion = Arg("-versionName") ?? PlayerSettings.bundleVersion;
@@ -211,7 +216,7 @@ namespace Carrom.Editor
         static Texture2D LoadIcon(string path) =>
             AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? throw new FileNotFoundException("The app icon is missing; paint it with: dotnet run --project dotnet/Carrom.ArtPreview -c Release -- icon", path);
 
-        static string Arg(string name)
+        internal static string Arg(string name)
         {
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, name);

@@ -104,7 +104,7 @@ static class Rest
         }
     }
 
-    // Same as FakeRewardedAds.SsvQuery (that file needs UnityEngine).
+    // Same as DevSsv.Query (FakeAdNetwork.cs, which needs UnityEngine).
     static string SsvQuery(string ticket, string reward, string userId) =>
         "ad_network=5450213213286189855&ad_unit=fake-rewarded&custom_data=" + Uri.EscapeDataString(ticket) +
         "&reward_amount=1&reward_item=" + reward + "&timestamp=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() +
