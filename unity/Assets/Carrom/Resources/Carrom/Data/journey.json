@@ -304,10 +304,10 @@
           "stars": [1, 2, 3],
           "par": 1,
           "robustness": 100,
-          "replay": 93,
-          "difficulty": 22,
+          "replay": 98,
+          "difficulty": 16,
           "solution": [
-            { "place": 55552000, "dir_x": -28105, "dir_y": 249397, "power": 925 }
+            { "place": -10368000, "dir_x": 96143, "dir_y": 248303, "power": 734 }
           ]
         },
         {
@@ -484,12 +484,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 99,
+          "robustness": 100,
           "replay": 92,
-          "difficulty": 32,
+          "difficulty": 34,
           "solution": [
-            { "place": -768000, "dir_x": 127058, "dir_y": 66552, "power": 784 },
-            { "place": -18688000, "dir_x": 140804, "dir_y": 140539, "power": 437 }
+            { "place": -56064000, "dir_x": 213002, "dir_y": 138402, "power": 349 },
+            { "place": -28480000, "dir_x": 181484, "dir_y": 64292, "power": 1000 }
           ]
         },
         {
@@ -622,11 +622,11 @@
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 97,
+          "robustness": 98,
           "replay": 98,
-          "difficulty": 34,
+          "difficulty": 31,
           "solution": [
-            { "place": -37376000, "dir_x": -100937, "dir_y": 66383, "power": 912 }
+            { "place": -37376000, "dir_x": -99629, "dir_y": 66653, "power": 971 }
           ]
         },
         {
@@ -634,7 +634,7 @@
           "name": "College Street",
           "brief": "Bank the striker off a cushion and pot a coin",
           "pieces": [
-            { "kind": "white", "x": 35002, "y": 21573 },
+            { "kind": "white", "x": 35000, "y": 21573 },
             { "kind": "black", "x": -19665, "y": 34882 },
             { "kind": "white", "x": -17098, "y": -2896 },
             { "kind": "black", "x": 11838, "y": 26468 }
@@ -656,7 +656,7 @@
           "name": "Rainy Afternoon",
           "brief": "Pot 2 coins, banking the striker off a cushion each time",
           "pieces": [
-            { "kind": "white", "x": -21034, "y": 35025 },
+            { "kind": "white", "x": -21034, "y": 35000 },
             { "kind": "black", "x": 21937, "y": 34448 }
           ],
           "goal": { "type": "cushion_pot", "count": 2 },
@@ -686,11 +686,11 @@
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 90,
-          "replay": 92,
-          "difficulty": 47,
+          "robustness": 74,
+          "replay": 66,
+          "difficulty": 61,
           "solution": [
-            { "place": -9344000, "dir_x": -155250, "dir_y": 143692, "power": 1000 }
+            { "place": -28032000, "dir_x": -117470, "dir_y": 125597, "power": 619 }
           ]
         },
         {
@@ -753,12 +753,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 58,
-          "replay": 58,
-          "difficulty": 50,
+          "robustness": 83,
+          "replay": 81,
+          "difficulty": 41,
           "solution": [
-            { "place": -56064000, "dir_x": -64000, "dir_y": 41795, "power": 505 },
-            { "place": 46720000, "dir_x": -264750, "dir_y": 234551, "power": 791 }
+            { "place": -55040000, "dir_x": -62720, "dir_y": 41633, "power": 519 },
+            { "place": 0, "dir_x": -170425, "dir_y": 217208, "power": 1000 }
           ]
         },
         {
@@ -801,12 +801,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 90,
-          "replay": 86,
-          "difficulty": 58,
+          "robustness": 81,
+          "replay": 80,
+          "difficulty": 60,
           "solution": [
-            { "place": -56064000, "dir_x": -64000, "dir_y": 42443, "power": 499 },
-            { "place": -37376000, "dir_x": -100500, "dir_y": 141088, "power": 1000 }
+            { "place": -56064000, "dir_x": -62904, "dir_y": 41996, "power": 494 },
+            { "place": -28032000, "dir_x": -117470, "dir_y": 156539, "power": 1000 }
           ]
         }
       ]
@@ -992,10 +992,10 @@
           "par": 2,
           "robustness": 100,
           "replay": 100,
-          "difficulty": 48,
+          "difficulty": 36,
           "solution": [
-            { "place": -56064000, "dir_x": 163914, "dir_y": 244247, "power": 343 },
-            { "place": 56064000, "dir_x": -230395, "dir_y": 165940, "power": 774 }
+            { "place": -46464000, "dir_x": 143525, "dir_y": 243492, "power": 332 },
+            { "place": -26975567, "dir_x": -68260, "dir_y": 162748, "power": 486 }
           ]
         },
         {
@@ -1014,13 +1014,13 @@
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 98,
-          "replay": 92,
-          "difficulty": 48,
+          "robustness": 100,
+          "replay": 97,
+          "difficulty": 38,
           "solution": [
-            { "place": -56064000, "dir_x": 12378, "dir_y": 215477, "power": 320 },
-            { "place": -56064000, "dir_x": 174067, "dir_y": 268325, "power": 367 },
-            { "place": -28608000, "dir_x": 12731, "dir_y": 210811, "power": 960 }
+            { "place": -56064000, "dir_x": 13816, "dir_y": 213792, "power": 313 },
+            { "place": -55040000, "dir_x": 171923, "dir_y": 267872, "power": 356 },
+            { "place": -28416000, "dir_x": 14751, "dir_y": 209587, "power": 969 }
           ]
         },
         {
@@ -1064,12 +1064,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 78,
-          "replay": 84,
-          "difficulty": 54,
+          "robustness": 16,
+          "replay": 12,
+          "difficulty": 89,
           "solution": [
-            { "place": -56064000, "dir_x": 32505, "dir_y": 153979, "power": 308 },
-            { "place": -28992000, "dir_x": 51581, "dir_y": 151661, "power": 606 }
+            { "place": 37440000, "dir_x": -150153, "dir_y": 149967, "power": 541 },
+            { "place": 9344000, "dir_x": -19288, "dir_y": 150044, "power": 625 }
           ]
         },
         {
@@ -1163,12 +1163,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 96,
-          "replay": 65,
-          "difficulty": 48,
+          "robustness": 72,
+          "replay": 29,
+          "difficulty": 65,
           "solution": [
-            { "place": -56064000, "dir_x": 139551, "dir_y": 218137, "power": 341 },
-            { "place": -55296000, "dir_x": -13911, "dir_y": 129821, "power": 607 }
+            { "place": 36992000, "dir_x": -2833, "dir_y": 221062, "power": 649 },
+            { "place": -19200000, "dir_x": 168846, "dir_y": 68189, "power": 676 }
           ]
         },
         {
@@ -1281,12 +1281,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 95,
-          "replay": 59,
-          "difficulty": 56,
+          "robustness": 94,
+          "replay": 72,
+          "difficulty": 57,
           "solution": [
-            { "place": -56064000, "dir_x": 53613, "dir_y": 222017, "power": 467 },
-            { "place": -36480000, "dir_x": 121839, "dir_y": 242692, "power": 774 }
+            { "place": -56064000, "dir_x": 55472, "dir_y": 220868, "power": 479 },
+            { "place": -56064000, "dir_x": 156415, "dir_y": 241746, "power": 400 }
           ]
         },
         {
@@ -1307,12 +1307,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 94,
-          "replay": 75,
-          "difficulty": 56,
+          "robustness": 82,
+          "replay": 54,
+          "difficulty": 63,
           "solution": [
-            { "place": -55040000, "dir_x": 176034, "dir_y": 197092, "power": 312 },
-            { "place": -18688000, "dir_x": -16735, "dir_y": 213513, "power": 810 }
+            { "place": -55040000, "dir_x": 174644, "dir_y": 195286, "power": 310 },
+            { "place": -46720000, "dir_x": 42865, "dir_y": 211660, "power": 673 }
           ]
         },
         {
@@ -1330,12 +1330,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 74,
-          "replay": 77,
-          "difficulty": 58,
+          "robustness": 100,
+          "replay": 100,
+          "difficulty": 11,
           "solution": [
-            { "place": 18880000, "dir_x": -176871, "dir_y": 299500, "power": 564 },
-            { "place": -46720000, "dir_x": -82250, "dir_y": 49499, "power": 573 }
+            { "place": -56064000, "dir_x": -66966, "dir_y": 219025, "power": 294 },
+            { "place": -56064000, "dir_x": -62720, "dir_y": 39829, "power": 570 }
           ]
         },
         {
@@ -1355,12 +1355,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 90,
-          "replay": 57,
-          "difficulty": 60,
+          "robustness": 95,
+          "replay": 51,
+          "difficulty": 57,
           "solution": [
-            { "place": -56064000, "dir_x": 257353, "dir_y": 144353, "power": 397 },
-            { "place": 9280000, "dir_x": -40483, "dir_y": 235306, "power": 955 }
+            { "place": -56064000, "dir_x": 256893, "dir_y": 142630, "power": 399 },
+            { "place": -46528000, "dir_x": 28140, "dir_y": 237660, "power": 798 }
           ]
         },
         {
@@ -1381,13 +1381,13 @@
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 84,
-          "replay": 59,
-          "difficulty": 65,
+          "robustness": 91,
+          "replay": 47,
+          "difficulty": 67,
           "solution": [
-            { "place": -56064000, "dir_x": 211994, "dir_y": 184749, "power": 318 },
-            { "place": -56064000, "dir_x": 39257, "dir_y": 206242, "power": 394 },
-            { "place": -55104000, "dir_x": 101991, "dir_y": 200510, "power": 621 }
+            { "place": -56064000, "dir_x": 210803, "dir_y": 182849, "power": 316 },
+            { "place": -56064000, "dir_x": 41869, "dir_y": 204564, "power": 361 },
+            { "place": -55232000, "dir_x": 101988, "dir_y": 202415, "power": 621 }
           ]
         }
       ]
@@ -1411,11 +1411,11 @@
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 92,
-          "replay": 92,
-          "difficulty": 55,
+          "robustness": 53,
+          "replay": 54,
+          "difficulty": 64,
           "solution": [
-            { "place": -37696000, "dir_x": 10892, "dir_y": 77014, "power": 445 }
+            { "place": 5235678, "dir_x": -50248, "dir_y": 71644, "power": 636 }
           ]
         },
         {
@@ -1434,13 +1434,13 @@
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 95,
-          "replay": 58,
-          "difficulty": 55,
+          "robustness": 91,
+          "replay": 10,
+          "difficulty": 63,
           "solution": [
-            { "place": 9344000, "dir_x": -41796, "dir_y": 107298, "power": 521 },
-            { "place": -56064000, "dir_x": -33965, "dir_y": 184863, "power": 266 },
-            { "place": -37376000, "dir_x": 193136, "dir_y": 193209, "power": 448 }
+            { "place": -37376000, "dir_x": 50834, "dir_y": 105484, "power": 633 },
+            { "place": -56064000, "dir_x": -33633, "dir_y": 182595, "power": 275 },
+            { "place": -37376000, "dir_x": 42982, "dir_y": 175212, "power": 851 }
           ]
         },
         {
@@ -1448,9 +1448,9 @@
           "name": "Coir Rope",
           "brief": "Pot 2 coins, banking the striker off a cushion each time",
           "pieces": [
-            { "kind": "white", "x": 35050, "y": 28926 },
-            { "kind": "black", "x": -27979, "y": 35050 },
-            { "kind": "white", "x": 17430, "y": 35050 },
+            { "kind": "white", "x": 35000, "y": 28926 },
+            { "kind": "black", "x": -27979, "y": 35000 },
+            { "kind": "white", "x": 17430, "y": 35000 },
             { "kind": "black", "x": -8029, "y": -3228 }
           ],
           "goal": { "type": "cushion_pot", "count": 2 },
@@ -1483,12 +1483,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 93,
-          "replay": 55,
-          "difficulty": 58,
+          "robustness": 65,
+          "replay": 18,
+          "difficulty": 71,
           "solution": [
-            { "place": -55232000, "dir_x": 127429, "dir_y": 214886, "power": 335 },
-            { "place": -56064000, "dir_x": 59135, "dir_y": 233902, "power": 900 }
+            { "place": 9344000, "dir_x": -2365, "dir_y": 213874, "power": 557 },
+            { "place": 0, "dir_x": 139267, "dir_y": 203438, "power": 417 }
           ]
         },
         {
@@ -1527,13 +1527,13 @@
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 90,
-          "replay": 75,
-          "difficulty": 60,
+          "robustness": 71,
+          "replay": 43,
+          "difficulty": 56,
           "solution": [
-            { "place": -56064000, "dir_x": 6292, "dir_y": 151732, "power": 283 },
-            { "place": -55296000, "dir_x": 114394, "dir_y": 250742, "power": 392 },
-            { "place": -46080000, "dir_x": 84253, "dir_y": 197978, "power": 803 }
+            { "place": 55424000, "dir_x": -211832, "dir_y": 149624, "power": 759 },
+            { "place": -55040000, "dir_x": 101683, "dir_y": 196305, "power": 271 },
+            { "place": -29888000, "dir_x": 159337, "dir_y": 261762, "power": 449 }
           ]
         },
         {
@@ -1553,12 +1553,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 74,
-          "replay": 73,
-          "difficulty": 62,
+          "robustness": 55,
+          "replay": 58,
+          "difficulty": 69,
           "solution": [
-            { "place": -9728000, "dir_x": -26000, "dir_y": 221391, "power": 368 },
-            { "place": -56064000, "dir_x": 139983, "dir_y": 256581, "power": 839 }
+            { "place": -9280000, "dir_x": -24195, "dir_y": 220268, "power": 369 },
+            { "place": -55936000, "dir_x": 137749, "dir_y": 256099, "power": 840 }
           ]
         },
         {
@@ -1577,12 +1577,12 @@
           "shots": 4,
           "stars": [2, 3, 4],
           "par": 2,
-          "robustness": 90,
-          "replay": 90,
-          "difficulty": 63,
+          "robustness": 58,
+          "replay": 60,
+          "difficulty": 77,
           "solution": [
-            { "place": -56064000, "dir_x": -64145, "dir_y": 47506, "power": 517 },
-            { "place": -9344000, "dir_x": -155250, "dir_y": 148902, "power": 845 }
+            { "place": -56064000, "dir_x": -62968, "dir_y": 47267, "power": 519 },
+            { "place": -9920000, "dir_x": -153970, "dir_y": 151017, "power": 1000 }
           ]
         },
         {
@@ -1602,13 +1602,13 @@
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 81,
-          "replay": 52,
-          "difficulty": 65,
+          "robustness": 65,
+          "replay": 32,
+          "difficulty": 74,
           "solution": [
-            { "place": -37376000, "dir_x": 98101, "dir_y": 226274, "power": 346 },
-            { "place": -56064000, "dir_x": 5732, "dir_y": 130882, "power": 279 },
-            { "place": -46720000, "dir_x": 95758, "dir_y": 138769, "power": 366 }
+            { "place": -320000, "dir_x": 3391, "dir_y": 137190, "power": 649 },
+            { "place": -56064000, "dir_x": 132508, "dir_y": 225363, "power": 287 },
+            { "place": 46720000, "dir_x": -25849, "dir_y": 228990, "power": 917 }
           ]
         },
         {
@@ -1625,13 +1625,13 @@
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 67,
-          "replay": 59,
-          "difficulty": 67,
+          "robustness": 76,
+          "replay": 72,
+          "difficulty": 61,
           "solution": [
-            { "place": -56064000, "dir_x": 143053, "dir_y": 258689, "power": 373 },
-            { "place": -56064000, "dir_x": 49749, "dir_y": 227218, "power": 456 },
-            { "place": -28864000, "dir_x": 187903, "dir_y": 110008, "power": 868 }
+            { "place": -55040000, "dir_x": 139793, "dir_y": 258805, "power": 367 },
+            { "place": -56064000, "dir_x": 51732, "dir_y": 226089, "power": 467 },
+            { "place": -19200000, "dir_x": 169237, "dir_y": 107879, "power": 653 }
           ]
         },
         {
@@ -1650,11 +1650,11 @@
           "shots": 3,
           "stars": [1, 2, 3],
           "par": 1,
-          "robustness": 67,
-          "replay": 71,
-          "difficulty": 67,
+          "robustness": 45,
+          "replay": 44,
+          "difficulty": 71,
           "solution": [
-            { "place": 46720000, "dir_x": 6521, "dir_y": 41148, "power": 505 }
+            { "place": 46720000, "dir_x": -3496, "dir_y": 125561, "power": 857 }
           ]
         },
         {
@@ -1674,13 +1674,13 @@
           "shots": 5,
           "stars": [3, 4, 5],
           "par": 3,
-          "robustness": 65,
-          "replay": 59,
-          "difficulty": 74,
+          "robustness": 83,
+          "replay": 81,
+          "difficulty": 68,
           "solution": [
-            { "place": 37376000, "dir_x": -57493, "dir_y": 139166, "power": 701 },
-            { "place": -56064000, "dir_x": 129270, "dir_y": 240732, "power": 357 },
-            { "place": -37440000, "dir_x": 15851, "dir_y": 162779, "power": 340 }
+            { "place": 256000, "dir_x": 13483, "dir_y": 137428, "power": 764 },
+            { "place": -56064000, "dir_x": 127092, "dir_y": 240048, "power": 357 },
+            { "place": -18688000, "dir_x": -87209, "dir_y": 87526, "power": 546 }
           ]
         }
       ]

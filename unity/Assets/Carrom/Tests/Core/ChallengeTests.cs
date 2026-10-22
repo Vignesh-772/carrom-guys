@@ -120,10 +120,10 @@ namespace Carrom.Core.Tests
             // A white 0.05 mm outside a pocket's capture circle, nudged in by a strike
             // too slow to record a Hit: no Cushion event either, so no cushion pot.
             var stage = JourneyData.StageFrom(JObject.Parse(
-                @"{""id"":""t-1"",""name"":""t"",""brief"":""t"",""pieces"":[{""kind"":""white"",""x"":33198,""y"":33198}],
+                @"{""id"":""t-1"",""name"":""t"",""brief"":""t"",""pieces"":[{""kind"":""white"",""x"":32254,""y"":32254}],
                    ""goal"":{""type"":""cushion_pot"",""count"":1},""shots"":3,""stars"":[1,2,3]}"));
             var state = new ChallengeState(stage);
-            var shot = new ShotInput { Place = 54592000, DirX = 118730, DirY = 583980, Power = 216 };
+            var shot = new ShotInput { Place = 13529600, DirX = 281640, DirY = 600000, Power = 277 };
             var o = Challenge.ApplyShot(state, shot, out var sim);
             Assert.That(sim.Pocketed, Is.EqualTo(new List<int> { 1 }), "the white falls");
             Assert.That(sim.Events.Any(e => (e.Kind == EventKind.Hit || e.Kind == EventKind.Cushion) && (e.A == Layout.Striker || (e.Kind == EventKind.Hit && e.B == Layout.Striker))),

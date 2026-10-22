@@ -52,12 +52,14 @@ namespace Carrom.Core.Tests
             // they need are clean, and so is a tap from a free spot.
             var state = new GameState(new GameConfig(Mode.Classic, 4)) { Turn = 2, ShotNumber = 40 };
             for (int id = 1; id < Layout.BodyCount; id++) state.Pieces[id].OnBoard = false;
+            // A coin on each of those spots, 37.67 mm off the baseline: each blocks the
+            // stretch it did with 36 mm coins 32 mm off it, so the same gaps stay free.
             var pieces = new (int id, long x, long y)[]
             {
-                (3, -14263143, 72704000), (5, -55443517, 56320000), (6, -27456572, 56320000),
-                (8, 41899901, 72704000), (11, -42164711, 72704000), (12, 13571240, 72704000),
-                (13, 55903004, 72704000), (15, 27181745, 72704000), (17, 647586, 72704000),
-                (19, 87543402, 78287711),
+                (3, -14263143, 74154449), (5, -55443517, 54869551), (6, -27456572, 54869551),
+                (8, 41899901, 74154449), (11, -42164711, 74154449), (12, 13571240, 74154449),
+                (13, 55903004, 74154449), (15, 27181745, 74154449), (17, 647586, 74154449),
+                (19, 86831722, 77576031),
             };
             foreach (var (id, x, y) in pieces) state.Pieces[id] = new Piece { X = x, Y = y, OnBoard = true };
             var tap = new ShotInput { Place = -49113600, DirX = 0, DirY = 1000, Power = 30 };
@@ -95,7 +97,7 @@ namespace Carrom.Core.Tests
             state.Pieces[1] = new Piece { X = 64076766, Y = -71268271, OnBoard = true };
             state.Pieces[9] = new Piece { X = -72256482, Y = 68217077, OnBoard = true };
             state.Pieces[15] = new Piece { X = 65488068, Y = 46763857, OnBoard = true };
-            var fragile = new ShotInput { Place = 15756800, DirX = -112697, DirY = 165225, Power = 368 };
+            var fragile = new ShotInput { Place = 15744000, DirX = -137096, DirY = 199795, Power = 368 };
             Assert.That(Rules.ApplyShot(state.Clone(), fragile).Foul, Is.False, "the fragile pot should be clean when played exactly");
 
             foreach (int strength in new[] { 7, 9, 10 })

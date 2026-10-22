@@ -294,12 +294,14 @@ fn contacts(
 /// That is `a·back² - 2·bq·back + c = 0` with `a = dv·dv`, `bq = d·dv` and
 /// `c = d·d - reach²`, whose positive root is `(bq + √(bq² - a·c)) / a`
 /// (`c < 0` while they overlap). It is solved in micrometres. Overlapping
-/// means `|d| < reach ≤ 41 mm` (striker on coin), and no piece outruns the
+/// means `|d| < reach ≤ 45.56 mm` (striker on coin), and no piece outruns the
 /// striker's whole energy (`√(m_striker/m_coin)` × 4.8 m/s ≈ 7.9 mm a step),
 /// so `|dv| ≤ 16 mm`: `bq²` and `a·|c|` are each at most
-/// (41_000 × 16_000)² ≈ 4.3e17, and `bq² - a·c` (a sum, as `c < 0`) at most
-/// 8.6e17, a tenth of i64. In 1/256 µm units the same squares would be
-/// 65536 times larger.
+/// (45_560 × 16_000)² ≈ 5.3e17, and `bq² - a·c` (a sum, as `c < 0`) at most
+/// 1.1e18, an eighth of i64. In 1/256 µm units the same squares would be
+/// 65536 times larger. Bigger pieces or a faster striker move this bound;
+/// the two tests named `the_touch_quadratic_fits_in_i64_*` take it from
+/// `PARAMS`, so they follow.
 /// Rounding to micrometres turns the normal by a few thousandths of a
 /// degree at most.
 fn touch(
@@ -873,16 +875,28 @@ mod tests {
         // most any piece can carry (the striker's whole full-power energy,
         // about 7.9 m/s), and the striker at full power into a third: the
         // micrometre quadratic must not overflow at the deepest overlap.
+        // Each start sits a twentieth of a step's closing further back, so
+        // the twenty sweep where in its step each pair touches, down to the
+        // start of one: the deepest overlap. Spacing is taken from the radii,
+        // so the sweep holds at any piece size.
         let fastest = PARAMS.max_speed * 165 / 100;
-        for gap in 0..20 {
+        let (coins, striker) = (
+            2 * PARAMS.coin_radius,
+            PARAMS.striker_radius + PARAMS.coin_radius,
+        );
+        for phase in 0..20 {
             let mut b = empty();
-            b[1] = at(-mm(30) - gap * mm(1) / 10, 0);
+            let apart = coins + mm(20) + phase * 2 * fastest / 20;
+            b[1] = at(-apart / 2, 0);
             b[1].vel = V2::new(fastest, 0);
-            b[2] = at(mm(30), 0);
+            b[2] = at(apart - apart / 2, 0);
             b[2].vel = V2::new(-fastest, 0);
-            b[STRIKER] = at(0, -mm(100));
+            b[3] = at(0, -mm(150));
+            b[STRIKER] = at(
+                0,
+                -mm(150) - striker - mm(10) - phase * PARAMS.max_speed / 20,
+            );
             b[STRIKER].vel = V2::new(0, PARAMS.max_speed);
-            b[3] = at(gap * mm(1) / 10, -mm(50));
             let r = simulate(&mut b, |_, _| {});
             assert!(
                 r.events
@@ -890,7 +904,7 @@ mod tests {
                     .filter(|e| matches!(e, Event::Hit { .. }))
                     .count()
                     >= 2,
-                "gap {gap}: both meetings happened"
+                "phase {phase}: both meetings happened"
             );
         }
     }
@@ -901,7 +915,7 @@ mod tests {
         // (striker on coin), every overlap from coincident centres to a
         // graze, and a 16 mm-a-step closing speed from every direction.
         // `bq² - a·c` is `|dv|²·reach² - (d × dv)²`, so it peaks at
-        // (16 mm × 41 mm)² in micrometres, about 4.3e17; debug builds trap
+        // (16 mm × 45.56 mm)² in micrometres, about 5.3e17; debug builds trap
         // any overflow on the way.
         let reach = radius(STRIKER) + radius(1);
         // Unit directions, Q16, around the whole circle.
