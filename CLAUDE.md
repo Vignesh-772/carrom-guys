@@ -246,6 +246,24 @@ changing architecture; each ADR says what would make us reverse it.
     So the age gate's retry and the switch after `identity_taken` reuse the
     same token and nonce within its 10 minutes. After a `bad_identity`, ask
     Apple again.
+- **A link code's check and redeem run inside `PlayGamesAccount.Quietly`.**
+  `Session.Adopt` raises `SignedIn`, and the automatic Play Games link that
+  follows a sign-in would otherwise open a "Switch profiles?" prompt in the
+  middle of the link-code flow. The redeem says itself what became of this
+  phone's Play Games player (`not_attached`), and a player left on another
+  account is remembered as declined.
+- **Sign in with Apple's answer is polled, never called back.**
+  `CarromNative.mm` holds the `ASAuthorizationController` and its delegate
+  (the controller keeps its delegate weakly, so nothing else would) until Apple
+  answers, and past the delegate call until the run loop turns; C# reads the
+  state once a frame (`IosAppleSignIn`), as it does the microphone permission.
+  The app target's Sign in with Apple entitlement comes from `IosBuild`'s
+  post-process: without it Apple's sheet fails at once (error 1000).
+- **The account rules' EditMode tests also run without Unity**
+  (`dotnet/Carrom.Account.Tests`, in `tool/check.sh`), over the stand-ins in
+  its `UnityStandIns.cs`. A Unity API newly used by `Session`,
+  `PlayGamesAccount`, `AppleAccount`, `AccountLink` or the files they compile
+  with needs a stand-in there, or check.sh stops.
 - **AndroidJavaProxy picks the C# method by the arguments' runtime types,** so
   a Java callback passing `null` never matches by reflection. Override
   `Invoke(string, object[])` instead (`PlayGames.cs`), and keep Java classes

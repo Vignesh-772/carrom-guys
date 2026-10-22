@@ -194,14 +194,14 @@ iPhone only. Available when `auth_providers` lists `apple`, which needs `CARROM_
   | both | `503 provider_unavailable` | the server holds none of Apple's keys (it could not fetch them) | "Sign in with Apple isn't answering right now. Try again in a minute." |
   | exchange | `400 age_bracket_required` | a new Apple ID | The age gate, then the same exchange with the same token and nonce |
   | exchange | `410 account_deleted` | the account is waiting to be deleted | [Deleting an account](#deleting-an-account) |
-- **What the app does** (iOS only):
-  - **The plugin:** a native call in `Plugins/iOS/CarromNative.mm` runs the request. The Xcode post-process adds the Sign in with Apple capability (entitlement `com.apple.developer.applesignin` = `["Default"]`) and links `AuthenticationServices`.
-  - **The button** follows Apple's Human Interface Guidelines: Apple's logo and "Sign in with Apple". Apple's logo is artwork Apple supplies, the one image this game ships rather than paints.
+- **What the app does** (iOS only; `Game/Net/AppleAccount.cs`, `Game/Services/AppleSignIn.cs`):
+  - **The plugin:** a native call in `Plugins/iOS/CarromNative.mm` runs the request (`ASAuthorizationAppleIDProvider`, no scopes, the hashed nonce); the C# side polls its answer once a frame. The Xcode post-process (`Editor/IosBuild.cs`) adds the Sign in with Apple capability (entitlement `com.apple.developer.applesignin` = `["Default"]`, in `CarromGuys.entitlements` when Unity's project names none) and links `AuthenticationServices` into UnityFramework.
+  - **The button** follows Apple's Human Interface Guidelines for a custom button: Apple's logo and "Sign in with Apple", white on black (`Game/UI/AppleButton.cs`). The logo is painted from its outline, like the rest of the game's art.
   - **The paths** are Play Games's:
     - A phone with no session exchanges (the age gate if new).
     - A signed-in account not yet holding `apple` links.
     - On `identity_taken` the app offers to switch.
-  - **Before any guest is made:** a new install's first sign-in offers Sign in with Apple and "I have a link code" before the age gate makes a guest.
+  - **Before any guest is made:** a new install's first sign-in asks "Played before?" with Sign in with Apple, "I have a link code" and "I'm new here" before the age gate makes a guest (Android shows the same without Apple).
   - **No silent sign-in:** Apple has none, and its sheet always shows. The refresh token and device id keep a phone signed in; Apple is for a reinstall or a new iPhone.
   - **Cancelling** Apple's sheet (`ASAuthorizationError` 1001) says nothing.
   - **Words:** no text on iOS names Play Games, Google or Android, even when the account holds those identities.
@@ -305,7 +305,7 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
   - The kinds: `link_code_created`, `link_code_cancelled`, `link_code_locked`, `link_code_redeemed` (on the account joined; other is the account left), `left_behind` (on the account left), `identity_linked`, `identity_moved_in` and `identity_moved_out`.
   - These rows are erased with the account.
 
-**What the app does:**
+**What the app does** (`Game/Net/AccountLink.cs`, `Game/UI/AccountScreens.cs`):
 - **"Link another device"** is in the Account popup, for any signed-in account.
   - It makes a code and shows it with a countdown and "Cancel code".
   - Closing the popup cancels a code that has not been used.
@@ -330,6 +330,7 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
   - `429`: "Too many tries. Try again in {n} minutes."
   - The server's `message` is never shown.
 - **Two phones on one account** can't both be online: the newer socket replaces the older (`4005`).
+- **Analytics:** every step is one `[account]` log line and one `AccountLog.Reported` event: `link_code_shown`, `link_code_redeemed` (`left_behind`, `identity`, `attached`), `link_code_failed` (`step`, `reason`, `status`) and `apple_sign_in` (`step`, `outcome`, `code`). None carries a code, token, nonce or device id.
 
 ### The account
 - `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}, avatar, identities, has_progress}`.
@@ -365,7 +366,8 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
   - When the server has the Apple key, `DELETE /me` revokes every Apple refresh token it keeps for the account (`POST https://appleid.apple.com/auth/revoke`, `token_type_hint=refresh_token`, with the client secret as above).
   - A failed revoke is logged and retried by the hourly sweep. Before erasing an account, the sweep revokes whatever is still kept, which also covers deletions an admin completes.
   - Without the key, nothing can be revoked, and the server warns at boot.
-- **What the app does:**
+- **What the app does** (`Session.EnsureSignedIn`'s `restore`, `OnlineScreens.SignIn`, `AccountScreens.AskKeepDeleted`):
+  - **Every exchange** sends `restore` explicitly: `false`, except the retry after "Keep my account" and a switch the player chose (Play Games or Apple). A launch never restores.
   - **The confirmation** for Account > Delete says what is erased (coins, room cards, items, progress and friends) and that the account leaves every phone it is on.
   - **The deleting phone** forgets its session and device id, and signs in again only when the player does.
   - **Another phone** that gets `410` asks "This account is being deleted. Keep it?"
