@@ -143,7 +143,7 @@ namespace Carrom.Progress.Tests
             Assert.That(_server.Holder("apple", _apple.Subject), Is.EqualTo(other.Id), "nothing was moved");
             var sent = AppleRequests.ToList();
             Assert.That(sent.Select(s => (string)s["nonce"]).Distinct().Count(), Is.EqualTo(1), "the link and the switch send the same token and nonce");
-            Assert.That((bool)sent.Last()["restore"], Is.True, "the player chose that profile, so a deletion waiting on it is cancelled");
+            Assert.That((bool)sent.Last()["restore"], Is.False, "\"Switch profiles?\" says nothing of a deletion, so the switch never restores one unasked");
             Assert.That(Settings.PlayerName, Is.EqualTo("Divya"), "the profile comes with its name");
             Assert.That(guest.Id, Is.Not.EqualTo(other.Id));
         }
@@ -238,8 +238,38 @@ namespace Carrom.Progress.Tests
             Assert.That((string)sent[1]["nonce"], Is.EqualTo((string)sent[0]["nonce"]), "with the same token and nonce, which a 410 left unspent");
         }
 
+        [Test]
+        public void ASwitchToAProfileBeingDeletedAsksAndLettingGoStaysOnThisPhonesOwn()
+        {
+            var other = _server.Make("Divya", guest: false, progress: true);
+            _server.Give(other, "apple", _apple.Subject);
+            other.EraseAt = DateTime.UtcNow.AddHours(5);
+            var guest = Done(_session.EnsureSignedIn("adult"));
+            bool? answer = false;
+            var asked = new List<DeletedAccount>();
+            _account.AskKeep = d =>
+            {
+                asked.Add(d);
+                return Answer(answer);
+            };
+            Assert.That(Done(_account.SignInFromButton()), Is.False);
+            Assert.That(asked.Single().PublicId, Is.EqualTo(other.PublicId),
+                "a switch that finds the profile being deleted (perhaps from another phone) asks before bringing it back");
+            Assert.That(_session.User.Id, Is.EqualTo(guest.Id), "letting it go stays on this phone's own profile");
+            Assert.That(_session.HasDeviceIdentity, Is.True, "and forgets nothing of it");
+            Assert.That(other.EraseAt, Is.Not.Null, "the deletion stands");
+            Assert.That(_server.Exchanges("apple").All(x => (bool)x["restore"] == false), Is.True, "nothing restored it unasked");
+
+            answer = true;
+            Assert.That(Done(_account.SignInFromButton()), Is.True);
+            Assert.That(_session.User.Id, Is.EqualTo(other.Id), "keeping it switches to it");
+            Assert.That(other.EraseAt, Is.Null, "and cancels the deletion");
+            Assert.That((bool)_server.Exchanges("apple").Last()["restore"], Is.True, "only the player's Keep restores");
+        }
+
 #pragma warning disable CS1998
         static async Awaitable<bool?> Keep() => true;
+        static async Awaitable<bool?> Answer(bool? answer) => answer;
 #pragma warning restore CS1998
     }
 }

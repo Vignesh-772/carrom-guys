@@ -132,8 +132,12 @@ namespace Carrom.Game.Net
             return _fresh;
         }
 
-        /// <summary>POST /auth/exchange with the credential: the age gate if the Apple ID is new, the deletion prompt if its account is waiting.</summary>
-        async Awaitable<bool> Exchange(AppleCredential credential, bool restore, string ageBracket, string step)
+        /// <summary>
+        /// POST /auth/exchange with the credential: the age gate if the Apple ID is new, the deletion
+        /// prompt if its account is waiting. <paramref name="switching"/>: this phone has an account of
+        /// its own, which "Let it go" keeps (rather than forgetting this phone's way in).
+        /// </summary>
+        async Awaitable<bool> Exchange(AppleCredential credential, bool restore, string ageBracket, string step, bool switching = false)
         {
             try
             {
@@ -144,15 +148,16 @@ namespace Carrom.Game.Net
                 Report(step, e);
                 string bracket = await AskAge();
                 if (bracket == null) return false;
-                return await Exchange(credential, restore, bracket, step);
+                return await Exchange(credential, restore, bracket, step, switching);
             }
             catch (ApiException e) when (e.Code == ErrorCodes.AccountDeleted && !restore)
             {
                 Report(step, e);
                 var deleted = DeletedAccount.From(e);
                 bool? keep = AskKeep == null ? null : await AskKeep(deleted);
-                if (keep == true) return await Exchange(credential, restore: true, ageBracket, step);
-                if (keep == false)
+                if (keep == true) return await Exchange(credential, restore: true, ageBracket, step, switching);
+                if (keep == false && switching) Tell?.Invoke("Staying on this profile.");
+                else if (keep == false)
                 {
                     _session.LetGo(deleted);
                     Tell?.Invoke("That account will be deleted. Sign in with Apple again once it's gone to start a new one.");
@@ -184,8 +189,9 @@ namespace Carrom.Game.Net
             {
                 Report("link", e);
                 if (AskSwitch == null || !await AskSwitch()) return false;
-                // The player chose that profile: a deletion waiting on it is cancelled.
-                return await Exchange(credential, restore: true, ageBracket: null, step: "switch");
+                // "Switch profiles?" says nothing of a deletion: a profile waiting to be deleted,
+                // perhaps from another phone, comes back only when the player keeps it.
+                return await Exchange(credential, restore: false, ageBracket: null, step: "switch", switching: true);
             }
             catch (ApiException e)
             {

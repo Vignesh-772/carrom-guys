@@ -172,6 +172,46 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
+        public void ASwitchALaunchOffersNeverRestoresADeletedProfileUnlessThePlayerKeepsIt()
+        {
+            var owner = _server.Make("Kavya", guest: false, progress: true);
+            _server.Give(owner, "play_games", _server.PlayGamesPlayer);
+            owner.EraseAt = DateTime.UtcNow.AddHours(20);
+            var session = Phone(Prefix + "switch.");
+            var guest = Done(session.EnsureSignedIn("adult"));
+            var playGames = PlayGames(session, Prefix + "switch.");
+            bool? keep = false;
+            var asked = new List<DeletedAccount>();
+            playGames.AskSwitch = Yes;
+            playGames.AskKeep = d =>
+            {
+                asked.Add(d);
+                return Answer(keep);
+            };
+
+            // The launch links the guest, finds the Play Games profile on another account and offers a switch.
+            Done(playGames.OnLaunch());
+            Assert.That(asked.Single().PublicId, Is.EqualTo(owner.PublicId),
+                "\"Switch profiles?\" says nothing of a deletion: a switch that finds one asks before bringing it back");
+            Assert.That(session.User.Id, Is.EqualTo(guest.Id), "letting it go stays on this phone's own profile");
+            Assert.That(session.HasDeviceIdentity, Is.True);
+            Assert.That(owner.EraseAt, Is.Not.Null, "a launch's switch never undoes a deletion made on another phone");
+            Assert.That(_server.Exchanges("play_games").All(x => (bool)x["restore"] == false), Is.True);
+
+            keep = true;
+            Done(playGames.SignInFromButton());
+            Assert.That(asked.Count, Is.EqualTo(2));
+            Assert.That(session.User.Id, Is.EqualTo(owner.Id), "keeping it switches to it");
+            Assert.That(owner.EraseAt, Is.Null, "and cancels the deletion");
+            Assert.That((bool)_server.Exchanges("play_games").Last()["restore"], Is.True, "only the player's Keep restores");
+        }
+
+#pragma warning disable CS1998
+        static async Awaitable<bool> Yes() => true;
+        static async Awaitable<bool?> Answer(bool? answer) => answer;
+#pragma warning restore CS1998
+
+        [Test]
         public void TheDeletingPhoneForgetsItsWayInAndWaitsForThePlayer()
         {
             var (a, _, _) = DeletedOnA();

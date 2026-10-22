@@ -360,19 +360,20 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
 - **Bringing it back:** within the 24 hours, `/auth/exchange` with `restore: true` cancels the deletion and signs in.
   - **Without it,** an exchange that finds the account waiting answers `410 account_deleted {erase_at, public_id, name}` and issues nothing.
   - **An absent `restore`** means false for `device` and true for every other provider, which is what builds from before the field expect.
-  - **The app** sends `true` only from a sign-in the player started or their "Keep my account" answer. A linked phone's launch must never undo a deletion made on another phone.
+  - **The app** sends `true` only after the player's "Keep my account" answer. A linked phone's launch must never undo a deletion made on another phone, and neither may a "Switch profiles?" prompt, which says nothing of a deletion.
   - A link code never restores an account: deleting one cancels its code, and an account waiting to be deleted cannot make one.
 - **Apple:** with Sign in with Apple, Apple requires the app's tokens to be revoked when the account is deleted.
   - When the server has the Apple key, `DELETE /me` revokes every Apple refresh token it keeps for the account (`POST https://appleid.apple.com/auth/revoke`, `token_type_hint=refresh_token`, with the client secret as above).
   - A failed revoke is logged and retried by the hourly sweep. Before erasing an account, the sweep revokes whatever is still kept, which also covers deletions an admin completes.
   - Without the key, nothing can be revoked, and the server warns at boot.
 - **What the app does** (`Session.EnsureSignedIn`'s `restore`, `OnlineScreens.SignIn`, `AccountScreens.AskKeepDeleted`):
-  - **Every exchange** sends `restore` explicitly: `false`, except the retry after "Keep my account" and a switch the player chose (Play Games or Apple). A launch never restores.
+  - **Every exchange** sends `restore` explicitly: `false`, except the retry after "Keep my account". A launch never restores, and nor does a switch (Play Games or Apple): one that finds its profile being deleted asks "Keep your account?" too.
   - **The confirmation** for Account > Delete says what is erased (coins, room cards, items, progress and friends) and that the account leaves every phone it is on.
   - **The deleting phone** forgets its session and device id, and signs in again only when the player does.
   - **Another phone** that gets `410` asks "This account is being deleted. Keep it?"
     - **"Keep my account"** exchanges again with `restore: true`.
     - **"Let it go"** forgets the session and device id and remembers the account until `erase_at`. A later `410` for that account then signs in as a new player rather than asking again.
+    - **After a switch,** "Let it go" stays on the profile the phone is playing and forgets nothing; a launch then stops offering that switch.
 
 ## Friends and the inbox
 - `GET /friends` returns:

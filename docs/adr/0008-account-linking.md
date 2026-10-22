@@ -54,8 +54,9 @@ server an Apple key.
 - A refresh-token reuse anywhere revokes every phone's session. Each phone
   then comes back through its own device id, which is why a code attaches one.
 - Deleting the account on one phone deletes it everywhere. Because signing in
-  cancels a deletion, a linked phone's ordinary launch would undo it. So only a
-  sign-in the player starts (`restore: true`) may restore an account.
+  cancels a deletion, a linked phone's ordinary launch would undo it. So only
+  the player's own "Keep my account" (`restore: true`) may restore an account;
+  a "Switch profiles?" prompt, which says nothing of a deletion, asks it too.
 - A guest left behind with no Play Games or Apple identity cannot be reached
   again. The confirmation says so.
 - Codes are a brute-force target. Defences: keyed hashes, a ten-minute life,

@@ -51,6 +51,11 @@ namespace Carrom.Game.Net
         /// </summary>
         public Func<Awaitable<bool>> AskSwitch;
         /// <summary>
+        /// The profile a switch found is waiting to be deleted: true keeps it (and switches), false
+        /// or null stays on this phone's account. Set by the interface; unset, nothing is restored.
+        /// </summary>
+        public Func<DeletedAccount, Awaitable<bool?>> AskKeep;
+        /// <summary>
         /// The game's own sign-in, with its age gate, for a button pressed on a phone with no
         /// session yet. True when signed in; false when the player stopped (having been told why).
         /// Set by the interface; unset, the button signs in with Session.EnsureSignedIn.
@@ -477,9 +482,25 @@ namespace Carrom.Game.Net
             _asked++;
             try
             {
-                // The link spent the last code; the exchange gets its own. The player chose this
-                // profile, so a deletion waiting on it is cancelled (restore).
-                await _session.WithFreshPlayGamesCode(PlayGamesStep.Switch, code => _session.SignInWithPlayGames(code, restore: true));
+                // The link spent the last code; the exchange gets its own. "Switch profiles?" says
+                // nothing of a deletion (a launch may ask it), so a profile waiting to be deleted,
+                // perhaps from another phone, comes back only when the player keeps it here.
+                try
+                {
+                    await _session.WithFreshPlayGamesCode(PlayGamesStep.Switch, code => _session.SignInWithPlayGames(code));
+                }
+                catch (ApiException e) when (e.Code == ErrorCodes.AccountDeleted)
+                {
+                    bool? keep = AskKeep == null ? null : await AskKeep(DeletedAccount.From(e));
+                    if (keep != true)
+                    {
+                        Remember(guest.Id);
+                        Debug.Log($"{SignInLog.Prefix} the Play Games profile is being deleted and was not kept; the guest stays");
+                        if (keep == false) Tell?.Invoke("Staying on this profile.");
+                        return;
+                    }
+                    await _session.WithFreshPlayGamesCode(PlayGamesStep.Switch, code => _session.SignInWithPlayGames(code, restore: true));
+                }
                 TakeName();
                 Tell?.Invoke("Welcome back! You're on your Play Games profile.");
                 Changed?.Invoke();

@@ -24,6 +24,7 @@ namespace Carrom.Game.UI
             apple.AskSwitch = () => OnlineScreens.AskSwitch("SIGN IN WITH APPLE", "This Apple ID already has a Carrom profile. Switch to it?", "apple-switch");
             apple.AskKeep = AskKeepDeleted;
             apple.Tell = text => App.Instance?.Ui.Toast(text);
+            PlayGamesAccount.Shared.AskKeep = AskKeepDeleted;
         }
 
         // ---- a new install's first sign-in ------------------------------------------------------
@@ -88,7 +89,7 @@ namespace Carrom.Game.UI
             var box = PopupPanel.Build("ACCOUNT", out var content, "red", 900);
             content.Add(Ui.Title("Keep your account?", 56, Ui.Ink));
             content.Add(Wrapped(Ui.Body(AccountWords.Deleted(account, DateTime.UtcNow), 32, Ui.Ink), 10));
-            content.Add(Wrapped(Ui.Body("Keep it to play on with everything you have. Let it go to start fresh on this phone.", 28, Ui.Muted), 10));
+            content.Add(Wrapped(Ui.Body("Keep it to play on with everything you have, or let it go.", 28, Ui.Muted), 10));
             Action close = null;
             void Pick(bool keep)
             {

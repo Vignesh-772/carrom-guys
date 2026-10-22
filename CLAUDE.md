@@ -235,10 +235,12 @@ changing architecture; each ADR says what would make us reverse it.
     falls back to the saved device id whenever a refresh fails, so a phone
     still holding the old id would silently sign back in to the account it
     left. It keeps the fresh id the redeem attached, or none at all.
-  - **Only a sign-in the player starts may restore a deleted account**
+  - **Only the player's "Keep my account" may restore a deleted account**
     (`restore: true`). Signing in cancels a pending deletion. Without this
     rule, a linked phone's ordinary launch would undo a deletion made on
-    another phone.
+    another phone, and so would a "Switch profiles?" yes (a launch can ask
+    it, and it says nothing of a deletion): a switch sends `false` and asks on
+    `410`.
   - **Play Games' `OPEN_ID` scope shows a one-time consent screen.** Only code
     requests the player started ask for it; launch requests stay
     two-argument.
