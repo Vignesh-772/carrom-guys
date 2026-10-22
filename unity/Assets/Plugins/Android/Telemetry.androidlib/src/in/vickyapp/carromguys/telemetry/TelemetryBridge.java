@@ -109,9 +109,17 @@ public final class TelemetryBridge {
     private static void configure(boolean analyticsOn, boolean crashesOn, String userId) {
         FirebaseAnalytics analytics = analytics();
         if (analytics != null) {
-            analytics.setUserId(analyticsOn ? userId : null);
-            analytics.setAnalyticsCollectionEnabled(analyticsOn);
-            if (!analyticsOn && Boolean.TRUE.equals(analyticsWas)) analytics.resetAnalyticsData();
+            // The SDK drops a user property (the user id is one) set while collection is off
+            // ("User property not set since app measurement is disabled"), and it handles calls
+            // in order: switch on before naming the user, clear the name before switching off.
+            if (analyticsOn) {
+                analytics.setAnalyticsCollectionEnabled(true);
+                analytics.setUserId(userId);
+            } else {
+                analytics.setUserId(null);
+                analytics.setAnalyticsCollectionEnabled(false);
+                if (Boolean.TRUE.equals(analyticsWas)) analytics.resetAnalyticsData();
+            }
             analyticsWas = analyticsOn;
         }
         FirebaseCrashlytics crashlytics = FirebaseCrashlytics.getInstance();

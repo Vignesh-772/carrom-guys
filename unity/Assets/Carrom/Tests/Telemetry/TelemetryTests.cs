@@ -626,6 +626,18 @@ namespace Carrom.Telemetry.Tests
         }
 
         [Test]
+        public void TheBridgeSwitchesAnalyticsOnBeforeNamingTheUser()
+        {
+            string java = File.ReadAllText(Path.Combine(UnityDir(), "Assets", "Plugins", "Android", "Telemetry.androidlib", "src",
+                "in", "vickyapp", "carromguys", "telemetry", "TelemetryBridge.java"));
+            int on = java.IndexOf("setAnalyticsCollectionEnabled(true)", StringComparison.Ordinal);
+            int named = java.IndexOf("setUserId(userId)", StringComparison.Ordinal);
+            Assert.That(on >= 0 && named >= 0, Is.True, "TelemetryBridge.configure switches Analytics on and then sets the user id");
+            Assert.That(on, Is.LessThan(named),
+                "the SDK drops a user id set while collection is still off, so the first session with analytics on would carry none");
+        }
+
+        [Test]
         public void TheWatchdogThreadNeverEndsOnceItMayBeAttachedToTheJvm()
         {
             string source = File.ReadAllText(Path.Combine(UnityDir(), "Assets", "Carrom", "Game", "Telemetry", "MainThreadWatchdog.cs"));
