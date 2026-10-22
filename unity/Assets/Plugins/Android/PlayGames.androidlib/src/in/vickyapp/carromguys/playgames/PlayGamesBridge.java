@@ -13,8 +13,11 @@ import com.google.android.gms.games.AuthenticationResult;
 import com.google.android.gms.games.GamesSignInClient;
 import com.google.android.gms.games.PlayGames;
 import com.google.android.gms.games.PlayGamesSdk;
+import com.google.android.gms.games.gamessignin.AuthResponse;
+import com.google.android.gms.games.gamessignin.AuthScope;
 import com.google.android.gms.tasks.Task;
 
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -110,22 +113,46 @@ public final class PlayGamesBridge {
      *
      * @param forceRefresh Play Games' forceRefreshToken, asked for only after it handed back a
      *                     code the game had already spent, so that the next one is new
+     * @param openId       also ask for the OPEN_ID scope, so the server's token answer carries an
+     *                     id_token and it can record the player's Google identity. Google shows a
+     *                     one-time consent screen for an added scope, which is why only codes the
+     *                     player asked for set it; a player who declines still gets a code
      */
-    public static void requestServerAuthCode(final Activity activity, final String webClientId, final boolean forceRefresh, final Callback callback) {
-        run("requestServerSideAccess", activity, callback, true, answer -> client(activity).requestServerSideAccess(webClientId, forceRefresh)
+    public static void requestServerAuthCode(final Activity activity, final String webClientId, final boolean forceRefresh, final boolean openId,
+                                             final Callback callback) {
+        if (!openId) {
+            run("requestServerSideAccess", activity, callback, true, answer -> client(activity).requestServerSideAccess(webClientId, forceRefresh)
+                    .addOnCompleteListener(task -> {
+                        try {
+                            if (!task.isSuccessful()) answer.failed(task.getException());
+                            else code(answer, task.getResult(), null);
+                        } catch (Throwable t) {
+                            answer.send(ERROR, null, -1, describe(t));
+                        }
+                    }));
+            return;
+        }
+        run("requestServerSideAccess+openid", activity, callback, true, answer -> client(activity)
+                .requestServerSideAccess(webClientId, forceRefresh, Collections.singletonList(AuthScope.OPEN_ID))
                 .addOnCompleteListener(task -> {
                     try {
                         if (!task.isSuccessful()) {
                             answer.failed(task.getException());
-                        } else if (task.getResult() == null || task.getResult().isEmpty()) {
-                            answer.send(EMPTY, null, -1, "no server auth code");
-                        } else {
-                            answer.send(OK, task.getResult(), -1, null);
+                            return;
                         }
+                        AuthResponse response = task.getResult();
+                        String granted = response == null || response.getGrantedScopes() == null ? "none"
+                                : String.valueOf(response.getGrantedScopes().contains(AuthScope.OPEN_ID));
+                        code(answer, response == null ? null : response.getAuthCode(), "openid granted=" + granted);
                     } catch (Throwable t) {
                         answer.send(ERROR, null, -1, describe(t));
                     }
                 }));
+    }
+
+    private static void code(Answer answer, String code, String detail) {
+        if (code == null || code.isEmpty()) answer.send(EMPTY, null, -1, "no server auth code");
+        else answer.send(OK, code, -1, detail);
     }
 
     /**
