@@ -44,7 +44,7 @@ The example shows the shape only. Its layout, solution and measured numbers are 
 - **`x`, `y`** are hundredths of a millimetre. The origin is the board centre and +y points away from the player.
   - Fixed-point value = `v * 2560` (`UNITS_PER_MM / 100`).
   - Pieces must lie on the board and must not overlap each other.
-  - Pieces must not overlap the striker's legal baseline strip, which is |y + 252 mm| < 18 + 23 mm and |x| ≤ 219 mm + 23 mm (coin and striker radius: `Params`).
+  - Pieces must not overlap the striker's legal baseline strip, which is |y + 252 mm| < 20 + 25.56 mm and |x| ≤ 219 mm + 25.56 mm (coin and striker radius: `Params`).
 - **`kind`** is `white`, `black` or `queen`. Body ids are assigned in order of appearance: whites take 1..9, blacks 10..18, and the queen 19 (at most one).
 - **`stars`** is `[s3, s2, s1]`, the maximum number of strikes for 3, 2 and 1 stars, where `s3 ≤ s2 ≤ s1 = shots`. Three stars also require no foul.
 - **`solution`** is a sequence of shots that wins the stage within `s3`. It is found by the tool and replayed by both cores' tests.

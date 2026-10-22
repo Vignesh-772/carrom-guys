@@ -106,13 +106,26 @@ changing architecture; each ADR says what would make us reverse it.
   editing `journey.json`, run `journey_tool` (it solves, measures and writes
   back `solution`, `par`, `stars`, `replay`, `difficulty`), then
   `gen_journey_corpus`. Never hand-edit those fields. A full `generate` takes
-  about 70 minutes; `JT_CACHE=<file>` keeps draws between runs. When a
-  physics change breaks a stored solution between generates, re-solve only
-  those stages (`journey_tool -- 2-11`); if their new numbers miss the
-  replay floor or the difficulty ramp, which only `generate` can restore,
-  list them in `challenge.rs`'s `AWAITING_GENERATE` with the replay and
-  ramp fall they reached, which is all they are spared. A test fails once a
-  listed stage fits again, so the next `generate` empties the list.
+  about 70 minutes; `JT_CACHE=<file>` keeps draws between runs, measured
+  on the physics of the run that drew them, so start a fresh cache after any
+  physics or `Params` change. When a physics change breaks a stored solution
+  between generates, re-solve only those stages (`journey_tool -- 2-11`); if
+  their numbers, or a neighbour's on the ramp, miss a floor (robustness 30%,
+  replay 50%), the difficulty ramp or a finale's margin, which only
+  `generate` can restore, list each stage that misses in `challenge.rs`'s
+  `AWAITING_GENERATE` with the numbers it stands at, which is all it is
+  spared. A test fails once a listed stage fits again, so the next
+  `generate` empties the list. `journey_tool --check` stops at the first
+  stage whose layout breaks the rules, so after a size change list them all
+  first (`Stage::check`'s rules) and fix them by hand.
+- **Piece sizes move together.** Coin, striker, pocket inset and capture
+  and the opening's pitch keep the proportions of 6 October (a `params.rs`
+  test), so a resize is all five. Besides the corpora and the Journey it
+  re-finds hand-found test positions that lean on exact contact: the slow
+  nudge into a pocket (`challenge.rs`, `ChallengeTests`, `gen_journey_corpus`)
+  and the two `ShotPlannerStyleTests` positions; keep what each was built to
+  show (which baseline stretches are blocked, which near misses scratch),
+  not its numbers.
 - **The story is data; its structure is contract.** Names, dialogue and
   strengths in `career.json` / `characters.json` / `story.json` change freely.
   Adding, removing or reordering events, or changing reward numbers, needs
@@ -123,8 +136,10 @@ changing architecture; each ADR says what would make us reverse it.
   has simulated to be a foul when a clean one exists, at any level.
 - **Art is generated, not shipped.** Board markings are painted from the
   same `Params` the physics uses, so the printed baseline is exactly where
-  the striker may sit. Edit `ProceduralTextures`/`ProceduralMeshes`, never
-  commit baked textures for these.
+  the striker may sit, and the centre circle and its design grow with the
+  opening (`ProceduralTextures.CentreScale`). Edit
+  `ProceduralTextures`/`ProceduralMeshes`, never commit baked textures for
+  these.
 - **Textures are painted off the main thread.** Anything called from
   `ProceduralTextures` must be pure managed code: `Mathf.PerlinNoise` is a
   native engine call and is not safe there — use `Art/Noise`.
