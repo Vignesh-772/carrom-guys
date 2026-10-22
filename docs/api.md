@@ -19,6 +19,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   - The Android app's `build` is the installed APK's version code (what Play shows), read from the package manager at launch; the editor says 1.
   - The iOS app's `build` is its CFBundleVersion (the build number App Store Connect shows), a whole number set by `tool/unity.sh ios BUILD`.
 - **Rules version:** every request may also carry `rules` (query) or `x-client-rules` (header), the version of the rules the app plays. Absent means 1. See [Rules versions](#rules-versions): it is what keeps apps already installed playing online.
+- **Features:** every request may also carry `x-client-features` (header) or `features` (query): a comma-separated list of what the app can show beyond what every build understood. Unknown names are ignored and absent means none. The only name so far is `tournaments` ([Tournament rooms](#tournament-rooms)). The rules version says how a shot plays; this says which screens an app has.
 - **Money:** every mutation of coins or room cards is a ledger entry with a unique idempotency key. Replaying a request returns the first result and never applies it twice.
 
 ## Config
@@ -30,7 +31,8 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   "latest_build": {"android": 12, "ios": 0},
   "update": {"mode": "none", "nag_interval_hours": 24, "max_nags": 3},
   "maintenance": null,
-  "flags": {"online": true, "rooms": true, "shop": true, "iap": true, "rewarded_ads": true, "stake_tables": false},
+  "flags": {"online": true, "rooms": true, "shop": true, "iap": true, "rewarded_ads": true, "stake_tables": false,
+            "tournaments": false},
   "turn_seconds": 20,
   "online_aim_guide": "short",
   "economy": {"daily_coins": 100, "daily_room_cards": 1, "win_coins": 50, "win_coins_daily_cap": 500,
@@ -40,10 +42,12 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   "matchmaking": {"bot_offer_after_seconds": 30},
   "match": {"disconnect_grace_seconds": 60, "timeouts_to_forfeit": 3},
   "ads": {"rewarded_ad_units": []},
+  "tournaments": {"ready_seconds": 60},
   "rules": [1, 2]
 }
 ```
 - Unknown flags count as **on**, which is ChessMate's rule. So a new flag that must start off has to be written as `false` explicitly.
+  - **`tournaments`** is one: write `"tournaments": false` into the live document before a server that knows tournament rooms deploys, and `true` to open them. The app reads it the other way round: absent is off, so the Tournament room entry stays hidden against a server that does not serve it.
 - **Where the numbers come from:** the server's own database, edited on the admin dashboard (`GET`/`PUT /admin/config`, below). Firebase Remote Config is not involved: it holds only the app's own settings (`ClientConfig`, `remoteconfig/` in this repository), never a number the server enforces.
 - **The app reads it leniently** (`Game/Net/AppConfig.cs`): a section or field that is missing or of the wrong type reads as the default shown above, so an older server, a first launch with no connection, or a renamed field all leave the app with a full set of numbers. The last document served is kept on the phone for the next offline launch. `tool/netcheck.sh` walks it strictly.
 - **`room_cards`** is the free refill and the shop price:
@@ -54,6 +58,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   - `price_coins` is the shop price of one card (the catalog's `room_card_price_coins` reads it too), `max_per_purchase` the most one `/shop/buy` takes, and `welcome` the cards a new account starts with.
   - Help, the store's "coming soon" note and the out-of-cards messages are written from these numbers, never from copies in the app.
 - **`matchmaking`** and **`match`** are the server's own timings; the app does not read them yet.
+- **`tournaments.ready_seconds`** (60; clamped to 15–300) is how long a tournament match's ready gate stays open ([Tournament rooms](#tournament-rooms)). Each gate also carries its own time left, so the app needs this only for words like Help's.
 - **`ads.rewarded_ad_units`** lists the rewarded ad units (`ca-app-pub-…/N` or just `N`) whose SSV callbacks the server credits; empty credits any unit (and the server logs a warning on each callback). A callback from another unit answers `200 {credited: false, reason: "unknown_ad_unit"}` and leaves the ticket for one of ours. The list is public: `GET /app-config` serves the whole document, and the ids ship in the app anyway. A release build offers ads only from a unit this list lets through (`AdRules.Credits`, the server's own rule). Which unit the app loads is Remote Config's `admob_rewarded_unit_android` (`docs/ads-setup.md`).
 - **`rules`** (`[1, 2]`) lists the rules versions this server plays, ascending; see [Rules versions](#rules-versions). The server adds it when serving the document. It is not stored: `PUT /admin/config` ignores it.
 - **`auth_providers`** (`["apple", "device", "play_games"]`) lists the providers this server's `/auth/exchange` takes now, ascending: `device` always, and each of `play_games`, `apple` and `google` once its credentials are set. Like `rules`, the server adds it when serving, never stores it, and puts it in the `ETag`. The app offers Sign in with Apple only when `apple` is listed. A document without the field comes from a server older than Apple sign-in and link codes. The app then offers neither, and Play Games keeps its own fallback (`unknown_provider`).
@@ -345,11 +350,12 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
 - **Analytics:** every step is one `[account]` log line and one `AccountLog.Reported` event: `link_code_shown`, `link_code_redeemed` (`left_behind`, `identity`, `attached`), `link_code_failed` (`step`, `reason`, `status`) and `apple_sign_in` (`step`, `outcome`, `code`). None carries a code, token, nonce or device id.
 
 ### The account
-- `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}, avatar, identities, has_progress}`.
+- `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}, avatar, identities, has_progress, tournament_trophies}`.
   - `user` is `{id, public_id, name, age_bracket, guest}`.
     - `guest` is true for an account made by a device id, and stays true after linking.
     - How an account can be reached again is in `identities`.
   - `identities` is the distinct providers the account holds, ascending, for example `["apple", "device"]`.
+  - `tournament_trophies` is how many tournament rooms this player has won ([Tournament rooms](#trophies)). Absent from older servers: read it as 0.
   - `has_progress` is true when the account has any of the following:
     - XP;
     - a Journey star, a career win, a badge, an online match result or a reported game;
@@ -389,7 +395,7 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
 
 ## Friends and the inbox
 - `GET /friends` returns:
-  - `friends: [{public_id, name, avatar, online, playing}]`
+  - `friends: [{public_id, name, avatar, online, playing, tournament_trophies}]` (`tournament_trophies` absent from older servers: 0)
   - `requests_in: [{id, public_id, name, avatar, created_at}]`
   - `requests_out: [{id, public_id, name}]`
 - `POST /friends/requests {public_id}` returns `201 {id}`.
@@ -399,7 +405,7 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
   - **Under 13:** these accounts can't use friends at all (`403 social_locked`), and they look like `no_such_player` to everyone else.
 - `POST /friends/requests/{id}/accept` and `/decline` (`404 no_such_request`).
 - `DELETE /friends/{public_id}` removes the friendship for both players.
-- `POST /rooms/{id}/invite {public_id}` returns `204`, and only works for a friend (`403 not_friends`) while you are in that open room (`404 no_such_room`). It puts a `room_invite` in their inbox carrying `{room_id, code}`, and the app joins by the code.
+- `POST /rooms/{id}/invite {public_id}` returns `204`, and only works for a friend (`403 not_friends`) while you are in that open room (`404 no_such_room`). It puts a `room_invite` in their inbox carrying `{room_id, code, kind}` (`kind` is `"friendly"` or `"tournament"`, absent from older servers), and the app joins by the code. An app without tournament rooms that follows a tournament invite is refused with words that tell it to update ([Tournament rooms](#older-apps-and-the-flag)).
 - `GET /notifications?limit=50` returns `{unread, notifications: [{id, kind, title, body, data, read, created_at}]}`, newest first.
   - `kind` is one of `friend_request`, `friend_accepted` or `room_invite`.
   - `POST /notifications/read` marks everything read (`204`).
@@ -423,14 +429,14 @@ The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admi
   - `overview`
   - `users?q=`
   - `users/{id}`: progress, wallet, ledger, reports, `shares_device_with` and `account_events` (link codes and identity changes, [Link codes](#link-codes))
-  - `rooms`
+  - `rooms`, with each room's `kind` and, for a tournament room, its tournament's status and round (so a deploy can wait until none is running)
   - `matches` (live)
   - `reports?status=`
   - `actions`
   - `config`: the document `GET /app-config` serves, read from the database
 - **Change endpoints:**
   - `POST users/{id}/grant {coins, room_cards, reason, idempotency_key}`, which goes through the ledger, so a double-submit pays once
-  - `POST rooms/{id}/close`
+  - `POST rooms/{id}/close`, which abandons a tournament running in it ([Tournament rooms](#the-card-the-record-and-restarts))
   - `POST reports/{id}/close`
   - `PUT config` with the whole document, carrying the `config_version` it was edited from. The server saves it as the next version and logs which sections changed; an edit from an older version answers `409 stale_config` (someone saved first: reload and edit again). Players get it within a minute (the server caches it that long).
 
@@ -515,7 +521,7 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
   - XP by `game_xp`, the counters, missions and the online badges.
   - **Quick match is ranked:** Glicko-2 from 1000 (reusing the chess rating code), with the division and its one-time `division_reward` and badge on promotion.
   - `game_over` gains `rating: {before, after, division}` for ranked games, and `grants: [Grant]`.
-  - **Friendly rooms earn and count nothing** (owner, 21 October 2026), and tournament rooms will settle the same way: no win coins, XP, levels, counters, missions, badges, first-win bonus, streak or rating. Their `game_over` has `rewards: null`, no `rating` and `grants: []`, and no `wallet_update` follows. The match's `match_results` rows are written empty, so a late `game_over` or a second settlement finds nothing to pay. The match is recorded, and the room's scoreboard is its only tally. What a match pays is its kind (`match_found.kind`), never whether it has a room; a tournament match will settle as a friendly does. Nothing granted by rooms before this was taken back.
+  - **Friendly rooms earn and count nothing** (owner, 21 October 2026), and tournament rooms settle the same way (owner, 22 October 2026): no win coins, XP, levels, counters, missions, badges, first-win bonus, streak or rating. Their `game_over` has `rewards: null`, no `rating` and `grants: []`, and no `wallet_update` follows. The match's `match_results` rows are written empty, so a late `game_over` or a second settlement finds nothing to pay. The match is recorded, and the room's scoreboard (a friendly room) or bracket (a tournament room) is its only tally. What a match pays is its kind (`match_found.kind`), never whether it has a room; a tournament match settles as a friendly does. Nothing granted by rooms before this was taken back. A tournament's champion gets a trophy and nothing else ([Trophies](#trophies)).
   - **The app** never reports an online game to `/games/report` (the server refuses `kind: "online"` anyway). A friendly's result says it was a friendly match and shows no rewards, XP bar or level-up, even if an older server still sends grants.
 - **Freestyle without someone:** a seat that has left the game (resigned, timed out three times in a row, or away past the grace) never wins, though its points stay on the board's score. When the board ends a Freestyle game (a cleared board, or someone reaching the target), the winners are the best scores among the seats still in, ties sharing. (When a rules winner is still in this is the same answer; it differs only when the leader has gone, which used to end the game with no winner.) This holds for 3 and 4 players alike.
 - **Quits and void games:** a player who leaves before their 3rd strike has quit. They earn and count nothing, their streak ends, and in quick match the loss is rated. A game ended by a forfeit in which every loser quit is void: its winners get no win coins (`rewards.coins` is 0), XP, counters, missions, badges or rating. Pass and play is recorded and earns and counts nothing.
@@ -532,12 +538,12 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
 Friendly rooms, per the owner's rules of 3 October 2026 (and of 21 October: a room's matches are just friendly, see [Online matches](#endpoints)):
 
 - **A room's matches earn and count nothing:** no coins, XP, levels, missions, badges or rating. The room's scoreboard keeps the tally.
-- **Opening a room is free** (since 3 October 2026: creating one with no card is no error). `POST /rooms {seats: 2|3|4, mode}` returns `{room_id, code, expires_at}`.
+- **Opening a room is free** (since 3 October 2026: creating one with no card is no error). `POST /rooms {seats: 2|3|4, mode, kind?}` returns `{room_id, code, expires_at, kind}`. `kind` is `"friendly"` when absent; `"tournament"` opens a [tournament room](#tournament-rooms), whose rules differ from here on. The answer's `kind` is absent from servers before tournament rooms.
   - `expires_at` is only the first expiry. Every game that starts or ends in the room pushes it `rooms.idle_minutes` (120) on, never earlier, and a room with a game in play never expires.
   - Seats and mode must be playable together (`GameConfig::is_supported`): 2 or 4 seats in any mode, 3 in Freestyle only, because Classic and Disc Pool are white against black and 3 would be two against one. Otherwise `400 bad_seats` ("a room has 2 or 4 seats, or 3 for Freestyle").
   - The room takes the caller's rules version (`x-client-rules`; absent means 1), and only members on that version may join it. A version the server does not play answers `409 rules_mismatch`. Rules 1 has no three-player game, so a rules-1 room has 2 or 4 seats.
 - **Each match uses one of the host's room cards** when it starts, under the ledger key `room:{id}:match:{match_id}` (the server mints the match id before charging, so a restart can never replay a key already paid). With no card, the socket answers `error{code:"no_room_cards"}`. Every reason not to start (below) is checked before the card is charged, so `room_not_full`, `bad_players`, `rules_mismatch` and `already_playing` arrive as socket errors with no card taken; a start refused after its charge and then retried pays once. If the server restarts between charging and dealing, that card is lost.
-- `POST /rooms/join {code}` takes a seat. It answers `409 room_full`, or `409 rules_mismatch {required, yours}` when the caller's rules version is not the room's.
+- `POST /rooms/join {code}` takes a seat and returns `{room_id, code, kind}`. It answers `409 room_full`, or `409 rules_mismatch {required, yours}` when the caller's rules version is not the room's. A tournament room adds its own refusals ([Tournament rooms](#rest)).
 - **Starting a game** is `room_start {room_id, mode?}` on the socket, from the host:
   - The members present play in seat order, in `mode` when it is given and in the room's mode when not. `mode` is for this game only; the room keeps its own.
   - A game starts when every seat is filled, or when 3 of a 4-seat room's seats are. Three play Freestyle, sitting bottom, right and top. The app starting 3 of 4 sends `mode: "freestyle"` after asking the host, so a Classic room never becomes Freestyle unasked; a Freestyle room may start with 3 without it.
@@ -548,17 +554,172 @@ Friendly rooms, per the owner's rules of 3 October 2026 (and of 21 October: a ro
 - `DELETE /rooms/{id}` leaves the room. The room stays open while anyone is in it: a host who leaves hands it to the next member in seat order, and the last one out closes it. Leaving during a match gives `409 already_playing`.
 - **A room closes** when its last member leaves, a moderator closes it, or it expires. Members still in the lobby get `error{code:"room_closed"}` with a message naming the reason ("this room expired after N minutes without a game", "a moderator closed this room", "everyone left this room"). Key on the code; the message is for showing.
 - **The room scoreboard:** `room_update` carries `scoreboard: [{public_id, name, wins, games}]` across the room's matches, absent before the first match.
-- **Tournament rooms** are "Coming soon" in the app.
+- **`room_update.kind`** is `"friendly"` or `"tournament"`; absent from older servers, which means friendly. Its players' `tournament_trophies` is how many tournaments each has won (left out when 0).
+
+## Tournament rooms
+A knockout among friends (owner, 22 October 2026; [ADR 0007](adr/0007-tournament-rooms.md)). A tournament room is a private room of kind `"tournament"`. The host gathers 3 to 8 players by code, invite or share, exactly as for a friendly room, and starts it. The server then runs a single-elimination bracket of 1-against-1 matches: drawn at random, with byes, ready gates and walkovers. Anyone in the room who is not playing can watch any live match, and everyone shares the room's voice from start to finish.
+
+- **Who plays:** every member of the room when the host starts, 3 to 8 of them. Nobody joins once it has started.
+- **The mode** is the room's, for every match (the app's picker starts on Freestyle). Any mode works, since every match is 1 against 1. **The rules version** is the creator's, as for any room.
+- **Cost:** the host pays **one room card per tournament**, when it starts. Its matches cost nothing.
+- **What it pays:** nothing. Every match is `kind: "tournament"` and settles like a friendly ([Online matches](#endpoints)). The champion gets a trophy ([Trophies](#trophies)).
+- **Scoring:** each match's final score, the bracket with every result, and final places (champion, runner-up, semi-finalists...).
+- **Who decides:** the server, alone. The bracket logic is `core-rs/src/bracket.rs`, which only the server runs; the app draws `tournament_update` and computes nothing.
+
+### Older apps and the flag
+- **The `tournaments` flag** ([Config](#config)) gates it. Off: `POST /rooms` with `kind: "tournament"` and joining a tournament room answer `403 feature_disabled`, and `room_start` in a tournament room answers `error{code:"feature_disabled"}`. A tournament already running plays to its end. The server counts an absent flag as on, so the owner writes `"tournaments": false` before this server deploys. The app counts it as off, and hides the Tournament room entry entirely while it is off (no "Coming soon"), on Android and iOS.
+- **The app says it has the screens:** `x-client-features: tournaments` on REST, and `features=tournaments` on the socket ([Conventions](#conventions), [Realtime](#realtime)). The rules version cannot say this, because a rules-2 app may or may not have tournament screens.
+- **An older app joining by code** (or from an invite) gets `409 room_needs_update` with "This is a tournament room. Update Carrom Guys to join it." Released apps show the message of a code they do not know as it comes, so the message must read right on its own. Once the code names an open tournament room, this is checked before any other refusal of the join, `rules_mismatch` included: an update fixes both. Nothing else changes for older apps. Tournament messages go only to sockets in tournament rooms that named the feature, and the fields added elsewhere (`room_update.kind`, `tournament_trophies`) are ones older parsers skip.
+- **The same account on an older app** (a second phone) while it sits in a tournament room: at connect that socket gets `error{code:"room_needs_update", message:"You're in a tournament room. Update Carrom Guys to play in it."}` and no `room_update` or tournament message for the room. A `room_start` from it gets the same error. The account stays a member, so the new app can come back. A gate it cannot answer is lost by walkover. A live match of theirs plays on as any match does: an older app plays it as a friendly.
+- **A new app on an older server:** the server serves no `tournaments` flag, so the app hides the entry. If a tournament create still reaches such a server, it creates a friendly room (it ignores `kind`) or answers `400 bad_seats` (more than 4 seats). The app therefore checks that the answer's `kind` is `"tournament"`. If it is not, the app leaves the room (`DELETE /rooms/{id}`) and says tournaments are not open yet.
+
+### REST
+- **`POST /rooms {seats, mode, kind: "tournament"}`** returns `{room_id, code, expires_at, kind: "tournament"}`.
+  - `seats` is the most players it takes: 3 to 8 (`400 bad_seats`, "a tournament has 3 to 8 players").
+  - `mode` is any of the three.
+  - An unknown `kind` answers `400 bad_kind`.
+  - With `rooms` or `tournaments` off: `403 feature_disabled`.
+  - A rules version the server does not play: `409 rules_mismatch`.
+  - As with any room, creating is free and leaves the caller's other rooms.
+- **`POST /rooms/join {code}`** returns `{room_id, code, kind}`. A tournament room adds these refusals:
+  - `409 room_needs_update`: no `tournaments` in `x-client-features`. Checked first, once the code is known to name an open tournament room.
+  - `403 feature_disabled`: the flag is off.
+  - `409 tournament_started`: a tournament is running in it ("That tournament has already started."). Between tournaments, joining works again.
+  - The rest as for any room: `404 no_such_room`, `409 rules_mismatch`, `409 room_full`, `409 already_playing`.
+- **`DELETE /rooms/{id}`** always leaves a tournament room (`204`), even mid-match. While a tournament runs, leaving withdraws the player ([Leaving](#leaving-presence-and-versions)). A friendly room's `409 already_playing` does not apply.
+- **`POST /rooms/{id}/host`** and **`/invite`**: as for any room.
+- **`POST /rooms/{id}/voice`**: unchanged. It serves every member for the whole tournament ([Voice](#voice)).
+- **`GET /me`** and **`GET /friends`** carry `tournament_trophies` ([Trophies](#trophies)).
+
+### Socket messages
+Every message below is in `core-rs/src/wire.rs`, with samples in `conformance/wire/` (`*_tournament*`, `*_spectate*`, `*_spectated*`).
+
+| Direction | Message | When |
+|---|---|---|
+| app → server | `room_start {room_id}` | The host starts a tournament. `mode` is ignored: every match plays the room's mode. |
+| app → server | `tournament_ready {match_id}` | The player is at their match's ready gate. Repeats, and ids that are not one of the sender's open gates, are ignored. |
+| app → server | `spectate {match_id}` | Watch a live match of this room, instead of any watched before. |
+| app → server | `spectate_stop` | Stop watching. Nothing comes back. |
+| app → server | `state_request` | As always, plus: a member gets `room_update` and `tournament_update` again (after `state_resume` when in a match). |
+| server → app | `room_update` | As for any room, with `kind: "tournament"`. `seats` has one slot per place (3 to 8), `ready` means connected, and there is no `scoreboard`. |
+| server → app | `tournament_update {room_id, tournament}` | The whole knockout. Sent on every change, and on connecting or `state_request`. Only to members whose socket named `tournaments`. |
+| server → app | `match_found` / `state_resume` | A player's own match, dealt when both are ready: `kind: "tournament"`, the room's `room_code`, `rules`. |
+| server → app | `spectate_snapshot {match_id, players, state, turn_seconds, remaining_ms, rules}` | The watched table as it stands. |
+| server → app | `spectated {match_id, event}` | One event of the watched match ([Spectating](#spectating)). |
+| server → app | `spectate_end {match_id, reason}` | The server stopped sending that match. `reason` is `over`, `your_match` or `left`. |
+
+**`tournament`** (`TournamentView`) names players by seed. `entrants[s - 1]` holds seed `s`.
+
+| Field | Meaning |
+|---|---|
+| `id` | The tournament's own id. A room can run one tournament after another. |
+| `status` | `running`, `finished` or `abandoned`. |
+| `mode` | Every match's mode. |
+| `entrants` | `[{seed, public_id, name, left?}]` in seed order. `left: true` once they left the room after the start. |
+| `rounds` | `[[match]]`, the first round first and the final last. Match `i` of a round is fed by matches `2i` (its `a`) and `2i + 1` (its `b`) of the round before. |
+| `round` | The round being played, 0 first. Absent once it is over. |
+| `champion` | The winning seed. Absent until the final is decided, and when nobody won the final. |
+| `standings` | `[{seed, place}]`, best first, once `finished`. Place 1 is the champion, 2 the runner-up, 3 both semi-final losers, 5 every quarter-final loser. |
+| `ended` | Why an `abandoned` tournament stopped: `server_restart`, `closed` (a moderator) or `everyone_left`. |
+
+**A match** (`BracketMatchView`):
+
+| Field | Meaning |
+|---|---|
+| `a`, `b` | Seeds. `null` while not known yet, and for the empty side of a bye. |
+| `status` | `waiting` (its players are not both known, or its round has not opened), `ready_check` (its gate is open), `playing` or `done`. |
+| `match_id` | From `ready_check` on. `tournament_ready`, `spectate` and the match's own `match_found` all use it. |
+| `ready` | `ready_check`: the seeds who have said they are ready. |
+| `remaining_ms` | `ready_check`: the time left on the gate, relative like a turn's clock. |
+| `watchers` | `playing`: how many are watching. Left out when 0. |
+| `result` | `done`: `{winner, how, reason?, score?}`. `winner` is a seed, or `null` when nobody went through. `how` is `played`, `walkover` (the other player missed the gate or had left), `bye` (there was no other player) or `no_winner` (neither came). For `played`, `reason` is the game's end reason and `score` is `[a's, b's]` as the board showed it: Freestyle points, or in Classic and Disc Pool the coins of one's colour off the board (`GameState::score_of`). |
+
+Fields and names the app does not know are ignored: an unknown status, `how`, `ended` or `reason` reads as absent.
+
+### Starting
+`room_start {room_id}` from the host of a tournament room. Every refusal is checked **before** the card is charged, and again after it, because the room may change in between. A start refused after its charge and then retried pays once. The refusals are socket errors:
+- `not_host`
+- `feature_disabled`: the flag is off.
+- `room_needs_update`: the host's socket did not name `tournaments`.
+- `already_playing`: a tournament is already running here, or a member is in a game elsewhere.
+- `too_few_players`: fewer than 3 members.
+- `rules_mismatch`: a member's app is on another version.
+- `no_room_cards` (the host has no card) or `internal` (the charge could not be made).
+
+Then the server draws. The entrants are the members at that moment, in seat order, connected or not. The seeds are shuffled at random. The bracket is the next power of two (4 or 8). Seeds sit at the standard places, so 1 and 2 can only meet in the final, and the places beyond the entrants are byes for the top seeds. Byes never meet each other. Every member gets `tournament_update` with the first round's gates open.
+
+### Rounds and ready gates
+- **A round opens all at once.** Every match of the round with two players gets a ready gate (`ready_check`, a `match_id`, and `tournaments.ready_seconds`, 60, on its clock). A match already decided does not wait: a bye, or a match against someone who left.
+- **The gate:** each player sends `tournament_ready {match_id}`, and everyone sees who is ready. The match is dealt **as soon as both are ready**. A player who is watching a match gets `spectate_end{reason:"your_match"}` first. Then each player gets `match_found`, and every member gets `tournament_update` (`playing`). Ready is the player's own choice. The gate exists so that nobody is pulled into a match while reading a result, as the app's `match_found` takes over the screen.
+- **When the gate closes:** if one player said ready, they win by walkover. If neither did, nobody goes through (`no_winner`), and their next opponent has a bye. A player who is not connected is simply not ready.
+- **The match** is an ordinary 1-against-1 room match on the room's version and mode, with the start countdown, the turn clock, the disconnect grace, three timeouts and resignation as usual. Its `game_over` is a friendly's (`rewards: null`, no `rating`, `grants: []`). Its winner, end reason and score go into the bracket.
+- **The next round opens** when every match of this one is decided, never earlier. A player who wins early waits, and can watch meanwhile.
+- **The end:** after the final, `status` is `finished` with `champion` and `standings`, and the champion's trophy is counted. The room stays open (it expires `rooms.idle_minutes` after its last match), and its last `tournament_update` stays as the room's until the host starts another. That one charges another card and takes whoever is in the room then.
+
+### Leaving, presence and versions
+- **Leaving the room** (`DELETE /rooms/{id}`) withdraws the player, and they are marked `left`:
+  - a live match of theirs: they are resigned from it, and the other player wins (`reason: "resigned"`);
+  - an open gate: an immediate walkover;
+  - any later match: lost by walkover as soon as its other side is known.
+  - They lose the room's voice and its messages like anyone who leaves.
+- **A host who leaves** hands the room to the next member, as in any room. The tournament goes on.
+- **The last member out** closes the room. A tournament still running is `abandoned` (`everyone_left`).
+- **Dropping the connection is not leaving.** In a live match the usual grace applies. At a gate the player is simply not ready.
+- **An app on another rules version** than the room's is taken out of the room, as for a friendly room, and that withdraws the player.
+- **Opening or joining another room** leaves this one first (one room at a time, as always), and so withdraws the player.
+- **No quick match while still in:** an entrant not yet knocked out who sends `queue_join` gets `error{code:"already_playing"}`, because they could not answer their next gate. A player who is out, or a member of a finished tournament, may queue.
+
+### Spectating
+- **Who can watch:** any member of the tournament room, on a socket that named `tournaments`, who is not seated in a live match. That covers players waiting for their round, players at a gate, players knocked out and players finished. They can watch **any live match of that tournament** (`playing` in the bracket) and switch between them. Anyone else asking gets `error{code:"cannot_spectate"}`: not a member, a match that is not live in their room's tournament, or a player in a match of their own.
+- **`spectate {match_id}`** is answered with `spectate_snapshot` (players, state with the scores, the turn's time left, rules). After that, every `turn`, `opponent_aim`, `shot_result`, `turn_skipped`, `emote`, `player_disconnected`, `player_reconnected` and `game_over` of that match arrives as `spectated {match_id, event}`. The event is exactly the message its players get, in the same order, and reads with the same parser. The watcher's `game_over` carries no rewards.
+- **Switching** is a `spectate` for another match. No `spectate_end` comes for the old one, so the app drops any `spectated` frame whose `match_id` is not the match it now watches. `spectate_stop` stops watching, and nothing comes back.
+- **The server stops a watch** with `spectate_end`: `over` right after the match's `game_over`, `your_match` before the watcher's own `match_found`, and `left` when they are no longer in the room or it closed.
+- **A watch belongs to one socket.** A reconnect forgets it, so the app sends `spectate` again.
+- **Watchers cannot act.** They are in no match, so their aims, shots, emotes and resignations reach no match.
+- **Players see how many are watching:** the match's `watchers` in the bracket. Every member gets a `tournament_update` whenever that changes.
+
+### Voice
+Unchanged on the server, and the room's one channel for everyone. `POST /rooms/{id}/voice` gives every member of the room a token: players in matches, players waiting, players knocked out and players watching, before, during and after the tournament. The server decides who may talk, as for any room: no voice for under-13 accounts, none with the `voice` flag off. The app joins in the room's lobby and stays in the same call through ready gates, matches, spectating, results and the bracket, because a screen change is not leaving the room. Only leaving the room ends it. The microphone starts off and is remembered.
+
+### The card, the record and restarts
+- **The card:** one per tournament, taken from the host when it starts, under the ledger key `room:{room}:tournament:{tournament_id}` (reason `room_start`). The tournament id is minted at `room_start` and kept until a tournament starts with it, so a start refused after its charge and retried pays once.
+- **The record:** the server writes each tournament down: room, rules, mode, entrants and their seeds, the bracket with every result, champion, and start and finish times. It writes it at the start and after every decided match, and closes it at the end. A finished tournament's result and its trophy are never lost.
+- **A restart mid-tournament ends it.** The hub is in memory, so a match in progress at a restart is lost, like every match. Resuming would mean replaying those matches from the start, which is unfair to whoever was ahead. At boot, every tournament still running is marked `abandoned` (`ended: "server_restart"`). The results already decided are kept, nobody gets a trophy, and the host's card is given back once (`room:{room}:tournament:{tournament_id}:refund`, reason `room_refund`), so the restart costs nobody a card. A member reconnecting finds the room as the database has it: `room_update`, then `tournament_update` showing the abandoned tournament. The host can start a new one.
+- **A moderator closing the room** abandons a running tournament (`closed`, no refund), and members get `error{code:"room_closed"}` as for any room.
+- **Expiry:** a room never expires while its tournament runs, and every match that starts or ends pushes its expiry on.
+
+### Trophies
+- The champion of a **finished** tournament gets one trophy. `tournament_trophies` counts them, on `GET /me`, on each friend in `GET /friends`, and on every `PlayerView` (`room_update` seats, `match_found` and `state_resume` players). It is left out of a `PlayerView` when 0, and absent from older servers, which means 0.
+- There is no XP, coin, badge or progression table behind a trophy. An abandoned tournament, or a final nobody won, gives none.
+
+### Ordering
+Each socket gets the hub's messages in the order the hub produced them.
+- **Connecting:** `state_resume` (if in a live match), then `room_update`, then `tournament_update` (if the room has had a tournament). A socket without the feature gets `error{code:"room_needs_update"}` instead of the last two.
+- **A change:** `room_update` (when the membership changed), then `tournament_update`.
+- **A deal:** `spectate_end{your_match}` (to a player who was watching), then `match_found` to its two players, then `tournament_update` to every member.
+- **A match's end:** `game_over` to its players. Its watchers get `spectated{game_over}`, then `spectate_end{over}`. Then every member gets `tournament_update` with the result. If that completed the round, the next round's gates are already open in it; if it was the final, it carries the champion and standings.
+- `tournament_update` is always whole. Apply the newest; never patch one onto another.
+
+### Socket errors
+| Code | When |
+|---|---|
+| `feature_disabled` | `room_start` in a tournament room with `tournaments` off. |
+| `room_needs_update` | A socket without `tournaments` connecting while in a tournament room, or sending its `room_start`. |
+| `too_few_players` | `room_start` with fewer than 3 members. |
+| `already_playing` | `room_start` while a tournament runs here, or with a member in a game elsewhere; `queue_join` from an entrant still in a running tournament. |
+| `rules_mismatch` | `room_start` with a member on another version, as for any room. |
+| `no_room_cards` | The host has no card. Nothing starts. |
+| `cannot_spectate` | `spectate` for a match that is not a live match of the player's own tournament room, or while seated in a live match. |
 
 ## Realtime
-`GET /ws?token=<access>&platform=android&build=12&rules=2` opens the WebSocket. Messages follow `core-rs/src/wire.rs`. `rules` is the app's rules version (absent means 1); see [Rules versions](#rules-versions).
+`GET /ws?token=<access>&platform=android&build=12&rules=2&features=tournaments` opens the WebSocket. Messages follow `core-rs/src/wire.rs`. `rules` is the app's rules version (absent means 1); see [Rules versions](#rules-versions). `features` names what the app can show (absent means none); only a socket naming `tournaments` is sent a tournament room's messages ([Tournament rooms](#tournament-rooms)).
 - **Keepalive:** the client sends `ping` every 15 s. The server closes a socket that has been silent for 45 s.
 - **Duplicate connections:** a second socket for the same account closes the first with code `4005 replaced`.
 - **Reconnecting:** a reconnect within the grace period gets `state_resume` before anything else, unless the app has changed rules version since (then `error{code:"rules_mismatch"}`, and the seat stays away).
 - **Close codes:** `4001` the build is below `min_supported_build` (update); `4002` the session expired (sign in again); `4003` the account is restricted; `4004` attestation failed; `4005` replaced by a newer socket; `4006` the server does not play this rules version, reason `{"required": R, "yours": Y}` (update when `Y < R`, try again later when `Y > R`). A socket that fails both the build floor and the rules version gets 4001.
 - **Quick match:** `queue_join {mode, players}` takes 2 or 4 players in any mode; there is no three-player queue yet, so 3 answers `error{code:"bad_players"}` ("quick match is for 2 or 4 players; 3 can play Freestyle in a room"). Queues are kept per mode, players and rules version, first come first seated. The match is `kind: "quick"`.
 - **`match_found` and `state_resume`** carry:
-  - `kind`: `"quick"` (the queue), `"friendly"` (a room) or `"tournament"` (reserved: no tournament rooms run yet). Absent from older servers, where a `room_code` means friendly. A kind the app does not know reads as absent.
+  - `kind`: `"quick"` (the queue), `"friendly"` (a friendly room) or `"tournament"` (a tournament room's bracket match, which carries the room's `room_code` too). Absent from older servers, where a `room_code` means friendly. A kind the app does not know reads as absent.
   - `rules`: the rules version the server plays the match on. Absent from servers before versions, which play 1. Servers from now on always send both.
 - **Three players:** `players` has 3 entries and the state's `config.players` is 3. The left side (seat 3) stays empty; `scores` and `dues` keep four slots, the fourth always 0.
 
@@ -594,6 +755,6 @@ Verified against the server on `feat/multi-app-platform` by the client's live ch
 **The socket**
 - A bad token is upgraded and then closed with 4002. An outdated build is upgraded and then closed with 4001: the REST gate does not apply to `/ws`.
 - A silent socket is closed with 1001, and a flooding one with 1008.
-- Socket errors can also be `not_host`, `room_not_full`, `bad_players`, `not_playing`, `room_closed` or `internal`, and from the rules-2 server `rules_mismatch`.
+- Socket errors can also be `not_host`, `room_not_full`, `bad_players`, `not_playing`, `room_closed` or `internal`, and from the rules-2 server `rules_mismatch`. Tournament rooms add `feature_disabled`, `too_few_players`, `room_needs_update`, `no_room_cards` and `cannot_spectate` ([Socket errors](#socket-errors)).
 - A rejected shot gives `turn_over`, `not_yet`, `forfeited` or `not_your_turn`, or one of the rule codes.
 - A player who is disconnected when their match ends receives the `game_over` when they reconnect, if they come back within the disconnect grace period. Without that, the client gives up after 8 s and ends the match as `lost_connection`.
