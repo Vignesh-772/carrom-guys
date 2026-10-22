@@ -100,11 +100,13 @@ A **rules version** names how a shot plays: the physics and its constants, the t
   - A Journey claim with `yours < required` was played on a version the server no longer plays, so it can never be verified. Drop it and tell the player.
 - **`message`** must read right on its own: builds from before versions show it as it comes, without the numbers.
 - **On the socket** the same code arrives as `error{code:"rules_mismatch", message}`, without numbers.
+- **What the player sees** (rules-2 app): a room refusal names both versions ("This room is on version 1 of the game rules; you have 2. Ask the host to update the app." or "...Update the app to join."). Wherever this app is the one behind (4001, any `426`, 4006 or `409 rules_mismatch` with `yours < required`) it shows an update screen with a store button: the Play listing on Android, the App Store page from Remote Config's `app_store_url` on iOS (no button while that is empty). A server behind the app says "Online play is being updated. Try again in a little while." and sends no one to the store.
 
 ### What the app does with the version
 - **Sends** `Params.RulesVersion` as `rules` on the socket, `x-client-rules` on REST, and in the body of every Journey claim, stamped when the claim was queued.
 - **Checks** the `rules` of `match_found` and `state_resume` against its own. A different number (absent counts as 1) means the server was deployed out of order: show each shot's resulting state as the server sends it rather than animating it from this phone's core, and report it.
 - **Reads** `rules` from `/app-config` (absent counts as `[1]`). While its own version is not listed, it holds its Journey claims: a server from before versions would replay them on rules 1 and refuse them as `not_won`, and the stars would be lost. Online play needs no such check: a server that knows versions closes the socket with 4006, and one that does not sends `match_found` without `rules`.
+  - The app holds each claim by the version stamped on it, and sends the reports queued after a held claim. Before any `/app-config` has been fetched or cached it holds nothing (with no server there is nothing to send to), and a new document that lists a held claim's version sends it.
 
 ## Accounts
 - `POST /auth/exchange` takes `{provider: "device"|"google"|"play_games", token, age_bracket?: "under_13"|"under_18"|"adult", display_name?, device_fingerprint?}`.
@@ -267,10 +269,12 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
   - It is idempotent on `local_id`; a repeat of an already-won event answers `200` with no grants.
   - It answers `409 locked {needs}` when the event is not open, where `needs` is e.g. `"5 district titles"`.
   - Career matches against the computer cannot be replayed (the computer runs on the phone), so this is trust-based but bounded by the unlock order and one grant per event.
-- **Online matches** (quick match and rooms) settle on the server:
+- **Online matches** settle on the server, and only quick match pays:
   - XP by `game_xp`, the counters, missions and the online badges.
-  - **Quick match is ranked:** Glicko-2 from 1000 (reusing the chess rating code), with the division and its one-time `division_reward` and badge on promotion. Private rooms are unrated.
+  - **Quick match is ranked:** Glicko-2 from 1000 (reusing the chess rating code), with the division and its one-time `division_reward` and badge on promotion.
   - `game_over` gains `rating: {before, after, division}` for ranked games, and `grants: [Grant]`.
+  - **Friendly rooms earn and count nothing** (owner, 21 October 2026): no win coins, XP, levels, counters, missions, badges, first-win bonus, streak or rating. Their `game_over` has `rewards: null`, no `rating` and no `grants`, and no `wallet_update` follows. The match is recorded, and the room's scoreboard is its only tally. What a match pays is its kind (`match_found.kind`), never whether it has a room; a tournament match will settle as a friendly does. Nothing granted by rooms before this was taken back.
+  - **The app** never reports an online game to `/games/report` (the server refuses `kind: "online"` anyway). A friendly's result says it was a friendly match and shows no rewards, XP bar or level-up, even if an older server still sends grants.
 - **Freestyle without someone:** a seat that has left the game (resigned, timed out three times in a row, or away past the grace) never wins, though its points stay on the board's score. When the board ends a Freestyle game (a cleared board, or someone reaching the target), the winners are the best scores among the seats still in, ties sharing. (When a rules winner is still in this is the same answer; it differs only when the leader has gone, which used to end the game with no winner.) This holds for 3 and 4 players alike.
 - **Quits and void games:** a player who leaves before their 3rd strike has quit. They earn and count nothing, their streak ends, and in quick match the loss is rated. A game ended by a forfeit in which every loser quit is void: its winners get no win coins (`rewards.coins` is 0), XP, counters, missions, badges or rating. Pass and play is recorded and earns and counts nothing.
 - **Report limits:** `cushion_pots` ≤ `pieces`, `multi_pots` ≤ `pieces / 2`, and `clean_sweep` counts only in a win. An optional `fouled` says the player fouled; without it, a win does not count as clean.
@@ -283,8 +287,9 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
 - **Badges** are granted wherever their event is seen, once each (`badge:{id}`). Grants are idempotent through the ledger, so a retried request never pays twice.
 
 ## Private rooms
-Friendly rooms, per the owner's rules of 3 October 2026:
+Friendly rooms, per the owner's rules of 3 October 2026 (and of 21 October: a room's matches are just friendly, see [Online matches](#endpoints)):
 
+- **A room's matches earn and count nothing:** no coins, XP, levels, missions, badges or rating. The room's scoreboard keeps the tally.
 - **Opening a room is free.** `POST /rooms {seats: 2|3|4, mode}` returns `{room_id, code, expires_at}`.
   - Seats and mode must be playable together (`GameConfig::is_supported`): 2 or 4 seats in any mode, 3 in Freestyle only, because Classic and Disc Pool are white against black and 3 would be two against one. Otherwise `400 bad_seats` ("a room has 2 or 4 seats, or 3 for Freestyle").
   - The room takes the caller's rules version (`x-client-rules`; absent means 1), and only members on that version may join it. A version the server does not play answers `409 rules_mismatch`. Rules 1 has no three-player game, so a rules-1 room has 2 or 4 seats.

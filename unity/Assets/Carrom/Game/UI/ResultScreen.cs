@@ -2,7 +2,9 @@
 // under it when there is one), both players with the final score, the
 // rewards counting up as the progression service grants them, and the main
 // button (GameOverInfo.ContinueLabel, else "Rematch") beside Home. A Journey
-// stage shows its stars popping in one by one instead of the players.
+// stage shows its stars popping in one by one instead of the players. A
+// friendly room's match says it was friendly in place of the rewards: it
+// earns nothing, so there is no XP bar or level-up to show.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,10 +18,15 @@ namespace Carrom.Game.UI
 {
     public static class ResultScreen
     {
+        /// <summary>The heading a friendly room's result shows where others show REWARDS.</summary>
+        public const string FriendlyTitle = "FRIENDLY MATCH";
+        public const string FriendlyLine = "Just for fun: no XP, coins or rating.\nThe room keeps the score.";
+
         /// <summary>Shows the result; returns a callback that adds grants arriving later.</summary>
         public static Action<Grant> Show(UiRoot ui, GameOverInfo info, IMatchSession session, IReadOnlyList<Grant> earlier, Action rematch, Action home)
         {
             bool stage = !string.IsNullOrEmpty(info.StageId);
+            bool friendly = info.Friendly && !stage;
             bool hasWinners = info.Winners != null && info.Winners.Length > 0;
             bool won = session.Viewer >= 0 && hasWinners && info.Winners.Contains(session.Viewer);
             string title, colour;
@@ -104,24 +111,27 @@ namespace Carrom.Game.UI
             divider.style.marginBottom = 18;
             panel.Add(divider);
 
-            var rewardsTitle = Ui.Body("REWARDS", 28, Ui.Gold, semibold: true);
+            var rewardsTitle = Ui.Body(friendly ? FriendlyTitle : "REWARDS", 28, Ui.Gold, semibold: true);
             rewardsTitle.style.letterSpacing = 4;
             panel.Add(rewardsTitle);
             var rewards = Ui.Column();
             rewards.style.alignItems = Align.Center;
             rewards.style.minHeight = 110;
             panel.Add(rewards);
-            var none = Ui.Body("Practice games pay no coins.\nPlay online or on the Journey to earn.", 30, Ui.Dim);
+            var none = Ui.Body(friendly ? FriendlyLine : "Practice games pay no coins.\nPlay the career or the Journey to earn.", 30, Ui.Dim);
             none.style.marginTop = 16;
             rewards.Add(none);
 
-            // The XP bar fills toward the next level as the XP comes in.
-            var xp = XpBar(out var refreshXp);
+            // The XP bar fills toward the next level as the XP comes in. A friendly earns none.
+            Action<long, int> refreshXp = (_, __) => { };
+            var xp = friendly ? null : XpBar(out refreshXp);
             int delay = 600;
             long xpGained = 0;
             void AddGrant(Grant g)
             {
-                if (g == null || g.Reward == null) return;
+                // Nothing is paid for a friendly; a server from before that rule may still send
+                // grants, and showing them would contradict the line above.
+                if (friendly || g == null || g.Reward == null) return;
                 none.style.display = DisplayStyle.None;
                 if (g.Source == "level_up") rewards.Add(LevelUp(g, delay));
                 var rows = RewardPopup.Rows(g.Reward, delay);
@@ -275,12 +285,19 @@ namespace Carrom.Game.UI
             var seats = session.Seats;
             if (seats.Length > 2)
             {
+                // Three or four at the board: the standings, best first, each with its place.
                 var list = Ui.Column();
-                for (int p = 0; p < seats.Length; p++)
+                list.name = "standings";
+                var places = Places(s, info.Winners, seats.Length);
+                foreach (int p in Standings(s, info.Winners, seats.Length))
                 {
                     bool winner = info.Winners != null && info.Winners.Contains(p);
                     var row = Ui.Row();
                     row.style.height = 96;
+                    var place = Ui.Title(places[p].ToString(), 40, places[p] == 1 ? Ui.Gold : Ui.Dim);
+                    place.name = "standing-place";
+                    place.style.width = 56;
+                    row.Add(place);
                     row.Add(Widgets.Portrait(PortraitOf(seats[p]), 84, winner ? "gold" : "wood"));
                     var name = Ui.Body(seats[p].Name, 32, winner ? Ui.Ink : Ui.Muted, semibold: true, align: TextAnchor.MiddleLeft).Grow();
                     name.style.marginLeft = 20;
@@ -443,6 +460,34 @@ namespace Carrom.Game.UI
 
         static string Score(GameState s, int p) =>
             s.Config.Mode == Mode.Freestyle ? s.Scores[p].ToString() : $"{s.OwnPocketed(s.TeamOf(p))}/9";
+
+        /// <summary>Points for the standings: Freestyle's score, a colour game's own coins off the board.</summary>
+        static int Points(GameState s, int p) => s.Config.Mode == Mode.Freestyle ? s.Scores[p] : s.OwnPocketed(s.TeamOf(p));
+
+        /// <summary>
+        /// Seats best first: the winners, then by points, then in seat order. Winners lead even
+        /// on fewer points, since a seat that resigned or left keeps its points but cannot win.
+        /// </summary>
+        public static int[] Standings(GameState s, int[] winners, int count) =>
+            Enumerable.Range(0, count)
+                .OrderBy(p => winners != null && winners.Contains(p) ? 0 : 1)
+                .ThenByDescending(p => Points(s, p))
+                .ThenBy(p => p)
+                .ToArray();
+
+        /// <summary>Each seat's place, 1 for the first; seats level on both counts share one.</summary>
+        public static int[] Places(GameState s, int[] winners, int count)
+        {
+            var order = Standings(s, winners, count);
+            var places = new int[count];
+            for (int i = 0; i < order.Length; i++)
+            {
+                int p = order[i], q = i > 0 ? order[i - 1] : -1;
+                bool level = q >= 0 && (winners != null && winners.Contains(p)) == (winners != null && winners.Contains(q)) && Points(s, p) == Points(s, q);
+                places[p] = level ? places[q] : i + 1;
+            }
+            return places;
+        }
 
         static VisualElement LevelUp(Grant g, int delay)
         {

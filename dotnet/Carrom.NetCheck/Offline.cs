@@ -22,7 +22,7 @@ static class Offline
             new PlayerView { Player = 0, PublicId = "a", Name = "Ann" },
             new PlayerView { Player = 1, PublicId = "b", Name = "Bob", StrikerSkin = "striker.ember" },
         };
-        var found = (ServerMsg.MatchFound)Wired(new ServerMsg.MatchFound { MatchId = "m1", You = 0, Players = players, State = start, TurnSeconds = 20 });
+        var found = (ServerMsg.MatchFound)Wired(new ServerMsg.MatchFound { MatchId = "m1", You = 0, Players = players, State = start, TurnSeconds = 20, Kind = MatchKind.Quick, Rules = Params.RulesVersion });
         var passed = new List<ServerMsg>();
         var s = OnlineSession.FromMatchFound(socket, found, passed.Add);
         check(socket.InMatch, "offline: a match checks its link at the in-match rate");
@@ -93,7 +93,7 @@ static class Offline
         check(notices.Contains("Bob disconnected. Waiting 60s…") && notices.Contains("Bob is back") && notices.Contains("The striker is touching a coin")
               && notices.Contains("You're not in a game."), "offline: disconnect/reconnect/rejected/error -> Notice");
 
-        s.Handle(Wired(new ServerMsg.StateResume { MatchId = "m1", You = 0, Players = players, State = after2, TurnSeconds = 20, RemainingMs = 12345 }));
+        s.Handle(Wired(new ServerMsg.StateResume { MatchId = "m1", You = 0, Players = players, State = after2, TurnSeconds = 20, RemainingMs = 12345, Rules = Params.RulesVersion }));
         check(replaced == 2 && turns.Last() == (after2.Turn, 12345 - margin) && StateHash.Of(s.State) == StateHash.Of(after2), "offline: state_resume -> StateReplaced + TurnStarted(remaining)");
 
         s.Handle(Wired(new ServerMsg.WalletUpdate { Coins = 10, RoomCards = 2 }));
@@ -103,6 +103,29 @@ static class Offline
         s.Handle(Wired(new ServerMsg.GameOver { MatchId = "m1", Winners = new List<int> { 1 }, Reason = EndReason.Resigned, RewardCoins = null }));
         check(over != null && s.IsOver && over.Winners.SequenceEqual(new[] { 1 }) && over.Reason == "resigned" && over.RewardCoins == null, "offline: game_over -> Ended");
         check(!socket.InMatch, "offline: after game_over the link is checked at the lobby's rate again");
+        check(!over.Friendly, "offline: a match with no room and no kind is not a friendly");
+
+        var room = OnlineSession.FromMatchFound(socket, (ServerMsg.MatchFound)Wired(new ServerMsg.MatchFound
+            { MatchId = "m3", You = 0, Players = players, State = start, TurnSeconds = 20, RoomCode = "K7Q2P", Kind = MatchKind.Friendly }));
+        GameOverInfo roomOver = null;
+        room.Ended += i => roomOver = i;
+        room.Handle(Wired(new ServerMsg.GameOver { MatchId = "m3", Winners = new List<int> { 0 }, Reason = EndReason.Finished }));
+        check(room.IsFriendly && roomOver != null && roomOver.Friendly && roomOver.RewardCoins == null, "offline: a room's game_over ends as a friendly that paid nothing");
+        room.Dispose();
+
+        // A server from before rules versions sends no rules: it plays 1, which this core does not.
+        var behind = OnlineSession.FromMatchFound(socket, (ServerMsg.MatchFound)Wired(new ServerMsg.MatchFound
+            { MatchId = "m4", You = 0, Players = players, State = start, TurnSeconds = 20 }));
+        int animated = 0, shown = 0;
+        behind.ShotResolved += _ => animated++;
+        behind.StateReplaced += _ => shown++;
+        var oldShot = start.Clone();
+        var oldOutcome = Rules.ApplyShot(oldShot, shot);
+        behind.Handle(Wired(new ServerMsg.ShotResult { Turn = 0, Player = 0, Shot = shot, Outcome = oldOutcome, State = oldShot, Hash = "0000000000000000" }));
+        check(behind.RulesVersion == 1 && behind.PlaysOtherRules && animated == 0 && shown == 1 && behind.Desyncs == 0
+              && StateHash.Of(behind.State) == StateHash.Of(oldShot),
+            "offline: a match on another rules version shows the server's result unanimated and counts no desync");
+        behind.Dispose();
 
         var resumed = OnlineSession.FromResume(socket, (ServerMsg.StateResume)Wired(new ServerMsg.StateResume
             { MatchId = "m2", You = 1, Players = players, State = after, TurnSeconds = 20, RemainingMs = 999 }));

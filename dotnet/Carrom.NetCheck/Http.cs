@@ -22,6 +22,8 @@ static class Http
         var req = new HttpRequestMessage(new HttpMethod(method), Root + path);
         req.Headers.Add("x-client-platform", "android");
         req.Headers.Add("x-client-build", "1");
+        // As the app: the rules version it plays, which a room takes (docs/api.md, Rules versions).
+        req.Headers.Add("x-client-rules", Carrom.Core.Params.RulesVersion.ToString());
         if (bearer != null) req.Headers.Add("Authorization", "Bearer " + bearer);
         if (body != null) req.Content = new StringContent(body.ToString(), Encoding.UTF8, "application/json");
         var res = await Client.SendAsync(req);

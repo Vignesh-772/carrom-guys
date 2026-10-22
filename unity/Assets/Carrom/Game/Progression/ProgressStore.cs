@@ -46,6 +46,13 @@ namespace Carrom.Game.Progression
         public string StageId;
         public List<ShotInput> Shots = new List<ShotInput>();
         public int Stars;
+        /// <summary>
+        /// A Journey claim's rules version: the one the stage was played on, stamped when the
+        /// win is queued and kept through an app update, so the server replays it on that
+        /// version's core (docs/api.md, Rules versions). A claim saved before versions has
+        /// none and was played on 1.
+        /// </summary>
+        public int Rules = 1;
         /// <summary>Times sending it failed on the phone itself (not for want of a server); see ProgressionService.MaxFaults.</summary>
         public int Faults;
 
@@ -71,6 +78,7 @@ namespace Carrom.Game.Progression
                     o["stage_id"] = StageId;
                     o["shots"] = new JArray(Shots.Select(CoreJson.ToJson));
                     o["stars"] = Stars;
+                    o["rules"] = Rules;
                     break;
             }
             return o;
@@ -107,6 +115,7 @@ namespace Carrom.Game.Progression
                     if (r.StageId == null || !(o["shots"] is JArray shots)) return null;
                     r.Shots = shots.Select(CoreJson.ShotFrom).ToList();
                     r.Stars = Lenient.Int(o["stars"]) ?? 0;
+                    r.Rules = Lenient.Int(o["rules"]) ?? 1;
                     break;
             }
             return r;

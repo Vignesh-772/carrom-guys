@@ -147,10 +147,14 @@ namespace Carrom.Game.Net
         /// <summary>The socket root: the API root with ws:// or wss://.</summary>
         public static string WsRoot => ToWs(ApiRoot);
 
-        /// <summary>The full socket URL for an access token.</summary>
+        /// <summary>
+        /// The full socket URL for an access token. It names the rules version too: everything
+        /// the connection does (queues, rooms, matches) is played on that version's core, and a
+        /// server that does not play it closes with 4006 (docs/api.md, Rules versions).
+        /// </summary>
         public static string SocketUrl(string accessToken) =>
             $"{WsRoot}/ws?token={Uri.EscapeDataString(accessToken ?? "")}" +
-            $"&platform={Uri.EscapeDataString(Platform)}&build={Build}";
+            $"&platform={Uri.EscapeDataString(Platform)}&build={Build}&rules={RulesVersions.Mine}";
 
         public static string ToWs(string httpUrl)
         {

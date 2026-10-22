@@ -21,9 +21,17 @@ namespace Carrom.Game.Net
         /// <summary>True once this process has a document from the server (not only the cache or the defaults).</summary>
         public static bool Served => _fetchedAt != default;
 
+        /// <summary>
+        /// Adopts the last served document. ProgressionBoot calls it first too: Unity runs
+        /// BeforeSceneLoad methods in no set order, and the progression's first flush must know
+        /// the rules versions the server plays, or it sends a held Journey claim to a server that
+        /// would replay it on another version's physics and refuse it. Reading it twice adopts
+        /// the same document twice; a served one is never replaced by the cache.
+        /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void LoadCache()
+        public static void LoadCache()
         {
+            if (Served) return;
             string raw = PlayerPrefs.GetString(CacheKey, "");
             if (string.IsNullOrEmpty(raw)) return;
             try

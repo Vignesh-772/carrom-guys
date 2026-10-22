@@ -11,6 +11,10 @@ namespace Carrom.Game.UI
 {
     public static class HelpScreen
     {
+        /// <summary>What a friendly room pays, which is nothing (docs/api.md, Online matches).</summary>
+        public const string FriendlyRoomsAnswer =
+            "No. Rooms are friendly matches, just for fun: no XP, coins, missions or rating. The room keeps its own scoreboard.";
+
         /// <summary>
         /// The answers, built when Help opens: the room-card numbers come from the server's
         /// config (or its defaults offline), so Help never describes a rule the server
@@ -31,6 +35,7 @@ namespace Carrom.Game.UI
                     ? "Progress is saved on our server. Sign in with Play Games to keep it when you change phones."
                     : "Progress is saved on our server, for the account on this phone. Keep the game installed to keep it."),
                 ("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."),
+                ("Do room games earn XP?", FriendlyRoomsAnswer),
             };
         }
 

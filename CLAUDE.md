@@ -71,7 +71,12 @@ changing architecture; each ADR says what would make us reverse it.
   (`IsSupported` in C#) is the one rule: both cores, the server's queues and
   rooms and the app's pickers ask it, never `== 2 || == 4`. Three sit bottom,
   right and top; the left side stays empty. Rules 1 (`core-rs-v1`) still
-  refuses 3, so three-player games exist only from rules 2.
+  refuses 3, so three-player games exist only from rules 2. On the phone,
+  `GamePicker` (the setup sheet and room creation) keeps every pair playable:
+  picking 3 switches to Freestyle, and Classic or Disc Pool with 3 chosen
+  moves to 4. A 4-seat room of 3 starts only as Freestyle, which
+  `OnlineLobby.StartMode` sends in `room_start` and the room screen tells the
+  host before START (`OnlineScreens.StartsWithThree`); keep the two agreeing.
 - **`core-rs-v1` is frozen forever.** It is main's core at f8374c5 (sources
   byte-identical but for `RULES_VERSION = 1`), and the server plays every
   match, room and Journey claim from apps on rules 1 with it. Rules 1 is the
@@ -159,11 +164,37 @@ changing architecture; each ADR says what would make us reverse it.
   `Carrom.NetCheck` builds `ProgressApi`, `ProgressSnapshot`,
   `ProgressionService`, `ProgressStore`, `SafeFile`, `GameData` and
   `Contracts` over the stand-ins in `UnityStubs.cs` and `NetStubs.cs`. Any
-  other Unity API those files start to use needs a stand-in there.
+  other Unity API those files start to use needs a stand-in there. The Net
+  files it compiles (`AppConfig`, `RulesVersions`, `ApiException`, the socket
+  and session) are listed in its csproj, not globbed: a new file they need
+  goes there too. `Api.cs` is not among them (UnityWebRequest), so the checks
+  build an `ApiException` themselves.
+- **The phone's rules version travels in three places** (docs/api.md, "Where
+  the version travels"): `&rules=` on the socket, `x-client-rules` on every
+  request (`Api.ClientHeaders`), and a Journey claim's body. The claim's is
+  `QueuedReport.Rules`, stamped when the win is queued and saved with it,
+  never the app's current version. The queue passes over a claim whose
+  version the server's `/app-config` `rules` does not list
+  (`ProgressionService.Held`) and still sends the reports after it.
+  `AppConfig.Rules` is null until a server document is fetched or cached, so a
+  first launch holds nothing. The progression's first flush runs before the
+  first scene, so `ProgressionBoot` loads the cached document itself first:
+  BeforeSceneLoad methods run in no set order, and with the defaults a held
+  claim would be sent. A match whose `rules` differ from the app's
+  (`OnlineSession.PlaysOtherRules`, a server deployed out of order) adopts
+  each server state unanimated: this core would play the shot differently.
 - **The projection credits only what the server will.** Pass and play counts
   nothing, not even a game played, and a report holds one game's worth
   (cushion pots up to the pieces, a multi-pot two pieces each, a clean sweep
   only in a win). Both go through `GameReportBody.Credited*`.
+- **A friendly room's match earns and counts nothing** (owner, 21 October
+  2026): no coins, XP, levels, missions, badges or rating, on the server or
+  here. What a match pays is its kind (`match_found.kind`; an older server's
+  room code means friendly), never inferred from a room: a tournament match
+  settles like a friendly but is not one. `App.ReportedFromThePhone` keeps
+  every online game off `/games/report`, the dev `FakeProgression` credits
+  computer games only, and a friendly's result ignores any grant an older
+  server still sends rather than contradict "no XP".
 - **Server numbers come from `AppConfig`, never from copies.** Room-card
   rules, prices and payouts are served by `GET /app-config`, from the
   server's own database (edited on the admin dashboard). Text that states one — Help, the store note,
@@ -173,11 +204,21 @@ changing architecture; each ADR says what would make us reverse it.
 - **Remote Config is the app's alone** (owner's call, 4 October 2026).
   `ClientConfig` holds settings only the app decides (links, invite text, the
   computer's ladder and names, lobby tips, frame rate and quality cut-offs,
-  launch sign-in, room voice on iOS, the AdMob rewarded unit), from the client
-  template in `remoteconfig/`. Anything the server enforces belongs in
-  `AppConfig`, never there. A new setting goes in `ClientConfig.Keys`, its
-  parser and the template together: a test fails until the template's
-  defaults are the compiled ones and all parse.
+  launch sign-in, room voice on iOS, the AdMob rewarded unit, the App Store
+  link), from the client template in `remoteconfig/`. Anything the server
+  enforces belongs in `AppConfig`, never there. A new setting goes in
+  `ClientConfig.Keys`, its parser and the template together: a test fails
+  until the template's defaults are the compiled ones and all parse.
+- **The forced update is a screen, not a toast** (`UpdateScreen`): socket 4001,
+  any REST 426, and a 4006 or 409 `rules_mismatch` with this app behind. It
+  sits on `UiRoot.Root`, above the overlay, because a failed connect goes
+  home straight after the refusal and `Ui.Show` clears the overlay. Its store
+  button is the Play listing on Android and Remote Config's `app_store_url` on
+  iOS, which stays empty (no button) until the App Store listing exists and is
+  only ever an https App Store page. An iPhone build that fetches no Remote
+  Config plays by the compiled default, so once the listing exists, set it in
+  `ClientConfig` and the template together. A refusal with the server behind
+  the app never sends anyone to the store.
 - **Firebase starts from strings, not the Google services plugin.**
   `RemoteConfig.androidlib/res/values/firebase-ids.xml` holds what the plugin
   would generate from `Assets/google-services.json`; a test keeps them equal.

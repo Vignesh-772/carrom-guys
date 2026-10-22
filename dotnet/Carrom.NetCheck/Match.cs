@@ -11,7 +11,7 @@ using Newtonsoft.Json.Linq;
 
 static class Match
 {
-    static string Url(string token) => $"{Http.Ws}/ws?token={Uri.EscapeDataString(token)}&platform=android&build=1";
+    static string Url(string token) => $"{Http.Ws}/ws?token={Uri.EscapeDataString(token)}&platform=android&build=1&rules={Params.RulesVersion}";
 
     static Player Make(JToken signIn, string name)
     {

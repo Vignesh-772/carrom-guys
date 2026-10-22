@@ -80,13 +80,21 @@ namespace Carrom.Game
             Match.MatchEnded += ReportToProgression;
         }
 
-        /// <summary>Every finished non-Journey game feeds XP, missions and stats.</summary>
+        /// <summary>
+        /// Whether a finished game is reported from this phone: offline games only. A Journey
+        /// stage is claimed on its own, and the server settles every online game itself (a
+        /// friendly room's earns and counts nothing at all), so reporting one would only let a
+        /// stand-in progression, the dev fake, credit what the server never will.
+        /// </summary>
+        public static bool ReportedFromThePhone(IMatchSession session) =>
+            session != null && !(session is IChallengeSession) && !Array.Exists(session.Seats, s => s.Kind == SeatKind.Remote);
+
+        /// <summary>Every finished offline, non-Journey game feeds XP, missions and stats.</summary>
         static void ReportToProgression(GameOverInfo info, IMatchSession session)
         {
             var progress = Progression.Progress.Service;
-            if (progress == null || session == null || session is IChallengeSession) return;
+            if (progress == null || !ReportedFromThePhone(session)) return;
             int me = session.Viewer >= 0 ? session.Viewer : -1;
-            bool online = session.Seats.Length > 0 && Array.Exists(session.Seats, s => s.Kind == SeatKind.Remote);
             bool computer = Array.Exists(session.Seats, s => s.Kind == SeatKind.Computer);
             var tally = Instance != null ? Instance.Match.Tally : new MatchTally();
             int level = 0;
@@ -106,7 +114,7 @@ namespace Carrom.Game
             bool won = me >= 0 && info.Winners != null && Array.IndexOf(info.Winners, me) >= 0;
             progress.ReportGame(new Progression.GameReport
             {
-                Kind = online ? "online" : computer ? "computer" : "pass_and_play",
+                Kind = computer ? "computer" : "pass_and_play",
                 Won = won,
                 PiecesPocketed = pocketed,
                 QueensCovered = me >= 0 && state.Queen.State == Carrom.Core.QueenState.Covered && state.OwnerOf(me) == state.Queen.By ? 1 : 0,

@@ -1,5 +1,6 @@
-// The game setup sheet, over a dimmed lobby: game type, players and, against
-// the computer, a step of the ladder. The computer plays at 1–10; the ladder
+// The game setup sheet, over a dimmed lobby: game type, players (2, 3 or 4,
+// kept playable together by GamePicker) and, against the computer, a step of
+// the ladder. The computer plays at 1–10; the ladder
 // (by default Easy 1, Medium 3, Hard 5, Expert 7, Master 10) is Remote
 // Config's, through ClientConfig.
 using System;
@@ -66,19 +67,21 @@ namespace Carrom.Game.UI
             close.style.top = 34;
             sheet.hierarchy.Add(close);
 
-            sheet.Add(Section("GAME"));
-            var describe = Ui.Body(Ui.NoOrphan(Screens.Describe(choice.Mode)), 30, Ui.Muted);
-            describe.style.minHeight = 92;
-            describe.style.marginTop = 16;
-            sheet.Add(Ui.Segmented(new[] { "Freestyle", "Classic", "Disc Pool" }, (int)ModeIndex(choice.Mode), i =>
+            // Mode and players move together: 3 players play Freestyle only.
+            var game = GamePicker.Build(choice.Mode, choice.Players, (m, p) =>
             {
-                choice.Mode = i == 0 ? Mode.Freestyle : i == 1 ? Mode.Classic : Mode.DiscPool;
-                describe.text = Ui.NoOrphan(Screens.Describe(choice.Mode));
-            }));
-            sheet.Add(describe);
+                choice.Mode = m;
+                choice.Players = p;
+            });
+            sheet.Add(Section("GAME"));
+            game.Describe.style.minHeight = 92;
+            game.Describe.style.marginTop = 16;
+            sheet.Add(game.ModePicker);
+            sheet.Add(game.Describe);
 
             sheet.Add(Section("PLAYERS"));
-            sheet.Add(Ui.Segmented(new[] { "2 Players", "4 Players" }, choice.Players == 4 ? 1 : 0, i => choice.Players = i == 0 ? 2 : 4));
+            sheet.Add(game.PlayerPicker);
+            sheet.Add(game.Note);
 
             if (vsComputer)
             {
@@ -144,8 +147,6 @@ namespace Carrom.Game.UI
             Tween.SlideUp(sheet, 1300);
             return screen;
         }
-
-        static long ModeIndex(Mode mode) => mode == Mode.Freestyle ? 0 : mode == Mode.Classic ? 1 : 2;
 
         static VisualElement Pips(int lit)
         {

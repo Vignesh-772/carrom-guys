@@ -236,14 +236,16 @@ namespace Carrom.Game.Net
 
         /// <summary>
         /// POST /journey/verify: the exact strikes of a won stage, replayed by the server
+        /// on the core of <paramref name="rules"/>, the version the stage was played on,
         /// before it grants each star tier not yet held. 404 no_such_stage,
-        /// 422 not_won, 422 bad_shot.
+        /// 422 not_won, 422 bad_shot, 409 rules_mismatch.
         /// </summary>
-        public Awaitable<ProgressAnswer> VerifyStage(string stageId, IEnumerable<ShotInput> shots) =>
+        public Awaitable<ProgressAnswer> VerifyStage(string stageId, IEnumerable<ShotInput> shots, int rules) =>
             Mutate("POST", "/journey/verify", new JObject
             {
                 ["stage_id"] = stageId,
                 ["shots"] = new JArray(shots.Select(CoreJson.ToJson)),
+                ["rules"] = rules,
             });
 
         /// <summary>POST /journey/checkpoint. 404 not_a_checkpoint, 409 not_cleared, 409 already_claimed.</summary>

@@ -62,6 +62,43 @@ namespace Carrom.Game.UI
 
         static string LowerFirst(string s) => string.IsNullOrEmpty(s) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
 
+        // Any request answered 426 (below the build floor) means the same update. Unasked for (a
+        // background sync), it does not come back once dismissed; trying online again shows it.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void WatchForUpdates()
+        {
+            Api.UpdateRequired -= ShowUpdateUnasked;
+            Api.UpdateRequired += ShowUpdateUnasked;
+        }
+
+        static void ShowUpdateUnasked() => UpdateScreen.Show(unlessDismissed: true);
+
+        /// <summary>
+        /// 4006: this app's version is behind the server's (update), or ahead of it (the
+        /// server is still being deployed: try again later). With no versions named, update.
+        /// </summary>
+        static void ShowRulesRefusal(App app, RulesRefusal? refusal)
+        {
+            if (refusal is RulesRefusal r && !r.AppBehind) Say(app, RulesVersions.ServerBehind, 4f);
+            else UpdateScreen.Show(refusal is RulesRefusal behind ? RulesVersions.UpdateLine(behind) : null);
+        }
+
+        // The last toast online play gave. Ui.Show clears every toast with the screen under it, and
+        // a failed step behind the Connecting screen (sign-in, the socket, joining by an invite)
+        // moves to another screen straight after saying why: it says it again over that screen.
+        static (string Text, float Seconds)? _said;
+
+        static void Say(App app, string text, float seconds = 1.8f)
+        {
+            _said = (text, seconds);
+            app.Ui.Toast(text, seconds);
+        }
+
+        static void SayAgain(App app, (string Text, float Seconds)? said)
+        {
+            if (said is { } s) app.Ui.Toast(s.Text, s.Seconds);
+        }
+
         static LobbyPump _pump;
 
         /// <summary>
@@ -93,7 +130,7 @@ namespace Carrom.Game.UI
                 }
                 catch (Exception e)
                 {
-                    app.Ui.Toast(Friendly.Error(e));
+                    SignInRefused(app, e);
                     return false;
                 }
             }
@@ -138,6 +175,14 @@ namespace Carrom.Game.UI
             content.Add(buttons);
             close = PopupPanel.Open(box, tapOutsideCloses: false, onClose: () => done.TrySetResult(null));
             return await done.Awaitable;
+        }
+
+        // The player asked to go online: below the build floor (426), that is the update screen
+        // even if a background request's was dismissed, as the socket's 4001 is.
+        static void SignInRefused(App app, Exception e)
+        {
+            if (e is ApiException a && (a.Status == 426 || a.Code == ErrorCodes.UpdateRequired)) UpdateScreen.Show();
+            else Say(app, Friendly.Error(e));
         }
 
         static async Awaitable<string> AskAgeBracket(App app)
@@ -225,17 +270,27 @@ namespace Carrom.Game.UI
         public static async Awaitable JoinByCode(App app, string code)
         {
             if (!await Connect(app)) return;
+            _said = null;
             if (await _pump.Lobby.JoinRoom((code ?? "").Trim().ToUpperInvariant())) ShowRoom(app, _pump.Lobby);
-            else ShowLobby(app);
+            else
+            {
+                // The refusal (a full room, a host on another version) was said over Connecting.
+                var said = _said;
+                ShowLobby(app);
+                SayAgain(app, said);
+            }
         }
 
         /// <summary>Signs in and opens the socket, behind a Connecting screen. False (back home) if either failed.</summary>
         static async Awaitable<bool> Connect(App app)
         {
             app.Ui.Show(ShopScreen.Loading("ONLINE", "Connecting…", app.GoHome));
+            _said = null;
             if (!await SignIn(app))
             {
+                var why = _said;
                 app.GoHome();
+                SayAgain(app, why);
                 return false;
             }
             if (_pump == null)
@@ -243,7 +298,7 @@ namespace Carrom.Game.UI
                 _pump = app.gameObject.AddComponent<LobbyPump>();
                 _pump.Lobby = new OnlineLobby();
                 var lobby = _pump.Lobby;
-                lobby.Error += text => app.Ui.Toast(text);
+                lobby.Error += text => Say(app, text);
                 lobby.MatchStarted += session =>
                 {
                     // A room's match keeps (or, after a trip home, rejoins) the room's voice.
@@ -264,13 +319,26 @@ namespace Carrom.Game.UI
                 lobby.RoomLeft += () => RoomVoice.Shared.Leave();
                 VoiceUi.ShowNotices(app.Ui);
                 lobby.OfferBotGame += () => OfferComputer(app);
-                lobby.UpdateRequired += () => app.Ui.Toast("Please update Carrom Guys to play online");
-                lobby.Replaced += () => app.Ui.Toast("You signed in on another device");
+                lobby.UpdateRequired += () => UpdateScreen.Show();
+                lobby.RulesUnsupported += refusal => ShowRulesRefusal(app, refusal);
+                lobby.RulesMismatch += (refusal, text) =>
+                {
+                    if (refusal.AppBehind) UpdateScreen.Show(text);
+                    else Say(app, text, 5f);
+                };
+                lobby.Replaced += () => Say(app, "You signed in on another device");
             }
+            _said = null;
             if (!await _pump.Lobby.Connect())
             {
-                app.Ui.Toast("Couldn't reach the server");
+                // Home replaces Connecting and every toast on it, so the reason is said after it:
+                // what the lobby said (the server behind this app's version, no connection), or
+                // nothing more when the update screen, which sits above home, says it.
+                var said = _said;
+                bool told = _pump.Lobby.StoppedWithReason;
                 app.GoHome();
+                if (said != null) SayAgain(app, said);
+                else if (!told) app.Ui.Toast("Couldn't reach the server");
                 return false;
             }
             return true;
@@ -323,8 +391,6 @@ namespace Carrom.Game.UI
             /// <summary>A room card for a watched ad, offered while the player has none; null where ads are off.</summary>
             public Action WatchAdForCard;
         }
-
-        static readonly Mode[] Modes = { Mode.Freestyle, Mode.Classic, Mode.DiscPool };
 
         /// <summary>The online lobby: ranked standing, game choice, quick match, private rooms and the divisions.</summary>
         public static VisualElement Lobby(LobbyView v)
@@ -398,23 +464,20 @@ namespace Carrom.Game.UI
             if (!promises) body.Add(hero);
 
             body.Add(Page.Section("GAME", "sports_esports"));
-            var describe = Ui.Body(Ui.NoOrphan(Screens.Describe(mode)), 30, Ui.Muted);
-            describe.style.minHeight = 90;
-            describe.style.marginTop = 14;
-            body.Add(Ui.Segmented(new[] { "Freestyle", "Classic", "Disc Pool" }, Math.Max(0, Array.IndexOf(Modes, mode)), i =>
+            // The room's game: mode and seats move together, as offline (3 play Freestyle only).
+            var game = GamePicker.Build(mode, players, (m, p) =>
             {
-                mode = Modes[i];
-                describe.text = Ui.NoOrphan(Screens.Describe(mode));
-                v.Changed?.Invoke(mode, players);
-            }));
-            body.Add(describe);
-            var seats = Ui.Segmented(new[] { "2 Players", "4 Players" }, players == 4 ? 1 : 0, i =>
-            {
-                players = i == 0 ? 2 : 4;
+                mode = m;
+                players = p;
                 v.Changed?.Invoke(mode, players);
             });
-            seats.style.marginTop = 12;
-            body.Add(seats);
+            game.Describe.style.minHeight = 90;
+            game.Describe.style.marginTop = 14;
+            body.Add(game.ModePicker);
+            body.Add(game.Describe);
+            game.PlayerPicker.style.marginTop = 12;
+            body.Add(game.PlayerPicker);
+            body.Add(game.Note);
 
             if (PlatformRules.Teasers)
             {
@@ -895,6 +958,14 @@ namespace Carrom.Game.UI
                     () => { if (lobby.InRoom && !app.Match.InMatch) ShowRoom(app, lobby); })));
         }
 
+        /// <summary>START's label while 3 of a 4-seat room's seats are taken.</summary>
+        public const string StartWithThree = "START WITH 3";
+        public const string ThreeOfFourNote = "Three are here. Start now and you play Freestyle, each for yourself, with the left side empty. Or wait for a fourth.";
+
+        /// <summary>3 of a 4-seat room's seats taken: the one case a room starts short, as Freestyle.</summary>
+        public static bool StartsWithThree(IReadOnlyList<(string name, bool host)> seats) =>
+            seats != null && seats.Count == 4 && seats.Count(s => s.name != null) == 3;
+
         /// <summary>A private room: the code to share, who has sat down, and Start (host) or Leave.</summary>
         public static VisualElement Room(string code, IReadOnlyList<(string name, bool host)> seats, bool isHost, Action start, Action leave) =>
             Room(code, seats, isHost, start, leave, null, null, null);
@@ -947,13 +1018,24 @@ namespace Carrom.Game.UI
                 friend.style.alignSelf = Align.Stretch;
                 card.Add(friend);
             }
-            var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. Each match uses one of the host's room cards."), 30, Ui.Muted);
+            var hint = Ui.Body(Ui.NoOrphan("Friends enter the code under Online, Join room. Each match uses one of the host's room cards. Room matches are friendly: no XP, coins or rating."), 30, Ui.Muted);
             hint.style.marginTop = 18;
             card.Add(hint);
             body.Add(card);
 
             body.Add(Page.Section("PLAYERS", "groups"));
             body.Add(Table(seats, seatIds, memberCard));
+            // Three of four: the host may start now, and the game they start is Freestyle
+            // (OnlineLobby.StartMode). Said before START is pressed, so it is never a surprise.
+            bool three = StartsWithThree(seats);
+            if (isHost && three)
+            {
+                var note = Ui.Body(Ui.NoOrphan(ThreeOfFourNote), 30, Ui.Gold, semibold: true);
+                note.name = "room-three-note";
+                note.style.whiteSpace = WhiteSpace.Normal;
+                note.style.marginTop = 6;
+                body.Add(note);
+            }
             if (scoreboard != null && scoreboard.Count > 0)
             {
                 body.Add(Page.Section("ROOM SCOREBOARD", "emoji_events"));
@@ -1001,7 +1083,7 @@ namespace Carrom.Game.UI
             dock.Add(leaveButton);
             if (isHost)
             {
-                var go = Ui.KitButton("START", start, Ui.Look.Primary, "play_arrow", 150, 54);
+                var go = Ui.KitButton(three ? StartWithThree : "START", start, Ui.Look.Primary, "play_arrow", 150, 54);
                 go.style.flexGrow = 1.5f;
                 go.style.flexBasis = 0;
                 go.style.marginLeft = 22;

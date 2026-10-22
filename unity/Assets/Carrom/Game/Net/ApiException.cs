@@ -1,6 +1,9 @@
 // Every server error is {"error": code, "message": text}; this carries both,
 // plus the HTTP status. Status 0 with code "network" means no answer at all.
+// Some codes come with more fields (rules_mismatch's required and yours), so
+// the whole body is kept.
 using System;
+using Newtonsoft.Json.Linq;
 
 namespace Carrom.Game.Net
 {
@@ -8,12 +11,15 @@ namespace Carrom.Game.Net
     {
         public readonly int Status;
         public readonly string Code;
+        /// <summary>The server's error body when it sent one, for the fields some codes add; else null.</summary>
+        public readonly JObject Body;
 
-        public ApiException(int status, string code, string message)
+        public ApiException(int status, string code, string message, JObject body = null)
             : base(string.IsNullOrEmpty(message) ? code : message)
         {
             Status = status;
             Code = code ?? ErrorCodes.Unknown;
+            Body = body;
         }
 
         public bool IsNetwork => Code == ErrorCodes.Network;

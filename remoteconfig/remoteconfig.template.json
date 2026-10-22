@@ -17,6 +17,13 @@
           "description": "Settings → Terms of service. https only.",
           "valueType": "STRING"
         },
+        "app_store_url": {
+          "defaultValue": {
+            "value": ""
+          },
+          "description": "The App Store page the iPhone app's update screen opens (e.g. https://apps.apple.com/app/id1234567890). Empty until the app is listed: the screen then shows no store button. https on apps.apple.com only.",
+          "valueType": "STRING"
+        },
         "invite_message": {
           "defaultValue": {
             "value": "Join my Carrom Guys room! Open the game, tap Online, then Join room, and enter {code}."

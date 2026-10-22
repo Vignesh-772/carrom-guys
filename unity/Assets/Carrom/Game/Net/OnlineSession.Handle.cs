@@ -66,6 +66,13 @@ namespace Carrom.Game.Net
                 Replace(r.State);
                 return;
             }
+            if (PlaysOtherRules)
+            {
+                // Animated from this phone's core, the shot would pot coins the server's version
+                // never potted, and they would jump back: show where it really left the board.
+                Replace(r.State);
+                return;
+            }
 
             var before = State.Clone();
             CheckReplay(before, r);
@@ -181,8 +188,10 @@ namespace Carrom.Game.Net
                 Winners = g.Winners.ToArray(),
                 Reason = ReasonName(g.Reason),
                 RewardCoins = g.RewardCoins,
-                // The result's main button goes back to where the next game starts.
-                ContinueLabel = RoomCode != null ? "Back to room" : "Online lobby",
+                Friendly = IsFriendly,
+                // The result's main button goes back to where the next game starts. A resumed
+                // room match has no code, but its kind says it came from a room.
+                ContinueLabel = RoomCode != null || IsFriendly ? "Back to room" : "Online lobby",
             });
         }
 

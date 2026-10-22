@@ -60,6 +60,8 @@ namespace Carrom.Game.Progression
 
         public event Action Changed;
         public event Action<Grant> Granted;
+        /// <summary>Something the player should hear that no screen asked for (a Journey win that could not be kept).</summary>
+        public event Action<string> Told;
 
         /// <param name="dataDirectory">Where the snapshot and the queue are kept (Application.persistentDataPath).</param>
         /// <param name="now">The clock, UTC; tests pass their own.</param>
@@ -195,6 +197,9 @@ namespace Carrom.Game.Progression
             item.StageId = stage.Id;
             item.Shots = new List<ShotInput>(result.Shots);
             item.Stars = stars;
+            // Played, and replayed above, on this app's core: the claim keeps that version
+            // through any update, so the server replays it on the same core.
+            item.Rules = RulesVersions.Mine;
             Enqueue(item);
         }
 
@@ -324,13 +329,22 @@ namespace Carrom.Game.Progression
         /// <summary>
         /// Sends the queue in order, adopting each answer's snapshot. Only the
         /// contract's refusals drop a report; any other failure stops here with the
-        /// queue kept, in order, and returns false.
+        /// queue kept, in order, and returns false. A Journey claim the server
+        /// cannot replay yet (its rules version is not one the server plays) is
+        /// passed over and kept: the server would refuse it as not_won and the
+        /// stars would be lost, and the reports after it are not held up for it.
         /// </summary>
         async Awaitable<bool> FlushQueue()
         {
-            while (_store.Queue.Count > 0 && !_disposed)
+            int next = 0;
+            while (next < _store.Queue.Count && !_disposed)
             {
-                var item = _store.Queue[0];
+                var item = _store.Queue[next];
+                if (Held(item, AppConfig.Current))
+                {
+                    next++;
+                    continue;
+                }
                 ProgressAnswer answer;
                 try
                 {
@@ -343,6 +357,16 @@ namespace Carrom.Game.Progression
                     _store.Save();
                     Recompute();
                     RaiseChanged();
+                    if (RulesVersions.FromError(e) != null) Tell(RulesVersions.ClaimDropped(item.StageId));
+                    continue;
+                }
+                catch (ApiException e) when (RulesVersions.FromError(e) is RulesRefusal behind)
+                {
+                    // The server is behind the claim's version (deployed out of order): it will
+                    // play it once it catches up.
+                    Debug.LogWarning($"[progress] the server does not play {item.Type} {item.LocalId}'s rules yet ({behind}); keeping it");
+                    Offline = false;
+                    next++;
                     continue;
                 }
                 catch (ApiException e)
@@ -399,8 +423,38 @@ namespace Carrom.Game.Progression
         {
             ReportType.Game => _api.ReportGame(item.Game),
             ReportType.Career => _api.CareerResult(item.LocalId, item.EventId),
-            _ => _api.VerifyStage(item.StageId, item.Shots),
+            _ => _api.VerifyStage(item.StageId, item.Shots, item.Rules),
         };
+
+        /// <summary>
+        /// A Journey claim whose rules version the server does not list. A server from before
+        /// versions lists none and plays only 1, so it would replay a later version's win on
+        /// the wrong physics and refuse it (docs/api.md, What the app does with the version).
+        /// </summary>
+        public static bool Held(QueuedReport item, AppConfig served) =>
+            item.Type == ReportType.Stage && !served.PlaysRules(item.Rules);
+
+        /// <summary>
+        /// The server's config was replaced: claims held for a version it did not list may
+        /// go now. Main thread (AppConfig.Changed).
+        /// </summary>
+        public void OnServerConfig()
+        {
+            if (_disposed || _store.Queue.Count == 0) return;
+            if (_store.Queue.Any(q => q.Type == ReportType.Stage && AppConfig.Current.PlaysRules(q.Rules))) ScheduleFlush();
+        }
+
+        void Tell(string text)
+        {
+            try
+            {
+                Told?.Invoke(text);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
 
         /// <summary>No connection or session, an outdated build, or the server's own trouble: worth trying again later.</summary>
         static bool Transient(ApiException e) =>
@@ -409,8 +463,9 @@ namespace Carrom.Game.Progression
 
         /// <summary>
         /// The refusals docs/api.md gives for the report, which the server will give
-        /// every time: 409 locked (career), 404 no_such_stage and 422 not_won or
-        /// bad_shot (Journey), or a 400 with the server's own error body. A bare
+        /// every time: 409 locked (career), 404 no_such_stage, 422 not_won or
+        /// bad_shot, and 409 rules_mismatch for a version older than any the server
+        /// plays (Journey), or a 400 with the server's own error body. A bare
         /// status (http_404 from a route this server does not have yet, a proxy's
         /// page) or a code the contract does not name is not a refusal.
         /// </summary>
@@ -423,8 +478,11 @@ namespace Carrom.Game.Progression
                 case ReportType.Career:
                     return e.Status == 409 && e.Code == "locked";
                 case ReportType.Stage:
+                    // A claim played on a version the server has stopped playing can never be
+                    // replayed; one the server has not reached yet is only waiting.
                     return (e.Status == 404 && e.Code == "no_such_stage")
-                           || (e.Status == 422 && (e.Code == "not_won" || e.Code == "bad_shot"));
+                           || (e.Status == 422 && (e.Code == "not_won" || e.Code == "bad_shot"))
+                           || (e.Status == 409 && RulesVersions.FromError(e) is RulesRefusal r && r.AppBehind);
                 default:
                     return false;
             }
