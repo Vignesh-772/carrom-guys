@@ -91,6 +91,7 @@ namespace Carrom.Game.Net
         {
             string code = "http_" + status;
             string message = fallbackMessage;
+            JObject fields = null;
             if (!string.IsNullOrWhiteSpace(body))
             {
                 try
@@ -99,6 +100,7 @@ namespace Carrom.Game.Net
                     {
                         code = (string)o["error"] ?? code;
                         message = (string)o["message"] ?? message;
+                        fields = o;
                     }
                 }
                 catch (JsonException)
@@ -106,7 +108,7 @@ namespace Carrom.Game.Net
                     // A proxy's HTML error page, say: keep the status-derived code.
                 }
             }
-            return new ApiException(status, code, message);
+            return new ApiException(status, code, message, fields);
         }
 
         /// <summary>Percent-encodes a query value.</summary>

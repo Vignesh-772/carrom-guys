@@ -196,6 +196,12 @@ namespace Carrom.Game.Net
         public AdRules Ads = new AdRules();
         /// <summary>The flags as served; read them through <see cref="Flag"/>.</summary>
         public Dictionary<string, bool> Flags = new Dictionary<string, bool>();
+        /// <summary>
+        /// The sign-ins this server's /auth/exchange takes now ("apple", "device", "google",
+        /// "play_games"). Null when the document has none: a server older than Sign in with Apple
+        /// and link codes, which offers neither. Served, never stored; not a flag.
+        /// </summary>
+        public List<string> AuthProviders;
 
         /// <summary>The compiled-in document: what the app plays by until a server has answered.</summary>
         public static AppConfig Defaults => new AppConfig();
@@ -211,6 +217,15 @@ namespace Carrom.Game.Net
             Current = config ?? Defaults;
             Changed?.Invoke(Current);
         }
+
+        /// <summary>Whether this server's /auth/exchange takes the provider now.</summary>
+        public bool TakesProvider(string provider) => AuthProviders != null && AuthProviders.Contains(provider);
+
+        /// <summary>
+        /// Link codes may be offered: the server has them (it lists auth_providers, which only
+        /// servers with link codes do) and has not switched them off (flags.link_codes).
+        /// </summary>
+        public bool LinkCodes => AuthProviders != null && Flag("link_codes");
 
         /// <summary>
         /// Unknown flags count as on, the shared server's rule, except the two whose compiled
@@ -237,6 +252,12 @@ namespace Carrom.Game.Net
             if (o["flags"] is JObject flags)
                 foreach (var p in flags.Properties())
                     if (p.Value.Type == JTokenType.Boolean) c.Flags[p.Name] = (bool)p.Value;
+            if (o["auth_providers"] is JArray providers)
+            {
+                c.AuthProviders = new List<string>();
+                foreach (var p in providers)
+                    if (p.Type == JTokenType.String) c.AuthProviders.Add((string)p);
+            }
             return c;
         }
     }
