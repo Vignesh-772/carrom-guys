@@ -32,8 +32,10 @@ namespace Carrom.Game.Net
             // Classic and Disc Pool are white against black, so 3 play Freestyle only.
             "bad_players" => "3 players play Freestyle. Start as Freestyle, or wait for a fourth.",
             "bad_seats" => "A room has 2 or 4 seats, or 3 for Freestyle.",
-            // The socket's carries no numbers; REST's are told by RulesVersions with both.
-            RulesVersions.MismatchCode => RulesVersions.OtherVersionHere,
+            // The socket's carries no numbers, but its message says what it is about (a game in
+            // progress, a room left, a member on another version), and is written to be shown as
+            // it comes. REST's are told by RulesVersions with both numbers.
+            RulesVersions.MismatchCode => string.IsNullOrEmpty(serverMessage) ? RulesVersions.OtherVersionHere : Capitalise(serverMessage),
             "no_such_product" => "That pack isn't sold any more.",
             "purchase_invalid" or "purchase_mismatch" => "The store couldn't confirm that purchase.",
             "purchase_not_paid" => "That purchase hasn't been paid yet.",

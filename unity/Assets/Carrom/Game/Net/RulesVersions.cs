@@ -44,8 +44,9 @@ namespace Carrom.Game.Net
         public const string ServerBehind = "Online play is being updated. Try again in a little while.";
 
         /// <summary>
-        /// The socket's rules_mismatch, which carries no numbers: a room or a match on another
-        /// version than this socket's.
+        /// The socket's rules_mismatch when it comes without a message (it carries no numbers): a
+        /// room or a match on another version than this socket's. The server's own message, which
+        /// says which, is shown when there is one (Friendly.Error).
         /// </summary>
         public const string OtherVersionHere = "This room is on another version of Carrom Guys. Everyone in it needs the same version to play.";
 

@@ -53,6 +53,9 @@ namespace Carrom.Progress.Tests
                 "a server still being deployed must not send players to the store for nothing");
             Assert.That(Friendly.Error(RulesVersions.MismatchCode), Is.EqualTo(RulesVersions.OtherVersionHere),
                 "the socket's rules_mismatch, which names no versions, still reads as a version problem");
+            const string inProgress = "Your game in progress is on another version of Carrom Guys, so this app cannot play it.";
+            Assert.That(Friendly.Error(RulesVersions.MismatchCode, inProgress), Is.EqualTo(inProgress),
+                "the server's message says which game or room it is about (a quick match after an update has no room), so it is shown as it comes");
         }
     }
 }
