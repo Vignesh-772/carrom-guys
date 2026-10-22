@@ -191,8 +191,10 @@ namespace Carrom.Play.Tests
             foreach (var theme in BoardThemes.All)
             {
                 var px = ProceduralTextures.BoardSurface(size, theme, null);
+                // The centre is drawn at the 6 October sizes, grown with the opening.
+                float k = ProceduralTextures.CentreScale;
                 // Bare wood: the band between the design (72 mm) and the inner circle (80.5 mm).
-                var wood = Median(px, size, 74f, 78.5f);
+                var wood = Median(px, size, 74f * k, 78.5f * k);
                 int tinted = 0, solid = 0, total = 0, centre = 0, queenLike = 0;
                 for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -200,12 +202,12 @@ namespace Carrom.Play.Tests
                     float mx = ((x + 0.5f) / size - 0.5f) * 740f, my = ((y + 0.5f) / size - 0.5f) * 740f;
                     float r = Mathf.Sqrt(mx * mx + my * my);
                     var c = px.Data[y * size + x];
-                    if (r < 10f)
+                    if (r < 10f * k)
                     {
                         centre++;
                         if (Near(c, queen)) queenLike++;
                     }
-                    if (r < 24f || r > 72f) continue;
+                    if (r < 24f * k || r > 72f * k) continue;
                     total++;
                     foreach (var accent in new[] { theme.Accent, theme.Accent2 })
                     {
@@ -363,10 +365,23 @@ namespace Carrom.Play.Tests
             var f = CameraRig.Fit(1080, 2400, CameraRig.FieldOfView, Span);
             float perMetre = f.BoardPixels / Span;
             float coin = 2f * BoardView.CoinRadius * perMetre, striker = 2f * BoardView.StrikerRadius * perMetre;
-            // 36 mm of a 779 mm board drawn 1048 px wide: 48.4 px. ICF's 31.8 mm drew 42.8 px, which the
-            // owner found too small to play (6 October 2026); the striker went from 41.3 to 46 mm.
-            Assert.That(coin, Is.GreaterThan(48f), $"a coin is {coin:F1} px across at 1080 wide");
-            Assert.That(striker, Is.GreaterThan(61.5f), $"the striker is {striker:F1} px across at 1080 wide");
+            // 40 mm of a 779 mm board drawn 1048 px wide: 53.8 px. ICF's 31.8 mm drew 42.8 px, which the
+            // owner found too small to play: 36 mm (48.4 px) on 6 October 2026, then 40 mm on 22 October,
+            // as the board already filled the width. The striker went from 41.3 to 46 to 51.1 mm.
+            Assert.That(coin, Is.GreaterThan(53.5f), $"a coin is {coin:F1} px across at 1080 wide");
+            Assert.That(striker, Is.GreaterThan(68.5f), $"the striker is {striker:F1} px across at 1080 wide");
+        }
+
+        [Test]
+        public void TheOpeningSitsInTheCentreCircleAtAnyCoinSize()
+        {
+            // The corner coins of the opening reach a little past the circle's line, as they did at the
+            // 6 October sizes (5.4 mm, under a third of a coin's radius). Grow the coins without the
+            // circle and the opening spills over the design printed for it.
+            float coin = (float)(Params.CoinRadius / (double)Fixed.UnitsPerMm);
+            float over = ProceduralTextures.OpeningRimMm - ProceduralTextures.CentreCircleMm;
+            Assert.That(over, Is.LessThan(coin / 3f),
+                $"the opening's corner coins reach {over:F1} mm past the {ProceduralTextures.CentreCircleMm:F1} mm centre circle");
         }
 
         [Test]
