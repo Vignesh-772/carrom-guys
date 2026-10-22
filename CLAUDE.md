@@ -35,8 +35,22 @@ changing architecture; each ADR says what would make us reverse it.
   was chosen so the largest squared distance on the board is ~7e16. Finer
   units need a different plan, not a quick change.
 - **The order of operations in a physics step is contract.** Move → piece
-  contacts (i ascending, j ascending) → cushions → pockets → friction. The
+  contacts → cushions → pockets → friction. Contacts go earliest touch
+  first (equal times: lower i, then lower j). Each is rewound along the
+  step's paths to the moment of touch, takes its normal from the line of
+  centres there, and both pieces finish the step on their new velocities;
+  then only the two pieces' pairs with the others are checked again, and a
+  pair resolves at most 3 times a step. A cushion reflects the step's
+  overshoot (× `e_cushion`) instead of stopping the piece on the line. The
+  touch quadratic is solved in micrometres: that is what keeps its squares
+  in i64 (`physics.rs`, `touch`). Taking the normal after the overlap, in id
+  order, thinned full-power cuts by up to 10° and let ids decide breaks. The
   order of `returned` coins and of centre-return spots is observable too.
+- **C# `Physics` keeps one step's working memory per thread** (a
+  `[ThreadStatic]` scratch), so a simulation allocates nothing per step: the
+  planner simulates on a pool thread while the table replays on the main
+  one. Nothing in it may outlive a step, or a nested `Simulate` from an
+  `onStep` callback would clobber the outer one.
 - **Two implementations exist on purpose; the corpus keeps them honest.**
   Change a formula in Rust → `cd core-rs && cargo run --example gen_corpus`
   → port it to C# → `tool/check.sh`. Never hand-edit `corpus.json`; author
@@ -91,13 +105,33 @@ changing architecture; each ADR says what would make us reverse it.
   folder builds on its own: the server image must copy `core-rs-v1/` too.
 - **Authored multi-shot cases are nudged, not rejected.** A later shot in
   `shots.json` cannot know where earlier shots left the coins, so the
-  generator slides an illegal placement toward the centre and records the
-  shot it actually played.
+  generator slides an illegal placement toward the centre (and on past it
+  when a coin sits there) and records the shot it actually played.
 - **Journey stages are generated data with hand-placed layouts.** After
   editing `journey.json`, run `journey_tool` (it solves, measures and writes
   back `solution`, `par`, `stars`, `replay`, `difficulty`), then
   `gen_journey_corpus`. Never hand-edit those fields. A full `generate` takes
-  about 70 minutes; `JT_CACHE=<file>` keeps draws between runs.
+  about 70 minutes; `JT_CACHE=<file>` keeps draws between runs, measured
+  on the physics of the run that drew them, so start a fresh cache after any
+  physics or `Params` change. When a physics change breaks a stored solution
+  between generates, re-solve only those stages (`journey_tool -- 2-11`); if
+  their numbers, or a neighbour's on the ramp, miss a floor (robustness 30%,
+  replay 50%), the difficulty ramp or a finale's margin, which only
+  `generate` can restore, list each stage that misses in `challenge.rs`'s
+  `AWAITING_GENERATE` with the numbers it stands at, which is all it is
+  spared. A test fails once a listed stage fits again, so the next
+  `generate` empties the list. `journey_tool --check` stops at the first
+  stage whose layout breaks the rules, so after a size change list them all
+  first (`Stage::check`'s rules), fix them by hand, and re-solve those too:
+  stored numbers describe the layout they were measured on.
+- **Piece sizes move together.** Coin, striker, pocket inset and capture
+  and the opening's pitch keep the proportions of 6 October (a `params.rs`
+  test), so a resize is all five. Besides the corpora and the Journey it
+  re-finds hand-found test positions that lean on exact contact: the slow
+  nudge into a pocket (`challenge.rs`, `ChallengeTests`, `gen_journey_corpus`)
+  and the two `ShotPlannerStyleTests` positions; keep what each was built to
+  show (which baseline stretches are blocked, which near misses scratch),
+  not its numbers.
 - **The story is data; its structure is contract.** Names, dialogue and
   strengths in `career.json` / `characters.json` / `story.json` change freely.
   Adding, removing or reordering events, or changing reward numbers, needs
@@ -108,11 +142,13 @@ changing architecture; each ADR says what would make us reverse it.
   has simulated to be a foul when a clean one exists, at any level.
 - **Art is generated, not shipped.** Board markings are painted from the
   same `Params` the physics uses, so the printed baseline is exactly where
-  the striker may sit. Edit `ProceduralTextures`/`ProceduralMeshes`, never
-  commit baked textures for these. The one exception is the app icon: stores
-  take image files, so `dotnet/Carrom.ArtPreview` (`-- icon`) paints it from
-  the same painters into `Assets/Carrom/Icons/`, committed. Repaint it after
-  changing the board, coin or striker art; the App Store icon has no alpha.
+  the striker may sit, and the centre circle and its design grow with the
+  opening (`ProceduralTextures.CentreScale`). Edit
+  `ProceduralTextures`/`ProceduralMeshes`, never commit baked textures for
+  these. The one exception is the app icon: stores take image files, so
+  `dotnet/Carrom.ArtPreview` (`-- icon`) paints it from the same painters
+  into `Assets/Carrom/Icons/`, committed. Repaint it after changing the
+  board, coin or striker art; the App Store icon has no alpha.
 - **Textures are painted off the main thread.** Anything called from
   `ProceduralTextures` must be pure managed code: `Mathf.PerlinNoise` is a
   native engine call and is not safe there — use `Art/Noise`.

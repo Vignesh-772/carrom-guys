@@ -30,6 +30,23 @@ namespace Carrom.Game.Art
 
         static float Mm(float mm) => mm / SurfaceMm;
 
+        /// <summary>
+        /// How far the opening's corner coins reach from the centre, in mm: two
+        /// pitches and a coin's radius.
+        /// </summary>
+        public static float OpeningRimMm => (float)((2 * Params.Pitch + Params.CoinRadius) / (double)Fixed.UnitsPerMm);
+
+        /// <summary>
+        /// The scale of the centre circle and its design. They are drawn round the
+        /// 6 October opening (18 mm coins on a 36.2 mm pitch, reaching 90.4 mm, inside
+        /// ICF's 170 mm circle) and grow with the opening, so bigger coins still sit in
+        /// the circle as those did instead of spilling over it.
+        /// </summary>
+        public static float CentreScale => OpeningRimMm / 90.4f;
+
+        /// <summary>The centre circle's radius in mm: ICF's 85, grown with the opening.</summary>
+        public static float CentreCircleMm => 85f * CentreScale;
+
         static Color32 Rgb(int r, int g, int b, int a = 255) => new Color32((byte)r, (byte)g, (byte)b, (byte)a);
 
         static float Smooth(float e0, float e1, float x)
@@ -382,15 +399,17 @@ namespace Carrom.Game.Art
                 PocketShade(px, Uv(pc.x, pc.y), Mm(capture));
             }
 
-            // Centre: the 170 mm circle, the theme's design, and the queen's spot as a
-            // ring: a solid red disc there, the queen's size and colour, read as the
-            // queen sitting on the board. Only the queen is a solid red disc.
+            // Centre: the circle, the theme's design, and the queen's spot as a ring: a
+            // solid red disc there, the queen's size and colour, read as the queen
+            // sitting on the board. Only the queen is a solid red disc. Sizes grow with
+            // the opening (CentreScale); line widths stay what reads on a phone.
             var centre = Uv(0, 0);
-            px.Ring(centre, Mm(85f), line, ink);
-            px.Ring(centre, Mm(80.5f), fine, ink);
-            PaintMotif(px, theme, centre, ink, accent, fine);
-            px.Ring(centre, Mm(16f), Mm(1.8f), theme.InlayMarkings ? ink : new Color32(ink.r, ink.g, ink.b, 190));
-            px.Ring(centre, Mm(11f), fine, theme.InlayMarkings ? ink : new Color32(ink.r, ink.g, ink.b, 150));
+            float k = CentreScale;
+            px.Ring(centre, Mm(CentreCircleMm), line, ink);
+            px.Ring(centre, Mm(80.5f * k), fine, ink);
+            PaintMotif(px, theme, centre, ink, accent, fine, k);
+            px.Ring(centre, Mm(16f * k), Mm(1.8f), theme.InlayMarkings ? ink : new Color32(ink.r, ink.g, ink.b, 190));
+            px.Ring(centre, Mm(11f * k), fine, theme.InlayMarkings ? ink : new Color32(ink.r, ink.g, ink.b, 150));
         }
 
         /// <summary>
@@ -416,9 +435,14 @@ namespace Carrom.Game.Art
             }
         }
 
-        /// <summary>The design inside the centre circle (inside 80 mm, round the queen's 16 mm spot).</summary>
-        static void PaintMotif(Pixels px, BoardTheme theme, Vector2 centre, Color32 ink, Color32 accent, float fine)
+        /// <summary>
+        /// The design inside the centre circle, round the queen's spot. Its sizes are
+        /// the 6 October ones (inside 80 mm, round a 16 mm spot), scaled by
+        /// <paramref name="k"/> (<see cref="CentreScale"/>).
+        /// </summary>
+        static void PaintMotif(Pixels px, BoardTheme theme, Vector2 centre, Color32 ink, Color32 accent, float fine, float k)
         {
+            void Design(float maxMm, Func<float, float, Color32> sample) => Field(px, maxMm * k, (x, y) => sample(x / k, y / k));
             // A fine-line design with the grain showing through: printed fills at
             // about 40%, outlines a little stronger. Opaque, saturated fills made the
             // centre the loudest thing on the board. Inlaid metal stays solid.
@@ -427,7 +451,7 @@ namespace Carrom.Game.Art
             var a1 = new Color32(accent.r, accent.g, accent.b, fillA);
             var a2 = new Color32(theme.Accent2.r, theme.Accent2.g, theme.Accent2.b, fillA);
             var inkA = new Color32(ink.r, ink.g, ink.b, lineA);
-            const float lw = 1.0f; // outline width, mm
+            float lw = 1.0f / k; // outline width: 1 mm on the board, whatever the scale
             var clear = new Color32(0, 0, 0, 0);
             switch (theme.Motif)
             {
@@ -435,7 +459,7 @@ namespace Carrom.Game.Art
                 {
                     // Two squares make an eight-point star; a smaller one inside in the
                     // second colour, and a dot beyond each point.
-                    Field(px, 76f, (x, y) =>
+                    Design(76f, (x, y) =>
                     {
                         float outer = Math.Min(SquareDistance(x, y, 43f, 0f), SquareDistance(x, y, 43f, (float)(Math.PI / 4)));
                         float inner = Math.Min(SquareDistance(x, y, 27f, 0f), SquareDistance(x, y, 27f, (float)(Math.PI / 4)));
@@ -456,7 +480,7 @@ namespace Carrom.Game.Art
                 case Motif.Chakra:
                 {
                     // Sixteen saffron petals behind a navy wheel of 24 spokes.
-                    Field(px, 72f, (x, y) =>
+                    Design(72f, (x, y) =>
                     {
                         float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
                         if (r >= 38f && r <= 44f) return Math.Abs(r - 41f) > 3f - lw ? inkA : a2;
@@ -479,7 +503,7 @@ namespace Carrom.Game.Art
                 case Motif.Sun:
                 {
                     // Sixteen rays, long and short, round a disc with a wavy rim.
-                    Field(px, 72f, (x, y) =>
+                    Design(72f, (x, y) =>
                     {
                         float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
                         float wave = 27f + 1.6f * (float)Math.Sin(a * 16);
@@ -504,7 +528,7 @@ namespace Carrom.Game.Art
                 case Motif.Lotus:
                 {
                     // Eight broad petals, and eight more between them in the second colour.
-                    Field(px, 72f, (x, y) =>
+                    Design(72f, (x, y) =>
                     {
                         float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
                         float inner = PetalEdge(r, a, 8, 18f, 50f, 9.5f, (float)(Math.PI / 8));
@@ -526,7 +550,7 @@ namespace Carrom.Game.Art
                 case Motif.Mandala:
                 {
                     // A band of sixteen scallops, a ring of dots, twelve petals inside.
-                    Field(px, 72f, (x, y) =>
+                    Design(72f, (x, y) =>
                     {
                         float r = (float)Math.Sqrt(x * x + y * y), a = (float)Math.Atan2(y, x);
                         var p = new Vector2(x, y);
@@ -556,7 +580,7 @@ namespace Carrom.Game.Art
                     var secLight = a2;
                     var secDark = new Color32(B(a2.r * 0.68f), B(a2.g * 0.68f), B(a2.b * 0.68f), inlay ? (byte)228 : (byte)124);
                     float mainPhase = (float)(Math.PI / 2), secPhase = mainPhase + (float)(Math.PI / 8);
-                    Field(px, 66f, (x, y) =>
+                    Design(66f, (x, y) =>
                     {
                         float a = (float)Math.Atan2(y, x);
                         float main = StarEdge(x, y, a, 64f, 27f, 8, mainPhase);
@@ -573,7 +597,7 @@ namespace Carrom.Game.Art
                         }
                         return clear;
                     });
-                    px.Ring(centre, Mm(22f), fine, ink);
+                    px.Ring(centre, Mm(22f * k), fine, ink);
                     break;
                 }
             }

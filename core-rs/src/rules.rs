@@ -967,7 +967,13 @@ mod tests {
                 power: 1000,
             };
             apply_shot(&mut board, &brk, |_, _| {}).expect("legal break");
-            for _ in 0..40 {
+            // Forty legal shots a board: how many random placements a board
+            // refuses depends on the piece sizes, not on the settling.
+            let mut legal = 0;
+            for _ in 0..200 {
+                if legal == 40 {
+                    break;
+                }
                 let mut g = board.clone();
                 let shot = ShotInput {
                     place: rng.range(-mm(200), mm(200)),
@@ -976,6 +982,7 @@ mod tests {
                     power: rng.range(100, 1000) as i32,
                 };
                 if let Ok(o) = apply_shot(&mut g, &shot, |_, _| {}) {
+                    legal += 1;
                     total += 1;
                     if o.steps > 1500 {
                         slow += 1;
