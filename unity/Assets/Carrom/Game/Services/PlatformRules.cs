@@ -11,7 +11,10 @@
 //    off without a build (the server's `voice` flag still decides for all);
 //  - no hidden developer settings in an App Store build: App Review refuses
 //    hidden features (guideline 2.3.1), so the server field that seven taps
-//    on the version reveal exists on iOS only in development builds.
+//    on the version reveal exists on iOS only in development builds;
+//  - no "Share usage and crash data" switch on iOS: telemetry installs no sink
+//    there this release, and a switch for collection that never happens would
+//    contradict the privacy label, which declares none.
 // Owner's calls of October 2026, for the first App Store build.
 namespace Carrom.Game.Services
 {
@@ -44,6 +47,9 @@ namespace Carrom.Game.Services
 
         /// <summary>Whether this build offers room voice at all (the server still decides who may talk).</summary>
         public static bool Voice => !Ios || ClientConfig.Current.VoiceOnIos;
+
+        /// <summary>Whether Settings offers the usage and crash data switches: only where telemetry sends anything.</summary>
+        public static bool UsageSharing => !Ios;
 
         /// <summary>Whether Settings may reveal the developers' server field, in a build of that kind.</summary>
         public static bool DeveloperServer(bool developmentBuild) => developmentBuild || !Ios;

@@ -80,6 +80,31 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
+        public IEnumerator OnIosSettingsOffersNoUsageSharingBecauseNothingIsSent()
+        {
+            yield return TestBoot.Main();
+            var app = App.Instance;
+            bool saved = PlatformRules.Ios;
+            List<string> Labels(VisualElement sheet) => sheet.Query<Label>().ToList().Select(l => l.text ?? "").ToList();
+            try
+            {
+                PlatformRules.Ios = true;
+                var sheet = Screens.SettingsSheet(() => { }, null);
+                Assert.That(Labels(sheet), Has.No.Member(Screens.ShareUsageLabel),
+                    "an iPhone sends no usage or crash data (no telemetry sink), so a switch for it would promise collection the privacy label denies");
+                PlatformRules.Ios = false;
+                sheet = Screens.SettingsSheet(() => { }, null);
+                Assert.That(Labels(sheet), Has.Member(Screens.ShareUsageLabel), "Android players can turn telemetry off");
+            }
+            finally
+            {
+                PlatformRules.Ios = saved;
+                app.GoHome();
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator EveryOtherRoomMemberHasACardWithReportAndBlock()
         {
             yield return TestBoot.Main();

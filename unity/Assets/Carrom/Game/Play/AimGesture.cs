@@ -184,6 +184,29 @@ namespace Carrom.Game.Play
             return Pull(p);
         }
 
+        /// <summary>What a lift came to, for the match's counters (match_end's ignored_taps and aim_aborts).</summary>
+        public enum Lift
+        {
+            /// <summary>Not this finger's, or a slide of the striker: nothing to count.</summary>
+            None,
+            Shot,
+            /// <summary>A touch that never moved far enough to slide or pull: a tap plays nothing.</summary>
+            IgnoredTap,
+            /// <summary>A pull let go, or taken back by the OS, with no shot armed.</summary>
+            AbortedAim,
+        }
+
+        /// <summary>
+        /// A lift from <paramref name="before"/> (the mode as the finger lifted) that played
+        /// <paramref name="shot"/>, or nothing. Taps and abandoned pulls are how a player
+        /// shows the gesture is not doing what they meant.
+        /// </summary>
+        public static Lift Lifted(Mode before, ShotInput? shot) =>
+            shot != null ? Lift.Shot
+            : before == Mode.Undecided || before == Mode.PullPending ? Lift.IgnoredTap
+            : before == Mode.Aiming ? Lift.AbortedAim
+            : Lift.None;
+
         /// <summary>The finger lifted: the shot to play, if this finger drew one.</summary>
         public ShotInput? Up(int pointer)
         {

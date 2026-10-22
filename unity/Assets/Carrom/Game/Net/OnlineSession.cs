@@ -44,6 +44,18 @@ namespace Carrom.Game.Net
         /// like a friendly but is not one.
         /// </summary>
         public bool IsFriendly => Kind == MatchKind.Friendly || (Kind == null && RoomCode != null);
+
+        /// <summary>The kind as every match event names it (docs/analytics.md): quick, friendly or tournament.</summary>
+        public string KindName => KindNameOf(Kind, RoomCode);
+
+        /// <summary>A server before kinds sends only a room code, which means friendly.</summary>
+        public static string KindNameOf(MatchKind? kind, string roomCode) => kind switch
+        {
+            MatchKind.Quick => "quick",
+            MatchKind.Friendly => "friendly",
+            MatchKind.Tournament => "tournament",
+            _ => roomCode != null ? "friendly" : "quick",
+        };
         /// <summary>The rules version the server plays this match on; a server before versions plays 1.</summary>
         public int RulesVersion { get; }
         /// <summary>
@@ -107,8 +119,15 @@ namespace Carrom.Game.Net
             Kind = kind;
             RulesVersion = rules ?? 1;
             if (PlaysOtherRules)
+            {
                 NetLog.Warn($"match {matchId} is played on rules {RulesVersion} and this app plays {RulesVersions.Mine}; " +
                             "showing each shot's result as the server sends it, unanimated");
+                // Only a server deployed out of order (docs/api.md, Deploy order) does this: worth an alert.
+                Analytics.Event(EventNames.NetRulesMismatch, ("match_rules", RulesVersion), ("app_rules", RulesVersions.Mine),
+                    ("kind", KindNameOf(kind, roomCode)));
+                Crash.Failure("RulesMismatchMatch", $"the server plays this match on rules {RulesVersion}; this app plays {RulesVersions.Mine}",
+                    "online.rules", ("match_rules", RulesVersion), ("app_rules", RulesVersions.Mine));
+            }
             SetPlayers(players);
             _socket.Connected += OnConnected;
             _socket.Disconnected += OnDisconnected;

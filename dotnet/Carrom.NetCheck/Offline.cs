@@ -111,11 +111,24 @@ static class Offline
         room.Ended += i => roomOver = i;
         room.Handle(Wired(new ServerMsg.GameOver { MatchId = "m3", Winners = new List<int> { 0 }, Reason = EndReason.Finished }));
         check(room.IsFriendly && roomOver != null && roomOver.Friendly && roomOver.RewardCoins == null, "offline: a room's game_over ends as a friendly that paid nothing");
+        check(room.KindName == "friendly" && OnlineSession.KindNameOf(MatchKind.Quick, null) == "quick" && OnlineSession.KindNameOf(null, "K7Q2P") == "friendly"
+              && OnlineSession.KindNameOf(MatchKind.Tournament, "K7Q2P") == "tournament" && OnlineSession.KindNameOf(null, null) == "quick",
+            "offline: match events name the kind the server gave (an older server's room code is a friendly)");
         room.Dispose();
 
         // A server from before rules versions sends no rules: it plays 1, which this core does not.
+        // Telemetry hears of it once (a server deployed out of order is worth an alert).
+        var heard = new HeardSink();
+        Carrom.Game.Telemetry.Install(heard);
+        Carrom.Game.Telemetry.Consent(new Carrom.Game.TelemetryConsent(true, true, null));
         var behind = OnlineSession.FromMatchFound(socket, (ServerMsg.MatchFound)Wired(new ServerMsg.MatchFound
             { MatchId = "m4", You = 0, Players = players, State = start, TurnSeconds = 20 }));
+        Carrom.Game.Telemetry.Drain();
+        Carrom.Game.Telemetry.Install(null);
+        check(heard.Events.Count(e => e.name == Carrom.Game.EventNames.NetRulesMismatch) == 1
+              && heard.Events.First(e => e.name == Carrom.Game.EventNames.NetRulesMismatch).p.Any(kv => kv.Key == "match_rules" && Equals(kv.Value, 1L))
+              && heard.NonFatals.Count(t => t == "RulesMismatchMatch") == 1,
+            "offline: a match on another rules version is one net_rules_mismatch event and one non-fatal");
         int animated = 0, shown = 0;
         behind.ShotResolved += _ => animated++;
         behind.StateReplaced += _ => shown++;
@@ -152,4 +165,18 @@ static class Offline
         check(four.RoomCards.TopUpTo == 4 && four.RoomCards.RefillSentence() == "While you hold fewer than 4, a free card comes back every 30 minutes.",
             $"offline: the old rule reads as the old rule ({four.RoomCards.RefillSentence()})");
     }
+}
+
+/// <summary>The events and non-fatals the online layer reports, as a telemetry sink hears them.</summary>
+sealed class HeardSink : Carrom.Game.ITelemetrySink
+{
+    public readonly List<(string name, IReadOnlyList<KeyValuePair<string, object>> p)> Events = new List<(string, IReadOnlyList<KeyValuePair<string, object>>)>();
+    public readonly List<string> NonFatals = new List<string>();
+    public void Configure(bool analytics, bool crashes, string userId) { }
+    public void Event(string name, IReadOnlyList<KeyValuePair<string, object>> parameters) => Events.Add((name, parameters));
+    public void UserProperty(string name, string value) { }
+    public void Key(string key, string value) { }
+    public void Log(string line) { }
+    public void NonFatal(Carrom.Game.NonFatalReport report) => NonFatals.Add(report.Type);
+    public void Flush() { }
 }

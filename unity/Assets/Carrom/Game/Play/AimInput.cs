@@ -120,9 +120,11 @@ namespace Carrom.Game.Play
         public void PointerUp(int pointer, Vector2 screen)
         {
             if (pointer != _gesture.Pointer) return;
-            bool drawn = _gesture.Current == AimGesture.Mode.Aiming;
+            var before = _gesture.Current;
+            bool drawn = before == AimGesture.Mode.Aiming;
             var shot = _gesture.Up(pointer);
             if (drawn) _board.HideAim();
+            Counted(AimGesture.Lifted(before, shot));
             if (shot == null) return;
             var error = _gesture.State.Validate(shot.Value);
             if (error.HasValue)
@@ -141,13 +143,26 @@ namespace Carrom.Game.Play
         /// <summary>The OS took the touch back (a notification, the shade, a call): the drag ends, nothing is played.</summary>
         public void PointerCancel(int pointer)
         {
-            if (_gesture.Cancel(pointer)) Disarmed();
+            var before = _gesture.Current;
+            if (!_gesture.Cancel(pointer)) return;
+            if (before == AimGesture.Mode.Aiming) Counted(AimGesture.Lift.AbortedAim);
+            Disarmed();
         }
 
         /// <summary>The app lost focus: whatever drag was on ends with nothing played.</summary>
         public void CancelDrag()
         {
-            if (_gesture.CancelAny()) Disarmed();
+            var before = _gesture.Current;
+            if (!_gesture.CancelAny()) return;
+            if (before == AimGesture.Mode.Aiming) Counted(AimGesture.Lift.AbortedAim);
+            Disarmed();
+        }
+
+        // Into the match's match_end (telemetry; nothing where none runs).
+        static void Counted(AimGesture.Lift lift)
+        {
+            if (lift == AimGesture.Lift.IgnoredTap) GameEvents.Count("ignored_taps");
+            else if (lift == AimGesture.Lift.AbortedAim) GameEvents.Count("aim_aborts");
         }
 
         void Disarmed()

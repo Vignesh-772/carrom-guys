@@ -69,6 +69,9 @@ namespace Carrom.Game.UI
         /// be a whole screen that rebuilt the lobby behind it (and the lobby again on close),
         /// which re-rendered home every time the gear was tapped.
         /// </summary>
+        /// <summary>The settings row that turns telemetry off (PlatformRules.UsageSharing: not on iOS).</summary>
+        public const string ShareUsageLabel = "Share usage and crash data";
+
         public static VisualElement SettingsSheet(Action back, Action onQualityChanged, Action account = null)
         {
             var sheet = Ui.Sheet();
@@ -103,11 +106,12 @@ namespace Carrom.Game.UI
             // On unless the player turns it off (owner, 21 October 2026); off sends nothing at all.
             // One row and no note: the sheet does not scroll, so every row costs height on a
             // short phone; the privacy policy just below says what is sent.
-            sheet.Add(Toggle("bar_chart", "Share usage and crash data", Settings.ShareUsage, v =>
-            {
-                Settings.ShareUsage = v;
-                TelemetryHooks.ApplyConsent();
-            }));
+            if (PlatformRules.UsageSharing)
+                sheet.Add(Toggle("bar_chart", ShareUsageLabel, Settings.ShareUsage, v =>
+                {
+                    Settings.ShareUsage = v;
+                    TelemetryHooks.ApplyConsent();
+                }));
             sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(ClientConfig.Current.PrivacyUrl)));
             // Google's form for the consent given for ads, where the law asks for one (the privacy
             // policy promises it here). Known once ads have asked Google this session or before.
@@ -143,7 +147,7 @@ namespace Carrom.Game.UI
             dev.Add(hint);
             // A development build sends crash reports (keyed dev_build) but no analytics unless
             // asked, so testers' taps stay out of the players' numbers.
-            if (Debug.isDebugBuild)
+            if (Debug.isDebugBuild && PlatformRules.UsageSharing)
                 dev.Add(Toggle("bar_chart", "Analytics from this build", Settings.DevAnalytics, v =>
                 {
                     Settings.DevAnalytics = v;

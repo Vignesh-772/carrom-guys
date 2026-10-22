@@ -11,7 +11,7 @@ namespace Carrom.Game
     {
         // ---- where players go ----
         public const string ScreenView = "screen_view";
-        /// <summary>Once a launch, at the first home screen: how long each phase took.</summary>
+        /// <summary>Once a launch, when the home screen is revealed: how long each phase took.</summary>
         public const string StartupTiming = "startup_timing";
         /// <summary>The last launch never reached home (a crash, a hang or a white screen before it).</summary>
         public const string StartupIncomplete = "startup_incomplete";
@@ -40,10 +40,14 @@ namespace Carrom.Game
         public const string RoomLeave = "room_leave";
         /// <summary>This build's replay of a server shot disagreed with the server's (once per match).</summary>
         public const string NetDesync = "net_desync";
+        /// <summary>A match the server plays on another rules version than this app's: a server deployed out of order.</summary>
+        public const string NetRulesMismatch = "net_rules_mismatch";
 
         // ---- the shop ----
         /// <summary>A buy or equip button pressed, before the server answers.</summary>
         public const string PurchaseIntent = "purchase_intent";
+        /// <summary>A step of a rewarded ad (AdFunnel): an offer shown, an ad started, rewarded, or fallen through.</summary>
+        public const string RewardedAd = "rewarded_ad";
 
         // ---- where it goes wrong ----
         /// <summary>The player was shown an error ("Something went wrong…") for a failed action.</summary>
@@ -57,5 +61,7 @@ namespace Carrom.Game
         /// <summary>A texture set painted: how long the painter thread and the upload took.</summary>
         public const string ArtPaint = "art_paint";
         public const string LowMemory = "low_memory";
+        /// <summary>A phone on Auto played slowly long enough to drop a graphics tier (QualityTier.StepDown).</summary>
+        public const string TierStepDown = "tier_step_down";
     }
 }

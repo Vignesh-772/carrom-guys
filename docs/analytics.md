@@ -58,25 +58,27 @@ fixed per-install bucket, that send `perf_*` and `art_paint`),
 
 ## Events
 
-`kind` is one of `computer`, `pass_play`, `journey`, `career`, `room`, `quick`.
+`kind` is one of `computer`, `pass_play`, `journey`, `career`, or for an online match its `match_found.kind`: `quick`, `friendly` (a room's; an older server's room code counts) or `tournament`.
 
 | Event | When | Parameters |
 |---|---|---|
 | `screen_view` | A screen or popup with a name opens (UiRoot.Show/Push, PopupPanel.Open); closing a popup views the screen beneath again | `screen_name`, `screen_class` = carrom |
-| `startup_timing` | Once a launch, the frame after home is drawn | `pre_unity_ms` (process start to the first script), `scripts_ms`, `before_scene_ms`, `after_scene_ms`, `app_awake_ms`, `app_built_ms`, `home_ms`, `first_frame_ms`, `home_drawn_ms`, `board_art_ms` (first board painted), `total_ms`, `first_run` (first launch of this build: IL2CPP unpacks), `backgrounded`, `gfx_api`, `ram_mb` |
-| `startup_incomplete` | The last launch never drew home | `last_phase`, `backgrounded`, `crashed` (Crashlytics saw a crash) |
+| `startup_timing` | Once a launch, when the home screen is revealed (`ready`) | `pre_unity_ms` (process start to the first script), then a `<phase>_ms` for each `StartupTimings` mark in the order reached: `scripts`, `before_scene`, `after_scene`, `app_awake`, `first_frame`, App's launch steps (`lighting`, `camera`, `board`, `table_drawn`, `sound`, `match`, `home`), `home_drawn` (drawn under the loading view), `board_art` (first board painted, when it came first), `reveal`, `ready`; `total_ms` (process start to `ready`), `first_run` (first launch of this build: IL2CPP unpacks), `backgrounded`, `gfx_api`, `ram_mb` |
+| `startup_incomplete` | The last launch never reached `ready` | `last_phase` (the last checkpoint it passed: a launch step, `first_frame`, `before_scene`…), `backgrounded`, `crashed` (Crashlytics saw a crash) |
 | `match_start` | A match begins on the table | `kind`, `mode`, `players`, `cpu_level`, `cpu_style`, `nth` (matches this launch) |
-| `match_end` | The result is in | `kind`, `mode`, `players`, `result` (win, loss, none, pass_play), `reason`, `shots`, `my_shots`, `fouls`, `pots`, `secs`, `sim_ms_max`/`sim_ms_avg` (main-thread shot replay), `desyncs` (online), `fps_avg`, `slow_pct`, `jank`, `worst_ms`, `plan_ms_max`/`plan_ms_avg` (computer), then counters other code adds with `GameEvents.Count` |
+| `match_end` | The result is in | `kind`, `mode`, `players`, `result` (win, loss, none, pass_play), `reason`, `shots`, `my_shots`, `fouls`, `pots`, `secs`, `sim_ms_max`/`sim_ms_avg` (main-thread shot replay), `desyncs` (online), `fps_avg`, `slow_pct`, `jank`, `worst_ms`, `plan_ms_max`/`plan_ms_avg` (computer), then counters other code adds with `GameEvents.Count`: `ignored_taps` (a touch on the board that played nothing) and `aim_aborts` (a pull let go, or taken back by the OS, with no shot armed), from `AimInput` |
 | `match_quit` | Left before the result | `kind`, `shots`, `via` (home, new_match), `secs` |
 | `level_start` / `level_end` | A Journey stage (GA4's recommended pair) | `level_name` (stage id); end adds `success`, `stars`, `shots` |
 | `career_event_start` / `career_event_end` | A career match | `event_id`; end adds `result` |
-| `sign_in_result` | A sign-in or link outcome | `method` (stored, device, play_games), `flow` (online, age_gate, launch, button, link, switch), `status` (ok, age_gate, failed, cancelled, not_signed_in, unavailable, no_code, identity_taken, refused, kept_guest), `code` |
+| `sign_in_result` | A sign-in or link outcome | The game's sign-in (going online): `method` (stored, device, play_games), `flow` (online, age_gate), `status` (ok, age_gate, play_games_unreachable, failed), `code` (the server's error code or the exception's type). Every Play Games step (`SignInLog.Reported`): `method` = play_games, `flow` (launch, button, sign_in: the game's sign-in taking the Play Games path), `step` (check, sign_in, code, update, exchange, link, switch), `status` (`SignInOutcome.Classification`: ok, not_signed_in, cancelled, unavailable, failed, network, misconfigured, play_services_outdated, timeout, or the server's own code such as bad_identity, provider_unavailable, identity_taken), `code` (Google's status code, or the server's HTTP status), `ui` (Google's own screen was shown), `ms`. A player declining to switch to their Play Games profile: `flow` switch, `status` kept_guest |
 | `age_gate_view` / `age_gate_done` | The age question; never the answer | done: `result` (answered, dismissed) |
 | `room_create` | Create room answered | `players`, `mode`, `result` |
 | `room_join` | Join answered | `via` (code, invite), `result` |
-| `room_start` / `room_leave` | The host's Start, anyone's Leave | `players`; start adds `result` (ok, not_full) |
+| `room_start` / `room_leave` | The host's Start, anyone's Leave | `players` (seated now); start adds `seats` (the room's size: 3 of 4 starts Freestyle) and `result` (ok, not_full) |
 | `net_desync` | This build's replay of a server shot disagreed (once a match) | `turn`, `replay_failed` |
+| `net_rules_mismatch` | A match the server plays on another rules version than this app's: a server deployed out of order (docs/api.md, Rules versions). Also a `RulesMismatchMatch` non-fatal | `match_rules`, `app_rules`, `kind` |
 | `purchase_intent` | A buy or equip button, before the server answers | `kind` (room_card, coin_pack, striker, board, coins), `item_id`, `action` (buy, equip) |
+| `rewarded_ad` | Each step of a rewarded ad (`AdFunnel.Step`) | `step` (offer_shown, started, rewarded, failed), `reward` (coins, room_card), `placement` (shop, rooms), `detail` (rewarded: credited, pending; failed: not_earned, no_fill, cap_reached, test_only, busy, unavailable, failed) |
 | `coming_soon_view` | A "Coming soon" popup: demand for what to open next | `feature` (e.g. online_quick_match, tournament_rooms, the_store) |
 | `settings_change` | A setting changed | `setting`, `value` |
 | `report_problem` | A problem report sent | `category`, `with_log`, `result` |
@@ -85,27 +87,40 @@ fixed per-install bucket, that send `perf_*` and `art_paint`),
 | `perf_hitch` | A single frame over 700 ms, up to 3 a launch (sampled) | `ms`, `screen`, `in_match`, `last` (the last breadcrumb: what the game was doing) |
 | `art_paint` | A texture set painted, up to 16 a launch (sampled) | `what` (board, coins, striker…), `size`, `paint_ms` (painter thread), `upload_ms` (main thread), `ok`, `in_match` |
 | `low_memory` | Android's low-memory warning, at most once a minute | `screen`, `in_match`, `heap_mb`, `ram_mb` |
+| `tier_step_down` | A phone on Auto played slowly long enough to drop a graphics tier (`QualityTier.StepDown`, kept until the next app version) | `from`, `to` (low, medium, high), `detected` (Auto's own pick for the phone) |
 
 Firebase also logs its own `first_open`, `session_start`, `user_engagement`,
 `app_update` and `app_remove`.
 
-**User properties:** `account` (none, guest, play_games, account), `quality`,
-`gfx_api`, `ram_band` (2gb … 8gb_plus), `perf_sampled`.
+**User properties:** `account` (none, guest, play_games, account), `quality`
+(the player's pick in Settings: auto, low, medium, high), `device_tier` (the
+tier in force, `QualityTier.Current`: low, medium, high; it follows a
+step-down), `rules` (the app's rules version), `gfx_api`, `ram_band` (2gb …
+8gb_plus), `perf_sampled`.
 
 ## Crashlytics
 
-**Keys on every report:** `build`, `version`, `dev_build`, `protocol`, `unity`,
-`quality`, `server` (production, override), `gfx_api`, `gpu`, `ram_mb`,
-`cpu_cores`, `screen`, `in_match`, `match_kind`, `nonfatals_dropped`.
+**Keys on every report:** `build`, `version`, `dev_build`, `rules` (the app's
+rules version; the wire has no version of its own), `unity`, `quality` (the
+pick), `tier` and `tier_auto` (the tier in force, and Auto's own), `server`
+(production, override), `gfx_api`, `gpu`, `ram_mb`, `cpu_cores`, `screen`,
+`in_match`, `match_kind`, `nonfatals_dropped`.
 **On each non-fatal:** `where`, `screen_at_report`, and its own keys.
 
 **Non-fatals the game notices itself** (no exception, grouped by `where`):
 `Desync` (online.replay: match_id, turn, local_hash, server_hash),
 `ReplayDisagreed` (match.replay), `PlannerIllegalShot` (planner),
 `WireParse` (socket.read), `StartupIncomplete` (startup), `MainThreadHang`
-(watchdog: no frame for 6 s with the app in focus; breadcrumbs attached).
+(watchdog: no frame for 6 s with the app in focus; breadcrumbs attached),
+`PlayGamesSignIn` (sign_in.<step>: a Play Games step that failed for a reason
+the player cannot fix, i.e. misconfigured, failed or timeout; flow, outcome,
+code), `RulesMismatchMatch` (online.rules), `AnimationOverstayed`
+(match.watchdog: the table moved on from a stuck animation).
 Exceptions are grouped by their own stack, with `where` saying which catch saw
 them: `art.paint`, `art.maple`, `render.setup`, `planner`, `match.replay`,
+`match.step`, `match.animation`, `match.animation_end`, `match.decoration`
+and `match.submit` (the table's guards: it carried on), `startup.service`
+(Remote Config, Play Games or app config failing to start),
 `online.settled`, `socket.supervisor`, `progress.refresh`, `save.<tag>`,
 `bridge.remote_config`, `bridge.play_games`, `server_config.version_code`, every
 `.Forget` site (`online.open`, `room.join`, `shop.open`…), the screens' catch-alls
@@ -114,10 +129,10 @@ and `log` (anything Unity logged as an exception or error).
 
 ## Funnels (GA4 Explorations)
 
-- **First session:** `first_open` → `startup_timing` → `screen_view`(home) →
+- **First session:** `first_open` → `screen_view`(home) → `startup_timing` →
   `match_start` → `match_end` → a second `session_start` on another day.
 - **Online:** `screen_view`(online_lobby) ← `sign_in_result`(ok) → `room_create` or
-  `room_join`(ok) → `room_start`(ok) → `match_end`(kind = room).
+  `room_join`(ok) → `room_start`(ok) → `match_end`(kind = friendly).
 - **Journey:** `level_start` → `level_end`(success) by `level_name`.
 - **Shop:** `screen_view`(shop) → `purchase_intent` → no `ui_error`(where = shop.action).
 - **Where it is slow:** `perf_frames` by `screen` and `device` model, `startup_timing.total_ms`
@@ -127,7 +142,7 @@ Register these as **custom dimensions** (event scope): `kind`, `mode`, `result`,
 `screen`, `status`, `method`, `flow`, `feature`, `where`, `code`, `via`, `what`,
 `last_phase`, `gfx_api`; and as **custom metrics**: `secs`, `shots`, `fps_avg`,
 `slow_pct`, `jank`, `worst_ms`, `sim_ms_max`, `plan_ms_max`, `total_ms`,
-`pre_unity_ms`, `home_drawn_ms`, `paint_ms`, `upload_ms`, `ms`. GA4 has 50 custom
+`pre_unity_ms`, `home_drawn_ms`, `ready_ms`, `paint_ms`, `upload_ms`, `ms`. GA4 has 50 custom
 dimensions and 50 metrics per property; percentiles need the free BigQuery export.
 
 ## Release builds

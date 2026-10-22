@@ -175,6 +175,41 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
+        public void MatchEndCountsATapAndAnUnarmedPullButNotAShotOrASlide()
+        {
+            // match_end's ignored_taps and aim_aborts (telemetry): how often the gesture did not
+            // do what the player meant. AimInput reports what Lifted says.
+            var g = Turn(out _);
+            var f = new Finger(g, 1);
+            f.Down(0, 0);
+            var before = g.Current;
+            Assert.That(AimGesture.Lifted(before, f.Up()), Is.EqualTo(AimGesture.Lift.IgnoredTap), "a tap that played nothing is an ignored tap");
+
+            f.Down(0, StrikerY);
+            f.DragTo(0, StrikerY, 0, StrikerY - 120);
+            before = g.Current;
+            var shot = f.Up();
+            Assert.That(shot, Is.Not.Null, "a long pull plays");
+            Assert.That(AimGesture.Lifted(before, shot), Is.EqualTo(AimGesture.Lift.Shot), "a shot is no failure of the gesture");
+
+            g = Turn(out _);
+            f = new Finger(g, 1);
+            f.Down(0, StrikerY);
+            f.DragTo(0, StrikerY, 0, StrikerY - 60);
+            f.DragTo(0, StrikerY - 60, 0, StrikerY);
+            before = g.Current;
+            Assert.That(before, Is.EqualTo(AimGesture.Mode.Aiming), "a pull taken back to the start is still a pull");
+            Assert.That(AimGesture.Lifted(before, f.Up()), Is.EqualTo(AimGesture.Lift.AbortedAim), "let go with nothing armed, it was abandoned");
+
+            g = Turn(out _);
+            f = new Finger(g, 1);
+            f.Down(5, StrikerY + 5);
+            f.DragTo(5, StrikerY + 5, 45, StrikerY + 5);
+            before = g.Current;
+            Assert.That(AimGesture.Lifted(before, f.Up()), Is.EqualTo(AimGesture.Lift.None), "a slide of the striker is purposeful: nothing to count");
+        }
+
+        [Test]
         public void ACancelledTouchArmsNothingAndTheNextTapPlaysNothing()
         {
             BothWays(() =>

@@ -173,6 +173,8 @@ namespace Carrom.Game.Play
             if (_animating && _finish != null && Time.realtimeSinceStartup > _watchdog)
             {
                 Debug.LogWarning("[carrom] an animation overstayed its length; moving the table on");
+                Crash.Failure("AnimationOverstayed", "an animation overstayed its length; the table moved on", "match.watchdog",
+                    ("kind", GameEvents.KindOf(_session)));
                 if (_running != null) StopCoroutine(_running);
                 _finish();
             }
@@ -187,7 +189,7 @@ namespace Carrom.Game.Play
                 }
                 catch (Exception e)
                 {
-                    Debug.LogException(e);
+                    Failed(e, "match.step");
                     Recover();
                 }
             }
@@ -218,7 +220,7 @@ namespace Carrom.Game.Play
                 }
                 catch (Exception e)
                 {
-                    Debug.LogException(e);
+                    Failed(e, "match.animation_end");
                 }
             }
             _animating = true;
@@ -241,7 +243,7 @@ namespace Carrom.Game.Play
                 }
                 catch (Exception e)
                 {
-                    Debug.LogException(e);
+                    Failed(e, "match.animation");
                     break;
                 }
                 yield return step;
@@ -273,8 +275,18 @@ namespace Carrom.Game.Play
             catch (Exception e)
             {
                 Debug.LogWarning($"[carrom] {what} failed; carrying on");
-                Debug.LogException(e);
+                Failed(e, "match.decoration", ("step", what));
             }
+        }
+
+        /// <summary>
+        /// A failure the table survived: to Crashlytics with where it happened, then to the log
+        /// (which the crash hook is told to skip, so it is one report, not two).
+        /// </summary>
+        static void Failed(Exception e, string where, params (string key, object value)[] keys)
+        {
+            Crash.Report(e, where, keys);
+            Crash.Quietly(() => Debug.LogException(e));
         }
 
         void FaceFor(int player, bool instant = false)
@@ -370,7 +382,7 @@ namespace Carrom.Game.Play
             }
             catch (Exception e)
             {
-                Debug.LogException(e);
+                Failed(e, "match.submit", ("kind", GameEvents.KindOf(_session)));
                 taken = false;
             }
             if (taken) _submittedTurn = turn;

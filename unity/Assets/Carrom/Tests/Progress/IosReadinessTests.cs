@@ -71,6 +71,24 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
+        public void ThePrivacyManifestDeclaresNoUsageCrashOrAdDataBecauseAnIphoneSendsNone()
+        {
+            // Telemetry installs a sink in Android players only (TelemetryHooks), and an iPhone
+            // shows no ads (PlatformRules.RewardedAds): nothing usage-, crash- or ad-shaped
+            // leaves an iPhone. The day an iOS sink or ads land, these types go into
+            // IosBuild.CollectedData and the App Privacy label together.
+            foreach (var type in new[]
+            {
+                "NSPrivacyCollectedDataTypeProductInteraction", "NSPrivacyCollectedDataTypeCrashData",
+                "NSPrivacyCollectedDataTypePerformanceData", "NSPrivacyCollectedDataTypeAdvertisingData",
+            })
+                Assert.That(IosBuild.CollectedData, Does.Not.Contain(type), $"{type} is declared, but an iPhone sends none: the label would claim collection that never happens");
+            Assert.That(Carrom.Game.Telemetry.Active, Is.False, "outside an Android player no telemetry sink is installed, so nothing is sent");
+            PlatformRules.Ios = true;
+            Assert.That(PlatformRules.RewardedAds, Is.False, "an iPhone offers no rewarded ads");
+        }
+
+        [Test]
         public void RoomVoiceOnIosHasAMicrophonePurposeStringAndTheLinkerFlagLiveKitNeeds()
         {
             Assert.That(IosBuild.InfoPlist["NSMicrophoneUsageDescription"] as string, Is.Not.Empty,

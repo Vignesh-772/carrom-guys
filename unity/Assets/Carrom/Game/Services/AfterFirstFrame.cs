@@ -46,6 +46,8 @@ namespace Carrom.Game.Services
             }
             catch (Exception e)
             {
+                // A service that never started is a launch that half worked: Crashlytics hears of it.
+                Crash.Report(e, "startup.service", ("service", what));
                 Debug.LogWarning($"[carrom] {what} failed to start: {e.Message}");
             }
         }

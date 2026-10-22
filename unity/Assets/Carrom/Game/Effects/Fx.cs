@@ -430,6 +430,8 @@ namespace Carrom.Game.Effects
         {
             float speed = velocity.magnitude;
             if (speed < 1e-4f) return;
+            // A streak lives one frame: at the idle rate every other one would never be drawn.
+            Play.FramePace.Poke();
             if (!_streaks.TryGetValue(id, out var s))
             {
                 s = new CoinStreak { Line = Ribbon("CoinStreak", _thread, 0, additive: false) };

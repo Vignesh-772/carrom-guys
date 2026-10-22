@@ -51,7 +51,8 @@ namespace Carrom.Game
                 case null: return "none";
                 case IChallengeSession _: return "journey";
                 case ICareerSession _: return "career";
-                case OnlineSession o: return o.RoomCode != null ? "room" : "quick";
+                // The server's word for what the match pays: quick, friendly (a room's) or tournament.
+                case OnlineSession o: return o.KindName;
                 default: return s.Seats != null && s.Seats.Any(seat => seat.Kind == SeatKind.Computer) ? "computer" : "pass_play";
             }
         }
@@ -259,6 +260,10 @@ namespace Carrom.Game
             Analytics.Event(EventNames.SignInResult, ("method", method), ("flow", flow), ("status", status), ("code", code));
             Crash.Log($"sign-in {method}/{flow}: {status}{(code == null ? "" : " " + code)}");
         }
+
+        /// <summary>One rewarded-ad step (AdFunnel.Step) as rewarded_ad: what the ads funnel in docs/analytics.md counts.</summary>
+        public static void AdStep(in Services.Online.AdFunnelStep step) =>
+            Analytics.Event(EventNames.RewardedAd, ("step", step.Step), ("reward", step.Reward), ("placement", step.Placement), ("detail", step.Detail));
 
         /// <summary>
         /// One Play Games step (SignInLog.Reported) as sign_in_result: method play_games, the flow

@@ -52,11 +52,7 @@ namespace Carrom.Game
                 ClientConfig.Changed += OnClientConfig;
                 OnClientConfig(ClientConfig.Current);
             });
-            Try(() =>
-            {
-                SignInLog.Reported -= OnSignInStep;
-                SignInLog.Reported += OnSignInStep;
-            });
+            Try(Listen);
             Try(() =>
             {
                 var session = Session.Shared;
@@ -70,6 +66,58 @@ namespace Carrom.Game
             Try(StartupTimings.BeforeScene);
             // Again, after whatever else changed the player loop since SubsystemRegistration.
             Try(TelemetryLoop.Install);
+        }
+
+        /// <summary>
+        /// What other parts of the game report through events of their own, without knowing
+        /// telemetry: every Play Games step (SignInLog), every rewarded-ad step (AdFunnel), and
+        /// the graphics tier changing (QualityTier). Idempotent.
+        /// </summary>
+        public static void Listen()
+        {
+            SignInLog.Reported -= OnSignInStep;
+            SignInLog.Reported += OnSignInStep;
+            Services.Online.AdFunnel.Step -= OnAdStep;
+            Services.Online.AdFunnel.Step += OnAdStep;
+            QualityTier.Changed -= OnTier;
+            QualityTier.Changed += OnTier;
+        }
+
+        // After the scene loads, not before: the tier is worked out once, from Remote Config's
+        // cut-offs, which are adopted before the scene; asked any earlier it could be decided
+        // on the compiled ones. Still before the first frame, as App's own asking is.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void TierKeys()
+        {
+            if (!Telemetry.Active) return;
+            Try(() => OnTier(QualityTier.Current));
+        }
+
+        static void OnTier(Quality tier)
+        {
+            try
+            {
+                string name = Analytics.Snake(tier.ToString());
+                Crash.Key("tier", name);
+                Crash.Key("tier_auto", Analytics.Snake(QualityTier.Detected.ToString()));
+                Analytics.UserProperty("device_tier", name);
+            }
+            catch (Exception)
+            {
+                // Decoration.
+            }
+        }
+
+        static void OnAdStep(Services.Online.AdFunnelStep step)
+        {
+            try
+            {
+                GameEvents.AdStep(step);
+            }
+            catch (Exception)
+            {
+                // AdFunnel would log a listener that threw, and the log would come back here.
+            }
         }
 
         static void Try(Action step)

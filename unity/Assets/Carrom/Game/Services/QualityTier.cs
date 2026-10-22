@@ -122,6 +122,8 @@ namespace Carrom.Game.Services
             PlayerPrefs.SetString(CapVersionKey, Application.version);
             PlayerPrefs.Save();
             Debug.Log($"[carrom] frames stayed slow on {from}: stepping down to {to}");
+            // How often Auto's cut-offs were too generous, by phone: what tunes them in Remote Config.
+            Analytics.Event(EventNames.TierStepDown, ("from", from), ("to", to), ("detected", _detected));
             return true;
         }
 

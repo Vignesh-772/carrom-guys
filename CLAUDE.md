@@ -184,9 +184,10 @@ changing architecture; each ADR says what would make us reverse it.
   (`OnlineSession.PlaysOtherRules`, a server deployed out of order) adopts
   each server state unanimated: this core would play the shot differently.
 - **The projection credits only what the server will.** Pass and play counts
-  nothing, not even a game played, and a report holds one game's worth
-  (cushion pots up to the pieces, a multi-pot two pieces each, a clean sweep
-  only in a win). Both go through `GameReportBody.Credited*`.
+  nothing, not even a game played, and a friendly room counts nothing
+  either (below). A report holds one game's worth (cushion pots up to the
+  pieces, a multi-pot two pieces each, a clean sweep only in a win). Both go
+  through `GameReportBody.Credited*`.
 - **A friendly room's match earns and counts nothing** (owner, 21 October
   2026): no coins, XP, levels, missions, badges or rating, on the server or
   here. What a match pays is its kind (`match_found.kind`; an older server's
@@ -368,7 +369,8 @@ changing architecture; each ADR says what would make us reverse it.
   refuse anything else. The editor says `BuildNumber` (1).
 - **Store differences live in `PlatformRules`.** No "Coming soon" entry
   points, coin packs, ad offers or hidden developer settings on iOS (App
-  Review 2.1, 3.1.1, 2.3.1), and no text naming Play Games, Google or Android
+  Review 2.1, 3.1.1, 2.3.1), no "Share usage and crash data" switch (an
+  iPhone sends no telemetry), and no text naming Play Games, Google or Android
   there. A screen asks `PlatformRules`, never the platform itself; tests flip
   `PlatformRules.Ios` to check the iPhone's rules in the editor.
 - **iOS builds start Unity on the iOS target** (`-buildTarget iOS`, as
@@ -377,7 +379,10 @@ changing architecture; each ADR says what would make us reverse it.
   compiled only under `UNITY_IOS`, and switching targets inside the run is too
   late for it. `tool/check.sh` compiles it against the iOS module's Xcode API.
   Keep the privacy manifest (`IosBuild.CollectedData`) equal to the App
-  Privacy label in App Store Connect (`docs/ios-release.md`).
+  Privacy label in App Store Connect (`docs/ios-release.md`). It declares no
+  usage, crash, performance or ad data because an iPhone sends none
+  (telemetry's sink and ads are Android's); an iOS sink or iOS ads add those
+  types to both, or `IosReadinessTests` fails.
 - **The iOS floor is 16.0, and LiveKit sets it** (`IosBuild.MinimumIos`).
   Its WebRTC objects say minos 14, but its own C++ bridge was built for
   26.5 and imports `objc_release_x21`, which libobjc has only from iOS 16:
@@ -412,7 +417,13 @@ changing architecture; each ADR says what would make us reverse it.
   is installed outside an Android player, so the editor, tests and iOS send
   nothing. Consent is `Telemetry.Decide`: Settings' toggle off sends nothing,
   under 13 gets crash reports only and no user id, a development build no
-  analytics unless asked.
+  analytics unless asked. Code outside `Game/Telemetry/` announces through
+  events of its own (`SignInLog.Reported`, `AdFunnel.Step`,
+  `QualityTier.Changed`) and `TelemetryHooks.Listen` reports them, so it
+  never depends on telemetry; the online layer, which NetCheck compiles with
+  the pure telemetry files, may call `Analytics`/`Crash` directly. A match's
+  `kind` in every event is the server's (`OnlineSession.KindName`: quick,
+  friendly, tournament), never inferred from a room.
 - **Never start an Awaitable with `_ = Foo()`.** Unity keeps its exception
   until someone awaits it, so the discard loses it: no log, no hook, a dead
   button. Use `Foo().Forget("screen.action")`. A test scans `Game/` for the
@@ -480,6 +491,14 @@ changing architecture; each ADR says what would make us reverse it.
   boot with `yield return TestBoot.Main()`, never a count of frames. A step
   that throws is logged and skipped, and `LaunchGate`'s timeout reveals the
   home screen whatever is missing, so nothing can hold the loading view up.
+- **`StartupTimings` is the one start-up clock.** App's launch steps and
+  telemetry's phases (`scripts`, `before_scene`, `home_drawn`…) are marks on
+  it; `ready` ends the launch with the `[carrom] launch:` log line on every
+  build and, where telemetry runs, one `startup_timing` event. A new phase is
+  a `Mark`, never a second clock. The marks plus the event's six other
+  parameters must fit GA4's 25 (`MaxMarks`, `LaunchTests`). Each step is a
+  checkpoint: a launch that hangs is reported by the next as
+  `startup_incomplete`, naming the last step it passed.
 - **The launch colour is `#231F20` everywhere:** Android's splash, the iOS
   launch screen (a background-colour type; Unity's Default storyboard has a
   white root), the loading view and the camera's clear until the table
