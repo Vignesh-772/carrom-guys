@@ -107,9 +107,9 @@
       "parameters": {
         "admob_rewarded_unit_android": {
           "defaultValue": {
-            "value": ""
+            "value": "ca-app-pub-9895139429144805/4634125324"
           },
-          "description": "The AdMob rewarded ad unit a release loads on Android: ca-app-pub-<16 digits>/<10 digits>, from the same AdMob account as the build's app id. Empty hides the ad offers. Google's sample units are refused in a release; development builds always use Google's test unit.",
+          "description": "The AdMob rewarded ad unit a release loads on Android: ca-app-pub-<16 digits>/<10 digits>, from the same AdMob account as the build's app id. The default is the owner's unit (AdMobIds.OwnerRewardedUnitAndroid); empty hides the ad offers. Google's sample units are refused in a release; development builds always use Google's test unit.",
           "valueType": "STRING"
         }
       }

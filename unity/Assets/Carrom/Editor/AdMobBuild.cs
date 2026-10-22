@@ -1,9 +1,10 @@
 // The AdMob app id goes into an Android build here, from the build itself:
 // -admobAppId on the command line, else CARROM_ADMOB_APP_ID in the environment.
 // A development build given none carries Google's sample id (test ads). A
-// release carries only a real one, and refuses Google's sample; given none, it
-// is built without the ads SDK at all, because the SDK crashes the app at
-// launch when the manifest has no id. Ads.androidlib/build.gradle reads the
+// release given none carries the owner's (AdMobIds.OwnerAppIdAndroid); given an
+// empty one (CARROM_ADMOB_APP_ID=), it is built without the ads SDK at all,
+// because the SDK crashes the app at launch when the manifest has no id. A
+// release refuses Google's sample. Ads.androidlib/build.gradle reads the
 // Gradle property written here and leaves itself empty when it is blank.
 //
 // Every Android build passes through here, the build menu's included, so a
@@ -34,7 +35,7 @@ namespace Carrom.Editor
         /// <summary>The id an Android build carries; throws when the one given must not be built.</summary>
         public static string Resolve(bool development)
         {
-            string id = AdMobIds.ForBuild(development, Given(), out string error);
+            string id = AdMobIds.ForBuild(development, Given() ?? (development ? null : AdMobIds.OwnerAppIdAndroid), out string error);
             if (error != null) throw new BuildFailedException("AdMob: " + error);
             return id;
         }

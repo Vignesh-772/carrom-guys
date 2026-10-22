@@ -88,7 +88,7 @@ namespace Carrom.Game.Services
         /// says, and a release refuses Google's sample ids or another account's unit
         /// (AdMobIds.RewardedUnit). The server pays by its own ticket, not by the unit.
         /// </summary>
-        public string AdMobRewardedUnitAndroid = "";
+        public string AdMobRewardedUnitAndroid = Online.AdMobIds.OwnerRewardedUnitAndroid;
 
         /// <summary>Every Remote Config parameter the app reads; the template has exactly these.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]

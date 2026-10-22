@@ -174,9 +174,10 @@ changing architecture; each ADR says what would make us reverse it.
   (`docs/ads-setup.md`). The SDK crashes the app at launch without an
   APPLICATION_ID. The id comes from the build (`CARROM_ADMOB_APP_ID` or
   `-admobAppId`, which `AdMobBuild` writes into a Gradle property for the
-  manifest placeholder). A build given none leaves the SDK out completely,
-  with no dependency, manifest entry or bridge, and offers no ads. A release
-  refuses Google's sample ids. The reward is the server's, after AdMob's SSV
+  manifest placeholder); a release given none carries the owner's
+  (`AdMobIds.OwnerAppIdAndroid`). A build given an empty one leaves the SDK
+  out completely, with no dependency, manifest entry or bridge, and offers no
+  ads. A release refuses Google's sample ids. The reward is the server's, after AdMob's SSV
   callback, so the app polls `/wallet` afterwards (`RewardArrival`); the
   SDK's "earned" credits nothing. Google's test units never call any server,
   so a development build against the live server takes no ticket. A ticket is
