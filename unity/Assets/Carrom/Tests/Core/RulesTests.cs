@@ -22,6 +22,22 @@ namespace Carrom.Core.Tests
         }
 
         [Test]
+        public void TheScoreShownIsPointsInFreestyleAndOwnCoinsOffTheBoardOtherwise()
+        {
+            var free = new GameState(new GameConfig(Mode.Freestyle, 2));
+            free.Scores = new[] { 70, 20, 0, 0 };
+            Assert.That((free.ScoreOf(0), free.ScoreOf(1)), Is.EqualTo((70, 20)), "Freestyle shows points");
+            Assert.That(free.ScoreOf(7), Is.EqualTo(0), "a seat that does not exist scores nothing");
+
+            var classic = new GameState(new GameConfig(Mode.Classic, 2));
+            classic.Scores = new[] { 500, 500, 0, 0 };
+            // Whites are 1..9 and blacks 10..18; the queen (19) is nobody's.
+            foreach (int id in new[] { 1, 2, 3, 10, 19 }) classic.Pieces[id].OnBoard = false;
+            Assert.That((classic.ScoreOf(0), classic.ScoreOf(1)), Is.EqualTo((3, 1)),
+                "Classic shows coins of one's colour off the board, never points, as core-rs's score_of does");
+        }
+
+        [Test]
         public void ThreePlayersAreFreestyleOnly()
         {
             var table = new (Mode mode, int players, bool ok)[]
