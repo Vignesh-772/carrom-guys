@@ -45,7 +45,7 @@
 //! `--file <path>` works on another copy of the file. `JT_CACHE=<file>`
 //! keeps `generate`'s draws between runs (see `Cache`).
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 
 use carrom_core::ShotInput;
@@ -2203,58 +2203,80 @@ struct Place {
     n: usize,
 }
 
-/// One draw from each pool, so that the ramp holds ([`ramp_miss`]) and the
-/// whole stays as close as it can to its aims ([`target`]). Dynamic
-/// programming over (stage, draw); a broken ramp is priced at [`FALL_COST`]
-/// a unit, so it breaks only where the pools leave no other way, and
-/// `audit` reports it. Draws that failed confirmation are never picked.
-fn select(seeds: &[u32], pools: &[Vec<Drawn>], places: &[Place]) -> Vec<usize> {
+/// One draw from each pool, so that the ramp holds ([`ramp_miss`], and each
+/// finale stands above the last chapter's) and the whole stays as close as
+/// it can to its aims ([`target`]). Dynamic programming over (stage, draw,
+/// the last chapter's finale); a broken ramp is priced at [`FALL_COST`] a
+/// unit, so it breaks only where the pools leave no other way, and `audit`
+/// reports it. Draws that failed confirmation are never picked.
+fn select(seeds: &[u32], pools: &[Vec<Drawn>], places: &[Place]) -> Result<Vec<usize>, String> {
     let start = seeds.last().copied().unwrap_or(0);
-    // cost[k][c]: the cheapest way to end stage k on draw c, and the draw
-    // of stage k - 1 it came from.
-    let mut cost: Vec<Vec<(f64, usize)>> = Vec::new();
+    // The finale a chapter must beat was picked twelve stages back, so it
+    // rides in the state. Without it a hard finale could be picked that the
+    // next chapter's pool cannot top (40 mm coins: 5-12 at 73 over a 6-12
+    // whose usable draws stop at 64).
+    type State = (usize, Option<u32>);
+    // layers[k][state]: the cheapest way to end stage k in that state, and
+    // the state of stage k - 1 it came from.
+    let mut layers: Vec<BTreeMap<State, (f64, State)>> = Vec::new();
     for (k, pool) in pools.iter().enumerate() {
         let at = &places[k];
         let aim = target(at.chapter, at.n, seeds);
-        let row = pool
-            .iter()
-            .map(|s| {
-                if !s.eligible() {
-                    return (f64::INFINITY, 0);
+        let mut layer = BTreeMap::new();
+        for (c, s) in pool.iter().enumerate() {
+            if !s.eligible() {
+                continue;
+            }
+            let d = s.difficulty();
+            let off = f64::from(d) - aim;
+            let here = off * off;
+            if k == 0 {
+                let first = here + f64::from(ramp_miss(at.n, start, d)) * FALL_COST;
+                layer.insert((c, None), (first, (0, None)));
+                continue;
+            }
+            for (&(p, finale), &(before, _)) in &layers[k - 1] {
+                let prev = pools[k - 1][p].difficulty();
+                // A chapter's stage 1 comes straight after the finale it
+                // must later beat.
+                let beat = if at.n == 1 { Some(prev) } else { finale };
+                let mut miss = ramp_miss(at.n, prev, d);
+                if at.n == 12 {
+                    miss += beat.map_or(0, |f| (f + 1).saturating_sub(d));
                 }
-                let d = s.difficulty();
-                let off = f64::from(d) - aim;
-                let here = off * off;
-                if k == 0 {
-                    return (here + f64::from(ramp_miss(at.n, start, d)) * FALL_COST, 0);
+                let total = before + f64::from(miss) * FALL_COST + here;
+                let best = layer
+                    .entry((c, beat))
+                    .or_insert((f64::INFINITY, (p, finale)));
+                if total < best.0 {
+                    *best = (total, (p, finale));
                 }
-                let mut best = (f64::INFINITY, 0);
-                for (p, prev) in pools[k - 1].iter().enumerate() {
-                    let c = cost[k - 1][p].0
-                        + f64::from(ramp_miss(at.n, prev.difficulty(), d)) * FALL_COST;
-                    if c < best.0 {
-                        best = (c, p);
-                    }
-                }
-                (best.0 + here, best.1)
-            })
-            .collect();
-        cost.push(row);
-    }
-    let mut picks = vec![0; pools.len()];
-    if let Some(last) = cost.last() {
-        let mut at = 0;
-        for (c, &(v, _)) in last.iter().enumerate() {
-            if v < last[at].0 {
-                at = c;
             }
         }
+        if layer.is_empty() {
+            return Err(format!(
+                "{}-{}: no draw is usable on the confirmation seeds",
+                at.chapter + 1,
+                at.n
+            ));
+        }
+        layers.push(layer);
+    }
+    let mut picks = vec![0; pools.len()];
+    if let Some(last) = layers.last() {
+        let mut at = None;
+        for (&state, &(v, _)) in last {
+            if at.is_none_or(|(_, best)| v < best) {
+                at = Some((state, v));
+            }
+        }
+        let mut state = at.map(|(s, _)| s).unwrap_or((0, None));
         for k in (0..pools.len()).rev() {
-            picks[k] = at;
-            at = cost[k][at].1;
+            picks[k] = state.0;
+            state = layers[k][&state].1;
         }
     }
-    picks
+    Ok(picks)
 }
 
 /// Measure every picked draw that has not been confirmed yet on the
@@ -2386,7 +2408,7 @@ fn generate(j: &Journey) -> Result<Journey, String> {
             empty.join(", ")
         ));
     }
-    let mut picks = select(&seed_difficulty, &pools, &places);
+    let mut picks = select(&seed_difficulty, &pools, &places)?;
     for round in 0..CONFIRM_ROUNDS {
         let confirmed = confirm(&mut pools, &picks);
         let mut cache = Cache::new();
@@ -2400,7 +2422,7 @@ fn generate(j: &Journey) -> Result<Journey, String> {
             );
         }
         write_cache(&cache);
-        let next = select(&seed_difficulty, &pools, &places);
+        let next = select(&seed_difficulty, &pools, &places)?;
         eprintln!(
             "confirmation round {round}: {confirmed} confirmed, {} picks changed",
             next.iter().zip(&picks).filter(|(a, b)| a != b).count()
