@@ -20,7 +20,15 @@ namespace Carrom.Game.Progression
         {
             // Install's first flush holds Journey claims by the rules versions the cached
             // /app-config lists; Unity may run AppConfigLoader's own BeforeSceneLoad after this.
-            AppConfigLoader.LoadCache();
+            // A cache that cannot be read must not keep the progression from starting.
+            try
+            {
+                AppConfigLoader.LoadCache();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
             Install(ProgressApi.Shared, Application.persistentDataPath);
         }
 
