@@ -216,6 +216,38 @@ changing architecture; each ADR says what would make us reverse it.
   `FrameShape`, `Grade`, …) and `tool/check.sh` does not build it. A painter
   may only call into that list: geometry shared by a mesh and its paint goes
   in `FrameShape` (the pocket rim's profile lives there for this).
+- **The launch is staged behind a loading view** (`docs/launch.md`).
+  `App.Awake` builds only the interface and `LoadingScreen`. The table,
+  sound, match and home screen are steps in `App.Start`. Until `App.Ready`,
+  `App.Board`, `Rig`, `Sound` and `Match` may still be null. Play tests
+  boot with `yield return TestBoot.Main()`, never a count of frames. A step
+  that throws is logged and skipped, and `LaunchGate`'s timeout reveals the
+  home screen whatever is missing, so nothing can hold the loading view up.
+- **The launch colour is `#231F20` everywhere:** Android's splash, the iOS
+  launch screen (a background-colour type; Unity's Default storyboard has a
+  white root), the loading view and the camera's clear until the table
+  draws. It is defined once, as `LoadingScreen.Colour`. `LaunchSettingsTests`
+  holds ProjectSettings to it.
+- **Nothing on the table is ever drawn plain white while it is painted.**
+  The arena and the small sprites are painter jobs too
+  (`ArtCache.RequestWork`, urgent, `TableSprites`). Each stand-in is the
+  theme's own colour; the caps stay hidden until they are painted. A new
+  untextured unlit part needs a coloured stand-in, or
+  `BootSmokeTests.AssertNothingWhite` fails.
+- **The maple veneer ships uncompressed (RGB24, readable).** Reading it is
+  one copy of its bytes, and the painter expands them. Imported as ASTC, the
+  engine decoded it on the main thread at every launch. Its pixels are let
+  go after each board paint, because reading them again is cheap.
+- **Vulkan's deny list lives in `VulkanFilters`.** Every Android build
+  rewrites `Assets/Settings/VulkanDeviceFilters.asset` from it and keeps
+  GLES3 listed after Vulkan; without GLES3, a denied phone cannot start.
+  Patterns match the whole string, because the docs don't say whether the
+  engine searches or matches.
+- **Service start-ups wait for the first frame** (`AfterFirstFrame`).
+  Remote Config, Play Games and app config start one per frame after the
+  loading view is drawn: JNI and binder calls on the main thread held up
+  the first frame. The cached configs adopted before the scene are all the
+  first frames need.
 
 ## Working in this repo
 
