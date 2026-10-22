@@ -128,6 +128,11 @@ changing architecture; each ADR says what would make us reverse it.
 - **Without a UI theme, nothing sizes the document root.** The default theme
   is what stretches a UIDocument's root over the panel; `UiRoot` does it in
   code (`_root.Fill()`). Remove that and every screen collapses into a strip.
+- **`Ui.Show` clears the whole overlay,** popups and toasts included, and
+  calls no popup's close. `PopupPanel.Open` runs `onClose` when its popup
+  leaves the panel unclosed, so a flow awaiting an answer (the age gate, a
+  Play Games prompt) never waits for good. A screen redrawn just after a
+  toast goes through `Ui.Replace`, or the toast is gone in the same frame.
 - **App belongs to its scene.** The board, camera and lights it builds are
   scene objects, so App must not be DontDestroyOnLoad; `Boot` creates one on
   every scene load that lacks it.
@@ -190,6 +195,34 @@ changing architecture; each ADR says what would make us reverse it.
   `Session.PlayGamesCodes` for a fresh one per exchange or link, including
   the switch after `identity_taken`, and never retry with the same code.
   `Session.LinkPlayGames` skips `Authed`'s refresh-and-retry for that reason.
+  Send codes through `Session.WithFreshPlayGamesCode`: it retries a refused
+  code (`bad_identity`/`bad_identity_token`) exactly once with a new one, and
+  `NextPlayGamesCode` will not hand out a code this process has already sent
+  (it asks once more with `forceRefreshToken`, then gives up).
+- **Play Games v2 says "not authenticated" for almost every failed sign-in,**
+  a player backing out included: a signing key the console lacks, a
+  non-tester, an old Play Store. The bridge passes facts (status code, how long
+  Google's screens hid the game, time taken) and `PlayGamesFacts` decides in C#,
+  under EditMode tests. Never map a bare false to "cancelled" in Java again.
+  Every step goes to `SignInLog` (`[signin]` in logcat, `Reported` for
+  telemetry); docs/signin-checklist.md reads the lines.
+- **The device id is kept only once the server has made its guest.** A phone
+  with no saved id signs in through Play Games first, so an id kept for a
+  sign-in that stopped at the age gate, or failed, would end Play Games
+  restores for good. For the same reason a Play Games or server failure that
+  may pass (network, timeout, `provider_unavailable`, 5xx) throws
+  `play_games_unreachable` rather than falling through to a new guest;
+  `OnlineScreens.SignIn` then offers Try again or Play as guest. Builds
+  before October 2026 saved the id at once; a saved id the server answers
+  with `age_bracket_required` was nobody's guest, so it is dropped and Play
+  Games tried first.
+- **PlayGamesAccount's time limits run on Unity's clock**
+  (`Awaitable.WaitForSecondsAsync`), which stands still while Google's screens
+  pause the game's activity, so time spent on the account picker does not
+  count. Tests pass their own clock; the sign-in limit is 120 s of game time.
+  A check or sign-in Play Games confirms after its limit still connects the
+  session, so a slow first launch after a reinstall makes no guest; a code
+  that comes late is dropped, never sent.
 - **AndroidJavaProxy picks the C# method by the arguments' runtime types,** so
   a Java callback passing `null` never matches by reflection. Override
   `Invoke(string, object[])` instead (`PlayGames.cs`), and keep Java classes
@@ -271,13 +304,17 @@ changing architecture; each ADR says what would make us reverse it.
 - Branch from `main` and open a PR; don't commit on `main` once it has a
   remote. Commit only the files your change touches.
 - Before a PR: `tool/check.sh` (Rust core and the frozen rules-1 core, C#
-  twin vs corpus, the game's engine-free rules, compile of all Unity scripts). With a Unity licence also
-  `tool/unity.sh test`. After touching `OnlineSession`/`MatchSocket`, also
-  `tool/netcheck.sh offline`.
+  twin vs corpus, the game's engine-free rules, compile of all Unity
+  scripts). With a Unity licence also `tool/unity.sh test`. After touching
+  `OnlineSession`/`MatchSocket`, also `tool/netcheck.sh offline`.
 - `tool/check.sh` compiles none of `Tests/` (no NUnit/TestTools in the
   harness) except the engine-free tests `dotnet/Carrom.Game.Tests` lists.
   After merging branches, run `tool/unity.sh test`: two branches
   once each added a `JourneyData` and only the play tests saw the clash.
+- To compile-check EditMode tests without Unity, build them as their own
+  assembly that references `Carrom.UnityCompile` (plus NUnit and a `LogAssert`
+  stand-in). Compiled into the game's assembly, their `Carrom.Progress`
+  namespace hides the game's `Progress` class and nothing builds.
 - New behaviour ships with tests that state the rule they protect in the
   name, with a failure message. Any non-obvious constraint you hit goes here.
 - Comments explain why, not what.

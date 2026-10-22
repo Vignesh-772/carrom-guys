@@ -116,14 +116,23 @@ A **rules version** names how a shot plays: the physics and its constants, the t
   - A code is single-use: every request that carries one needs a fresh code, including a retry.
 - **The server** trades the code at `https://oauth2.googleapis.com/token` (`grant_type=authorization_code`, empty `redirect_uri`) with `CARROM_PLAY_GAMES_CLIENT_ID` / `CARROM_PLAY_GAMES_CLIENT_SECRET`, then reads `GET https://games.googleapis.com/games/v1/players/me`. The identity is provider `play_games`, subject `playerId`.
 - **`/auth/exchange`** behaves as for `device` and `google`: it creates the account on first sight, which needs `age_bracket`. A new account with no `display_name` is named after the Play Games display name.
-- **Errors:**
-  - `409 identity_taken` (link): that Play Games player already has another Carrom account. Nothing is moved; the app offers to switch, which is `/auth/exchange` with a fresh code.
-  - `400 bad_identity_token` (or `401 bad_identity`, the existing exchange code): Google refused the code.
-  - `503 provider_not_configured`: the server has no Play Games client secret. An older server answers `400 unknown_provider` on exchange and `501 provider_not_configured` on link; the app treats both as "not switched on" and stays a guest.
-- **What the app does** (`Game/Net/PlayGamesAccount.cs`):
+- **Errors** (as the server sends them; `message` can carry Google's raw reply, so the app never shows it):
+
+  | Endpoint | Status and code | Meaning | What the app does |
+  |---|---|---|---|
+  | exchange | `401 bad_identity` | Google refused the code (`invalid_grant`) | Retries once with a fresh code; then "Play Games couldn't confirm your account" (a sign-in with no account of its own falls back to a guest) |
+  | link | `401 bad_identity_token` | the same, on link | the same |
+  | link | `409 identity_taken` | that Play Games player already has another Carrom account | Nothing is moved; offers to switch, which is `/auth/exchange` with a fresh code. Never retried |
+  | exchange | `400 unknown_provider` | no Play Games client secret, or a server too old to know `play_games` | "Not switched on yet"; stays a guest and stops offering Play Games for the process |
+  | link | `501 provider_not_configured` | the same, on link | the same |
+  | both | `503 provider_unavailable` | the server could not finish with Google (unreachable, or Google refused our client) | "Play Games isn't answering right now"; not retried at once. A phone with no account of its own makes no guest (below) |
+  | exchange | `400 age_bracket_required` | a new Play Games player | The age gate, then the same exchange with a fresh code |
+- **What the app does** (`Game/Net/PlayGamesAccount.cs`, `Game/Net/Session.cs`):
   - At launch, when Play Games has signed the player in by itself: a phone with no session and no guest of its own signs in with Play Games, which brings an account back after a reinstall. A new player is asked their age first, as always: the age gate's sign-in then goes through Play Games with a fresh code.
   - A guest not yet linked is linked. On `identity_taken` the player is asked whether to switch; declining keeps the guest, and later launches stop asking.
-  - The account popup and the profile have "Sign in with Play Games" for an account not linked yet.
+  - The account popup and the profile have "Sign in with Play Games" for an account not linked yet. It signs in to Play Games first, then to the game, so a phone with no session goes straight to the account Play Games holds. One sign-in runs at a time; the profile's button is locked and reads "Signing in…" meanwhile.
+  - The device id is kept only once the server has made its guest. When Play Games or the server cannot be reached during the sign-in of a phone with no account of its own, the sign-in stops with the app's own `play_games_unreachable` and nothing is made: going online asks "Couldn't reach Play Games" with Try again and Play as guest.
+  - Every step is logged with a `[signin]` prefix and reported to `SignInLog.Reported` (`docs/signin-checklist.md`).
   - After an account deletion nothing signs back in until the player does, since signing in cancels the deletion.
   - None of it blocks offline play.
 - `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}}`.

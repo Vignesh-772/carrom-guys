@@ -42,12 +42,19 @@ namespace Carrom.Game.Net
         // Play Games (and the other providers)
         /// <summary>409 on /auth/link: that Play Games player already belongs to another account.</summary>
         public const string IdentityTaken = "identity_taken";
-        /// <summary>400/401: Google refused the server auth code.</summary>
+        /// <summary>401 on /auth/link: Google refused the server auth code (on /auth/exchange the same is bad_identity).</summary>
         public const string BadIdentityToken = "bad_identity_token";
-        /// <summary>The server has no client secret for the provider (503; an older server says 501 on /auth/link).</summary>
+        /// <summary>501 on /auth/link: the server has no Play Games client secret.</summary>
         public const string ProviderNotConfigured = "provider_not_configured";
-        /// <summary>400 from an older server's /auth/exchange, which knows no play_games.</summary>
+        /// <summary>400 on /auth/exchange: the server has no Play Games client secret, or is too old to know play_games.</summary>
         public const string UnknownProvider = "unknown_provider";
+        /// <summary>503 on either: the server could not finish with Google (unreachable, or our client refused). Not the code's fault.</summary>
+        public const string ProviderUnavailable = "provider_unavailable";
+        /// <summary>
+        /// The app's own, never the server's: a phone with no account of its own could not reach Play Games
+        /// just now, so nothing was made in its place (Session.EnsureSignedIn). Try again, or Session.PlayAsGuest.
+        /// </summary>
+        public const string PlayGamesUnreachable = "play_games_unreachable";
 
         // gates
         public const string UpdateRequired = "update_required";

@@ -42,41 +42,98 @@ namespace Carrom.Game.UI
             App.OpenAccount = app => _ = OpenAccount(app);
             var playGames = PlayGamesAccount.Shared;
             playGames.AskSwitch = AskSwitchToPlayGames;
+            playGames.SignInToGame = SignInForPlayGames;
             playGames.Tell = text => App.Instance?.Ui.Toast(text);
+        }
+
+        static async Awaitable<bool> SignInForPlayGames()
+        {
+            if (App.Instance == null)
+            {
+                await Session.Shared.EnsureSignedIn();
+                return true;
+            }
+            return await SignIn(App.Instance);
         }
 
         static string LowerFirst(string s) => string.IsNullOrEmpty(s) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
 
         static LobbyPump _pump;
 
-        /// <summary>Signs in if needed. Returns false (having told the player why) if that failed.</summary>
+        /// <summary>
+        /// Signs in if needed. Returns false (having told the player why) if that failed. A
+        /// phone whose account Play Games may hold, but which could not reach Play Games just
+        /// now, asks before making a guest in its place.
+        /// </summary>
         public static async Awaitable<bool> SignIn(App app)
         {
-            try
+            string bracket = null;
+            while (true)
             {
-                await Session.Shared.EnsureSignedIn();
-                return true;
-            }
-            catch (Exception e) when (Session.NeedsAgeBracket(e))
-            {
-                string bracket = await AskAgeBracket(app);
-                if (bracket == null) return false;
                 try
                 {
-                    await Session.Shared.EnsureSignedIn(bracket, Settings.PlayerName);
+                    if (bracket == null) await Session.Shared.EnsureSignedIn();
+                    else await Session.Shared.EnsureSignedIn(bracket, Settings.PlayerName);
                     return true;
                 }
-                catch (Exception again)
+                catch (Exception e) when (bracket == null && Session.NeedsAgeBracket(e))
                 {
-                    app.Ui.Toast(Friendly.Error(again));
+                    bracket = await AskAgeBracket(app);
+                    if (bracket == null) return false;
+                }
+                catch (Exception e) when (Session.PlayGamesUnreachable(e))
+                {
+                    bool? retry = await AskPlayGamesUnreachable();
+                    if (retry == null) return false;
+                    if (retry == false) Session.Shared.PlayAsGuest();
+                }
+                catch (Exception e)
+                {
+                    app.Ui.Toast(Friendly.Error(e));
                     return false;
                 }
             }
-            catch (Exception e)
+        }
+
+        /// <summary>
+        /// Play Games did not answer a sign-in that might have brought this phone's account back.
+        /// True tries again, false plays as a guest of this phone, null (closed) does neither.
+        /// </summary>
+        static async Awaitable<bool?> AskPlayGamesUnreachable()
+        {
+            var done = new AwaitableCompletionSource<bool?>();
+            var box = PopupPanel.Build("PLAY GAMES", out var content, "blue", 900);
+            content.Add(Ui.Title("Couldn't reach Play Games", 56, Ui.Ink));
+            var line = Ui.Body("If you've played before, your progress is on your Play Games account. Try again to bring it back.", 32, Ui.Ink);
+            line.style.whiteSpace = WhiteSpace.Normal;
+            line.style.marginTop = 10;
+            content.Add(line);
+            var why = Ui.Body("Playing as a guest starts a new profile on this phone.", 28, Ui.Muted);
+            why.style.whiteSpace = WhiteSpace.Normal;
+            why.style.marginTop = 10;
+            content.Add(why);
+            Action close = null;
+            void Pick(bool? choice)
             {
-                app.Ui.Toast(Friendly.Error(e));
-                return false;
+                done.TrySetResult(choice);
+                close?.Invoke();
             }
+            var buttons = Ui.Row();
+            buttons.style.marginTop = 34;
+            var guest = Ui.KitButton("Play as guest", () => Pick(false), Ui.Look.Cream, null, 130, 40);
+            guest.name = "play-games-guest";
+            guest.style.flexGrow = 1;
+            guest.style.flexBasis = 0;
+            buttons.Add(guest);
+            var again = Ui.KitButton("Try again", () => Pick(true), Ui.Look.Primary, "sync", 130, 44);
+            again.name = "play-games-retry";
+            again.style.flexGrow = 1;
+            again.style.flexBasis = 0;
+            again.style.marginLeft = 20;
+            buttons.Add(again);
+            content.Add(buttons);
+            close = PopupPanel.Open(box, tapOutsideCloses: false, onClose: () => done.TrySetResult(null));
+            return await done.Awaitable;
         }
 
         static async Awaitable<string> AskAgeBracket(App app)
@@ -111,15 +168,12 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>
-        /// "Sign in with Play Games" from the account popup or the profile: signs in to the
-        /// game as usual (age gate and all), then to Play Games, and links the two or offers
-        /// the profile that Play Games player already has.
+        /// "Sign in with Play Games" from the account popup or the profile: signs in to Play
+        /// Games first, then to the game (age gate and all, through Play Games when this phone
+        /// has no account of its own), and links the two or offers the profile that Play Games
+        /// player already has.
         /// </summary>
-        public static async Awaitable SignInWithPlayGames(App app)
-        {
-            if (!await SignIn(app)) return;
-            await PlayGamesAccount.Shared.SignInFromButton();
-        }
+        public static Awaitable SignInWithPlayGames(App app) => PlayGamesAccount.Shared.SignInFromButton();
 
         /// <summary>The popup for a Play Games player that already has a profile. True switches to it.</summary>
         static async Awaitable<bool> AskSwitchToPlayGames()
@@ -1083,6 +1137,9 @@ namespace Carrom.Game.UI
                 var signIn = Ui.KitButton("Sign in with Play Games", () =>
                 {
                     close?.Invoke();
+                    // The popup is gone and Google's screens may take a moment to appear: say it has started,
+                    // briefly, so the outcome's own toast does not land on top of this one.
+                    if (!playGames.Busy) app.Ui.Toast("Signing in with Play Games…", 1f);
                     _ = SignInWithPlayGames(app);
                 }, Ui.Look.Secondary, "sports_esports", 130, 40);
                 signIn.name = "account-play-games";

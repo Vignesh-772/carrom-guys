@@ -4,7 +4,9 @@
 // strengths map onto the computer's 1–10 scale, dev services never displace
 // real ones, the HUD never covers the board square, the menus register on
 // App's hooks, a grant celebrates once and only off the table, story beats
-// queue, and a drag scrolls a list without pressing what is under it.
+// queue, a drag scrolls a list without pressing what is under it, a popup a
+// screen change takes still answers whoever awaits it, and the profile redrawn
+// after a sign-in keeps the toast that says how it went.
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -545,6 +547,53 @@ namespace Carrom.Play.Tests
             for (int i = 0; i < 3; i++) yield return null;
             Assert.That(app.Ui.Overlay[0], Is.SameAs(home), "settings opens over home; home must not be rebuilt (it flickered on every tap of the gear)");
             Assert.That(app.Ui.Overlay.childCount, Is.EqualTo(2), "home plus the settings sheet's scrim, nothing more");
+        }
+
+        [UnityTest]
+        public IEnumerator APopupTakenByAScreenChangeStillTellsWhoeverAwaitsItsAnswer()
+        {
+            SceneManager.LoadScene("Main");
+            for (int i = 0; i < 5; i++) yield return null;
+            var app = Object.FindAnyObjectByType<App>();
+            app.GoHome();
+            yield return null;
+
+            int taken = 0;
+            PopupPanel.Open(PopupPanel.Build("WELCOME", out _), tapOutsideCloses: false, onClose: () => taken++);
+            yield return null;
+            app.GoHome();
+            yield return null;
+            Assert.That(taken, Is.EqualTo(1),
+                "Ui.Show took the popup without its close: the age gate's or a Play Games prompt's flow must still hear it closed, or the sign-in button stays locked");
+
+            int closed = 0;
+            var close = PopupPanel.Open(PopupPanel.Build("WELCOME", out _), tapOutsideCloses: false, onClose: () => closed++);
+            yield return null;
+            close();
+            // A screen change while it fades out takes it from the panel a second time.
+            app.GoHome();
+            yield return null;
+            Assert.That(closed, Is.EqualTo(1), "a popup closed the usual way says so once, not again when it leaves the panel");
+        }
+
+        [UnityTest]
+        public IEnumerator TheProfileRedrawnAfterAPlayGamesSignInKeepsTheToastThatSaysHowItWent()
+        {
+            yield return WithMenus(Check);
+
+            IEnumerator Check(App app, FakeCareer career)
+            {
+                ProfileScreen.Show(app);
+                for (int i = 0; i < 3; i++) yield return null;
+                var before = app.Ui.Overlay[0];
+                app.Ui.Toast("Play Games sign-in didn't finish. You can try again any time.");
+                int withToast = app.Ui.Overlay.childCount;
+                ProfileScreen.Redraw(app, before.Q<Label>());
+                yield return null;
+                Assert.That(app.Ui.Overlay[0], Is.Not.SameAs(before), "the profile is drawn again, its button no longer locked");
+                Assert.That(app.Ui.Overlay.childCount, Is.EqualTo(withToast),
+                    "and the toast that says how the sign-in went is still over it: Ui.Show would have cleared it in the same frame");
+            }
         }
 
         [UnityTest]

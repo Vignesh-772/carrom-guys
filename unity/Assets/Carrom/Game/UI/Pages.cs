@@ -681,11 +681,19 @@ namespace Carrom.Game.UI
             return box;
         }
 
-        /// <summary>Push the box over a scrim; tapping the scrim closes it too when allowed.</summary>
+        /// <summary>
+        /// Push the box over a scrim; tapping the scrim closes it too when allowed. <paramref name="onClose"/>
+        /// runs once however the popup goes, including when a screen change takes it or there is no
+        /// screen to show it on.
+        /// </summary>
         public static Action Open(VisualElement box, bool tapOutsideCloses = true, Action onClose = null)
         {
             var ui = App.Instance != null ? App.Instance.Ui : null;
-            if (ui == null) return () => { };
+            if (ui == null)
+            {
+                onClose?.Invoke();
+                return () => { };
+            }
             var close = ui.Push(box);
             Action closeAll = () =>
             {
@@ -693,6 +701,15 @@ namespace Carrom.Game.UI
                 onClose?.Invoke();
             };
             box.userData = closeAll;
+            // Ui.Show takes every popup without its close. A flow awaiting this one's answer (the age
+            // gate, a Play Games prompt) would otherwise wait for good, holding the sign-in button's lock.
+            if (onClose != null)
+                box.RegisterCallback<DetachFromPanelEvent>(_ =>
+                {
+                    if (!ReferenceEquals(box.userData, closeAll)) return;
+                    box.userData = null;
+                    onClose();
+                });
             var scrim = box.parent;
             if (tapOutsideCloses && scrim != null)
                 scrim.RegisterCallback<ClickEvent>(e =>

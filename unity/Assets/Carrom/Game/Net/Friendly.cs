@@ -23,6 +23,8 @@ namespace Carrom.Game.Net
             ErrorCodes.IdentityTaken => "This Play Games account already has a Carrom profile.",
             ErrorCodes.BadIdentityToken or ErrorCodes.BadIdentity => "We couldn't confirm that sign-in. Try again.",
             ErrorCodes.ProviderNotConfigured or ErrorCodes.UnknownProvider => "Play Games sign-in isn't switched on yet. You can keep playing as a guest.",
+            ErrorCodes.ProviderUnavailable => "Play Games isn't answering right now. Try again in a minute.",
+            ErrorCodes.PlayGamesUnreachable => "Couldn't reach Play Games. Try again.",
             ErrorCodes.NoSuchRoom => "No open room with that code.",
             ErrorCodes.RoomFull => "That room is full.",
             ErrorCodes.RoomNotFull => "Waiting for every seat to fill.",
@@ -45,10 +47,21 @@ namespace Carrom.Game.Net
 
         public static string Error(Exception e) => e is ApiException a ? Error(a.Code, a.Message) : "Something went wrong. Try again.";
 
-        /// <summary>A Play Games sign-in or link the server turned down, in the player's words.</summary>
-        public static string PlayGames(Exception e) => e is ApiException a && (a.Code == ErrorCodes.BadIdentityToken || a.Code == ErrorCodes.BadIdentity)
-            ? "Play Games couldn't confirm your account. Try again."
-            : Error(e);
+        public const string PlayGamesGeneric = "Couldn't sign in with Play Games. Try again.";
+
+        /// <summary>
+        /// A Play Games sign-in or link the server turned down, in the player's words. Never the
+        /// server's own text: on these endpoints it can carry Google's raw reply.
+        /// </summary>
+        public static string PlayGames(Exception e)
+        {
+            if (!(e is ApiException a)) return PlayGamesGeneric;
+            if (a.Code == ErrorCodes.BadIdentityToken || a.Code == ErrorCodes.BadIdentity) return "Play Games couldn't confirm your account. Try again.";
+            string known = Error(a.Code, serverMessage: null);
+            return known == Generic ? PlayGamesGeneric : known;
+        }
+
+        const string Generic = "Something went wrong. Try again.";
 
         /// <summary>A shot_rejected reason: the hub's turn checks, or the rules' ShotError codes.</summary>
         public static string ShotRejected(string reason) => reason switch
