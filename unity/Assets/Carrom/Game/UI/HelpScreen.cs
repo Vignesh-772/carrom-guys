@@ -16,22 +16,36 @@ namespace Carrom.Game.UI
         /// config (or its defaults offline), so Help never describes a rule the server
         /// stopped playing.
         /// </summary>
-        public static (string q, string a)[] Faq(AppConfig config) => Faq(config, PlayGames.Shared.Available);
+        public static (string q, string a)[] Faq(AppConfig config) =>
+            Faq(config, PlayGames.Shared.Available, AppleSignIn.Shared.Available && config.TakesProvider(Session.AppleProvider));
 
         /// <summary>The answers, naming Play Games only where this phone has it (never on an iPhone).</summary>
-        public static (string q, string a)[] Faq(AppConfig config, bool playGamesHere)
+        public static (string q, string a)[] Faq(AppConfig config, bool playGamesHere) => Faq(config, playGamesHere, appleHere: false);
+
+        /// <summary>
+        /// The answers, naming Play Games only where this phone has it (never on an iPhone) and Apple
+        /// only where this phone can sign in with it; link codes only where the server has them.
+        /// </summary>
+        public static (string q, string a)[] Faq(AppConfig config, bool playGamesHere, bool appleHere)
         {
             var cards = config.RoomCards;
             string howToGet = (cards.WelcomeSentence() + " " + cards.RefillSentence()).Trim();
-            return new[]
+            string keep = playGamesHere
+                ? "Progress is saved on our server. Sign in with Play Games to keep it when you change phones."
+                : appleHere
+                    ? "Progress is saved on our server. Sign in with Apple to keep it when you change iPhones or reinstall."
+                    : "Progress is saved on our server, for the account on this phone. Keep the game installed to keep it.";
+            var faq = new System.Collections.Generic.List<(string, string)>
             {
                 ("How do I get room cards?", howToGet),
                 ("Rooms are free?", "Opening a room with friends is free. A match uses one room card when it starts."),
-                ("Will I lose my progress?", playGamesHere
-                    ? "Progress is saved on our server. Sign in with Play Games to keep it when you change phones."
-                    : "Progress is saved on our server, for the account on this phone. Keep the game installed to keep it."),
-                ("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."),
+                ("Will I lose my progress?", keep),
             };
+            if (config.LinkCodes)
+                faq.Add(("Can I play on another phone too?",
+                    "Yes. On the phone you play on, open Settings, then Account, then Link another device. Type the code it shows on the other phone, under I have a link code."));
+            faq.Add(("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."));
+            return faq.ToArray();
         }
 
         public static void Show()

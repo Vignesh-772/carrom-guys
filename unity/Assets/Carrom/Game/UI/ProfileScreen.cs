@@ -152,6 +152,29 @@ namespace Carrom.Game.UI
                 }
                 card.Add(playGames);
             }
+            var apple = Net.AppleAccount.Shared;
+            if (apple.Offer)
+            {
+                // An iPhone's guest lives in this install until Apple carries it past a reinstall or to a new iPhone.
+                Button signIn = null;
+                signIn = AppleButton.Build(async () =>
+                {
+                    if (apple.Busy) return;
+                    signIn.SetEnabled(false);
+                    try
+                    {
+                        await AccountScreens.SignInWithApple();
+                    }
+                    finally
+                    {
+                        if (signIn.panel != null) Redraw(app, signIn);
+                    }
+                }, 120);
+                signIn.name = "profile-apple";
+                signIn.style.marginTop = 20;
+                signIn.style.alignSelf = Align.FlexStart;
+                card.Add(signIn);
+            }
             if (level != null)
             {
                 var xpRow = Ui.Row().NoPick();
