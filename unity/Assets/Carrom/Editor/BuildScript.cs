@@ -78,14 +78,6 @@ namespace Carrom.Editor
             // view that follows them is the same, so the hand-over shows nothing.
             PlayerSettings.SplashScreen.backgroundColor = LoadingScreen.Colour;
             VulkanFilters.Apply();
-            // A stack trace for every log line is a stack walk on a slow phone's main thread,
-            // dozens of them at launch. Errors and exceptions keep theirs; development builds
-            // keep them all.
-            var ordinary = development ? StackTraceLogType.ScriptOnly : StackTraceLogType.None;
-            PlayerSettings.SetStackTraceLogType(LogType.Log, ordinary);
-            PlayerSettings.SetStackTraceLogType(LogType.Warning, ordinary);
-            foreach (var serious in new[] { LogType.Error, LogType.Exception, LogType.Assert })
-                PlayerSettings.SetStackTraceLogType(serious, StackTraceLogType.ScriptOnly);
             PlayerSettings.Android.forceInternetPermission = true;
             // Dev builds talk to a laptop server over plain HTTP (http://10.0.2.2:8080
             // from the emulator); release builds only ever use HTTPS.
@@ -110,13 +102,25 @@ namespace Carrom.Editor
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new InvalidOperationException("No scenes in the build settings");
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)) ?? ".");
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            // Set for this build only: the editor's console reads the same setting.
+            var quiet = QuietLogs(options);
+            var kept = quiet.Select(PlayerSettings.GetStackTraceLogType).ToArray();
+            BuildReport report;
+            try
             {
-                scenes = scenes,
-                locationPathName = output,
-                target = BuildTarget.Android,
-                options = Compressed(options),
-            });
+                foreach (var type in quiet) PlayerSettings.SetStackTraceLogType(type, StackTraceLogType.None);
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = output,
+                    target = BuildTarget.Android,
+                    options = Compressed(options),
+                });
+            }
+            finally
+            {
+                for (int i = 0; i < quiet.Length; i++) PlayerSettings.SetStackTraceLogType(quiet[i], kept[i]);
+            }
             var summary = report.summary;
             Debug.Log($"[carrom-build] {summary.result}: {output} ({summary.totalSize / (1024 * 1024)} MB, {summary.totalErrors} errors)");
             if (Application.isBatchMode) EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
@@ -132,6 +136,15 @@ namespace Carrom.Editor
             options &= ~(BuildOptions.CompressWithLz4 | BuildOptions.CompressWithLz4HC);
             return options | ((options & BuildOptions.Development) != 0 ? BuildOptions.CompressWithLz4 : BuildOptions.CompressWithLz4HC);
         }
+
+        /// <summary>
+        /// The log types a build of <paramref name="options"/> records no stack trace for. A
+        /// release walks no stack for ordinary lines and warnings: dozens at launch, each a
+        /// stack walk on a slow phone's main thread. Errors and exceptions keep theirs, and
+        /// development builds keep them all.
+        /// </summary>
+        public static LogType[] QuietLogs(BuildOptions options) =>
+            (options & BuildOptions.Development) != 0 ? Array.Empty<LogType>() : new[] { LogType.Log, LogType.Warning };
 
         static string Arg(string name)
         {

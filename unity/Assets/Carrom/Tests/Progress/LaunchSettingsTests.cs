@@ -58,6 +58,16 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
+        public void ReleaseBuildsWalkNoStackForOrdinaryLogLines()
+        {
+            Assert.That(BuildScript.QuietLogs(BuildOptions.None), Is.EquivalentTo(new[] { LogType.Log, LogType.Warning }),
+                "a release records no stack for log lines and warnings: each is a stack walk on a slow phone's main thread");
+            Assert.That(BuildScript.QuietLogs(BuildOptions.None), Has.None.EqualTo(LogType.Error).And.None.EqualTo(LogType.Exception),
+                "errors and exceptions keep their stacks: a crash report needs them");
+            Assert.That(BuildScript.QuietLogs(BuildOptions.Development), Is.Empty, "development builds keep every stack");
+        }
+
+        [Test]
         public void OldAndroidAndRiskyGpusRunOnGles3()
         {
             Assert.That(VulkanFilters.Denied("Adreno (TM) 506", "9"), Is.True, "Android 9 keeps off Vulkan, whatever the GPU");
