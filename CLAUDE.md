@@ -540,6 +540,12 @@ changing architecture; each ADR says what would make us reverse it.
   `dotnet/Carrom.Telemetry.Tests` list. After merging branches, run
   `tool/unity.sh test`: two branches
   once each added a `JourneyData` and only the play tests saw the clash.
+- Run the generators (`gen_corpus`, `gen_wire_golden`, `gen_journey_corpus`,
+  `gen_progression_corpus`, `journey_tool`) with this worktree's own cargo
+  target, never one shared with another worktree. They write to
+  `env!("CARGO_MANIFEST_DIR")`, baked in at build time, and cargo judges a
+  shared target's example fresh by the sources' times: it can run the binary
+  another worktree built and rewrite that worktree's `conformance/`.
 - To compile-check EditMode tests without Unity, build them as their own
   assembly that references `Carrom.UnityCompile` and, since they reach
   `Carrom.Editor`, `Carrom.UnityEditorCompile` (plus NUnit and a `LogAssert`
