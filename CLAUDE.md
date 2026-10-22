@@ -320,7 +320,8 @@ changing architecture; each ADR says what would make us reverse it.
   queued step in try/catch and every animation through `Run`, whose finish
   always runs (end, exception, or the watchdog after 4× the shot's length +
   5 s). Don't set `_animating` by hand or start a table animation with a bare
-  `StartCoroutine`.
+  `StartCoroutine`. What the table survives goes to Crashlytics through
+  `MatchController.Failed`, with where it happened, once.
 - **During a match the socket checks its link every 4 s** (drops it after
   10 s of silence; 15 s / 40 s in the lobby), and a shot with no answer in
   5 s drops the link so the reconnect resends it. `OnlineSession` calls

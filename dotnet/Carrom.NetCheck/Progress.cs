@@ -206,7 +206,9 @@ static class Progress
             $"verify 1-1 with power 5000 -> {Said(e)} (index {live.LastBody?["index"]}, reason {live.LastBody?["reason"]}), which the queue drops");
 
         var a = await api.VerifyStage("1-1", stage.Solution, Params.RulesVersion);
-        Answered("POST /journey/verify 1-1", a, ("stars", Shapes.Int));
+        Answered("POST /journey/verify 1-1", a, Shapes.Verified);
+        check((int?)live.LastBody?["rules"] == Params.RulesVersion,
+            $"the verify answer names the version that replayed the claim: the claim's own, {Params.RulesVersion} (server {live.LastBody?["rules"]})");
         check(local.Phase == ChallengePhase.Won && a.Stars == local.Stars,
             $"server's replay of 1-1's solution = the client's Challenge.Replay: {a.Stars} stars (client {local})");
         var stageGrants = a.Grants.Where(g => g.Source == "stage").ToList();
@@ -215,7 +217,7 @@ static class Progress
         check(got == expected, $"stage grants are the client table's star rewards: {expected} (server {got})");
         check((int?)latest["journey"]["stars"]["1-1"] == a.Stars, $"progress.journey.stars[1-1] = {latest["journey"]["stars"]["1-1"]}");
         a = await api.VerifyStage("1-1", stage.Solution, Params.RulesVersion);
-        Answered("POST /journey/verify 1-1 again", a, ("stars", Shapes.Int));
+        Answered("POST /journey/verify 1-1 again", a, Shapes.Verified);
         check(a.Grants.Count == 0 && a.Stars == local.Stars, $"verifying a held stage again grants nothing ({a.Grants.Count} grants)");
 
         e = await Refusal(() => api.ClaimCheckpoint("1-1"));
@@ -228,7 +230,7 @@ static class Progress
         var four = data.Journey.Stage("1-4");
         var local4 = Challenge.Replay(four, four.Solution).Status;
         a = await api.VerifyStage("1-4", four.Solution, Params.RulesVersion);
-        Answered("POST /journey/verify 1-4", a, ("stars", Shapes.Int));
+        Answered("POST /journey/verify 1-4", a, Shapes.Verified);
         check(local4.Phase == ChallengePhase.Won && a.Stars == local4.Stars, $"server's replay of 1-4's solution = the client's: {a.Stars} stars (client {local4})");
 
         a = await api.ClaimCheckpoint("1-4");

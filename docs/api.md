@@ -22,7 +22,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 - **Money:** every mutation of coins or room cards is a ledger entry with a unique idempotency key. Replaying a request returns the first result and never applies it twice.
 
 ## Config
-`GET /app-config?platform=android&build=12` returns the following. It is cacheable, and the server sends an `ETag`.
+`GET /app-config?platform=android&build=12` returns the following. It is cacheable, and the server sends an `ETag`: the stored document's, with the rules versions it plays after it (`"<sha>-rules-1.2"`), so a phone holding the document from a server that played other versions fetches it again.
 ```json
 {
   "config_version": 3,
@@ -39,7 +39,8 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
                  "price_coins": 100, "max_per_purchase": 50, "welcome": 10},
   "matchmaking": {"bot_offer_after_seconds": 30},
   "match": {"disconnect_grace_seconds": 60, "timeouts_to_forfeit": 3},
-  "ads": {"rewarded_ad_units": []}
+  "ads": {"rewarded_ad_units": []},
+  "rules": [1, 2]
 }
 ```
 - Unknown flags count as **on**, which is ChessMate's rule. So a new flag that must start off has to be written as `false` explicitly.
@@ -53,7 +54,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   - `price_coins` is the shop price of one card (the catalog's `room_card_price_coins` reads it too), `max_per_purchase` the most one `/shop/buy` takes, and `welcome` the cards a new account starts with.
   - Help, the store's "coming soon" note and the out-of-cards messages are written from these numbers, never from copies in the app.
 - **`matchmaking`** and **`match`** are the server's own timings; the app does not read them yet.
-- **`ads.rewarded_ad_units`** lists the rewarded ad units (`ca-app-pub-…/N` or just `N`) whose SSV callbacks the server credits; empty credits any unit. A release build offers ads only from a unit this list lets through (`AdRules.Credits`, the server's own rule). Which unit the app loads is Remote Config's `admob_rewarded_unit_android` (`docs/ads-setup.md`).
+- **`ads.rewarded_ad_units`** lists the rewarded ad units (`ca-app-pub-…/N` or just `N`) whose SSV callbacks the server credits; empty credits any unit (and the server logs a warning on each callback). A callback from another unit answers `200 {credited: false, reason: "unknown_ad_unit"}` and leaves the ticket for one of ours. The list is public: `GET /app-config` serves the whole document, and the ids ship in the app anyway. A release build offers ads only from a unit this list lets through (`AdRules.Credits`, the server's own rule). Which unit the app loads is Remote Config's `admob_rewarded_unit_android` (`docs/ads-setup.md`).
 - **`rules`** (`[1, 2]`) lists the rules versions this server plays, ascending; see [Rules versions](#rules-versions). The server adds it when serving the document. It is not stored: `PUT /admin/config` ignores it.
 
 ## Rules versions
@@ -70,20 +71,20 @@ A **rules version** names how a shot plays: the physics and its constants, the t
 | Where | How | What reads it |
 |---|---|---|
 | Socket | `GET /ws?token=…&platform=android&build=12&rules=2` | The connection's version, for everything it does: queues, rooms, matches. |
-| REST | `x-client-rules: 2` header, or `rules=2` in the query, beside `platform` and `build` | `POST /rooms` (the room takes it) and `POST /rooms/join` (must match the room's). Other routes ignore it. |
+| REST | `x-client-rules: 2` header, or `rules=2` in the query, beside `platform` and `build` | `POST /rooms` (the room takes it) and `POST /rooms/join` (must match the room's). Other routes ignore it. Something that is not a whole number answers `400 bad_rules` on those two. |
 | Journey claim | `"rules": 2` in the body of `POST /journey/verify` | The version the stage was **played** on, stamped when the win was queued, never the app's current one: a claim queued before an app update keeps its version. The header is not read on this route. |
 
 ### What the server does with it
-- **The socket:** a version the server does not play is upgraded and then closed with **`4006`** (`close_code::RULES_UNSUPPORTED`). The close reason is `{"required": R, "yours": Y}` (JSON, under 123 bytes), where `R` is the server's newest version when `Y` is above it, and otherwise the oldest version it plays above `Y`, so `Y < R` always means update. It is not 4001, because the build may be current and the server the one behind. A build below `min_supported_build` gets 4001 first, whatever its version.
-- **Quick match:** queues are kept per mode, players and version.
+- **The socket:** a `rules` that is not a whole number fails the handshake with HTTP 400, as a bad `build` does. A version the server does not play is upgraded and then closed with **`4006`** (`close_code::RULES_UNSUPPORTED`). The close reason is `{"required": R, "yours": Y}` (JSON, under 123 bytes), where `R` is the server's newest version when `Y` is above it, and otherwise the oldest version it plays above `Y`, so `Y < R` always means update. It is not 4001, because the build may be current and the server the one behind. A build below `min_supported_build` gets 4001 first, whatever its version.
+- **Quick match:** queues are kept per mode, players and version. There is no three-player queue yet.
 - **Rooms:** a room takes the version of the `POST /rooms` that created it. Joining with another version answers `409 rules_mismatch`, with `required` set to the room's version.
 - **Matches** run on their version's core, and `match_found` and `state_resume` say which (`rules`).
-- **Journey claims** replay on the claim's version, against that version's own stages, so a v1 win is checked on v1's layouts and physics.
+- **Journey claims** replay on the claim's version, against that version's own stages, so a v1 win is checked on v1's layouts and physics. The answer carries `rules`: the version whose core replayed it.
   - **The star count is that replay's** (`Won {stars}`), from that version's own `stars` thresholds, which were measured on its physics; never re-scored against the live stage's.
   - **What the stars pay comes from the live tables:** the stage is looked up there by id for the `stage:{id}:star{n}` grants and any Star Road step. A stage id the live tables do not have answers `404 no_such_stage`, and so does one the claim's version does not have.
 - **An app updated in the middle of things:**
-  - **In a match:** a socket whose version differs from its live match's gets no `state_resume`. It gets `error{code:"rules_mismatch"}`, and the seat stays away from that match (the disconnect grace, then a forfeit), because the new app cannot play the old match's shots.
-  - **In a room:** a member whose socket's version differs from the room's is taken out of the room, as `DELETE /rooms/{id}` would, and told `error{code:"rules_mismatch"}`.
+  - **In a match:** a socket whose version differs from its live match's gets no `state_resume`. It gets `error{code:"rules_mismatch"}`, and the seat stays away from that match (the disconnect grace, then a forfeit), because the new app cannot play the old match's shots. Its shots, resignation and state requests for that match are ignored.
+  - **In a room:** a member whose socket's version differs from the room's is taken out of the room, as `DELETE /rooms/{id}` would, and told `error{code:"rules_mismatch"}`. This happens when they connect (even while playing a match elsewhere), on any room change, and when a room game they played in ends. A host's `room_start` with such a member present is refused before the card is charged.
 - **`GET /health` and `GET /app-config`** carry `"rules": [1, 2]`, so anyone can see what production plays.
 - **Message shapes do not depend on the version.** In rules 1 and 2 a match's `state`, `outcome`, `shot` and `hash` have the same JSON shapes, so the server writes every message with `carrom-core`'s wire types and carries a rules-1 core's values across through their JSON. Only what the numbers mean differs.
 
@@ -98,8 +99,15 @@ A **rules version** names how a shot plays: the physics and its constants, the t
   - `yours > required`, room: the host's app is behind ("Ask the host to update Carrom Guys").
   - `yours > required`, otherwise: the server is behind. Say online play is being updated, try again later, and keep any Journey claim queued.
   - A Journey claim with `yours < required` was played on a version the server no longer plays, so it can never be verified. Drop it and tell the player.
-- **`message`** must read right on its own: builds from before versions show it as it comes, without the numbers.
-- **On the socket** the same code arrives as `error{code:"rules_mismatch", message}`, without numbers.
+- **`message`** must read right on its own: builds from before versions show it as it comes, without the numbers. The server's are:
+  - joining a newer room: "This room is on a newer version of Carrom Guys. Update the app to join it."
+  - joining an older room: "This room is on an older version of Carrom Guys. Ask the host to update the app."
+  - a version the server no longer plays: "This version of Carrom Guys is no longer played online. Update the app to play."
+  - a version newer than the server: "Online play is being updated. Try again in a little while."
+- **On the socket** the same code arrives as `error{code:"rules_mismatch", message}`, without fields, so the numbers are in the message, which is written to be shown as it comes:
+  - taken out of a room: "This room is on another version of Carrom Guys (rules R; your app plays Y), so you have left it. Everyone in a room needs the same version."
+  - a start refused: "{name} is on another version of Carrom Guys (rules Y; this room plays R). Everyone in a room needs the same version."
+  - a match in progress: "Your game in progress is on another version of Carrom Guys, so this app cannot play it. It ends for you when the time to come back runs out."
 - **What the player sees** (rules-2 app): a room refusal names both versions ("This room is on version 1 of the game rules; you have 2. Ask the host to update the app." or "...Update the app to join."). Wherever this app is the one behind (4001, any `426`, 4006 or `409 rules_mismatch` with `yours < required`) it shows an update screen with a store button: the Play listing on Android, the App Store page from Remote Config's `app_store_url` on iOS (no button while that is empty). A server behind the app says "Online play is being updated. Try again in a little while." and sends no one to the store.
 
 ### What the app does with the version
@@ -121,16 +129,16 @@ A **rules version** names how a shot plays: the physics and its constants, the t
   - A code is single-use: every request that carries one needs a fresh code, including a retry.
 - **The server** trades the code at `https://oauth2.googleapis.com/token` (`grant_type=authorization_code`, empty `redirect_uri`) with `CARROM_PLAY_GAMES_CLIENT_ID` / `CARROM_PLAY_GAMES_CLIENT_SECRET`, then reads `GET https://games.googleapis.com/games/v1/players/me`. The identity is provider `play_games`, subject `playerId`.
 - **`/auth/exchange`** behaves as for `device` and `google`: it creates the account on first sight, which needs `age_bracket`. A new account with no `display_name` is named after the Play Games display name.
-- **Errors** (as the server sends them; `message` can carry Google's raw reply, so the app never shows it):
+- **Errors** (as the server sends them). The server reads Google's own `error` field, not its HTTP status: only `invalid_grant` is the player's code; a refused client (`invalid_client`, `unauthorized_client`, `invalid_request`, `redirect_uri_mismatch`, any 401 or 403, a `players/me` refusal) is the server's own setup, and a timeout, 5xx, 429 or unreadable answer is Google failing. `message` is a fixed sentence, never Google's reply; the app maps the code to its own words anyway.
 
   | Endpoint | Status and code | Meaning | What the app does |
   |---|---|---|---|
-  | exchange | `401 bad_identity` | Google refused the code (`invalid_grant`) | Retries once with a fresh code; then "Play Games couldn't confirm your account" (a sign-in with no account of its own falls back to a guest) |
+  | exchange | `401 bad_identity` | Google refused the code (`invalid_grant`): ask Play Games for a fresh one | Retries once with a fresh code; then "Play Games couldn't confirm your account" (a sign-in with no account of its own falls back to a guest) |
   | link | `401 bad_identity_token` | the same, on link | the same |
   | link | `409 identity_taken` | that Play Games player already has another Carrom account | Nothing is moved; offers to switch, which is `/auth/exchange` with a fresh code. Never retried |
-  | exchange | `400 unknown_provider` | no Play Games client secret, or a server too old to know `play_games` | "Not switched on yet"; stays a guest and stops offering Play Games for the process |
+  | exchange | `400 unknown_provider` | the server has no Play Games client id or secret, or is too old to know `play_games` | "Not switched on yet"; stays a guest and stops offering Play Games for the process |
   | link | `501 provider_not_configured` | the same, on link | the same |
-  | both | `503 provider_unavailable` | the server could not finish with Google (unreachable, or Google refused our client) | "Play Games isn't answering right now"; not retried at once. A phone with no account of its own makes no guest (below) |
+  | both | `503 provider_unavailable` | the server could not finish with Google: Google refused this server's client, or is down | "Play Games isn't answering right now"; never blames the player, not retried at once. A phone with no account of its own makes no guest (below) |
   | exchange | `400 age_bracket_required` | a new Play Games player | The age gate, then the same exchange with a fresh code |
 - **What the app does** (`Game/Net/PlayGamesAccount.cs`, `Game/Net/Session.cs`):
   - At launch, when Play Games has signed the player in by itself: a phone with no session and no guest of its own signs in with Play Games, which brings an account back after a reinstall. A new player is asked their age first, as always: the age gate's sign-in then goes through Play Games with a fresh code.
@@ -207,9 +215,11 @@ The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admi
   - The server checks the token with the Play Developer API, grants what was bought exactly once per `order_id`, then consumes the purchase.
   - Local and dev builds use the `fake` store (`STORE_MODE=fake`): tokens starting with `test-` verify without calling Google.
 - `POST /ads/ticket` takes `{reward: "coins"|"room_card"}` and returns `{ticket, expires_at}`. It answers `429 ad_cap_reached` once the daily cap is hit.
+  - A ticket can be redeemed until its `expires_at` (1 hour), and not after. Until then it counts against `ad_daily_cap`, whatever day it was issued: the cap counts today's credits plus every unexpired ticket.
   - The client passes `ticket` to AdMob as the server-side-verification (SSV) `custom_data`.
 - `GET /ads/ssv` is AdMob's server-to-server callback.
-  - The server verifies the ECDSA signature against Google's published keys, then credits the ticket's reward exactly once per `transaction_id`.
+  - The server verifies the ECDSA signature against Google's published keys, as Tink's `RewardedAdsVerifier` does: over the query decoded (`%XX` only), so reward item names may contain spaces. A key id it does not hold makes it fetch the keys again, at most once a minute. It then credits the ticket's reward exactly once per `transaction_id`, and only for units in `ads.rewarded_ad_units` (Config).
+  - It answers `200 {credited, reason}`, with `reason` one of `no_ticket`, `unknown_ad_unit`, `duplicate`, `unknown_ticket` or `expired` when nothing was credited, or `403 bad_signature`.
   - Local runs set `ADS_SSV_MODE=insecure-dev` to skip the signature check.
   - The client learns about the credit through a `wallet_update` message on the socket, or by polling `GET /wallet`. After a watched ad it reads the wallet 1, 3, 6, 11 and 19 seconds later (`RewardArrival`); the shop has no socket open. The SDK's own "rewarded" callback credits nothing.
   - The client takes a ticket only once an ad has loaded, so a no-fill costs nothing against the cap, and keeps the ticket of an ad closed early for the next try at that reward while it has more than 5 minutes to live.
@@ -254,7 +264,7 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
 - `POST /journey/verify {stage_id, shots: [{place, dir_x, dir_y, power}], rules?}`:
   - `rules` is the rules version the stage was played on, stamped by the app when it queued the win (absent means 1: claims queued by builds before versions). See [Rules versions](#rules-versions).
   - The server replays the shots with that version's core on a fresh stage of that version and grants each star tier not yet held (`stage:{id}:star{n}`), plus any Star Road step.
-  - It answers `{stars, ...}`.
+  - It answers `{stars, rules, ...}`: `rules` is the version whose core replayed the claim (the claim's own).
   - Errors: `404 no_such_stage`, `422 not_won {reason}`, `422 bad_shot {index, reason}`, `409 rules_mismatch {required, yours}` for a version the server does not play.
   - Stage order is not enforced; any stage may be verified.
 - `POST /journey/checkpoint {stage_id}` requires the stage to be cleared (1+ star) and grants once (`checkpoint:{id}`).
@@ -273,7 +283,7 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
   - XP by `game_xp`, the counters, missions and the online badges.
   - **Quick match is ranked:** Glicko-2 from 1000 (reusing the chess rating code), with the division and its one-time `division_reward` and badge on promotion.
   - `game_over` gains `rating: {before, after, division}` for ranked games, and `grants: [Grant]`.
-  - **Friendly rooms earn and count nothing** (owner, 21 October 2026): no win coins, XP, levels, counters, missions, badges, first-win bonus, streak or rating. Their `game_over` has `rewards: null`, no `rating` and no `grants`, and no `wallet_update` follows. The match is recorded, and the room's scoreboard is its only tally. What a match pays is its kind (`match_found.kind`), never whether it has a room; a tournament match will settle as a friendly does. Nothing granted by rooms before this was taken back.
+  - **Friendly rooms earn and count nothing** (owner, 21 October 2026), and tournament rooms will settle the same way: no win coins, XP, levels, counters, missions, badges, first-win bonus, streak or rating. Their `game_over` has `rewards: null`, no `rating` and `grants: []`, and no `wallet_update` follows. The match's `match_results` rows are written empty, so a late `game_over` or a second settlement finds nothing to pay. The match is recorded, and the room's scoreboard is its only tally. What a match pays is its kind (`match_found.kind`), never whether it has a room; a tournament match will settle as a friendly does. Nothing granted by rooms before this was taken back.
   - **The app** never reports an online game to `/games/report` (the server refuses `kind: "online"` anyway). A friendly's result says it was a friendly match and shows no rewards, XP bar or level-up, even if an older server still sends grants.
 - **Freestyle without someone:** a seat that has left the game (resigned, timed out three times in a row, or away past the grace) never wins, though its points stay on the board's score. When the board ends a Freestyle game (a cleared board, or someone reaching the target), the winners are the best scores among the seats still in, ties sharing. (When a rules winner is still in this is the same answer; it differs only when the leader has gone, which used to end the game with no winner.) This holds for 3 and 4 players alike.
 - **Quits and void games:** a player who leaves before their 3rd strike has quit. They earn and count nothing, their streak ends, and in quick match the loss is rated. A game ended by a forfeit in which every loser quit is void: its winners get no win coins (`rewards.coins` is 0), XP, counters, missions, badges or rating. Pass and play is recorded and earns and counts nothing.
@@ -290,10 +300,11 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
 Friendly rooms, per the owner's rules of 3 October 2026 (and of 21 October: a room's matches are just friendly, see [Online matches](#endpoints)):
 
 - **A room's matches earn and count nothing:** no coins, XP, levels, missions, badges or rating. The room's scoreboard keeps the tally.
-- **Opening a room is free.** `POST /rooms {seats: 2|3|4, mode}` returns `{room_id, code, expires_at}`.
+- **Opening a room is free** (since 3 October 2026: creating one with no card is no error). `POST /rooms {seats: 2|3|4, mode}` returns `{room_id, code, expires_at}`.
+  - `expires_at` is only the first expiry. Every game that starts or ends in the room pushes it `rooms.idle_minutes` (120) on, never earlier, and a room with a game in play never expires.
   - Seats and mode must be playable together (`GameConfig::is_supported`): 2 or 4 seats in any mode, 3 in Freestyle only, because Classic and Disc Pool are white against black and 3 would be two against one. Otherwise `400 bad_seats` ("a room has 2 or 4 seats, or 3 for Freestyle").
   - The room takes the caller's rules version (`x-client-rules`; absent means 1), and only members on that version may join it. A version the server does not play answers `409 rules_mismatch`. Rules 1 has no three-player game, so a rules-1 room has 2 or 4 seats.
-- **Each match uses one of the host's room cards** when it starts, under the ledger key `room:{id}:game:{n}`. A retried start never pays twice. With no card, the socket answers `error{code:"no_room_cards"}`. Every reason not to start (below) is checked before the card is charged, so a start that is refused costs nothing.
+- **Each match uses one of the host's room cards** when it starts, under the ledger key `room:{id}:match:{match_id}` (the server mints the match id before charging, so a restart can never replay a key already paid). With no card, the socket answers `error{code:"no_room_cards"}`. Every reason not to start (below) is checked before the card is charged, so `room_not_full`, `bad_players`, `rules_mismatch` and `already_playing` arrive as socket errors with no card taken; a start refused after its charge and then retried pays once. If the server restarts between charging and dealing, that card is lost.
 - `POST /rooms/join {code}` takes a seat. It answers `409 room_full`, or `409 rules_mismatch {required, yours}` when the caller's rules version is not the room's.
 - **Starting a game** is `room_start {room_id, mode?}` on the socket, from the host:
   - The members present play in seat order, in `mode` when it is given and in the room's mode when not. `mode` is for this game only; the room keeps its own.
@@ -303,6 +314,7 @@ Friendly rooms, per the owner's rules of 3 October 2026 (and of 21 October: a ro
 - `POST /rooms/{id}/host {public_id}`: the host hands the room to a member. It answers `204`, `403 not_host` (the caller is not the host, or the target is not in the room) or `404 no_such_player`.
 - `POST /rooms/{id}/voice` returns `{url, token, room}`: a 10-minute LiveKit token for a member of that open room, microphone only, with the member's `public_id` as identity (so the app knows whose portrait to ring). It answers `404 no_such_room` to anyone not in the room, `403 voice_not_permitted` to under-13 accounts, `403 feature_disabled` with the `voice` flag off and `503 voice_not_configured` on a server without LiveKit. The app joins on the room screen and keeps the call through the room's matches, listening only; the mic is the player's to turn on.
 - `DELETE /rooms/{id}` leaves the room. The room stays open while anyone is in it: a host who leaves hands it to the next member in seat order, and the last one out closes it. Leaving during a match gives `409 already_playing`.
+- **A room closes** when its last member leaves, a moderator closes it, or it expires. Members still in the lobby get `error{code:"room_closed"}` with a message naming the reason ("this room expired after N minutes without a game", "a moderator closed this room", "everyone left this room"). Key on the code; the message is for showing.
 - **The room scoreboard:** `room_update` carries `scoreboard: [{public_id, name, wins, games}]` across the room's matches, absent before the first match.
 - **Tournament rooms** are "Coming soon" in the app.
 
@@ -312,7 +324,7 @@ Friendly rooms, per the owner's rules of 3 October 2026 (and of 21 October: a ro
 - **Duplicate connections:** a second socket for the same account closes the first with code `4005 replaced`.
 - **Reconnecting:** a reconnect within the grace period gets `state_resume` before anything else, unless the app has changed rules version since (then `error{code:"rules_mismatch"}`, and the seat stays away).
 - **Close codes:** `4001` the build is below `min_supported_build` (update); `4002` the session expired (sign in again); `4003` the account is restricted; `4004` attestation failed; `4005` replaced by a newer socket; `4006` the server does not play this rules version, reason `{"required": R, "yours": Y}` (update when `Y < R`, try again later when `Y > R`). A socket that fails both the build floor and the rules version gets 4001.
-- **Quick match:** `queue_join {mode, players}` takes 2 or 4 players in any mode, or 3 in Freestyle (`error{code:"bad_players"}` otherwise). Queues are kept per mode, players and rules version, first come first seated. The match is `kind: "quick"`.
+- **Quick match:** `queue_join {mode, players}` takes 2 or 4 players in any mode; there is no three-player queue yet, so 3 answers `error{code:"bad_players"}` ("quick match is for 2 or 4 players; 3 can play Freestyle in a room"). Queues are kept per mode, players and rules version, first come first seated. The match is `kind: "quick"`.
 - **`match_found` and `state_resume`** carry:
   - `kind`: `"quick"` (the queue), `"friendly"` (a room) or `"tournament"` (reserved: no tournament rooms run yet). Absent from older servers, where a `room_code` means friendly. A kind the app does not know reads as absent.
   - `rules`: the rules version the server plays the match on. Absent from servers before versions, which play 1. Servers from now on always send both.
@@ -328,9 +340,8 @@ Verified against the server on `feat/multi-app-platform` by the client's live ch
 - Reusing a refresh token gives `401 refresh_token_reused`.
 
 **Rooms**
-- Creating a room with no room card gives `402 no_room_cards`.
 - Before rules versions, a room needed 2 or 4 seats, and every seat had to be filled before the host could start. The rules-2 server adds 3-seat Freestyle rooms and 3-of-4 starts ([Private rooms](#private-rooms)).
-- Deleting a room during a match gives `409 already_playing`. When a host deletes a room, its members get `error{code:"room_closed"}`.
+- Deleting a room during a match gives `409 already_playing`. A room that closes (last member out, a moderator, expiry) tells the members still in its lobby `error{code:"room_closed"}`, with a message naming which.
 - Codes are 5 characters and not case-sensitive.
 
 **Other REST behaviour**
@@ -342,12 +353,12 @@ Verified against the server on `feat/multi-app-platform` by the client's live ch
   - `purchase_mismatch`
   - `store_unavailable`
   - `409 order_owned_by_other`
-- `ads/ssv` answers `200 {credited, reason}`, or `403 bad_signature`.
+- `ads/ssv` answers `200 {credited, reason}`, or `403 bad_signature` (see Economy).
 - The daily reward resets at midnight UTC.
 
 **The socket**
 - A bad token is upgraded and then closed with 4002. An outdated build is upgraded and then closed with 4001: the REST gate does not apply to `/ws`.
 - A silent socket is closed with 1001, and a flooding one with 1008.
-- Socket errors can also be `not_host`, `room_not_full`, `bad_players`, `not_playing` or `internal`, and from the rules-2 server `rules_mismatch`.
+- Socket errors can also be `not_host`, `room_not_full`, `bad_players`, `not_playing`, `room_closed` or `internal`, and from the rules-2 server `rules_mismatch`.
 - A rejected shot gives `turn_over`, `not_yet`, `forfeited` or `not_your_turn`, or one of the rule codes.
 - A player who is disconnected when their match ends receives the `game_over` when they reconnect, if they come back within the disconnect grace period. Without that, the client gives up after 8 s and ends the match as `lost_connection`.

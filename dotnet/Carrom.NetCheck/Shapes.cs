@@ -117,14 +117,30 @@ static class Shapes
             foreach (var f in flags.Properties())
                 if (!Is(f.Value, Bool)) problems.Add($"app_config.flags.{f.Name}: {Describe(f.Value)}, the client reads boolean");
         // The rules versions the server plays: without this one listed, the app holds its Journey claims.
-        if (c?["rules"] is JArray rules)
-        {
-            for (int i = 0; i < rules.Count; i++)
-                if (!Is(rules[i], Int)) problems.Add($"app_config.rules[{i}]: {Describe(rules[i])}, the client reads integer");
-            if (!rules.Any(r => r.Type == JTokenType.Integer && (long)r == Params.RulesVersion))
-                problems.Add($"app_config.rules: {rules.ToString(Newtonsoft.Json.Formatting.None)} does not list this app's version {Params.RulesVersion}");
-        }
+        RulesList(problems, c?["rules"], "app_config.rules");
         return problems;
+    }
+
+    /// <summary>GET /health: what production plays, for anyone to see (api.md, Rules versions).</summary>
+    public static List<string> Health(JToken h)
+    {
+        var problems = new List<string>();
+        Need(problems, h, "health", ("status", Str), ("rules", Arr));
+        RulesList(problems, h?["rules"], "health.rules");
+        return problems;
+    }
+
+    /// <summary>POST /journey/verify's extras: the stars, and the version whose core replayed the claim.</summary>
+    public static readonly (string Key, string Type)[] Verified = { ("stars", Int), ("rules", Int) };
+
+    /// <summary>A list of rules versions: whole numbers, this app's among them.</summary>
+    static void RulesList(List<string> problems, JToken t, string where)
+    {
+        if (!(t is JArray rules)) return;
+        for (int i = 0; i < rules.Count; i++)
+            if (!Is(rules[i], Int)) problems.Add($"{where}[{i}]: {Describe(rules[i])}, the client reads integer");
+        if (!rules.Any(r => r.Type == JTokenType.Integer && (long)r == Params.RulesVersion))
+            problems.Add($"{where}: {rules.ToString(Newtonsoft.Json.Formatting.None)} does not list this app's version {Params.RulesVersion}");
     }
 
     /// <summary>Fields of a Progress the client does not read: worth knowing, not a failure.</summary>

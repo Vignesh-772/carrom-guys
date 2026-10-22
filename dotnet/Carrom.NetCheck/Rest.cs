@@ -50,6 +50,15 @@ static class Rest
         // Opening a room is free; the card is spent when a match starts (api.md, Private rooms).
         check(s == 200 && RoomInfo.From(j).RoomId != null, $"opening a room needs no card -> {s} {(string)j?["error"]}");
 
+        // A rules version that is not a whole number is refused where a room takes it (docs/api.md, Rules versions).
+        (s, j) = await Http.Send("POST", "/rooms?rules=two", new JObject { ["seats"] = 2, ["mode"] = "freestyle" }, ta);
+        check(s == 400 && (string)j?["error"] == "bad_rules", $"open a room on rules 'two' -> {s} {(string)j?["error"]}");
+
+        // health: what production plays, for anyone to see.
+        (s, j) = await Http.Send("GET", "/health");
+        var healthShape = Shapes.Health(j);
+        check(s == 200 && healthShape.Count == 0, $"GET /health -> status and the rules versions played ({(healthShape.Count == 0 ? j?["rules"]?.ToString(Newtonsoft.Json.Formatting.None) : string.Join("; ", healthShape))})");
+
         // app-config: what the client reads, strictly, and what it makes of it (docs/api.md, Config).
         (s, j) = await Http.Send("GET", "/app-config?platform=android&build=1");
         var shape = Shapes.AppConfig(j);
@@ -60,7 +69,9 @@ static class Rest
         // Play Games: a code Google never issued is refused as a bad token, or the provider is not set up here.
         (s, j) = await Http.Send("POST", "/auth/exchange", new JObject { ["provider"] = "play_games", ["token"] = "not-a-code" });
         string pgx = (string)j?["error"];
-        check(pgx == ErrorCodes.BadIdentityToken || pgx == ErrorCodes.BadIdentity || pgx == ErrorCodes.ProviderNotConfigured,
+        // A server with no Play Games client answers the exchange 400 unknown_provider and the link 501
+        // provider_not_configured (docs/api.md, Google Play Games); one with it refuses the code.
+        check(pgx == ErrorCodes.BadIdentityToken || pgx == ErrorCodes.BadIdentity || pgx == ErrorCodes.UnknownProvider,
             $"exchange play_games with a bad code -> {s} {pgx}");
         (s, j) = await Http.Send("POST", "/auth/link", new JObject { ["provider"] = "play_games", ["token"] = "not-a-code" }, ta);
         string pgl = (string)j?["error"];
