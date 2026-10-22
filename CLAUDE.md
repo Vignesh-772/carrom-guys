@@ -71,8 +71,8 @@ changing architecture; each ADR says what would make us reverse it.
   version ships, copy `corpus.json` and `journey_corpus.json` to
   `conformance/v{N}/`: that marks N shipped, and from then on
   `a_frozen_rules_version_never_changes` fails on any frozen case that plays
-  differently. Version 2 stays unfrozen until this release ships, so the
-  follow-up physics branches land without a bump.
+  differently. Version 2 stays unfrozen until this release ships, which is
+  how touch-time contacts and the 40 mm pieces joined it without a bump.
 - **The wire has no version of its own.** `PROTOCOL_VERSION` was never sent
   and is gone. Messages change only additively (new fields optional and left
   out when absent, unknown types and fields ignored both ways), the build
