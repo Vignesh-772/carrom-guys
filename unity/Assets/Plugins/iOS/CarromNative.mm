@@ -4,6 +4,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
+#import <AuthenticationServices/AuthenticationServices.h>
 #include <string.h>
 
 extern "C" UIViewController* UnityGetGLViewController(void);
@@ -27,6 +28,76 @@ static volatile int carromBackgrounded = 0;
                                                           object:nil
                                                            queue:nil
                                                       usingBlock:^(__unused NSNotification* note) { carromBackgrounded = 1; }];
+}
+@end
+
+// Sign in with Apple (docs/api.md). One request at a time; its delegate and
+// controller are held here until Apple answers, because the controller keeps
+// its delegate weakly. The C# side (Game/Services/AppleSignIn.cs) polls the
+// state once a frame, so no callback crosses into managed code. State:
+// 0 idle, 1 running, 2 answered with a credential, 3 failed (an
+// ASAuthorizationError code, 1001 when the player closed the sheet).
+static int carromAppleState = 0;
+static NSString* carromAppleToken = nil;
+static NSString* carromAppleCode = nil;
+static NSString* carromAppleMessage = nil;
+static long carromAppleError = -1;
+
+@interface CarromAppleSignIn : NSObject <ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding>
+@end
+
+static CarromAppleSignIn* carromAppleDelegate = nil;
+static ASAuthorizationController* carromAppleController = nil;
+
+static void CarromAppleFinish(int state, long error, NSString* message)
+{
+    carromAppleError = error;
+    carromAppleMessage = message;
+    carromAppleState = state;
+    // The controller is still inside its call to the delegate: the block keeps both alive
+    // until this turn of the run loop is over, so neither is freed under its own feet.
+    ASAuthorizationController* controller = carromAppleController;
+    CarromAppleSignIn* delegate = carromAppleDelegate;
+    carromAppleController = nil;
+    carromAppleDelegate = nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        (void)controller;
+        (void)delegate;
+    });
+}
+
+@implementation CarromAppleSignIn
+- (void)authorizationController:(ASAuthorizationController*)controller didCompleteWithAuthorization:(ASAuthorization*)authorization
+{
+    id credential = authorization.credential;
+    if (![credential isKindOfClass:[ASAuthorizationAppleIDCredential class]])
+    {
+        CarromAppleFinish(3, -1, @"not an Apple ID credential");
+        return;
+    }
+    ASAuthorizationAppleIDCredential* apple = (ASAuthorizationAppleIDCredential*)credential;
+    carromAppleToken = apple.identityToken != nil ? [[NSString alloc] initWithData:apple.identityToken encoding:NSUTF8StringEncoding] : nil;
+    carromAppleCode = apple.authorizationCode != nil ? [[NSString alloc] initWithData:apple.authorizationCode encoding:NSUTF8StringEncoding] : nil;
+    if (carromAppleToken == nil)
+        CarromAppleFinish(3, -1, @"Apple sent no identity token");
+    else
+        CarromAppleFinish(2, -1, nil);
+}
+
+- (void)authorizationController:(ASAuthorizationController*)controller didCompleteWithError:(NSError*)error
+{
+    CarromAppleFinish(3, (long)error.code, error.localizedDescription);
+}
+
+- (ASPresentationAnchor)presentationAnchorForAuthorizationController:(ASAuthorizationController*)controller
+{
+    UIViewController* root = UnityGetGLViewController();
+    if (root.view.window != nil) return root.view.window;
+    for (UIScene* scene in [UIApplication sharedApplication].connectedScenes)
+        if ([scene isKindOfClass:[UIWindowScene class]])
+            for (UIWindow* window in ((UIWindowScene*)scene).windows)
+                if (window.isKeyWindow) return window;
+    return [[UIWindow alloc] init];
 }
 @end
 
@@ -111,6 +182,76 @@ int CarromTakeBackgrounded(void)
     int was = carromBackgrounded;
     carromBackgrounded = 0;
     return was;
+}
+
+// Shows Apple's sheet for an Apple ID with no scopes: the game asks for
+// neither the name nor the email. hashedNonce is the lowercase hex SHA-256 of
+// the raw nonce the server will be sent.
+void CarromAppleSignInStart(const char* hashedNonce)
+{
+    if (carromAppleState == 1) return;
+    carromAppleToken = nil;
+    carromAppleCode = nil;
+    carromAppleMessage = nil;
+    carromAppleError = -1;
+    carromAppleState = 1;
+    ASAuthorizationAppleIDRequest* request = [[[ASAuthorizationAppleIDProvider alloc] init] createRequest];
+    request.requestedScopes = @[];
+    request.nonce = hashedNonce != NULL ? [NSString stringWithUTF8String:hashedNonce] : nil;
+    carromAppleDelegate = [[CarromAppleSignIn alloc] init];
+    carromAppleController = [[ASAuthorizationController alloc] initWithAuthorizationRequests:@[ request ]];
+    carromAppleController.delegate = carromAppleDelegate;
+    carromAppleController.presentationContextProvider = carromAppleDelegate;
+    [carromAppleController performRequests];
+}
+
+int CarromAppleSignInState(void)
+{
+    return carromAppleState;
+}
+
+// strdup: IL2CPP frees a returned string with free().
+static const char* CarromCopy(NSString* text)
+{
+    return text != nil ? strdup([text UTF8String]) : NULL;
+}
+
+const char* CarromAppleSignInToken(void)
+{
+    return CarromCopy(carromAppleToken);
+}
+
+const char* CarromAppleSignInCode(void)
+{
+    return CarromCopy(carromAppleCode);
+}
+
+const char* CarromAppleSignInMessage(void)
+{
+    return CarromCopy(carromAppleMessage);
+}
+
+int CarromAppleSignInError(void)
+{
+    return (int)carromAppleError;
+}
+
+// The answer has been read (or abandoned): forget it, token included.
+void CarromAppleSignInReset(void)
+{
+    carromAppleToken = nil;
+    carromAppleCode = nil;
+    carromAppleMessage = nil;
+    carromAppleError = -1;
+    if (carromAppleState != 1) carromAppleState = 0;
+    else
+    {
+        // Abandoned while Apple's sheet is still up: a late answer is dropped.
+        carromAppleController.delegate = nil;
+        carromAppleController = nil;
+        carromAppleDelegate = nil;
+        carromAppleState = 0;
+    }
 }
 
 // The game's own audio session after a voice call: LiveKit leaves it in

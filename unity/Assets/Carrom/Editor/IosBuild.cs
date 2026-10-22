@@ -11,7 +11,12 @@
 //    (keep it equal to the App Privacy label, docs/ios-release.md), and the
 //    required-reason APIs its own code reaches. Unity's UnityFramework carries
 //    the engine's own manifest (and covers LiveKit's stat/mach_absolute_time,
-//    which link into it).
+//    which link into it);
+//  - Sign in with Apple (docs/adr/0008-account-linking.md): the app's one
+//    capability, an entitlement on the app target, and AuthenticationServices
+//    linked into UnityFramework, where Plugins/iOS/CarromNative.mm compiles.
+//    Without the entitlement Apple's sheet fails at once (ASAuthorizationError
+//    1000) on every phone.
 // The data is plain C# so EditMode tests check it. The Xcode part needs the
 // iOS module's API and compiles only for the iOS target (UNITY_IOS), which is
 // why iOS builds start the editor with -buildTarget iOS (tool/unity.sh ios).
@@ -60,6 +65,16 @@ namespace Carrom.Editor
         };
 
         public const string LinkerFlag = "-ObjC";
+
+        /// <summary>Linked into UnityFramework for the game's own plugin (CarromNative.mm): Sign in with Apple.</summary>
+        public static readonly string[] PluginFrameworks = { "AuthenticationServices" };
+
+        /// <summary>The Sign in with Apple entitlement and its value, as Xcode's capability writes them.</summary>
+        public const string SignInWithAppleEntitlement = "com.apple.developer.applesignin";
+        public static readonly string[] SignInWithAppleValues = { "Default" };
+
+        /// <summary>The app target's entitlements file (beside the project), when Unity's project names none of its own.</summary>
+        public const string EntitlementsFile = "CarromGuys.entitlements";
 
         /// <summary>The Info.plist entries the post-process writes: strings, booleans and string lists.</summary>
         public static IReadOnlyDictionary<string, object> InfoPlist => new Dictionary<string, object>
@@ -145,8 +160,18 @@ namespace Carrom.Editor
             string framework = project.GetUnityFrameworkTargetGuid();
             project.AddBuildProperty(framework, "OTHER_LDFLAGS", LinkerFlag);
             foreach (var name in Frameworks) project.AddFrameworkToProject(framework, name + ".framework", false);
+            foreach (var name in PluginFrameworks) project.AddFrameworkToProject(framework, name + ".framework", false);
             AddPrivacyManifest(path, project);
+            string main = project.GetUnityMainTargetGuid();
+            string entitlements = project.GetEntitlementFilePathForTarget(main);
             project.WriteToFile(projectPath);
+            // The capability manager reads the project as written above and writes it back with the
+            // capability, the entitlements file and its build setting.
+            if (string.IsNullOrEmpty(entitlements)) entitlements = EntitlementsFile;
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(path, entitlements)));
+            var capabilities = new ProjectCapabilityManager(projectPath, entitlements, null, main);
+            capabilities.AddSignInWithApple();
+            capabilities.WriteToFile();
             bool simulator = PlayerSettings.iOS.sdkVersion == iOSSdkVersion.SimulatorSDK;
             if (simulator) UseSimulatorLiveKit(path);
             Debug.Log($"[carrom-build] Xcode project ready for {(simulator ? "the Simulator" : "the App Store")}: {path}");
