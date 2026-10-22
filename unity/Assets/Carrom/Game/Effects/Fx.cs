@@ -136,25 +136,49 @@ namespace Carrom.Game.Effects
         /// <summary>Raised for every pocket burst (tests time their captures on it).</summary>
         public event Action<Vector3, BurstKind> Burst;
 
-        public void Init(Transform striker)
+        /// <summary>
+        /// Paint the effects' sprites into <paramref name="sheet"/>: pure managed code, run on
+        /// the painter's thread at launch (BoardView) and here only when none were handed over.
+        /// </summary>
+        public static void PaintSprites(SpriteSheet sheet)
         {
-            _striker = striker;
-            _quad = ProceduralMeshes.FlatQuad(1f);
-            _ring = Texture("FxRing", ProceduralTextures.HotRing(256, RingAt));
-            _star = Texture("FxStar", ProceduralTextures.HotStar(128));
-            _spark = Texture("FxSpark", ProceduralTextures.HotStreak(64));
-            _dust = Texture("FxDust", ProceduralTextures.Dust(128, 5));
-            _sparkle = Texture("FxSparkle", ProceduralTextures.Sparkle(128));
-            _flake = Texture("FxFlake", ProceduralTextures.SoftSquare(32, 0.12f, 255, 255));
+            sheet.Add("FxRing", ProceduralTextures.HotRing(256, RingAt));
+            sheet.Add("FxStar", ProceduralTextures.HotStar(128));
+            sheet.Add("FxSpark", ProceduralTextures.HotStreak(64));
+            sheet.Add("FxDust", ProceduralTextures.Dust(128, 5));
+            sheet.Add("FxSparkle", ProceduralTextures.Sparkle(128));
+            sheet.Add("FxFlake", ProceduralTextures.SoftSquare(32, 0.12f, 255, 255));
             // Even across its middle with a short soft edge: a gaussian's long thin edge,
             // the colour laid thinly over maple, read as a grey fringe.
             // Even across its middle with a short soft edge: a long soft edge laid the
             // colour thinly over maple, and blue thinly over yellow is grey.
             // Even along their length (the line's own gradient and taper end them).
-            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 1.6f, along: false, flat: 5f));
-            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 7f, along: false, flat: 2.6f));
-            _thread = Texture("FxThread", ProceduralTextures.Ribbon(64, 5f));
-            _ghostRing = Texture("FxGhostRing", ProceduralTextures.CrispRing(128, 0.9f, 0.1f));
+            sheet.Add("FxRibbon", ProceduralTextures.Ribbon(64, 1.6f, along: false, flat: 5f));
+            sheet.Add("FxRibbonCore", ProceduralTextures.Ribbon(64, 7f, along: false, flat: 2.6f));
+            sheet.Add("FxThread", ProceduralTextures.Ribbon(64, 5f));
+            sheet.Add("FxGhostRing", ProceduralTextures.CrispRing(128, 0.9f, 0.1f));
+        }
+
+        /// <summary>Set up for the striker <paramref name="striker"/>, with sprites painted ahead (<see cref="PaintSprites"/>) or, without them, painted now.</summary>
+        public void Init(Transform striker, SpriteSheet sprites = null)
+        {
+            _striker = striker;
+            _quad = ProceduralMeshes.FlatQuad(1f);
+            if (sprites == null || !sprites.Has("FxRing"))
+            {
+                sprites = new SpriteSheet();
+                PaintSprites(sprites);
+            }
+            _ring = Texture("FxRing", sprites);
+            _star = Texture("FxStar", sprites);
+            _spark = Texture("FxSpark", sprites);
+            _dust = Texture("FxDust", sprites);
+            _sparkle = Texture("FxSparkle", sprites);
+            _flake = Texture("FxFlake", sprites);
+            _ribbon = Texture("FxRibbon", sprites);
+            _ribbonCore = Texture("FxRibbonCore", sprites);
+            _thread = Texture("FxThread", sprites);
+            _ghostRing = Texture("FxGhostRing", sprites);
 
             // The skin's colour at the rim, nearly solid to a short clean edge (laid on
             // thinly, blue over yellow maple is grey, and added, it went lavender), with a
@@ -205,9 +229,9 @@ namespace Carrom.Game.Effects
             return lr;
         }
 
-        static Texture2D Texture(string name, Pixels px)
+        static Texture2D Texture(string name, SpriteSheet sprites)
         {
-            var t = px.ToTexture(name);
+            var t = sprites.Texture(name);
             t.wrapMode = TextureWrapMode.Clamp;
             return t;
         }

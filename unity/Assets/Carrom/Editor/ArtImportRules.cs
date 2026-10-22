@@ -6,7 +6,10 @@
 //              are raw wood (roughness ~0.77), the board is lacquered, so the
 //              roughness only varies a set gloss by a few hundredths;
 //   *_diff*    colour; the maple is also read on the CPU, because the board's
-//              markings are composited onto it on the painting thread;
+//              markings are composited onto it on the painting thread. It
+//              ships uncompressed (RGB24): reading it is then a copy of its
+//              bytes, where an ASTC copy had the engine decode four million
+//              texels on the main thread at every launch;
 //   *.hdr      the environment, as a specular-convolved cubemap.
 // Android gets ASTC (normal maps at a finer block size, since their errors
 // show as lighting artefacts) and capped sizes.
@@ -106,7 +109,8 @@ namespace Carrom.Editor
                 {
                     ti.isReadable = true;
                     ti.mipmapEnabled = false;
-                    SetMobile(ti, max, TextureImporterFormat.ASTC_4x4);
+                    ti.textureCompression = TextureImporterCompression.Uncompressed;
+                    SetMobile(ti, max, TextureImporterFormat.RGB24);
                 }
                 else
                 {
