@@ -52,7 +52,7 @@ namespace Carrom.Game.UI
             if (progress == null)
             {
                 body.Add(Ui.Body("Rewards need the progression service.", 32, Ui.Muted));
-                app.Ui.Show(view.Screen);
+                app.Ui.Show(view.Screen, "rewards");
                 return;
             }
             body.Add(Calendar(app, progress));
@@ -68,7 +68,7 @@ namespace Carrom.Game.UI
             view.Screen.RegisterCallback<AttachToPanelEvent>(_ => progress.Changed += changed);
             view.Screen.RegisterCallback<DetachFromPanelEvent>(_ => progress.Changed -= changed);
             if (keepOffset >= 0 && _shown != null) app.Ui.Replace(_shown, view.Screen);
-            else app.Ui.Show(view.Screen);
+            else app.Ui.Show(view.Screen, "rewards");
             _shown = view.Screen;
             if (keepOffset >= 0) view.Scroll.JumpWhenReady(keepOffset);
             else Page.Enter(view);

@@ -65,10 +65,10 @@ namespace Carrom.Game.UI
             body.Add(Unlocks(progress, career));
             if (replacing != null)
             {
-                app.Ui.Replace(replacing, view.Screen);
+                app.Ui.Replace(replacing, view.Screen, "profile");
                 return;
             }
-            app.Ui.Show(view.Screen);
+            app.Ui.Show(view.Screen, "profile");
             Page.Enter(view);
         }
 

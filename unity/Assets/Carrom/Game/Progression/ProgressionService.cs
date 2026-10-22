@@ -262,8 +262,10 @@ namespace Carrom.Game.Progression
                     }
                     catch (Exception e)
                     {
+                        // Not the server's answer: a bug on this side, shown to the player as offline.
                         Offline = true;
                         Debug.LogWarning($"[progress] GET /progress failed: {e.Message}");
+                        Crash.Report(e, "progress.refresh");
                     }
                 }
                 // Even offline: a new UTC day brings new missions.
@@ -299,7 +301,7 @@ namespace Carrom.Game.Progression
         void Schedule(Func<Awaitable> job)
         {
             _jobs.Enqueue(job);
-            if (!_pumping) _ = Pump();
+            if (!_pumping) Pump().Forget("progress.pump");
         }
 
         async Awaitable Pump()

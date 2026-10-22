@@ -132,6 +132,32 @@
           "valueType": "STRING"
         }
       }
+    },
+    "Telemetry": {
+      "description": "Firebase Analytics and Crashlytics: switches for what the app sends. A player's own Settings toggle and the under-13 rule always win.",
+      "parameters": {
+        "analytics_enabled": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "description": "Firebase Analytics events from every phone. false stops them all (crash reports carry on).",
+          "valueType": "BOOLEAN"
+        },
+        "perf_sample_percent": {
+          "defaultValue": {
+            "value": "100"
+          },
+          "description": "Share of installs (0–100) that send perf_frames, perf_hitch and art_paint. match_end always carries the frame rate.",
+          "valueType": "NUMBER"
+        },
+        "nonfatal_session_cap": {
+          "defaultValue": {
+            "value": "8"
+          },
+          "description": "Different non-fatal reports one launch sends at most (0–32). Repeats of one failure are only counted.",
+          "valueType": "NUMBER"
+        }
+      }
     }
   }
 }

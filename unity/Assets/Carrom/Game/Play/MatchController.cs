@@ -386,6 +386,7 @@ namespace Carrom.Game.Play
             _board.HideAim();
             _board.HideStrikerHalo();
             ShotPlayer.Recording rec;
+            long simStart = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 rec = ShotPlayer.Record(r.Before, r.Shot);
@@ -396,13 +397,21 @@ namespace Carrom.Game.Play
                 // legal here (online, after a missed message). Show the authority's
                 // result without the animation rather than freezing the table.
                 Debug.LogWarning($"Could not replay shot {r.Before.ShotNumber}: {e.Message}");
+                Crash.Report(e, "match.replay", ("shot", r.Before.ShotNumber), ("kind", GameEvents.KindOf(_session)));
                 _board.ShowState(r.After);
                 _hud.ShowScores(r.After);
                 return;
             }
+            // Re-simulating the shot runs on the main thread, in the frame the striker should move.
+            GameEvents.ShotSimulated((System.Diagnostics.Stopwatch.GetTimestamp() - simStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
             Guard(() => Count(r, rec), "counting the shot");
             bool agrees = r.RulesFree || StateHash.Of(rec.After) == StateHash.Of(r.After);
-            if (!agrees) Debug.LogWarning($"Replay of shot {r.Before.ShotNumber} disagreed with the authority; showing the authority's result.");
+            if (!agrees)
+            {
+                Debug.LogWarning($"Replay of shot {r.Before.ShotNumber} disagreed with the authority; showing the authority's result.");
+                Crash.Failure("ReplayDisagreed", $"the table's replay of shot {r.Before.ShotNumber} ended elsewhere than the authority's", "match.replay",
+                    ("shot", r.Before.ShotNumber), ("kind", GameEvents.KindOf(_session)), ("players", _session.Seats.Length), ("mode", r.Before.Config.Mode));
+            }
             // Ends with the authority's state, however the playback ends (it may be cut short).
             Run(_player.Play(rec, 1f, this, isBreak: r.Before.ShotNumber == 0, onDone: null), ShotPlayer.Seconds(rec) * 4f, () =>
             {

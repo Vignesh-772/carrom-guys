@@ -208,7 +208,7 @@ namespace Carrom.Game.UI
             }
             body.Add(ladder);
 
-            app.Ui.Show(view.Screen);
+            app.Ui.Show(view.Screen, "career_map");
             Page.Enter(view);
             if (current != null) view.Scroll.RevealWhenReady(current, 60);
         }
@@ -434,7 +434,7 @@ namespace Carrom.Game.UI
                 body.Add(ChampionshipCard(app, tier, career.Tiers, toNext));
             }
 
-            app.Ui.Show(view.Screen);
+            app.Ui.Show(view.Screen, "career_tier");
             Page.Enter(view);
             if (focus != null) view.Scroll.RevealWhenReady(focus, 60);
         }
@@ -882,7 +882,7 @@ namespace Carrom.Game.UI
                 trail.SetPoints(points, done > 1 ? doneAt : 0);
             });
             body.Add(path);
-            app.Ui.Show(view.Screen);
+            app.Ui.Show(view.Screen, "career_street");
             Page.Enter(view);
             if (current != null) view.Scroll.ScrollToWhenReady(current, 0.5f);
         }

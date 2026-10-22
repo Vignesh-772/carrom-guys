@@ -98,11 +98,19 @@ namespace Carrom.Game.UI
             if (PlatformRules.Teasers) sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
             sheet.Add(LinkRow("support_agent", "Help and support", null, () => { back(); HelpScreen.Show(); }));
             sheet.Add(LinkRow("flag", "Report a problem", null, () => { back(); HelpScreen.Report(); }));
+            // On unless the player turns it off (owner, 21 October 2026); off sends nothing at all.
+            // One row and no note: the sheet does not scroll, so every row costs height on a
+            // short phone; the privacy policy just below says what is sent.
+            sheet.Add(Toggle("bar_chart", "Share usage and crash data", Settings.ShareUsage, v =>
+            {
+                Settings.ShareUsage = v;
+                TelemetryHooks.ApplyConsent();
+            }));
             sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(ClientConfig.Current.PrivacyUrl)));
             // Google's form for the consent given for ads, where the law asks for one (the privacy
             // policy promises it here). Known once ads have asked Google this session or before.
             if (RewardedAds.Shared.PrivacyOptionsRequired)
-                sheet.Add(LinkRow("shield", "Privacy choices", null, () => _ = RewardedAds.Shared.ShowPrivacyOptions()));
+                sheet.Add(LinkRow("shield", "Privacy choices", null, () => RewardedAds.Shared.ShowPrivacyOptions().Forget("settings.ad_privacy")));
             sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(ClientConfig.Current.TermsUrl)));
 
             // The developers' server field: hidden from players, shown by seven taps on the
@@ -131,6 +139,14 @@ namespace Carrom.Game.UI
                 : "e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 28, Ui.Dim);
             hint.style.marginTop = 8;
             dev.Add(hint);
+            // A development build sends crash reports (keyed dev_build) but no analytics unless
+            // asked, so testers' taps stay out of the players' numbers.
+            if (Debug.isDebugBuild)
+                dev.Add(Toggle("bar_chart", "Analytics from this build", Settings.DevAnalytics, v =>
+                {
+                    Settings.DevAnalytics = v;
+                    TelemetryHooks.ApplyConsent();
+                }));
             dev.style.display = string.IsNullOrEmpty(Settings.ServerOverride) ? DisplayStyle.None : DisplayStyle.Flex;
             sheet.Add(dev);
 

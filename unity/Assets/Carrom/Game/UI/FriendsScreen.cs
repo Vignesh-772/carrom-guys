@@ -40,7 +40,7 @@ namespace Carrom.Game.UI
         static VisualElement _shown;
 
         /// <summary>Opens the page, loading the list; <paramref name="back"/> defaults to home.</summary>
-        public static void Show(App app, Action back = null) => _ = Open(app, back ?? app.GoHome);
+        public static void Show(App app, Action back = null) => Open(app, back ?? app.GoHome).Forget("friends.open");
 
         static async Awaitable Open(App app, Action back)
         {
@@ -50,7 +50,7 @@ namespace Carrom.Game.UI
             // The player went back while it loaded.
             if (loading.panel == null) return;
             _shown = Build(ViewFor(app, list, back));
-            app.Ui.Show(_shown);
+            app.Ui.Show(_shown, "friends");
         }
 
         /// <summary>Loads again and redraws in place, keeping any popup above the page.</summary>
@@ -76,7 +76,7 @@ namespace Carrom.Game.UI
                 // A block made offline, or whose unfriend failed, left the friendship on the
                 // server, and a friend can still invite: end it now.
                 foreach (var f in list.Friends.Where(f => Blocklist.Shared.IsBlocked(f.PublicId)).ToList())
-                    _ = MemberCard.Unfriend(f.PublicId);
+                    MemberCard.Unfriend(f.PublicId).Forget("friends.unfriend");
                 list.Friends.RemoveAll(f => Blocklist.Shared.IsBlocked(f.PublicId));
                 return list;
             }
@@ -86,25 +86,25 @@ namespace Carrom.Game.UI
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Friendly.Error(e));
+                app.Ui.Toast(Friendly.Error(e, "friends.load"));
                 return null;
             }
         }
 
         static View ViewFor(App app, FriendList list, Action back)
         {
-            void Again() => _ = Refresh(app, back);
+            void Again() => Refresh(app, back).Forget("friends.refresh");
             return new View
             {
                 // Read after loading: a stored session only names its player once refreshed.
                 MyCode = Session.Shared.User?.PublicId,
                 List = list,
                 Back = back,
-                Connect = () => _ = Connect(app, back),
+                Connect = () => Connect(app, back).Forget("friends.connect"),
                 AddFriend = () => AskCode(app, Again),
-                Accept = r => _ = Act(app, () => SocialApi.Shared.Accept(r.Id), $"You and {r.Name} are friends now", Again),
-                Decline = r => _ = Act(app, () => SocialApi.Shared.Decline(r.Id), "Request declined", Again),
-                Remove = f => ConfirmRemove(f, () => _ = Act(app, () => SocialApi.Shared.Remove(f.PublicId), $"{f.Name} is no longer a friend", Again)),
+                Accept = r => Act(app, () => SocialApi.Shared.Accept(r.Id), $"You and {r.Name} are friends now", Again).Forget("friends.accept"),
+                Decline = r => Act(app, () => SocialApi.Shared.Decline(r.Id), "Request declined", Again).Forget("friends.decline"),
+                Remove = f => ConfirmRemove(f, () => Act(app, () => SocialApi.Shared.Remove(f.PublicId), $"{f.Name} is no longer a friend", Again).Forget("friends.remove")),
                 Card = (publicId, name, avatar) => MemberCard.Show(publicId, name, null, Again, avatar),
             };
         }
@@ -124,6 +124,7 @@ namespace Carrom.Game.UI
             }
             catch (Exception e)
             {
+                Friendly.Noticed(e, "friends.act");
                 app.Ui.Toast(SocialApi.RequestError(e));
             }
         }
@@ -393,7 +394,7 @@ namespace Carrom.Game.UI
                     return;
                 }
                 close?.Invoke();
-                _ = Send(app, code, added);
+                Send(app, code, added).Forget("friends.add");
             }, Ui.Look.Primary, "person_add", 140, 48);
             send.style.marginTop = 34;
             content.Add(send);
@@ -410,6 +411,7 @@ namespace Carrom.Game.UI
             }
             catch (Exception e)
             {
+                Friendly.Noticed(e, "friends.add");
                 app.Ui.Toast(SocialApi.RequestError(e));
             }
         }
@@ -461,7 +463,7 @@ namespace Carrom.Game.UI
         // ---- inviting a friend into a room -----------------------------------------------------------
 
         /// <summary>The room's "Invite a friend": your online friends, each with Invite.</summary>
-        public static void InviteToRoom(App app, string roomId) => _ = Invite(app, roomId);
+        public static void InviteToRoom(App app, string roomId) => Invite(app, roomId).Forget("friends.invite");
 
         static async Awaitable Invite(App app, string roomId)
         {
@@ -477,7 +479,7 @@ namespace Carrom.Game.UI
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Friendly.Error(e));
+                app.Ui.Toast(Friendly.Error(e, "friends.invite"));
                 return;
             }
             InvitePopup(list.OnlineFriends.Where(f => !Blocklist.Shared.IsBlocked(f.PublicId)).ToList(), f => SendInvite(app, roomId, f));
@@ -493,6 +495,7 @@ namespace Carrom.Game.UI
             }
             catch (Exception e)
             {
+                Friendly.Noticed(e, "friends.invite_send");
                 app.Ui.Toast(SocialApi.RequestError(e));
                 return false;
             }

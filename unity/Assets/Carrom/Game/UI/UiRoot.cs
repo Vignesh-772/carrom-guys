@@ -130,8 +130,12 @@ namespace Carrom.Game.UI
             return new Vector2(panel.x / w * Screen.width, Screen.height - panel.y / h * Screen.height);
         }
 
-        /// <summary>Replace whatever screen is showing; the new one fades and rises in.</summary>
-        public void Show(VisualElement screen)
+        /// <summary>
+        /// Replace whatever screen is showing; the new one fades and rises in. A
+        /// <paramref name="name"/> (snake_case: "home", "shop") is the screen_view analytics
+        /// sees; a loading page or a redraw passes none.
+        /// </summary>
+        public void Show(VisualElement screen, string name = null)
         {
             _overlay.Clear();
             if (screen == null) return;
@@ -141,17 +145,25 @@ namespace Carrom.Game.UI
                 if (screen.ClassListContains(Ui.SheetClass)) Tween.SlideUp(screen);
                 else Tween.ScreenIn(screen);
             }
+            if (name != null) Viewed(name);
+        }
+
+        static void Viewed(string name)
+        {
+            Analytics.Screen(name);
+            if (name == "home") StartupTimings.Home();
         }
 
         /// <summary>
         /// Swap a screen for a fresh copy of itself in place (a redraw after a claim), keeping
-        /// whatever popups sit above it. Falls back to Show when the old screen is gone.
+        /// whatever popups sit above it. Falls back to Show when the old screen is gone, which
+        /// then reports <paramref name="name"/> as a screen_view; a redraw in place reports none.
         /// </summary>
-        public void Replace(VisualElement old, VisualElement fresh)
+        public void Replace(VisualElement old, VisualElement fresh, string name = null)
         {
             if (old == null || old.parent != _overlay)
             {
-                Show(fresh);
+                Show(fresh, name);
                 return;
             }
             int index = _overlay.IndexOf(old);
@@ -208,9 +220,13 @@ namespace Carrom.Game.UI
         /// <summary>
         /// Add a sheet or popup above the current screen, over a dimming scrim; returns a
         /// function that removes it. Sheets slide up, anything else pops in (0.85 → 1, 180 ms).
+        /// A <paramref name="name"/> is a screen_view while it is open; closing it views the
+        /// screen beneath again.
         /// </summary>
-        public Action Push(VisualElement sheet)
+        public Action Push(VisualElement sheet, string name = null)
         {
+            string beneath = Analytics.CurrentScreen;
+            if (name != null) Viewed(name);
             var scrim = new VisualElement().Fill().Bg(Ui.Scrim);
             scrim.style.justifyContent = Justify.Center;
             scrim.style.alignItems = Align.Center;
@@ -231,6 +247,7 @@ namespace Carrom.Game.UI
                 closed = true;
                 _covering = Math.Max(0, _covering - 1);
                 if (_covering == 0) RestoreChrome();
+                if (name != null && beneath != null && Analytics.CurrentScreen == name) Analytics.Screen(beneath);
             }
             // A screen change can take the popup without its close: the chrome count still drops.
             scrim.RegisterCallback<DetachFromPanelEvent>(_ => Uncover());

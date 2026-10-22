@@ -64,6 +64,8 @@ namespace Carrom.Game.Services
                 catch (Exception e)
                 {
                     Debug.LogWarning("[carrom] Remote Config bridge missing: " + e.Message);
+                    // What an R8-stripped Java class looks like from here (it happened to voice once).
+                    Crash.Report(e, "bridge.remote_config");
                 }
             }
 

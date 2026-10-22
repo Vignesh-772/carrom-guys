@@ -23,7 +23,7 @@ namespace Carrom.Game.Services
         void OnApplicationPause(bool paused)
         {
             if (paused || !IosNative.TakeBackgrounded()) return;
-            _ = RoomVoice.Shared.Rejoin();
+            RoomVoice.Shared.Rejoin().Forget("voice.rejoin");
         }
     }
 }

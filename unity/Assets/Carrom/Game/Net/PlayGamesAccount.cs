@@ -93,7 +93,7 @@ namespace Carrom.Game.Net
 
         // Once per process: the scene loads again for every test.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void StartAtLaunch() => _ = Shared.OnLaunch();
+        static void StartAtLaunch() => Shared.OnLaunch().Forget("play_games.launch");
 
         /// <summary>What a launch does with Play Games. Never throws.</summary>
         public async Awaitable OnLaunch()
@@ -248,7 +248,7 @@ namespace Carrom.Game.Net
         void OfferPlayServicesUpdate()
         {
             Tell?.Invoke(Says(PlayGamesStatus.PlayServicesOutdated));
-            _ = UpdatePlayServices();
+            UpdatePlayServices().Forget("play_games.update_services");
         }
 
         async Awaitable UpdatePlayServices()
@@ -296,8 +296,8 @@ namespace Carrom.Game.Net
         {
             var answer = new AwaitableCompletionSource<PlayGamesResult>();
             var answered = new CancellationTokenSource();
-            _ = Relay(call, answer, answered, late);
-            if (!answered.IsCancellationRequested) _ = Expire(seconds, answer, answered.Token);
+            Relay(call, answer, answered, late).Forget("play_games.call");
+            if (!answered.IsCancellationRequested) Expire(seconds, answer, answered.Token).Forget("play_games.time_limit");
             return await answer.Awaitable;
         }
 
@@ -343,7 +343,7 @@ namespace Carrom.Game.Net
         /// <summary>Any other sign-in (the age gate's, a refresh): a guest made then is linked then.</summary>
         void OnSignedIn(UserInfo user)
         {
-            if (_connected && !_linking && _flows == 0) _ = LinkIfGuest(interactive: false);
+            if (_connected && !_linking && _flows == 0) LinkIfGuest(interactive: false).Forget("play_games.link");
         }
 
         async Awaitable LinkIfGuest(bool interactive)
@@ -398,6 +398,7 @@ namespace Carrom.Game.Net
             if (AskSwitch == null) return;
             if (!await AskSwitch())
             {
+                GameEvents.SignIn("play_games", "switch", "kept_guest");
                 Remember(guest.Id);
                 Debug.Log($"{SignInLog.Prefix} kept the guest; the Play Games profile stays where it is");
                 return;

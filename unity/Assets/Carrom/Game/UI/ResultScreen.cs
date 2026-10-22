@@ -185,7 +185,7 @@ namespace Carrom.Game.UI
             panel.Add(buttons);
             box.Add(panel);
 
-            close = ui.Push(box);
+            close = ui.Push(box, "result");
             if (celebrate) Fx.Confetti(box.parent, 70, 0.16f, 250);
 
             ribbon.style.scale = new Scale(Vector3.zero);

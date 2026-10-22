@@ -137,7 +137,7 @@ namespace Carrom.Game.Services
         {
             if (_calls > 0) _calls--;
 #if UNITY_IOS && !UNITY_EDITOR
-            _ = RestoreGameAudioSoon();
+            RestoreGameAudioSoon().Forget("voice.restore_audio");
 #endif
         }
 

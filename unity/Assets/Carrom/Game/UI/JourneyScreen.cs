@@ -101,7 +101,7 @@ namespace Carrom.Game.UI
             if (progress == null || progress.Chapters.Count == 0)
             {
                 body.Add(Empty());
-                app.Ui.Show(view.Screen);
+                app.Ui.Show(view.Screen, "journey");
                 Page.Enter(view);
                 return;
             }
@@ -122,7 +122,7 @@ namespace Carrom.Game.UI
             view.Screen.RegisterCallback<DetachFromPanelEvent>(_ => progress.Changed -= changed);
 
             if (keepOffset >= 0 && _shown != null) app.Ui.Replace(_shown, view.Screen);
-            else app.Ui.Show(view.Screen);
+            else app.Ui.Show(view.Screen, "journey");
             _shown = view.Screen;
             if (keepOffset >= 0) view.Scroll.JumpWhenReady(keepOffset);
             else
@@ -605,7 +605,7 @@ namespace Carrom.Game.UI
             play.style.marginTop = 36;
             content.Add(play);
             Tween.Pulse(play, 0.03f, 1300);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "stage_intro");
         }
     }
 

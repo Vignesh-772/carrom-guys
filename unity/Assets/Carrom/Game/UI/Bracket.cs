@@ -110,7 +110,7 @@ namespace Carrom.Game.UI
             view.Screen.Insert(navIndex, dock);
             Tween.Pulse(play, 0.025f, 1300);
 
-            app.Ui.Show(view.Screen);
+            app.Ui.Show(view.Screen, "bracket");
             Page.Enter(view);
             Tween.Move(dock, new Vector2(0, 260), Vector2.zero, 380, Ease.OutCubic, 200);
         }

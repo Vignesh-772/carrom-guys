@@ -62,6 +62,7 @@ namespace Carrom.Game.Play
             {
                 // The rendering setup is polish; a failure there must not stop the game.
                 Debug.LogWarning($"[carrom] camera setup failed: {e.Message}");
+                Crash.Report(e, "render.setup", ("gfx_api", SystemInfo.graphicsDeviceType.ToString()), ("gpu", SystemInfo.graphicsDeviceName));
             }
         }
 

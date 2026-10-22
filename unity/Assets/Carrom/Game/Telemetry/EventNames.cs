@@ -1,0 +1,61 @@
+// Every analytics event the game logs, by name. They are contract with the GA4
+// custom definitions and the funnels in docs/analytics.md: renaming one
+// breaks a dashboard, so add a new name instead. A test checks each is a name
+// Firebase accepts.
+//
+// Pure constants, so the online layer (compiled without Unity by the net
+// check) names its events the same way.
+namespace Carrom.Game
+{
+    public static class EventNames
+    {
+        // ---- where players go ----
+        public const string ScreenView = "screen_view";
+        /// <summary>Once a launch, at the first home screen: how long each phase took.</summary>
+        public const string StartupTiming = "startup_timing";
+        /// <summary>The last launch never reached home (a crash, a hang or a white screen before it).</summary>
+        public const string StartupIncomplete = "startup_incomplete";
+        public const string ComingSoonView = "coming_soon_view";
+        public const string SettingsChange = "settings_change";
+        public const string ReportProblem = "report_problem";
+
+        // ---- matches ----
+        public const string MatchStart = "match_start";
+        public const string MatchEnd = "match_end";
+        /// <summary>Left before the result: the quit button, back, or leaving the room.</summary>
+        public const string MatchQuit = "match_quit";
+        /// <summary>GA4's recommended pair, for Journey stages.</summary>
+        public const string LevelStart = "level_start";
+        public const string LevelEnd = "level_end";
+        public const string CareerEventStart = "career_event_start";
+        public const string CareerEventEnd = "career_event_end";
+
+        // ---- online ----
+        public const string SignInResult = "sign_in_result";
+        public const string AgeGateView = "age_gate_view";
+        public const string AgeGateDone = "age_gate_done";
+        public const string RoomCreate = "room_create";
+        public const string RoomJoin = "room_join";
+        public const string RoomStart = "room_start";
+        public const string RoomLeave = "room_leave";
+        /// <summary>This build's replay of a server shot disagreed with the server's (once per match).</summary>
+        public const string NetDesync = "net_desync";
+
+        // ---- the shop ----
+        /// <summary>A buy or equip button pressed, before the server answers.</summary>
+        public const string PurchaseIntent = "purchase_intent";
+
+        // ---- where it goes wrong ----
+        /// <summary>The player was shown an error ("Something went wrong…") for a failed action.</summary>
+        public const string UiError = "ui_error";
+
+        // ---- where it is slow ----
+        /// <summary>Frame times on one screen since the last report (sent when the app goes to the background).</summary>
+        public const string PerfFrames = "perf_frames";
+        /// <summary>A single frame over 700 ms.</summary>
+        public const string PerfHitch = "perf_hitch";
+        /// <summary>A texture set painted: how long the painter thread and the upload took.</summary>
+        public const string ArtPaint = "art_paint";
+        public const string LowMemory = "low_memory";
+    }
+}

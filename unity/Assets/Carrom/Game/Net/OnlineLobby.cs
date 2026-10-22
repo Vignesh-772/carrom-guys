@@ -156,7 +156,7 @@ namespace Carrom.Game.Net
         {
             if (IsQueued) Socket.Send(new ClientMsg.QueueLeave());
             IsQueued = false;
-            if (InRoom) _ = LeaveRoom();
+            if (InRoom) LeaveRoom().Forget("room.leave");
         }
 
         public const string ThreeSeatsNotOpen = "Rooms for 3 aren't open yet. Make a room for 2 or 4.";
@@ -325,7 +325,7 @@ namespace Carrom.Game.Net
         void Fail(Exception e)
         {
             NetLog.Info("lobby: " + e.Message);
-            Error?.Invoke(Friendly.Error(e));
+            Error?.Invoke(Friendly.Error(e, "lobby"));
         }
 
         void Mismatch(RulesRefusal r, string text)

@@ -3,9 +3,10 @@
 // what the app alone decides lives here: links, words, the computer's ladder,
 // lobby tips, frame rate and quality cut-offs, launch sign-in, whether the
 // iOS build offers room voice, the AdMob unit the app loads its rewarded ads
-// from, the App Store page the update screen opens. Anything the server enforces (room cards, prices, payouts, timers, feature flags) is
-// AppConfig, served by the server from its own database; never copy one here,
-// or the app could promise a rule the server does not play.
+// from, the App Store page the update screen opens, telemetry's switches.
+// Anything the server enforces (room cards, prices, payouts, timers, feature
+// flags) is AppConfig, served by the server from its own database; never copy
+// one here, or the app could promise a rule the server does not play.
 //
 // Remote Config hands every value over as a string. Each one is parsed and
 // checked on its own: a typo in the console costs that one setting, which falls
@@ -103,6 +104,13 @@ namespace Carrom.Game.Services
         /// </summary>
         public string AdMobRewardedUnitAndroid = "";
 
+        /// <summary>Firebase Analytics for everyone, or for no one (crash reports are not affected).</summary>
+        public bool AnalyticsEnabled = true;
+        /// <summary>The share of installs, 0–100, that send the perf_* events (match_end always has its frame rate).</summary>
+        public int PerfSamplePercent = 100;
+        /// <summary>Different non-fatals one launch sends at most, 0–32.</summary>
+        public int NonfatalSessionCap = 8;
+
         /// <summary>Every Remote Config parameter the app reads; the template has exactly these.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
@@ -113,6 +121,7 @@ namespace Carrom.Game.Services
             "voice_ios",
             "target_frame_rate", "high_quality_min_ram_mb", "board_4k_min_ram_mb",
             "admob_rewarded_unit_android",
+            "analytics_enabled", "perf_sample_percent", "nonfatal_session_cap",
         };
 
         public static ClientConfig Defaults => new ClientConfig();
@@ -177,6 +186,9 @@ namespace Carrom.Game.Services
             c.Board4kMinRamMb = ReadValue("board_4k_min_ram_mb", s => Int(s, 0, 65536)) ?? c.Board4kMinRamMb;
 
             c.AdMobRewardedUnitAndroid = Read("admob_rewarded_unit_android", AdUnit, c.AdMobRewardedUnitAndroid);
+            c.AnalyticsEnabled = ReadValue("analytics_enabled", Bool) ?? c.AnalyticsEnabled;
+            c.PerfSamplePercent = ReadValue("perf_sample_percent", s => Int(s, 0, 100)) ?? c.PerfSamplePercent;
+            c.NonfatalSessionCap = ReadValue("nonfatal_session_cap", s => Int(s, 0, 32)) ?? c.NonfatalSessionCap;
             return c;
         }
 
@@ -205,7 +217,8 @@ namespace Carrom.Game.Services
             && MatchmakingTips.SequenceEqual(o.MatchmakingTips) && MatchmakingTipSeconds == o.MatchmakingTipSeconds
             && PlayGamesAutoSignIn == o.PlayGamesAutoSignIn && VoiceOnIos == o.VoiceOnIos && TargetFrameRate == o.TargetFrameRate
             && HighQualityMinRamMb == o.HighQualityMinRamMb && Board4kMinRamMb == o.Board4kMinRamMb
-            && AdMobRewardedUnitAndroid == o.AdMobRewardedUnitAndroid;
+            && AdMobRewardedUnitAndroid == o.AdMobRewardedUnitAndroid
+            && AnalyticsEnabled == o.AnalyticsEnabled && PerfSamplePercent == o.PerfSamplePercent && NonfatalSessionCap == o.NonfatalSessionCap;
 
         // Only https: the app hands this to the system to open, and any other scheme
         // (intent:, file:, a store deep link) would let one console edit send every

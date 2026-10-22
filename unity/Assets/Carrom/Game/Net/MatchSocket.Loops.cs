@@ -6,6 +6,7 @@ using System;
 using System.IO;
 using System.Net.WebSockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Carrom.Core;
@@ -94,6 +95,8 @@ namespace Carrom.Game.Net
             catch (Exception e)
             {
                 NetLog.Warn("socket supervisor stopped: " + e);
+                // Online play is over for this lobby until it is opened again (unless it was closed on purpose).
+                if (!(e is OperationCanceledException && stop.IsCancellationRequested)) Crash.Report(e, "socket.supervisor");
             }
         }
 
@@ -237,7 +240,12 @@ namespace Carrom.Game.Net
                     }
                     catch (Exception e)
                     {
-                        NetLog.Warn($"unreadable frame ({e.Message}): {text}");
+                        // The warning reaches crash breadcrumbs, and a frame can carry players' names:
+                        // the text itself is for the editor's log only.
+                        NetLog.Warn($"unreadable {FrameType(text)} frame of {text.Length} chars: {e.Message}");
+                        NetLog.Info("unreadable frame: " + text);
+                        Crash.Failure("WireParse", $"{e.GetType().Name} reading a {FrameType(text)} frame of {text.Length} chars",
+                            "socket.read", ("error", TelemetryScrub.Text(e.Message, 200)));
                     }
                     // Unknown types parse to null; pongs only matter to Touch().
                     if (msg != null && !(msg is ServerMsg.Pong)) _inbox.Enqueue(new Item(Kind.Message, msg, 0, NowMs));
@@ -309,5 +317,14 @@ namespace Carrom.Game.Net
         void Touch() => Interlocked.Exchange(ref _lastFrameTicks, DateTime.UtcNow.Ticks);
 
         double SilentSeconds() => (DateTime.UtcNow.Ticks - Interlocked.Read(ref _lastFrameTicks)) / (double)TimeSpan.TicksPerSecond;
+
+        static readonly Regex TypeField = new Regex("\"t\"\\s*:\\s*\"([a-z0-9_]{1,40})\"", RegexOptions.CultureInvariant);
+
+        /// <summary>The message type a frame names in its "t" ("shot_result"), or "untyped".</summary>
+        static string FrameType(string text)
+        {
+            var m = text == null ? null : TypeField.Match(text);
+            return m != null && m.Success ? m.Groups[1].Value : "untyped";
+        }
     }
 }

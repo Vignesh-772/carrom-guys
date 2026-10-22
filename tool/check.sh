@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Everything that can be verified without a Unity licence, in one command:
 # the Rust core (and its corpus), the frozen rules-1 core the server keeps for
-# older apps, the C# twin against the corpus, the game's engine-free rules, a
-# compile of every Unity runtime script against the editor's engine DLLs (also
-# as the iOS target sees them), and the iOS native plugin.
+# older apps, the C# twin against the corpus, the game's engine-free rules,
+# the telemetry rules, a compile of every Unity runtime script against the
+# editor's engine DLLs (as the editor, an Android player and the iOS target
+# see them), and the iOS native plugin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -21,8 +22,17 @@ echo "== Carrom.Core (C#): corpus replay, wire goldens, AI"
 echo "== Carrom.Game's engine-free rules: the striker's gesture, the aim guide, the turn clock"
 "$DOTNET" test dotnet/Carrom.Game.Tests -c Release -v q --nologo
 
+echo "== Telemetry (C#): Firebase's limits, consent, one report per failure, scrubbing"
+"$DOTNET" test dotnet/Carrom.Telemetry.Tests -c Release -v q --nologo
+
 echo "== Unity runtime and editor scripts compile against the engine"
 "$DOTNET" build dotnet/Carrom.UnityEditorCompile -v q --nologo
+
+# The JNI half (#if UNITY_ANDROID && !UNITY_EDITOR) is otherwise compiled only
+# by a real player build. The iOS half has its own projects, just below.
+echo "== ... and as an Android player compiles them"
+"$DOTNET" build dotnet/Carrom.UnityCompile -v q --nologo -p:DefineConstants=UNITY_ANDROID \
+    -p:IntermediateOutputPath="obj/android/" -o "dotnet/Carrom.UnityCompile/bin/android"
 
 # The same scripts as an iPhone build sees them (UNITY_IOS), so the iOS-only
 # branches compile too, and the Xcode post-process against the iOS module.

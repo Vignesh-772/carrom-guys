@@ -106,7 +106,7 @@ namespace Carrom.Game.UI
             var send = Ui.KitButton("SEND", () =>
             {
                 close?.Invoke();
-                _ = Send(publicId, name, PlayerReport.Reasons[reason], field.value, roomCode, alsoBlock, changed);
+                Send(publicId, name, PlayerReport.Reasons[reason], field.value, roomCode, alsoBlock, changed).Forget("member.report");
             }, Ui.Look.Primary, "arrow_forward", 150, 50);
             send.style.marginTop = 34;
             content.Add(send);
@@ -165,7 +165,7 @@ namespace Carrom.Game.UI
         {
             Blocklist.Shared.Block(publicId);
             changed?.Invoke();
-            _ = Unfriend(publicId);
+            Unfriend(publicId).Forget("member.unfriend");
         }
 
         static void Unblock(string publicId, Action changed)

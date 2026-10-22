@@ -47,6 +47,10 @@ namespace Carrom.Game.UI
             await Render(app);
         }
 
+        /// <summary>A buy or equip button pressed (the server's answer comes after): what players reach for.</summary>
+        static void Intent(string kind, string itemId, bool owned) =>
+            Analytics.Event(EventNames.PurchaseIntent, ("kind", kind), ("item_id", itemId), ("action", owned ? "equip" : "buy"));
+
         /// <summary>A page with a turning striker while something loads.</summary>
         public static VisualElement Loading(string title, string text, Action back)
         {
@@ -78,7 +82,7 @@ namespace Carrom.Game.UI
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Friendly.Error(e));
+                app.Ui.Toast(Friendly.Error(e, "shop.load"));
                 app.GoHome();
                 return;
             }
@@ -91,7 +95,7 @@ namespace Carrom.Game.UI
                 }
                 catch (Exception e)
                 {
-                    app.Ui.Toast(Friendly.Error(e));
+                    app.Ui.Toast(Friendly.Error(e, "shop.action"));
                 }
                 await Render(app);
             }
@@ -113,14 +117,20 @@ namespace Carrom.Game.UI
                 }),
                 AdCoins = () => WatchAd(AdRewards.Coins),
                 AdCard = () => WatchAd(AdRewards.RoomCard),
-                BuyCard = () => Act(async () => { await Economy.Shared.BuyRoomCards(1, Guid.NewGuid().ToString("N")); }),
+                BuyCard = () => Act(async () =>
+                {
+                    Intent("room_card", "room_card", owned: false);
+                    await Economy.Shared.BuyRoomCards(1, Guid.NewGuid().ToString("N"));
+                }),
                 BuyPack = product => Act(async () =>
                 {
+                    Intent("coin_pack", product.ProductId, owned: false);
                     var result = await Store.Buy(product.ProductId);
                     if (!result.Success && !result.Cancelled) app.Ui.Toast(result.Error ?? "Purchase failed");
                 }),
                 Item = (it, owned) => Act(async () =>
                 {
+                    Intent(it.Slot, it.Id, owned);
                     if (!owned) await Economy.Shared.BuyItem(it.Id, Guid.NewGuid().ToString("N"));
                     await Economy.Shared.Equip(it.Slot, it.Id);
                 }),
@@ -128,7 +138,7 @@ namespace Carrom.Game.UI
             // AdOffer.Shown also asks PlatformRules.RewardedAds, so no offer shows on iOS.
             bool showAds = AdOffer.Shown;
             app.Ui.Show(Build(me, catalog, actions, prices, showAds: showAds,
-                showPacks: AppConfig.Current.Flag("iap") && PlatformRules.CoinPacks));
+                showPacks: AppConfig.Current.Flag("iap") && PlatformRules.CoinPacks), "shop");
             if (showAds)
             {
                 AdFunnel.Report(AdFunnel.OfferShown, AdRewards.Coins, AdPlacements.Shop);

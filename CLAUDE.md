@@ -397,19 +397,59 @@ changing architecture; each ADR says what would make us reverse it.
   rooms and matches, hidden from friends and the inbox, and unfriended on the
   server, which is what stops their room invites. Reports ride on
   `POST /support/reports` with category `player`.
+- **Telemetry is decoration** (`Game/Telemetry/`, docs/analytics.md).
+  `Analytics.Event`, `Crash.Log`/`Key`/`Report`/`Failure` never throw and
+  never log: the log hook turns Unity's exceptions and errors into
+  non-fatals, so a log line from inside telemetry would report itself. Calls
+  only queue; JNI happens in `Telemetry.Drain` on Unity's main thread (the
+  player-loop system), or on the watchdog's thread after
+  `AndroidJNI.AttachCurrentThread`, with the bridge class the main thread
+  found (an attached native thread cannot look up the app's classes). JNI
+  says an attached thread must detach before it exits (ART can abort the app
+  when one does not), so the watchdog parks for good after its last report
+  instead of returning. No sink
+  is installed outside an Android player, so the editor, tests and iOS send
+  nothing. Consent is `Telemetry.Decide`: Settings' toggle off sends nothing,
+  under 13 gets crash reports only and no user id, a development build no
+  analytics unless asked.
+- **Never start an Awaitable with `_ = Foo()`.** Unity keeps its exception
+  until someone awaits it, so the discard loses it: no log, no hook, a dead
+  button. Use `Foo().Forget("screen.action")`. A test scans `Game/` for the
+  discard; MatchSocket's three Task loops are the only ones allowed.
+- **Crashlytics refuses to start without `mapping_file_id`.** With no Gradle
+  plugin, the string `com.google.firebase.crashlytics.mapping_file_id` must
+  be non-empty or every launch throws in Firebase's provider, before Unity.
+  `Telemetry.androidlib/res/values/crashlytics.xml` keeps a default (tested);
+  a release overrides it per build from the launcher module
+  (`Editor/CrashlyticsBuildId.cs`), and `tool/crashlytics_upload.sh` uploads
+  the R8 mapping under that id plus the bundle's symbol tables.
+- **Event names are contract** with the GA4 custom definitions and funnels in
+  docs/analytics.md: add a name to `EventNames` rather than rename one.
+  `Analytics` refuses what GA4 would silently drop (40-character snake_case
+  names, 25 parameters, 100-character strings, reserved names).
+- **Warnings and `[carrom]` lines become crash breadcrumbs.** Keep players'
+  names, raw socket frames and tokens out of them (`TelemetryScrub` only
+  takes tokens, codes and emails out), or they leave the phone.
+- **Some telemetry files are compiled without Unity.** NetCheck builds
+  `Telemetry`, `TelemetrySink`, `Analytics`, `Crash`, `ManagedStack`,
+  `TelemetryScrub`, `EventNames` and `AwaitableExtensions` with the online
+  layer that reports through them, and `dotnet/Carrom.Telemetry.Tests` adds
+  `TelemetryBatch`, `FrameTimes` and `ClientConfig` (with the `AdMobIds` and
+  `AppConfig` it reads). Keep UnityEngine out of those files.
 
 ## Working in this repo
 
 - Branch from `main` and open a PR; don't commit on `main` once it has a
   remote. Commit only the files your change touches.
 - Before a PR: `tool/check.sh` (Rust core and the frozen rules-1 core, C#
-  twin vs corpus, the game's engine-free rules, compile of all Unity
-  scripts for Android and iOS, the iOS native plugin). With a Unity licence
-  also `tool/unity.sh test`. After touching `OnlineSession`/`MatchSocket`,
-  also `tool/netcheck.sh offline`.
+  twin vs corpus, the game's engine-free rules, the telemetry rules, compile
+  of all Unity scripts, again as Android and iOS players, the iOS native
+  plugin). With a Unity licence also `tool/unity.sh test`. After touching
+  `OnlineSession`/`MatchSocket`, also `tool/netcheck.sh offline`.
 - `tool/check.sh` compiles none of `Tests/` (no NUnit/TestTools in the
-  harness) except the engine-free tests `dotnet/Carrom.Game.Tests` lists.
-  After merging branches, run `tool/unity.sh test`: two branches
+  harness) except the engine-free tests `dotnet/Carrom.Game.Tests` and
+  `dotnet/Carrom.Telemetry.Tests` list. After merging branches, run
+  `tool/unity.sh test`: two branches
   once each added a `JourneyData` and only the play tests saw the clash.
 - To compile-check EditMode tests without Unity, build them as their own
   assembly that references `Carrom.UnityCompile` and, since they reach
@@ -430,6 +470,7 @@ tool/unity.sh aab 7 0.1.0           # signed release AAB (CARROM_KEYSTORE…)
 tool/unity.sh ios 7 0.1.0           # App Store Xcode project -> build/ios (CARROM_APPLE_TEAM_ID)
 tool/unity.sh ios-upload            # archive, sign, upload to App Store Connect (Xcode 26)
 tool/unity.sh ios-dev [sim]         # development Xcode project (sim: for the Simulator)
+tool/crashlytics_upload.sh          # after an aab: R8 mapping + native symbols to Crashlytics (firebase CLI)
 cd core-rs && cargo run --example gen_corpus        # after any Rust rule/physics change
 cd core-rs && cargo run --example gen_wire_golden   # after any wire.rs change
 cd core-rs && cargo run --release --example journey_tool [-- generate|--fresh|--check]
