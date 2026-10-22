@@ -544,8 +544,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator APopupTakenByAScreenChangeStillTellsWhoeverAwaitsItsAnswer()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             app.GoHome();
             yield return null;
