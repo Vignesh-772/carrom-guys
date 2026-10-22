@@ -227,6 +227,25 @@ changing architecture; each ADR says what would make us reverse it.
   A check or sign-in Play Games confirms after its limit still connects the
   session, so a slow first launch after a reinstall makes no guest; a code
   that comes late is dropped, never sent.
+- **Accounts are linked, never merged** (docs/adr/0008-account-linking.md,
+  docs/api.md "Accounts"). A link code signs another phone into the account,
+  and only a redeem moves an identity, and only off an account with no
+  progress. Four rules follow from it:
+  - **A phone that redeems a code must not keep its old device id.** Session
+    falls back to the saved device id whenever a refresh fails, so a phone
+    still holding the old id would silently sign back in to the account it
+    left. It keeps the fresh id the redeem attached, or none at all.
+  - **Only a sign-in the player starts may restore a deleted account**
+    (`restore: true`). Signing in cancels a pending deletion. Without this
+    rule, a linked phone's ordinary launch would undo a deletion made on
+    another phone.
+  - **Play Games' `OPEN_ID` scope shows a one-time consent screen.** Only code
+    requests the player started ask for it; launch requests stay
+    two-argument.
+  - **Sign in with Apple's nonce is spent only by a request that succeeds.**
+    So the age gate's retry and the switch after `identity_taken` reuse the
+    same token and nonce within its 10 minutes. After a `bad_identity`, ask
+    Apple again.
 - **AndroidJavaProxy picks the C# method by the arguments' runtime types,** so
   a Java callback passing `null` never matches by reflection. Override
   `Invoke(string, object[])` instead (`PlayGames.cs`), and keep Java classes
