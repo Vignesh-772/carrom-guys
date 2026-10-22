@@ -894,4 +894,49 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn the_touch_quadratic_fits_in_i64_at_its_documented_bound() {
+        // The bound `touch` documents, fed to it directly: the widest reach
+        // (striker on coin), every overlap from coincident centres to a
+        // graze, and a 16 mm-a-step closing speed from every direction.
+        // `bq² - a·c` is `|dv|²·reach² - (d × dv)²`, so it peaks at
+        // (16 mm × 41 mm)² in micrometres, about 4.3e17; debug builds trap
+        // any overflow on the way.
+        let reach = radius(STRIKER) + radius(1);
+        // Unit directions, Q16, around the whole circle.
+        let mut directions = Vec::new();
+        for x in -4i64..=4 {
+            for y in -4i64..=4 {
+                if x != 0 || y != 0 {
+                    let len = isqrt((x * x + y * y) * Q16 * Q16);
+                    directions.push(V2::new(x * Q16 * Q16 / len, y * Q16 * Q16 / len));
+                }
+            }
+        }
+        let path = [V2::ZERO; BODY_COUNT];
+        let free = [Q16; BODY_COUNT];
+        for &facing in &directions {
+            // Coincident centres, then ever shallower, to a graze 10 µm deep.
+            for depth in (0..16).map(|k| reach * k / 16).chain([reach - mm(1) / 100]) {
+                let d = facing.scale_q16(depth);
+                for &heading in &directions {
+                    let dv = heading.scale_q16(mm(16));
+                    let mut b = empty();
+                    b[STRIKER] = at(0, 0);
+                    b[1] = at(d.x, d.y);
+                    b[1].vel = dv;
+                    let mut moved = path;
+                    moved[1] = dv;
+                    let t = touch(&b, STRIKER, 1, &moved, &free)
+                        .expect("an overlapping pair with a moving piece has a touch");
+                    assert!(
+                        (0..=Q16).contains(&t.back),
+                        "d {d:?}, dv {dv:?}: touch {} is outside the step",
+                        t.back
+                    );
+                }
+            }
+        }
+    }
 }
