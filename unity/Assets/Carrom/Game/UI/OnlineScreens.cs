@@ -105,15 +105,23 @@ namespace Carrom.Game.UI
                 }
                 catch (Exception again)
                 {
-                    Say(app, Friendly.Error(again));
+                    SignInRefused(app, again);
                     return false;
                 }
             }
             catch (Exception e)
             {
-                Say(app, Friendly.Error(e));
+                SignInRefused(app, e);
                 return false;
             }
+        }
+
+        // The player asked to go online: below the build floor (426), that is the update screen
+        // even if a background request's was dismissed, as the socket's 4001 is.
+        static void SignInRefused(App app, Exception e)
+        {
+            if (e is ApiException a && (a.Status == 426 || a.Code == ErrorCodes.UpdateRequired)) UpdateScreen.Show();
+            else Say(app, Friendly.Error(e));
         }
 
         static async Awaitable<string> AskAgeBracket(App app)
