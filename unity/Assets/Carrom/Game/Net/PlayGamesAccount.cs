@@ -59,9 +59,10 @@ namespace Carrom.Game.Net
         /// <summary>Whether the account screen should offer "Sign in with Play Games".</summary>
         public bool Offer => Available && !Linked;
 
-        // Once per process: the scene loads again for every test.
+        // Once per process: the scene loads again for every test. After the first frame: asking
+        // Play services is a synchronous binder call, and the loading view comes first.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void StartAtLaunch() => _ = Shared.OnLaunch();
+        static void StartAtLaunch() => AfterFirstFrame.Run("Play Games", () => _ = Shared.OnLaunch());
 
         /// <summary>What a launch does with Play Games. Never throws.</summary>
         public async Awaitable OnLaunch()

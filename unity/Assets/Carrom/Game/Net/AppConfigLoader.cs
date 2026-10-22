@@ -4,6 +4,7 @@
 // quiet: the app plays on by what it last knew, else by the compiled defaults,
 // and offline play never waits on any of this.
 using System;
+using Carrom.Game.Services;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -36,9 +37,10 @@ namespace Carrom.Game.Net
             }
         }
 
-        // Once per process, not per scene load: tests load the scene over and over.
+        // Once per process, not per scene load: tests load the scene over and over. After the
+        // first frame: nothing on it needs the answer (the cache was adopted before the scene).
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void FetchAtStart() => _ = Refresh();
+        static void FetchAtStart() => AfterFirstFrame.Run("app config", () => _ = Refresh());
 
         /// <summary>Asks again when the last answer is more than half an hour old (or never came).</summary>
         public static void RefreshIfStale()
