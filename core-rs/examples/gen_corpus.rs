@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 use carrom_core::fixed::V2;
 use carrom_core::layout::{BODY_COUNT, striker_position, world_to_seat};
-use carrom_core::params::PARAMS;
+use carrom_core::params::{PARAMS, RULES_VERSION};
 use carrom_core::rules::DIR_LIMIT;
 use carrom_core::{GameConfig, GameState, Mode, ShotInput, Status, apply_shot, state_hash};
 use serde_json::{Value, json};
@@ -163,6 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let doc = json!({
         "generated_by": "cd core-rs && cargo run --example gen_corpus",
         "authority": "carrom-core (Rust). The C# twin must match every hash and every outcome exactly.",
+        "rules_version": RULES_VERSION,
         "params": PARAMS,
         "opening_hash": state_hash(&opening),
         "opening_state": opening,

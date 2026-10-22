@@ -1,0 +1,25 @@
+# Rules version 1, frozen: core-rs exactly as every build released before rules
+# versions existed played it (main at f8374c5). The server links it beside
+# carrom-core so those apps keep playing online and their Journey claims still
+# replay. Never change what it does; edit only to keep it compiling
+# (core-rs-v1/README.md). The phone never runs it.
+[package]
+name = "carrom-core-v1"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "LicenseRef-Proprietary"
+publish = false
+description = "Carrom rules version 1, frozen: the physics, rules and Journey stages of every build released before rules versions existed."
+
+[lib]
+name = "carrom_core_v1"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# Parses the shared Journey and progression tables embedded with include_str!.
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"

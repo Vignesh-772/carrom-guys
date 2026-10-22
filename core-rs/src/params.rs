@@ -13,6 +13,24 @@ use serde::Serialize;
 
 use crate::fixed::{Q16, mm, mm100};
 
+/// Which rules this core plays: the physics, these constants, the rule sets,
+/// the opening layout and the Journey stages, everything a server replay of a
+/// shot or a stage depends on. Two cores agree on a shot only if they carry
+/// the same number, so it is what the phone sends the server and what the
+/// server keeps each match, room and Journey claim on (docs/api.md, "Rules
+/// versions").
+///
+/// 1 is the core every build released before versions existed has played
+/// since the 6 October piece change; the server keeps it, frozen, as
+/// `core-rs-v1`. (Builds 1–5, from before that change, play an older core that
+/// no server keeps.) 2 is this release: three players, and
+/// the physics work that lands with it. Once a version is in players' hands
+/// its behaviour never changes again, so the next change to anything above is
+/// a bump, and a bump first freezes this core the way v1 was (CLAUDE.md). The
+/// corpus embeds the number and the C# twin compares it, so a one-sided bump
+/// fails by name.
+pub const RULES_VERSION: u32 = 2;
+
 /// Simulation substep: 1 ms. Velocities are "units per step".
 pub const STEP_MS: i64 = 1;
 

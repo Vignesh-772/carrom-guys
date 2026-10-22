@@ -9,6 +9,9 @@ changing architecture; each ADR says what would make us reverse it.
 
 - `core-rs/` — the **authoritative** simulation, rules and wire protocol in
   Rust. The server links it and decides every online shot.
+- `core-rs-v1/` — rules version 1 (`carrom-core-v1`), today's core as every
+  build before rules versions played it, frozen for the server so those apps
+  keep working online. The phone never runs it.
 - `unity/Assets/Carrom/Core/` — `Carrom.Core`, the C# twin of core-rs. The
   phone uses it to animate shots, run offline games and plan the computer's
   moves. It must agree with Rust to the bit.
@@ -42,6 +45,45 @@ changing architecture; each ADR says what would make us reverse it.
 - **Tuning constants live in two files.** `core-rs/src/params.rs` and
   `Carrom.Core/Params.cs`. The corpus embeds the Rust values and the C#
   test compares them by name, so a one-sided change fails loudly.
+- **Rules versions keep old apps playing.** `RULES_VERSION` (`params.rs`,
+  `Params.RulesVersion`) covers everything a server replay depends on: the
+  physics, `Params`, the rules, the opening and the Journey stages. The phone
+  sends it (docs/api.md, "Rules versions"; absent means 1) and the server
+  plays each match, room, queue and Journey claim on that version's own core.
+  Once a version has shipped, changing how any shot or existing stage plays
+  is a bump, never a quiet edit: freeze the current core as `core-rs-v{N}`
+  (as `core-rs-v1` was made, README there), have the server link it, then
+  bump both cores and regenerate. Adding a stage is not a change. When a
+  version ships, copy `corpus.json` and `journey_corpus.json` to
+  `conformance/v{N}/`: that marks N shipped, and from then on
+  `a_frozen_rules_version_never_changes` fails on any frozen case that plays
+  differently. Version 2 stays unfrozen until this release ships, so the
+  follow-up physics branches land without a bump.
+- **The wire has no version of its own.** `PROTOCOL_VERSION` was never sent
+  and is gone. Messages change only additively (new fields optional and left
+  out when absent, unknown types and fields ignored both ways), the build
+  floor retires builds, and the rules version is the one number that decides
+  who may play whom. A Journey claim carries the version it was **played** on,
+  stamped when the win is queued, never the app's current one: a claim queued
+  before an update must still replay on the old core.
+- **Three players are Freestyle only.** `team_of` is `player % 2`, so Classic
+  or Disc Pool with 3 would be two against one. `GameConfig::is_supported`
+  (`IsSupported` in C#) is the one rule: both cores, the server's queues and
+  rooms and the app's pickers ask it, never `== 2 || == 4`. Three sit bottom,
+  right and top; the left side stays empty. Rules 1 (`core-rs-v1`) still
+  refuses 3, so three-player games exist only from rules 2.
+- **`core-rs-v1` is frozen forever.** It is main's core at f8374c5 (sources
+  byte-identical but for `RULES_VERSION = 1`), and the server plays every
+  match, room and Journey claim from apps on rules 1 with it. Rules 1 is the
+  core since the 6 October piece change (b5e36fd): builds 1–5 send no version
+  either but predate it, and versions do not bring them back in step (only the
+  build floor or a core of their own would; docs/api.md). Edit it only to
+  keep it compiling and lint-clean; its v1 corpus (`conformance/v1/`) and
+  Journey replay must pass untouched. The phone only ever runs the current
+  version; the server runs both. The crate sits in `core-rs-v1/core-rs/` so
+  the copied `include_str!("../../unity/...")` and `../conformance/` paths land
+  on frozen copies of the tables beside it, not on the live ones, and the
+  folder builds on its own: the server image must copy `core-rs-v1/` too.
 - **Authored multi-shot cases are nudged, not rejected.** A later shot in
   `shots.json` cannot know where earlier shots left the coins, so the
   generator slides an illegal placement toward the centre and records the

@@ -27,6 +27,26 @@ jobs:
       - run: cargo run --example gen_corpus && cargo run --example gen_wire_golden
       - run: git diff --exit-code -- ../conformance
 
+  core-rs-v1:
+    # Rules 1, frozen: the server answers every app released before rules
+    # versions with this crate, so its v1 corpus must replay untouched.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core-rs-v1/core-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core-rs-v1/core-rs
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
   csharp-twin:
     # The Unity project's Carrom.Core compiled at Unity's C# version, replaying
     # the Rust corpus bit-for-bit. Needs no Unity install or licence.

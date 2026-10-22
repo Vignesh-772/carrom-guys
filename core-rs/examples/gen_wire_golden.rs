@@ -8,9 +8,10 @@
 
 use std::path::PathBuf;
 
+use carrom_core::params::RULES_VERSION;
 use carrom_core::wire::{
-    ClientMsg, EndReason, Grant, GrantReward, PlayerView, RatingChange, Rewards, RoomScore,
-    SeatView, ServerMsg,
+    ClientMsg, EndReason, Grant, GrantReward, MatchKind, PlayerView, RatingChange, Rewards,
+    RoomScore, SeatView, ServerMsg,
 };
 use carrom_core::{GameConfig, GameState, Mode, ShotInput, apply_shot, state_hash};
 use serde::Serialize;
@@ -57,6 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ClientMsg::QueueLeave,
         ClientMsg::RoomStart {
             room_id: "r_01HZX".into(),
+            mode: Some(Mode::Freestyle),
         },
         ClientMsg::Aim {
             turn: 4,
@@ -79,6 +81,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             state: GameState::new(GameConfig::new(Mode::Classic, 2)),
             turn_seconds: 20,
             room_code: Some("QX7KD".into()),
+            kind: Some(MatchKind::Friendly),
+            rules: Some(RULES_VERSION),
         },
         ServerMsg::RoomUpdate {
             room_id: "r_01HZX".into(),
@@ -146,6 +150,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             state,
             turn_seconds: 20,
             remaining_ms: 8_000,
+            kind: Some(MatchKind::Quick),
+            rules: Some(RULES_VERSION),
         },
         ServerMsg::GameOver {
             match_id: "m_01HZX".into(),

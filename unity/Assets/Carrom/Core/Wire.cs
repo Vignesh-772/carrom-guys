@@ -1,6 +1,8 @@
 // Mirror of core-rs/src/wire.rs: the online protocol. JSON text frames
-// tagged by "t". Unknown server message types parse to null and are
-// ignored, so a newer server never breaks this build.
+// tagged by "t". Unknown server message types parse to null and unknown
+// fields are skipped, so a newer server never breaks this build. There is no
+// protocol version: what must match the server is Params.RulesVersion, sent
+// as &rules= when the socket opens (docs/api.md, "Rules versions").
 //
 // conformance/wire/*.json are golden samples written by the Rust side; the
 // dotnet test parses each and writes it back, which must reproduce it exactly.
@@ -19,6 +21,21 @@ namespace Carrom.Core
         public const int Restricted = 4003;
         public const int Attestation = 4004;
         public const int Replaced = 4005;
+        /// <summary>
+        /// The server does not play the rules version this app sent. Not 4001: the
+        /// build may be current and the server the one behind. The close reason is
+        /// {"required":R,"yours":Y}; Y above R means try again later, Y below R update.
+        /// </summary>
+        public const int RulesUnsupported = 4006;
+    }
+
+    /// <summary>What a match is, as match_found and state_resume say. Null from older servers.</summary>
+    public enum MatchKind
+    {
+        Quick,
+        Friendly,
+        /// <summary>Reserved: no tournament rooms run yet.</summary>
+        Tournament,
     }
 
     public sealed class PlayerView
@@ -56,7 +73,12 @@ namespace Carrom.Core
     {
         public sealed class QueueJoin : ClientMsg { public Mode Mode; public int Players; }
         public sealed class QueueLeave : ClientMsg { }
-        public sealed class RoomStart : ClientMsg { public string RoomId; }
+        public sealed class RoomStart : ClientMsg
+        {
+            public string RoomId;
+            /// <summary>This game's mode; null plays the room's own. 3 of a 4-seat room's seats start only as Freestyle.</summary>
+            public Mode? Mode;
+        }
         public sealed class Aim : ClientMsg { public long Turn; public long Place; public long DirX; public long DirY; public int Power; }
         public sealed class Shoot : ClientMsg { public long Turn; public ShotInput Shot; }
         public sealed class Emote : ClientMsg { public int Id; }
@@ -71,6 +93,10 @@ namespace Carrom.Core
         {
             public string MatchId; public int You; public List<PlayerView> Players; public GameState State;
             public int TurnSeconds; public string RoomCode;
+            /// <summary>Null from older servers (a room code then means friendly) and for kinds this build does not know.</summary>
+            public MatchKind? Kind;
+            /// <summary>The rules version the server plays this match on; null from servers before versions, which play 1.</summary>
+            public int? Rules;
         }
         public sealed class RoomUpdate : ServerMsg
         {
@@ -93,6 +119,10 @@ namespace Carrom.Core
         {
             public string MatchId; public int You; public List<PlayerView> Players; public GameState State;
             public int TurnSeconds; public long RemainingMs;
+            /// <summary>As in <see cref="MatchFound.Kind"/>.</summary>
+            public MatchKind? Kind;
+            /// <summary>As in <see cref="MatchFound.Rules"/>.</summary>
+            public int? Rules;
         }
         public sealed class GameOver : ServerMsg
         {
@@ -127,15 +157,17 @@ namespace Carrom.Core
 
     public static class Wire
     {
-        public const int ProtocolVersion = 1;
-
         // ---- client messages ----
 
         public static JObject ToJson(ClientMsg m) => m switch
         {
             ClientMsg.QueueJoin q => Tag("queue_join", new JObject { ["mode"] = CoreJson.ModeName(q.Mode), ["players"] = q.Players }),
             ClientMsg.QueueLeave _ => Tag("queue_leave"),
-            ClientMsg.RoomStart r => Tag("room_start", new JObject { ["room_id"] = r.RoomId }),
+            // No mode is left out, not null: a server before modes reads the frame as it always did.
+            ClientMsg.RoomStart r => Tag("room_start", new JObject { ["room_id"] = r.RoomId }.Also(o =>
+            {
+                if (r.Mode.HasValue) o["mode"] = CoreJson.ModeName(r.Mode.Value);
+            })),
             ClientMsg.Aim a => Tag("aim", new JObject
             {
                 ["turn"] = a.Turn, ["place"] = a.Place, ["dir_x"] = a.DirX, ["dir_y"] = a.DirY, ["power"] = a.Power,
@@ -154,7 +186,11 @@ namespace Carrom.Core
         {
             "queue_join" => new ClientMsg.QueueJoin { Mode = CoreJson.ParseMode((string)o["mode"]), Players = (int)o["players"] },
             "queue_leave" => new ClientMsg.QueueLeave(),
-            "room_start" => new ClientMsg.RoomStart { RoomId = (string)o["room_id"] },
+            "room_start" => new ClientMsg.RoomStart
+            {
+                RoomId = (string)o["room_id"],
+                Mode = o["mode"] is JValue m && m.Type == JTokenType.String ? CoreJson.ParseMode((string)m) : (Mode?)null,
+            },
             "aim" => new ClientMsg.Aim
             {
                 Turn = (long)o["turn"], Place = (long)o["place"], DirX = (long)o["dir_x"], DirY = (long)o["dir_y"], Power = (int)o["power"],
@@ -182,6 +218,8 @@ namespace Carrom.Core
                 State = CoreJson.StateFrom(o["state"]),
                 TurnSeconds = (int)o["turn_seconds"],
                 RoomCode = (string)o["room_code"],
+                Kind = ParseKind(o["kind"]),
+                Rules = (int?)o["rules"],
             },
             "room_update" => new ServerMsg.RoomUpdate
             {
@@ -228,6 +266,8 @@ namespace Carrom.Core
                 State = CoreJson.StateFrom(o["state"]),
                 TurnSeconds = (int)o["turn_seconds"],
                 RemainingMs = (long)o["remaining_ms"],
+                Kind = ParseKind(o["kind"]),
+                Rules = (int?)o["rules"],
             },
             "game_over" => new ServerMsg.GameOver
             {
@@ -251,7 +291,7 @@ namespace Carrom.Core
             {
                 ["match_id"] = x.MatchId, ["you"] = x.You, ["players"] = Players(x.Players), ["state"] = CoreJson.ToJson(x.State),
                 ["turn_seconds"] = x.TurnSeconds, ["room_code"] = Str(x.RoomCode),
-            }),
+            }.Also(o => KindAndRules(o, x.Kind, x.Rules))),
             ServerMsg.RoomUpdate x => Tag("room_update", new JObject
             {
                 ["room_id"] = x.RoomId, ["code"] = x.Code, ["host"] = x.Host,
@@ -287,7 +327,7 @@ namespace Carrom.Core
             {
                 ["match_id"] = x.MatchId, ["you"] = x.You, ["players"] = Players(x.Players), ["state"] = CoreJson.ToJson(x.State),
                 ["turn_seconds"] = x.TurnSeconds, ["remaining_ms"] = x.RemainingMs,
-            }),
+            }.Also(o => KindAndRules(o, x.Kind, x.Rules))),
             ServerMsg.GameOver x => Tag("game_over", new JObject
             {
                 ["match_id"] = x.MatchId, ["winners"] = new JArray(x.Winners), ["reason"] = ReasonName(x.Reason),
@@ -381,5 +421,30 @@ namespace Carrom.Core
             "timed_out" => EndReason.TimedOut,
             _ => EndReason.Finished,
         };
+
+        /// <summary>A kind this build does not know reads as absent rather than failing the whole frame.</summary>
+        static MatchKind? ParseKind(JToken t) => t is JValue v && v.Type == JTokenType.String
+            ? (string)v switch
+            {
+                "quick" => MatchKind.Quick,
+                "friendly" => MatchKind.Friendly,
+                "tournament" => MatchKind.Tournament,
+                _ => (MatchKind?)null,
+            }
+            : null;
+
+        static string KindName(MatchKind k) => k switch
+        {
+            MatchKind.Quick => "quick",
+            MatchKind.Friendly => "friendly",
+            _ => "tournament",
+        };
+
+        /// <summary>Omitted when absent, exactly as the server's serde does.</summary>
+        static void KindAndRules(JObject o, MatchKind? kind, int? rules)
+        {
+            if (kind.HasValue) o["kind"] = KindName(kind.Value);
+            if (rules.HasValue) o["rules"] = rules.Value;
+        }
     }
 }

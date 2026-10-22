@@ -35,7 +35,7 @@ pub enum Mode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameConfig {
     pub mode: Mode,
-    /// 2 or 4.
+    /// 2 or 4, or 3 in Freestyle: see [`GameConfig::is_supported`].
     pub players: u8,
     /// Freestyle ends when someone reaches this many points.
     pub target_points: i32,
@@ -49,6 +49,16 @@ impl GameConfig {
             players,
             target_points: 160,
         }
+    }
+
+    /// Whether this many players can play this mode. Classic and Disc Pool are
+    /// white against black with partners opposite (`team_of` is `player % 2`),
+    /// so 3 would be two against one: they take 2 or 4. Freestyle is each for
+    /// themselves and takes 3 as well. The one rule every count check uses:
+    /// both cores, the server's queues and rooms, and the app's pickers.
+    #[must_use]
+    pub const fn is_supported(&self) -> bool {
+        matches!((self.mode, self.players), (_, 2 | 4) | (Mode::Freestyle, 3))
     }
 }
 
@@ -156,8 +166,8 @@ impl GameState {
     #[must_use]
     pub fn new(config: GameConfig) -> Self {
         assert!(
-            config.players == 2 || config.players == 4,
-            "carrom is played by 2 or 4"
+            config.is_supported(),
+            "carrom is played by 2 or 4, or by 3 in Freestyle"
         );
         let open = opening();
         let mut pieces = [Piece {
@@ -185,7 +195,8 @@ impl GameState {
         }
     }
 
-    /// Board seat of a player: 2 players sit opposite, 4 go round.
+    /// Board seat of a player: 2 players sit opposite; 3 and 4 go round from
+    /// the bottom (bottom, right, top, left), so with 3 the left side is empty.
     #[must_use]
     pub const fn seat_of(&self, player: u8) -> u8 {
         if self.config.players == 2 {
@@ -196,6 +207,7 @@ impl GameState {
     }
 
     /// Team of a player in Classic and Disc Pool: 0 plays white, 1 black.
+    /// Those modes are never played by 3 ([`GameConfig::is_supported`]).
     #[must_use]
     pub const fn team_of(&self, player: u8) -> u8 {
         player % 2
@@ -791,6 +803,85 @@ mod tests {
                 winners: vec![0, 2]
             },
             "partners opposite share the win"
+        );
+    }
+
+    #[test]
+    fn three_players_are_freestyle_only() {
+        for (mode, players, ok) in [
+            (Mode::Freestyle, 2, true),
+            (Mode::Freestyle, 3, true),
+            (Mode::Freestyle, 4, true),
+            (Mode::Classic, 2, true),
+            (Mode::Classic, 3, false),
+            (Mode::Classic, 4, true),
+            (Mode::DiscPool, 3, false),
+            (Mode::DiscPool, 4, true),
+            (Mode::Freestyle, 1, false),
+            (Mode::Freestyle, 5, false),
+        ] {
+            assert_eq!(
+                GameConfig::new(mode, players).is_supported(),
+                ok,
+                "{mode:?} with {players}: white against black needs 2 or 4; only Freestyle takes 3"
+            );
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "or by 3 in Freestyle")]
+    fn three_player_classic_is_refused() {
+        let _ = GameState::new(GameConfig::new(Mode::Classic, 3));
+    }
+
+    #[test]
+    fn three_player_freestyle_turns_go_round_three_sides() {
+        let mut g = GameState::new(GameConfig::new(Mode::Freestyle, 3));
+        assert_eq!(
+            [g.seat_of(0), g.seat_of(1), g.seat_of(2)],
+            [0, 1, 2],
+            "three players sit bottom, right and top; the left side stays empty"
+        );
+        for expected in [1, 2, 0] {
+            settle_fake(&mut g, &[]);
+            assert_eq!(g.turn, expected, "a miss passes the turn round three seats");
+        }
+        settle_fake(&mut g, &[]);
+        settle_fake(&mut g, &[]);
+        g.skip_turn();
+        assert_eq!(
+            g.turn, 0,
+            "a timed-out third player passes back to the first"
+        );
+    }
+
+    #[test]
+    fn three_player_freestyle_is_won_by_the_best_of_the_three() {
+        let mut g = GameState::new(GameConfig::new(Mode::Freestyle, 3));
+        g.scores = [60, 150, 90, 0];
+        g.turn = 1;
+        settle_fake(&mut g, &[2]);
+        assert_eq!(
+            g.status,
+            Status::Over { winners: vec![1] },
+            "the second player reaches 160 first"
+        );
+
+        // A cleared board with a tie: both leaders win, and the empty fourth
+        // side never counts, whatever its (unreachable) score says.
+        let mut g = GameState::new(GameConfig::new(Mode::Freestyle, 3));
+        for id in 3..BODY_COUNT {
+            g.pieces[id].on_board = false;
+        }
+        g.queen = Queen::Covered(2);
+        g.scores = [40, 60, 80, 500];
+        settle_fake(&mut g, &[1, 2]);
+        assert_eq!(
+            g.status,
+            Status::Over {
+                winners: vec![0, 2]
+            },
+            "a cleared board goes to the best of the three seats, ties sharing"
         );
     }
 
