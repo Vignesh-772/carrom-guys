@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The account rules (sign-in with Play Games and Apple, link codes, deletion)
+    and their EditMode tests, run with no Unity install. The same .cs files
+    Unity compiles, at Unity's C# version, over the stand-ins in
+    UnityStandIns.cs: Awaitable is a Task, PlayerPrefs a dictionary, and an
+    expected log that never came (or an error nobody expected) fails the test,
+    as Unity's runner does. A file listed here that starts to use another Unity
+    API needs a stand-in there.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Unity's own async-without-await warning is off in the game's files too. -->
+    <NoWarn>CS1998</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup><Repo>$(MSBuildThisFileDirectory)../../unity/Assets/Carrom</Repo></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="UnityStandIns.cs" />
+    <Compile Include="$(Repo)/Game/Net/Session.cs;$(Repo)/Game/Net/PlayGamesAccount.cs;$(Repo)/Game/Net/AppleAccount.cs;$(Repo)/Game/Net/AccountLink.cs;$(Repo)/Game/Net/AccountLog.cs;$(Repo)/Game/Net/AccountWords.cs;$(Repo)/Game/Net/LinkCode.cs" />
+    <Compile Include="$(Repo)/Game/Net/Models.cs;$(Repo)/Game/Net/AppConfig.cs;$(Repo)/Game/Net/ApiException.cs;$(Repo)/Game/Net/Friendly.cs;$(Repo)/Game/Net/SignInLog.cs" />
+    <Compile Include="$(Repo)/Game/Services/PlayGames.cs;$(Repo)/Game/Services/AppleSignIn.cs;$(Repo)/Game/Services/PlatformRules.cs;$(Repo)/Game/Services/ClientConfig.cs;$(Repo)/Game/Services/Settings.cs;$(Repo)/Game/Services/Online/AdMobIds.cs" />
+    <Compile Include="$(Repo)/Tests/Progress/AccountFakes.cs;$(Repo)/Tests/Progress/AccountLinkTests.cs;$(Repo)/Tests/Progress/AccountDeletionTests.cs;$(Repo)/Tests/Progress/AppleAccountTests.cs" />
+    <Compile Include="$(Repo)/Tests/Progress/PlayGamesAccountTests.cs;$(Repo)/Tests/Progress/PlayGamesFactsTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>
