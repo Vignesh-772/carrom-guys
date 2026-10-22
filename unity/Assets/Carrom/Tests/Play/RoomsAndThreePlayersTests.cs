@@ -119,7 +119,8 @@ namespace Carrom.Play.Tests
             yield return null;
             Assert.That(picked.Last(), Is.EqualTo((Mode.Freestyle, 3)), "picking 3 under Classic switches the game to Freestyle");
             Assert.That(game.Note.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "and the note goes, since 3 is now allowed");
-            Assert.That(game.Describe.text, Does.Contain("First to 160"), "the line under the mode follows the switch");
+            // NoOrphan joins the last two words with a no-break space ("First to 160." ends the line).
+            Assert.That(game.Describe.text, Is.EqualTo(Ui.NoOrphan(Screens.Describe(Mode.Freestyle))), "the line under the mode follows the switch");
 
             Press(Labelled(game.ModePicker, "Disc Pool"));
             yield return null;
