@@ -200,9 +200,52 @@ changing architecture; each ADR says what would make us reverse it.
   goes; REST wallets are the authority.
 - **The start countdown is contract with the server.** A match's first turn
   waits for `MatchController.CountdownSeconds` (3 s), and the server adds the
-  same `start_countdown_ms` to that turn's clock; turns announced during the
-  countdown have it taken off their clock. Change both together. A Journey
-  stage has no countdown.
+  same `start_countdown_ms` to that turn's clock. Change both together. A
+  Journey stage has no countdown.
+- **An online turn's clock runs from when its `turn` arrived.** The server's
+  `remaining_ms` already counts the shot's animation (and the countdown), and
+  the message then waits in the socket's inbox and the table's queue while
+  those play (the session is not ticked meanwhile). `MatchSocket` stamps each
+  frame (`ReceivedAtMs`), `OnlineSession` takes the inbox wait and
+  `TurnRules.LatencyMarginMs` off, `MatchController` the queue wait. Without
+  that the ring ran about 1 s past the server's deadline after every shot
+  (3 s or more on the first turn) and the drag died while time still showed.
+  A frame plays at most `ShotPlayer.MaxFrameSeconds` of a shot, so on a
+  struggling phone playback outlasts the server's allowance and the next
+  turn starts with less on its clock: that is the server's clock, not a bug.
+- **The striker's rules are engine-free and tested without Unity.**
+  `AimGesture` (which finger owns a drag, tap vs drag in mm of glass, slide or
+  pull by the drag's direction, where a pull is measured from), `AimGuide` and
+  `TurnRules` are compiled by `dotnet/Carrom.Game.Tests` (in `tool/check.sh`)
+  with their tests; a file listed there must not touch `UnityEngine`.
+  `AimInput` only turns pixels into board points and millimetres and draws.
+  `AimGesture.PullFromTouchPoint` is the owner's switch for slingshot-from-
+  the-touch versus pull-from-the-striker.
+- **Board touches carry their pointer id, and a cancel is not a lift.** UI
+  Toolkit gives every finger its own id and turns a touch the OS takes back
+  (notification shade, call, palm rejection) into `PointerCancelEvent`; one
+  finger owns a drag, and a cancel or focus loss ends it with nothing fired.
+  A finger that has only touched down (a thumb holding the phone) gives way
+  to the next one, or a resting hand locks the board. No armed shot outlives
+  its drag (`Begin`/`End`/`Cancel` clear it). Capture-out arrives after the
+  `PointerUp` handler that released it, so it cannot cancel a lift.
+- **`SubmitShot` says whether the shot was taken.** False (refused, nothing
+  played) makes the table hand the striker back while it is still a local
+  player's turn; true also when this turn's shot is already on its way
+  online. While a shot is out, a reconnect's `state_resume` resends it and
+  does not announce the turn again (that re-armed a striker whose shot was
+  then dropped). Any `shot_rejected` on a turn still ours asks for the state,
+  whose resume hands the striker back.
+- **Nothing queued on the table may freeze it.** `MatchController` runs each
+  queued step in try/catch and every animation through `Run`, whose finish
+  always runs (end, exception, or the watchdog after 4× the shot's length +
+  5 s). Don't set `_animating` by hand or start a table animation with a bare
+  `StartCoroutine`.
+- **During a match the socket checks its link every 4 s** (drops it after
+  10 s of silence; 15 s / 40 s in the lobby), and a shot with no answer in
+  5 s drops the link so the reconnect resends it. `OnlineSession` calls
+  `EnterMatch`/`LeaveMatch`; the server answers a retried turn from what it
+  played, so a spurious reconnect is harmless.
 - **A room match stays on screen after `game_over`.** The `room_update`
   that follows every game must not switch to the room while
   `Match.InMatch`: the winning shot is still playing and the result unread.
@@ -227,10 +270,13 @@ changing architecture; each ADR says what would make us reverse it.
 
 - Branch from `main` and open a PR; don't commit on `main` once it has a
   remote. Commit only the files your change touches.
-- Before a PR: `tool/check.sh` (Rust core, C# twin vs corpus, compile of all
-  Unity scripts). With a Unity licence also `tool/unity.sh test`.
-- `tool/check.sh` does not compile `Tests/Play` (no NUnit/TestTools in the
-  harness). After merging branches, run `tool/unity.sh test`: two branches
+- Before a PR: `tool/check.sh` (Rust core and the frozen rules-1 core, C#
+  twin vs corpus, the game's engine-free rules, compile of all Unity scripts). With a Unity licence also
+  `tool/unity.sh test`. After touching `OnlineSession`/`MatchSocket`, also
+  `tool/netcheck.sh offline`.
+- `tool/check.sh` compiles none of `Tests/` (no NUnit/TestTools in the
+  harness) except the engine-free tests `dotnet/Carrom.Game.Tests` lists.
+  After merging branches, run `tool/unity.sh test`: two branches
   once each added a `JourneyData` and only the play tests saw the clash.
 - New behaviour ships with tests that state the rule they protect in the
   name, with a failure message. Any non-obvious constraint you hit goes here.

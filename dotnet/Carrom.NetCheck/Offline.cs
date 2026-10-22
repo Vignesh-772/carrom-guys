@@ -25,6 +25,7 @@ static class Offline
         var found = (ServerMsg.MatchFound)Wired(new ServerMsg.MatchFound { MatchId = "m1", You = 0, Players = players, State = start, TurnSeconds = 20 });
         var passed = new List<ServerMsg>();
         var s = OnlineSession.FromMatchFound(socket, found, passed.Add);
+        check(socket.InMatch, "offline: a match checks its link at the in-match rate");
         check(s.Viewer == 0 && s.Seats.Length == 2 && s.Seats[0].Kind == SeatKind.Local && s.Seats[1].Kind == SeatKind.Remote
               && s.Seats[1].Name == "Bob" && s.Seats[1].StrikerSkin == "striker.ember", "offline: seats from match_found");
 
@@ -34,14 +35,30 @@ static class Offline
         s.TurnSkipped += (p, st) => skipped.Add(p); s.StateReplaced += st => replaced++; s.AimChanged += (p, a) => aims.Add(p);
         s.Ended += i => over = i;
 
+        long margin = TurnRules.LatencyMarginMs;
         s.Handle(Wired(new ServerMsg.TurnStarted { TurnNumber = 0, Player = 0, RemainingMs = 20000 }));
-        check(turns.Count == 1 && turns[0] == (0, 20000), "offline: turn -> TurnStarted");
+        check(turns.Count == 1 && turns[0] == (0, 20000 - margin), $"offline: turn -> TurnStarted, less the trip to the server ({turns.LastOrDefault().Item2})");
+        s.Handle(Wired(new ServerMsg.TurnStarted { TurnNumber = 0, Player = 0, RemainingMs = 20000 }), MatchSocket.NowMs - 1500);
+        long late = turns.Last().Item2;
+        check(turns.Count == 2 && late <= 20000 - 1500 - margin && late > 20000 - 1500 - margin - 200,
+            $"offline: a turn read 1500 ms after it arrived (the animation played meanwhile) has 1500 ms less on its clock ({late})");
+        s.Handle(Wired(new ServerMsg.TurnStarted { TurnNumber = 0, Player = 0, RemainingMs = -1 }), MatchSocket.NowMs - 1500);
+        check(turns.Last().Item2 == -1, "offline: an untimed turn stays untimed");
 
+        var bad = new ShotInput { Place = 0, DirX = 0, DirY = 100_000, Power = 0 };
+        check(!s.SubmitShot(bad) && !s.AwaitingServer, "offline: a shot the rules refuse is not taken (the table gives the striker back)");
         var shot = ShotPlanner.Plan(start.Clone(), 1, 7);
-        s.SubmitShot(shot);
-        check(s.AwaitingServer && s.State.ShotNumber == 0 && notices.Any(n => n.StartsWith("Reconnecting")), "offline: SubmitShot waits for the server (state untouched)");
-        s.SubmitShot(shot);
-        check(notices.Count == 1, "offline: a second SubmitShot while waiting is ignored");
+        int noticesBefore = notices.Count;
+        bool taken = s.SubmitShot(shot);
+        check(taken && s.AwaitingServer && s.State.ShotNumber == 0 && notices.Skip(noticesBefore).Any(n => n.StartsWith("Reconnecting")), "offline: SubmitShot waits for the server (state untouched)");
+        bool again = s.SubmitShot(shot);
+        check(again && s.AwaitingServer && notices.Last() == "Sending your shot…", "offline: a second SubmitShot while waiting sends nothing and says the first is on its way");
+
+        // A reconnect while that shot is out: the resume sends it again and does not hand the turn back.
+        int turnsBefore = turns.Count;
+        s.Handle(Wired(new ServerMsg.StateResume { MatchId = "m1", You = 0, Players = players, State = start, TurnSeconds = 20, RemainingMs = 15000 }));
+        check(turns.Count == turnsBefore && s.AwaitingServer && notices.Last() == "Sending your shot…",
+            "offline: state_resume with our shot still out resends it and does not announce our turn (no striker to aim a dropped shot with)");
 
         var after = start.Clone();
         var outcome = Rules.ApplyShot(after, shot);
@@ -77,7 +94,7 @@ static class Offline
               && notices.Contains("You're not in a game."), "offline: disconnect/reconnect/rejected/error -> Notice");
 
         s.Handle(Wired(new ServerMsg.StateResume { MatchId = "m1", You = 0, Players = players, State = after2, TurnSeconds = 20, RemainingMs = 12345 }));
-        check(replaced == 1 && turns.Last() == (after2.Turn, 12345) && StateHash.Of(s.State) == StateHash.Of(after2), "offline: state_resume -> StateReplaced + TurnStarted(remaining)");
+        check(replaced == 2 && turns.Last() == (after2.Turn, 12345 - margin) && StateHash.Of(s.State) == StateHash.Of(after2), "offline: state_resume -> StateReplaced + TurnStarted(remaining)");
 
         s.Handle(Wired(new ServerMsg.WalletUpdate { Coins = 10, RoomCards = 2 }));
         s.Handle(Wired(new ServerMsg.RoomUpdate { RoomId = "r", Code = "ABCDE", Host = 0, Seats = new List<SeatView>() }));
@@ -85,14 +102,24 @@ static class Offline
 
         s.Handle(Wired(new ServerMsg.GameOver { MatchId = "m1", Winners = new List<int> { 1 }, Reason = EndReason.Resigned, RewardCoins = null }));
         check(over != null && s.IsOver && over.Winners.SequenceEqual(new[] { 1 }) && over.Reason == "resigned" && over.RewardCoins == null, "offline: game_over -> Ended");
+        check(!socket.InMatch, "offline: after game_over the link is checked at the lobby's rate again");
 
         var resumed = OnlineSession.FromResume(socket, (ServerMsg.StateResume)Wired(new ServerMsg.StateResume
             { MatchId = "m2", You = 1, Players = players, State = after, TurnSeconds = 20, RemainingMs = 999 }));
         var t2 = new List<(int, long)>(); resumed.TurnStarted += (p, ms) => t2.Add((p, ms));
         resumed.Tick(0.016f); resumed.Tick(0.016f);
-        check(resumed.Viewer == 1 && resumed.Seats[1].Kind == SeatKind.Local && t2.Count == 1 && t2[0] == (after.Turn, 999), "offline: FromResume announces the turn once on the first Tick");
+        check(resumed.Viewer == 1 && resumed.Seats[1].Kind == SeatKind.Local && t2.Count == 1 && t2[0] == (after.Turn, 999 - margin), "offline: FromResume announces the turn once on the first Tick");
+        var newer = OnlineSession.FromMatchFound(socket, (ServerMsg.MatchFound)Wired(new ServerMsg.MatchFound { MatchId = "m3", You = 1, Players = players, State = start, TurnSeconds = 20 }));
+        check(start.Turn != 1 && !newer.SubmitShot(shot) && !newer.AwaitingServer, "offline: a shot when it is not our turn is not taken");
+        resumed.Dispose();
+        check(socket.InMatch, "offline: an old match let go after a newer one started leaves the newer one's link check alone");
+        newer.Dispose();
+        check(!socket.InMatch, "offline: and the newer one's end returns it to the lobby's rate");
 
         check(MatchSocket.BackoffMs(1) == 400 && MatchSocket.BackoffMs(2) == 800 && MatchSocket.BackoffMs(6) == 12800 && MatchSocket.BackoffMs(9) == 12800, "offline: backoff 400ms*2^(n-1), capped at attempt 6");
+        check(MatchSocket.SilentTooLong(11, inMatch: true) && !MatchSocket.SilentTooLong(9, inMatch: true) && !MatchSocket.SilentTooLong(30, inMatch: false)
+              && MatchSocket.PingEvery(true) * 2 < MatchSocket.MatchSilenceSeconds && MatchSocket.MatchSilenceSeconds < 20,
+            "offline: in a match a dead link is dropped within half a 20 s turn (two missed pongs), in the lobby only after 40 s");
 
         // app-config read as the game reads it: an old server's document (no room_cards) keeps the defaults.
         var old = AppConfig.From(Newtonsoft.Json.Linq.JObject.Parse("{\"config_version\":3,\"turn_seconds\":25,\"economy\":{\"win_coins\":60}}"));

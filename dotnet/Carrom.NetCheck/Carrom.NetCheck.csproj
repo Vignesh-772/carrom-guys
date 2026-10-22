@@ -22,7 +22,7 @@
   <PropertyGroup><Repo>$(MSBuildThisFileDirectory)../../unity/Assets/Carrom</Repo></PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Repo)/Core/**/*.cs" />
-    <Compile Include="$(Repo)/Game/Play/IMatchSession.cs" />
+    <Compile Include="$(Repo)/Game/Play/IMatchSession.cs;$(Repo)/Game/Play/TurnRules.cs;$(Repo)/Game/Play/AimGesture.cs" />
     <Compile Include="$(Repo)/Game/Net/MatchSocket.cs;$(Repo)/Game/Net/MatchSocket.Loops.cs;$(Repo)/Game/Net/OnlineSession.cs;$(Repo)/Game/Net/OnlineSession.Handle.cs;$(Repo)/Game/Net/Friendly.cs;$(Repo)/Game/Net/ApiException.cs;$(Repo)/Game/Net/Models.cs;$(Repo)/Game/Net/AppConfig.cs" />
     <Compile Include="$(Repo)/Game/Net/ProgressApi.cs" />
     <Compile Include="$(Repo)/Game/Progression/Contracts.cs;$(Repo)/Game/Progression/GameData.cs;$(Repo)/Game/Progression/ProgressSnapshot.cs;$(Repo)/Game/Progression/ProgressStore.cs;$(Repo)/Game/Progression/SafeFile.cs;$(Repo)/Game/Progression/ProgressionService.cs" />

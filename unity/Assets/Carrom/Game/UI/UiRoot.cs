@@ -53,19 +53,30 @@ namespace Carrom.Game.UI
             _root.style.unityFontDefinition = Fonts.Body;
             _root.style.color = Ui.Ink;
 
+            // Every finger has its own pointer id; AimInput lets the first own the drag. A
+            // touch the OS takes back (a notification, the shade, a call, palm rejection)
+            // arrives as PointerCancel, not PointerUp, and ends the drag with no shot.
             _touch = new VisualElement().Fill();
             _touch.pickingMode = PickingMode.Position;
             _touch.RegisterCallback<PointerDownEvent>(e =>
             {
                 _touch.CapturePointer(e.pointerId);
-                Aim?.PointerDown(ToScreen(e.position));
+                Aim?.PointerDown(e.pointerId, ToScreen(e.position));
             });
-            _touch.RegisterCallback<PointerMoveEvent>(e => Aim?.PointerMove(ToScreen(e.position)));
+            _touch.RegisterCallback<PointerMoveEvent>(e => Aim?.PointerMove(e.pointerId, ToScreen(e.position)));
             _touch.RegisterCallback<PointerUpEvent>(e =>
             {
                 _touch.ReleasePointer(e.pointerId);
-                Aim?.PointerUp(ToScreen(e.position));
+                Aim?.PointerUp(e.pointerId, ToScreen(e.position));
             });
+            _touch.RegisterCallback<PointerCancelEvent>(e =>
+            {
+                _touch.ReleasePointer(e.pointerId);
+                Aim?.PointerCancel(e.pointerId);
+            });
+            // Something else took the pointer: its lift will never come here. (After a lift the
+            // drag is already over, and this does nothing.)
+            _touch.RegisterCallback<PointerCaptureOutEvent>(e => Aim?.PointerCancel(e.pointerId));
             _root.Add(_touch);
 
             _overlay = new VisualElement().Fill();
@@ -84,6 +95,17 @@ namespace Carrom.Game.UI
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) BackPressed?.Invoke();
 #endif
+        }
+
+        // Leaving the app mid-drag can swallow the touch's end; a drag must not outlive it.
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused) Aim?.CancelDrag();
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) Aim?.CancelDrag();
         }
 
         Rect _lastSafe;

@@ -21,6 +21,12 @@ namespace Carrom.Game.Net
         public const int AimsPerSecond = 10;
         /// <summary>After a reconnect, how long to wait for state_resume before calling the match lost.</summary>
         public const int ResumeTimeoutMs = 8000;
+        /// <summary>
+        /// The server answers a shot at once (shot_result or shot_rejected). No answer in this
+        /// long on a link that looks up means it is not up: drop it, and the reconnect's
+        /// state_resume sends the shot again (the server answers a retry from what it played).
+        /// </summary>
+        public const int ShotAnswerTimeoutMs = 5000;
 
         public GameState State { get; private set; }
         public SeatInfo[] Seats { get; private set; }
@@ -63,7 +69,9 @@ namespace Carrom.Game.Net
         readonly Stopwatch _clock = Stopwatch.StartNew();
 
         (long Turn, ShotInput Shot)? _pending;
+        long _pendingSentAtMs = -1;
         long _resumeRemainingMs = -1;
+        long _resumeReceivedAtMs = -1;
         long _resumeDeadlineMs = -1;
         bool _started;
         bool _disposed;
@@ -87,17 +95,23 @@ namespace Carrom.Game.Net
             _socket.UpdateRequired += OnUpdateRequired;
             _socket.SessionExpired += OnSessionExpired;
             _socket.Restricted += OnRestricted;
+            _socket.EnterMatch(this);
         }
 
         /// <summary>A new match. Its first `turn` message follows on the socket.</summary>
         public static OnlineSession FromMatchFound(MatchSocket socket, ServerMsg.MatchFound m, Action<ServerMsg> passThrough = null) =>
             new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, m.RoomCode);
 
-        /// <summary>A match in progress (reconnect or relaunch). The first Tick announces the turn.</summary>
+        /// <summary>
+        /// A match in progress (reconnect or relaunch). The first Tick announces the turn.
+        /// <paramref name="m"/> is the message the socket last handed out, so its arrival
+        /// time is the socket's ReceivedAtMs.
+        /// </summary>
         public static OnlineSession FromResume(MatchSocket socket, ServerMsg.StateResume m, Action<ServerMsg> passThrough = null) =>
             new OnlineSession(socket, passThrough, m.MatchId, m.You, m.Players, m.State, m.TurnSeconds, null)
             {
                 _resumeRemainingMs = m.RemainingMs,
+                _resumeReceivedAtMs = socket.ReceivedAtMs,
             };
 
         void SetPlayers(List<PlayerView> players)
@@ -118,25 +132,36 @@ namespace Carrom.Game.Net
 
         string NameOf(int player) => player >= 0 && player < Seats.Length ? Seats[player].Name : "Opponent";
 
-        public void SubmitShot(ShotInput shot)
+        public bool SubmitShot(ShotInput shot)
         {
-            if (IsOver || State.Status.Over) return;
+            if (IsOver || State.Status.Over) return false;
             if (State.Turn != Viewer)
             {
                 Notice?.Invoke("Not your turn");
-                return;
+                return false;
             }
-            if (_pending.HasValue) return;
+            if (_pending.HasValue)
+            {
+                // This turn's shot is already on its way; this one is not sent.
+                Notice?.Invoke("Sending your shot…");
+                return true;
+            }
             var error = State.Validate(shot);
             if (error.HasValue)
             {
                 Notice?.Invoke(Friendly.ShotRejected(error.Value.Code()));
-                return;
+                return false;
             }
             _pending = (State.ShotNumber, shot);
             _unsentAim = null;
-            if (!_socket.Send(new ClientMsg.Shoot { Turn = State.ShotNumber, Shot = shot }))
+            if (_socket.Send(new ClientMsg.Shoot { Turn = State.ShotNumber, Shot = shot })) _pendingSentAtMs = _clock.ElapsedMilliseconds;
+            else
+            {
+                // Sent again by the reconnect's state_resume, which stamps it then.
+                _pendingSentAtMs = -1;
                 Notice?.Invoke("Reconnecting… your shot will be sent");
+            }
+            return true;
         }
 
         public void ReportAim(ShotInput aim)
@@ -172,12 +197,29 @@ namespace Carrom.Game.Net
             if (!_started)
             {
                 _started = true;
-                if (_resumeRemainingMs >= 0 && !State.Status.Over) TurnStarted?.Invoke(State.Turn, _resumeRemainingMs);
+                if (_resumeRemainingMs >= 0 && !State.Status.Over) TurnStarted?.Invoke(State.Turn, ClockAtNow(_resumeRemainingMs, _resumeReceivedAtMs));
             }
             // Stops at game_over: whatever follows belongs to the lobby.
             while (!IsOver && !_disposed && _socket.TryDequeue(out var msg)) Handle(msg);
             FlushAim();
             if (_resumeDeadlineMs >= 0 && !IsOver && _clock.ElapsedMilliseconds > _resumeDeadlineMs) MatchLost();
+            if (_pending.HasValue && _pendingSentAtMs >= 0 && !IsOver && _socket.IsConnected
+                && _clock.ElapsedMilliseconds - _pendingSentAtMs > ShotAnswerTimeoutMs)
+            {
+                NetLog.Warn($"no answer to the shot for turn {_pending.Value.Turn} in {ShotAnswerTimeoutMs} ms; reconnecting");
+                _pendingSentAtMs = -1;
+                _socket.Drop();
+            }
+        }
+
+        /// <summary>
+        /// A turn clock that arrived at <paramref name="receivedAtMs"/> (MatchSocket.NowMs; -1:
+        /// unknown, taken as now), as it stands now, less the trip to the server.
+        /// </summary>
+        static long ClockAtNow(long remainingMs, long receivedAtMs)
+        {
+            long waited = receivedAtMs < 0 ? 0 : MatchSocket.NowMs - receivedAtMs;
+            return TurnRules.ClockLeft(remainingMs, waited + TurnRules.LatencyMarginMs);
         }
 
         /// <summary>
@@ -201,6 +243,7 @@ namespace Carrom.Game.Net
             _resumeDeadlineMs = -1;
             IsOver = true;
             _pending = null;
+            _socket.LeaveMatch(this);
             Notice?.Invoke(text);
             Ended?.Invoke(new GameOverInfo { Winners = new int[0], Reason = reason });
         }
@@ -225,6 +268,7 @@ namespace Carrom.Game.Net
         {
             if (_disposed) return;
             _disposed = true;
+            _socket.LeaveMatch(this);
             _socket.Connected -= OnConnected;
             _socket.Disconnected -= OnDisconnected;
             _socket.Replaced -= OnReplaced;

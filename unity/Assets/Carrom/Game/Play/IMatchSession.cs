@@ -62,8 +62,13 @@ namespace Carrom.Game.Play
         /// </summary>
         int Viewer { get; }
 
-        /// <summary>A local human's shot. Only valid when State.Turn is a Local seat.</summary>
-        void SubmitShot(ShotInput shot);
+        /// <summary>
+        /// A local human's shot. Only valid when State.Turn is a Local seat. True when it is
+        /// taken: played, or on its way to the server (or one already is for this turn).
+        /// False when it was refused and nothing was played: the table gives the striker
+        /// back while it is still a local player's turn (TurnRules.GiveStrikerBack).
+        /// </summary>
+        bool SubmitShot(ShotInput shot);
 
         /// <summary>Live aim from the local shooter (online sessions relay it; others ignore it).</summary>
         void ReportAim(ShotInput aim);
