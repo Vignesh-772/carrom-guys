@@ -685,7 +685,9 @@ namespace Carrom.Game.Play
                 apply(ready);
                 return;
             }
-            ArtCache.Request(key, prepare(), urgent);
+            // Already painting (an earlier table asked): no need to prepare it again, which for a
+            // board would read the veneer for nothing.
+            if (!ArtCache.Known(key)) ArtCache.Request(key, prepare(), urgent);
             StartCoroutine(WaitForPaint(key, apply));
         }
 
