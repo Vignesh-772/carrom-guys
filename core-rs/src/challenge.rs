@@ -1420,14 +1420,15 @@ mod tests {
     /// finale's margin. Two physics changes stopped stored solutions winning
     /// and were re-solved that way: contacts at the moment of touch (2-11,
     /// 5-5) and the 22 October bigger pieces (25 stages; layouts drawn for
-    /// 36 mm coins, measured on 40 mm ones). A stage whose neighbour was
-    /// re-solved can fall out of the ramp without being re-solved itself, so
-    /// it is listed too. The generate is due next; until it runs these are
+    /// 36 mm coins, measured on 40 mm ones). 3-5, 3-6 and 6-3 were re-solved
+    /// too, as their layouts were pulled in to fit the bigger coins. A stage
+    /// whose neighbour was re-solved can fall out of the ramp without being
+    /// re-solved itself, so it is listed too. The generate is due next; until it runs these are
     /// spared exactly the checks named, no further than the numbers they
     /// stand at, so another re-solve that leaves one worse still fails, and
     /// `stages_awaiting_generate_still_need_it` fails as soon as one fits
     /// again, so the list cannot outlive its reason.
-    const AWAITING_GENERATE: [Awaiting; 22] = [
+    const AWAITING_GENERATE: [Awaiting; 23] = [
         Awaiting {
             id: "2-2",
             fall: 4,
@@ -1437,6 +1438,11 @@ mod tests {
             id: "2-11",
             replay: 41,
             fall: 3,
+            ..SPARES_NOTHING
+        },
+        Awaiting {
+            id: "3-6",
+            fall: 5,
             ..SPARES_NOTHING
         },
         Awaiting {
@@ -1504,7 +1510,7 @@ mod tests {
         },
         Awaiting {
             id: "6-3",
-            fall: 8,
+            fall: 13,
             ..SPARES_NOTHING
         },
         Awaiting {

@@ -117,7 +117,8 @@ changing architecture; each ADR says what would make us reverse it.
   spared. A test fails once a listed stage fits again, so the next
   `generate` empties the list. `journey_tool --check` stops at the first
   stage whose layout breaks the rules, so after a size change list them all
-  first (`Stage::check`'s rules) and fix them by hand.
+  first (`Stage::check`'s rules), fix them by hand, and re-solve those too:
+  stored numbers describe the layout they were measured on.
 - **Piece sizes move together.** Coin, striker, pocket inset and capture
   and the opening's pitch keep the proportions of 6 October (a `params.rs`
   test), so a resize is all five. Besides the corpora and the Journey it

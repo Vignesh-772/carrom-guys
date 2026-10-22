@@ -1526,7 +1526,7 @@
       "start_hash": "a6bc3d6b219ad0f4",
       "steps": [
         {
-          "hash": "b672804825115c66",
+          "hash": "a59e5923006dc0f1",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1539,13 +1539,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1292
+            "steps": 1024
           },
           "shot": {
-            "dir_x": -82176,
-            "dir_y": 28538,
-            "place": -46720000,
-            "power": 1000
+            "dir_x": 249398,
+            "dir_y": 211127,
+            "place": -37504000,
+            "power": 424
           }
         }
       ],
@@ -1562,7 +1562,7 @@
       "start_hash": "7270f7939ace5732",
       "steps": [
         {
-          "hash": "66a0e2cbf44ec569",
+          "hash": "1cff1a932e5bc903",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -1574,17 +1574,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 1113
+            "steps": 1130
           },
           "shot": {
-            "dir_x": 283000,
-            "dir_y": 125614,
-            "place": -56064000,
-            "power": 567
+            "dir_x": 281720,
+            "dir_y": 126468,
+            "place": -54528000,
+            "power": 563
           }
         },
         {
-          "hash": "9d096238c9edac3e",
+          "hash": "4fd86691e92fa2c6",
           "outcome": {
             "cushion_first": true,
             "first_contact": 10,
@@ -1597,13 +1597,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1192
+            "steps": 1112
           },
           "shot": {
-            "dir_x": -64000,
-            "dir_y": 40761,
+            "dir_x": -62755,
+            "dir_y": 40544,
             "place": -56064000,
-            "power": 915
+            "power": 718
           }
         }
       ],
@@ -3480,7 +3480,7 @@
       "start_hash": "95d0b1462557f4dc",
       "steps": [
         {
-          "hash": "fffcadbd159ff635",
+          "hash": "e5d71df2732c540d",
           "outcome": {
             "cushion_first": true,
             "first_contact": 1,
@@ -3492,17 +3492,17 @@
             "status": {
               "state": "playing"
             },
-            "steps": 965
+            "steps": 1229
           },
           "shot": {
-            "dir_x": 286326,
-            "dir_y": 250729,
-            "place": -55040000,
-            "power": 355
+            "dir_x": 78481,
+            "dir_y": 297948,
+            "place": 56064000,
+            "power": 1000
           }
         },
         {
-          "hash": "cc4406f9928d5bab",
+          "hash": "78a480ccd1c33536",
           "outcome": {
             "cushion_first": true,
             "first_contact": 2,
@@ -3515,13 +3515,13 @@
               "stars": 3,
               "state": "won"
             },
-            "steps": 1230
+            "steps": 1250
           },
           "shot": {
-            "dir_x": -64213,
-            "dir_y": 44266,
-            "place": -56064000,
-            "power": 978
+            "dir_x": -81257,
+            "dir_y": 54535,
+            "place": -47104000,
+            "power": 769
           }
         }
       ],
