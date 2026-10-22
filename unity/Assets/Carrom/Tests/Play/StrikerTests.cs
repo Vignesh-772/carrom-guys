@@ -11,7 +11,6 @@ using Carrom.Game;
 using Carrom.Game.Play;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -98,9 +97,9 @@ namespace Carrom.Play.Tests
 
         static IEnumerator Boot(Action<App> found)
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
-            found(Object.FindAnyObjectByType<App>());
+            // The staged launch: the table exists only once the home screen is revealed.
+            yield return TestBoot.Main();
+            found(App.Instance);
         }
 
         static IEnumerator WaitFor(Func<bool> condition, float timeout)

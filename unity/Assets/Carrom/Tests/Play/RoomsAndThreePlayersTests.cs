@@ -16,7 +16,6 @@ using Carrom.Game.UI;
 using Carrom.Game.UI.Dev;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
@@ -26,9 +25,9 @@ namespace Carrom.Play.Tests
     {
         static IEnumerator Boot(System.Action<App> got)
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
-            var app = Object.FindAnyObjectByType<App>();
+            // The staged launch: the table exists only once the home screen is revealed.
+            yield return TestBoot.Main();
+            var app = App.Instance;
             Assert.That(app, Is.Not.Null, "the game boots");
             got(app);
         }

@@ -5,12 +5,19 @@
 //
 // Looks are data (Art/BoardThemes, Art/Skins): ApplyTheme and SetStrikerSkin
 // swap them at any time. Painted maps arrive from the painter thread a moment
-// later; until then the previous ones (or flat colours) stay on screen.
+// later; until then the previous ones (or flat colours in the theme's own
+// tones: never white, which lit up a slow phone's screen) stay on screen.
+// Even the arena and the small sprites are painted there: at launch the main
+// thread only builds meshes and uploads finished pixels, a step a frame
+// behind the loading view (BuildSteps).
 //
-// The surface, pockets and pieces are lit. The arena, the rail, the caps and
-// every overlay are painted and drawn unlit, in display colours put through
-// Art/Grade, so they show on screen exactly as designed on every tier; they
-// are painted again when the tier (and so the grade) changes. What is
+// The surface, pockets and pieces are lit. The arena, the rail, the caps, the
+// pocket rims and every overlay are painted and drawn unlit, in display
+// colours put through Art/Grade, so they show on screen exactly as designed
+// on every tier; they are painted again when the tier (and so the grade)
+// changes. Painted maps are sized for the tier and the screen: a board
+// texture larger than the board on screen is memory and painting time the
+// player never sees (with this camera its top mip is never sampled). What is
 // painted "from the upper left" follows the screen, not the board: when the
 // view turns to another seat, each rail and cap takes the paint for the
 // side of the screen it is now on.
@@ -59,22 +66,31 @@ namespace Carrom.Game.Play
         /// <summary>Bumped whenever a piece is placed: a drop still animating gives up, instead of hiding a piece put back on the board.</summary>
         readonly int[] _placed = new int[Layout.BodyCount];
         readonly Transform[] _shadows = new Transform[Layout.BodyCount];
-        Material _surface, _rail, _rim, _well, _net, _white, _black, _queen, _striker;
+        Material _surface, _rail, _rim, _well, _net, _contact, _white, _black, _queen, _striker;
         MeshFilter _rails;
+        readonly List<Transform> _rims = new List<Transform>();
         readonly Transform[] _caps = new Transform[4];
         readonly Material[] _capMats = new Material[4];
         Transform _arena;
         Material _arenaMat;
         Texture2D _arenaTex;
+        /// <summary>The theme and grade the arena was last asked for: painted again only when they change.</summary>
+        string _arenaFor;
+        bool? _arenaHalf;
+        /// <summary>The lacquer's normal and gloss maps, shared by every theme: loaded once, in the background.</summary>
+        Texture2D _mapleNormal, _mapleGloss;
+        bool _mapsLoading;
         MaterialPropertyBlock _dim;
         Texture2D _contactTexture;
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         float _shadowReach;
-        bool _realShadows;
-        float _qualityCheck;
+        /// <summary>What the tier in force draws (QualityTier).</summary>
+        TierLook _look = TierLook.For(Quality.High);
         bool _built;
         int _painting;
         int _boardSize;
+        /// <summary>A board size asked for outright (store art), over the screen's; 0 for none.</summary>
+        int _boardSizeAsked;
         float _viewYaw = float.NaN;
 
         public Transform Piece(int id) => _pieces[id];
@@ -86,23 +102,61 @@ namespace Carrom.Game.Play
         public string StrikerSkinId { get; private set; } = Skins.DefaultStriker;
         public string CoinSetId { get; private set; } = Skins.DefaultCoins;
 
-        /// <summary>Every requested painted map (board, frame, coins, striker) is on screen.</summary>
+        /// <summary>Every requested painted map (board, frame, coins, striker, arena) is on screen.</summary>
         public bool TexturesReady => _built && _painting == 0;
 
-        /// <param name="textureSize">App's quality hint: 512 or less asks for the light board (2048 px), otherwise 4096 px where memory allows.</param>
-        public void Build(int textureSize)
+        /// <summary>Built (every step of <see cref="BuildSteps"/> done), whatever is still being painted.</summary>
+        public bool Built => _built;
+
+        /// <summary>The arena under the board has its painted gradient (until then it is one flat colour of its theme).</summary>
+        public bool ArenaPainted { get; private set; }
+
+        /// <summary>How long the build waits for the painter's sprites before painting them itself (seconds).</summary>
+        public const float SpriteWait = 3f;
+
+        /// <summary>
+        /// Build the table, painting the player's own look first: the equipped board
+        /// <paramref name="theme"/>, coin set <paramref name="coins"/> and striker
+        /// <paramref name="striker"/> (null: the classic ones). The painter works one job at
+        /// a time, and on an old phone a set nobody sees cost many seconds of flat colours.
+        /// All at once, on this thread: the launch uses <see cref="BuildSteps"/>.
+        /// </summary>
+        public void Build(string theme = null, string coins = null, string striker = null)
+        {
+            var steps = BuildSteps(theme, coins, striker, spriteWait: 0f);
+            while (steps.MoveNext()) { }
+        }
+
+        /// <summary>
+        /// <see cref="Build"/> a step at a time, for a coroutine that runs one step a frame
+        /// (each yield is a good place for a frame): the meshes and stand-in materials, then
+        /// the sprites (painted meanwhile on the painter's thread, waited for up to
+        /// <paramref name="spriteWait"/> seconds, then painted here; 0 paints them here at
+        /// once), the effects, and the player's look.
+        /// </summary>
+        public IEnumerator BuildSteps(string theme = null, string coins = null, string striker = null, float spriteWait = SpriteWait)
         {
             var root = transform;
-            _boardSize = BoardTextureSize(textureSize);
+            _look = QualityTier.Look;
+            _boardSize = BoardSizeForScreen();
+            // The grade follows the tier (the rendering setup keeps it so); settled before the
+            // first paint, or Low would paint every unlit part graded and then again without.
+            Grade.SetActive(_look.Post);
+            bool graded = Grade.Active;
+            // First in the painter's queue: this build waits for them.
+            string spritesKey = "sprites:" + (graded ? "graded" : "raw");
+            if (spriteWait > 0f) ArtCache.RequestWork(spritesKey, () => TableSprites.Paint(graded), urgent: true);
 
             // Flat stand-ins until the painter delivers; close to the final colours so the swap is quiet.
             _surface = Materials.Pbr(null, null, null, new Color(0.87f, 0.72f, 0.5f), 0.75f);
-            _rim = Materials.Pbr(null, null, null, new Color(0.08f, 0.05f, 0.04f), 0.88f);
+            // Painted and unlit (ProceduralTextures.PocketBead): no light of its own to pay for.
+            _rim = Materials.Unlit(null, new Color(0.08f, 0.05f, 0.04f), opaque: true);
             // The hole is painted, not lit: a smooth gradient from a dark grey in the
             // middle to near black at the rim, as the leading games draw it. Lit walls
             // seen down the hole read as the streaks of a drain.
             _well = Materials.Unlit(null, Color.black, opaque: true);
-            _net = Materials.Unlit(ProceduralTextures.PocketNet(256).ToTexture("PocketFloor"), Color.white, opaque: true);
+            // Black until its sprite is in (ApplySprites).
+            _net = Materials.Unlit(null, Color.black, opaque: true);
             _white = Materials.Pbr(null, null, null, new Color(0.9f, 0.85f, 0.76f), 0.75f);
             _black = Materials.Pbr(null, null, null, new Color(0.11f, 0.09f, 0.08f), 0.75f);
             _queen = Materials.Pbr(null, null, null, new Color(0.62f, 0.02f, 0.05f), 0.75f);
@@ -117,8 +171,9 @@ namespace Carrom.Game.Play
             Spawn("Surface", ProceduralMeshes.Surface(half, inset, pocketR), _surface, root, Vector3.zero, shadows: false);
 
             // The rail: painted lacquer, unlit, drawn with the opaque things (it writes depth,
-            // so the pieces' soft shadows never lie over it).
-            _rail = Materials.Unlit(null, Color.white, opaque: true);
+            // so the pieces' soft shadows never lie over it). Its theme's lacquer, flat, until
+            // painted (PaintFrame).
+            _rail = Materials.Unlit(null, Grade.Paint((Color)BoardThemes.Get(theme ?? BoardThemes.Default).Rail), opaque: true);
             var rails = Spawn("Frame", ProceduralMeshes.Rails(new[] { 0, 1, 2, 3 }, ProceduralTextures.RailTile), _rail, root, Vector3.zero, shadows: false);
             _rails = rails.GetComponent<MeshFilter>();
             // The caps: one quad per screen corner, over the rails' ends, under every effect.
@@ -131,34 +186,37 @@ namespace Carrom.Game.Play
                 _capMats[i].SetTextureScale("_BaseMap", new Vector2(0.5f, 0.5f));
                 _capMats[i].SetTextureOffset("_BaseMap", new Vector2((i & 1) * 0.5f, (i >> 1) * 0.5f));
                 _caps[i] = Spawn("CornerCap", capQuad, _capMats[i], root, Vector3.zero, shadows: false);
+                // Shown once painted: unpainted, a cap is a square of flat colour.
+                _caps[i].gameObject.SetActive(false);
             }
 
             var rimMesh = ProceduralMeshes.PocketRim(pocketR - RimWidth, RimWidth);
             var wellMesh = ProceduralMeshes.PocketWell(pocketR - RimWidth, -RimWidth, PocketDepth);
             foreach (var p in Layout.Pockets())
             {
-                var rim = Spawn("PocketRim", rimMesh, _rim, root, ToWorld(p), shadows: false);
-                // The turned bead catches the rail lights, so it reads as a ring at any size.
-                rim.GetComponent<MeshRenderer>().renderingLayerMask = 1u | Lighting.FrameLayer;
+                _rims.Add(Spawn("PocketRim", rimMesh, _rim, root, ToWorld(p), shadows: false));
                 var well = Spawn("Pocket", wellMesh, _well, root, ToWorld(p), shadows: false);
                 well.GetComponent<MeshRenderer>().sharedMaterials = new[] { _well, _net };
             }
 
-            // The arena: a quad the size of every screen's view, turned with the view.
-            _arenaMat = Materials.Unlit(null, Color.white, opaque: true);
+            // The arena: a quad the size of every screen's view, turned with the view. Flat in
+            // its theme's darkest colour until painted (PaintArena).
+            _arenaMat = Materials.Unlit(null, Arena.Clear(BoardThemes.Get(theme ?? BoardThemes.Default)), opaque: true);
             _arena = Spawn("Arena", ProceduralMeshes.FlatQuad(1f), _arenaMat, root, Vector3.zero, shadows: false);
             _arena.localScale = new Vector3(Arena.Right - Arena.Left, 1f, Arena.Top - Arena.Bottom);
             _arena.GetComponent<MeshRenderer>().receiveShadows = false;
 
-            var contact = Materials.Overlay(ProceduralTextures.ContactShadow(128, 0.58f, 236).ToTexture("ContactShadow"), Color.white);
-            _contactTexture = (Texture2D)contact.GetTexture("_BaseMap");
-            var coinMesh = ProceduralMeshes.Disc(CoinRadius, CoinHeight, CoinRadius * (1f - ProceduralMeshes.CoinTop), 48, 24f);
-            var strikerMesh = ProceduralMeshes.Disc(StrikerRadius, StrikerHeight, StrikerRadius * 0.12f, 64, 18f);
+            // Clear until its sprite is in (ApplySprites): untextured, a blob is a white square.
+            _contact = Materials.Overlay(null, new Color(1f, 1f, 1f, 0f));
+            var contact = _contact;
+            // Fewer segments on Low (the tier as the table is built; a later change keeps them).
+            int segments = _look.CoinSegments;
+            var coinMesh = ProceduralMeshes.Disc(CoinRadius, CoinHeight, CoinRadius * (1f - ProceduralMeshes.CoinTop), segments, 24f);
+            var strikerMesh = ProceduralMeshes.Disc(StrikerRadius, StrikerHeight, StrikerRadius * 0.12f, segments * 4 / 3, 18f);
             var shadowMesh = ProceduralMeshes.FlatQuad(1f);
             // With real-time shadows the blob is the contact darkening just under and
             // behind the piece (a 7 mm coin's own shadow is only a few shadow-map
             // texels wide); on Low (no shadows) it is offset to stand in for the cast shadow.
-            _realShadows = Settings.Quality != Quality.Low;
             for (int id = 0; id < Layout.BodyCount; id++)
             {
                 var kind = Layout.KindOf(id);
@@ -175,22 +233,77 @@ namespace Carrom.Game.Play
             }
             ApplyShadowQuality();
             ApplyLowLook();
+            yield return null;
 
-            BuildAim(root);
+            // The sprites: the painter's, unless it is slow to answer (a board from an earlier
+            // table still on it), when they are painted here after all.
+            SpriteSheet sprites = null;
+            if (spriteWait > 0f)
+            {
+                float waited = 0f;
+                object painted;
+                while (!ArtCache.TryTakeWork(spritesKey, out painted) && waited < spriteWait)
+                {
+                    waited += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                sprites = painted as SpriteSheet;
+            }
+            if (sprites == null) sprites = TableSprites.Paint(graded);
+            ApplySprites(sprites);
+            BuildAim(root, sprites);
             _dim = new MaterialPropertyBlock();
             HideAim();
+            yield return null;
 
             Fx = gameObject.AddComponent<Fx>();
-            Fx.Init(_pieces[Layout.Striker]);
+            Fx.Init(_pieces[Layout.Striker], sprites);
 
             _built = true;
             Grade.Changed += Repaint;
+            QualityTier.Changed += OnTier;
             FaceView(Lighting.ViewYaw);
-            ApplyTheme(BoardThemes.Default);
-            SetStrikerSkin(Skins.DefaultStriker);
+            yield return null;
+            ApplyTheme(theme ?? BoardThemes.Default, coins);
+            SetStrikerSkin(striker ?? Skins.DefaultStriker);
         }
 
-        void OnDestroy() => Grade.Changed -= Repaint;
+        /// <summary>The pocket floors and the pieces' contact shadows, from <paramref name="sprites"/>.</summary>
+        void ApplySprites(SpriteSheet sprites)
+        {
+            Materials.SetMaps(_net, sprites.Texture("PocketFloor"), null, null);
+            Materials.SetTint(_net, Color.white);
+            _contactTexture = sprites.Texture("ContactShadow");
+            Materials.SetMaps(_contact, _contactTexture, null, null);
+            Materials.SetTint(_contact, Color.white);
+        }
+
+        void OnDestroy()
+        {
+            Grade.Changed -= Repaint;
+            QualityTier.Changed -= OnTier;
+            foreach (var m in _gauge)
+                if (m != null) Destroy(m);
+        }
+
+        /// <summary>
+        /// The tier changed (Settings, or a step-down): the blobs, the Low tint and every
+        /// painted map follow, at the new tier's sizes. The grade, if it changed, repaints
+        /// the unlit parts by itself (Repaint).
+        /// </summary>
+        void OnTier(Quality tier)
+        {
+            if (!_built) return;
+            _look = TierLook.For(tier);
+            _boardSize = BoardSizeForScreen();
+            ApplyShadowQuality();
+            ApplyLowLook();
+            var theme = BoardThemes.Get(ThemeId);
+            PaintFrame(theme);
+            PaintBoardFor(theme);
+            SetCoinSet(CoinSetId);
+            SetStrikerSkin(StrikerSkinId);
+        }
 
         /// <summary>The caps draw after the rail and the pieces' shadows, before every overlay and effect.</summary>
         const int CapQueue = 2990;
@@ -200,7 +313,7 @@ namespace Carrom.Game.Play
         // them for the tier in force.)
         static readonly Color LowSurface = new Color(1.06f, 1.16f, 1.09f);
 
-        Color SurfaceTint => _realShadows ? Color.white : LowSurface;
+        Color SurfaceTint => _look.Post ? Color.white : LowSurface;
 
         /// <summary>Tint the surface for the tier in force (see <see cref="LowSurface"/>).</summary>
         void ApplyLowLook()
@@ -208,11 +321,38 @@ namespace Carrom.Game.Play
             if (_surface != null && _surface.GetTexture("_BaseMap") != null) Materials.SetTint(_surface, SurfaceTint);
         }
 
-        static int BoardTextureSize(int hint)
+        /// <summary>
+        /// The board surface's texture for a screen of <paramref name="width"/>×<paramref name="height"/>
+        /// render pixels: the power of two at or above the surface's size on that screen (about
+        /// one texel a pixel), at most the tier's <see cref="TierLook.MaxBoardTexture"/> and at
+        /// least 512. A 1080-wide phone shows the surface about 996 px across: 1024. The camera
+        /// never moves or zooms, so a larger texture's top mips are never sampled.
+        /// </summary>
+        public static int BoardTextureSize(TierLook look, float width, float height)
         {
-            if (hint <= 512) return 2048;
-            // 4096² with its mips is about 85 MB on the GPU; only where there is room.
-            return SystemInfo.systemMemorySize >= ClientConfig.Current.Board4kMinRamMb ? 4096 : 2048;
+            var fit = CameraRig.Fit(width, height, CameraRig.FieldOfView, CameraRig.BoardSpan);
+            float surface = fit.BoardPixels * (2f * Half) / CameraRig.BoardSpan;
+            int size = 512;
+            while (size < surface && size < look.MaxBoardTexture) size *= 2;
+            return Mathf.Min(size, Mathf.Max(512, look.MaxBoardTexture));
+        }
+
+        int BoardSizeForScreen()
+        {
+            if (_boardSizeAsked > 0) return _boardSizeAsked;
+            var (w, h) = QualityTier.RenderSize;
+            return BoardTextureSize(_look, w, h);
+        }
+
+        /// <summary>
+        /// Paint the board at <paramref name="size"/> regardless of the screen (0: back to the
+        /// screen's size). For store art rendered far larger than any phone; never for play.
+        /// </summary>
+        public void PaintBoardAt(int size)
+        {
+            _boardSizeAsked = size;
+            _boardSize = BoardSizeForScreen();
+            if (_built) PaintBoardFor(BoardThemes.Get(ThemeId));
         }
 
         static Transform Spawn(string name, Mesh mesh, Material mat, Transform parent, Vector3 pos, bool shadows)
@@ -259,6 +399,9 @@ namespace Carrom.Game.Play
             var old = _rails.sharedMesh;
             _rails.sharedMesh = ProceduralMeshes.Rails(bands, ProceduralTextures.RailTile);
             if (old != null) Destroy(old);
+            // The rims' paint is lit from the screen's upper left: a ring turned about its own
+            // centre is the same ring, with its light where the screen has it.
+            foreach (var rim in _rims) rim.localRotation = turn;
             float c = (ProceduralTextures.CapLow + ProceduralTextures.CapHigh) / 2f;
             for (int i = 0; i < 4; i++)
             {
@@ -274,11 +417,12 @@ namespace Carrom.Game.Play
 
         /// <summary>
         /// Show the board theme <paramref name="id"/> (an unknown id is the
-        /// classic board): the arena, the pocket rims and the rail's lacquer and
-        /// the caps' metal at once, the painted surface, rail, caps and the
-        /// theme's coin set as soon as they are painted.
+        /// classic board): the arena and the rims' and rail's colours at once,
+        /// the painted surface, rail, caps, rims and coins as soon as they are
+        /// painted. A board comes with its own coin set; <paramref name="coins"/>
+        /// replaces it unless it is null or the classic set.
         /// </summary>
-        public void ApplyTheme(string id)
+        public void ApplyTheme(string id, string coins = null)
         {
             var theme = BoardThemes.Get(id);
             ThemeId = theme.Id;
@@ -287,21 +431,47 @@ namespace Carrom.Game.Play
             PaintArena(theme);
             PaintFrame(theme);
             if (Fx != null) Fx.SetArena(theme.Glow);
-            // The lip round each hole: brass, polished, on the brass themes; elsewhere a
-            // turned wood a shade lighter than the hole, so the black hole never runs
-            // into a black rim.
-            Trim(_rim, theme.BrassRim ? theme.Rim : (Color32)Color.Lerp(theme.Rim, theme.Bead, 0.4f), theme.BrassRim, 0.35f, 0.6f);
+            PaintBoardFor(theme);
+            SetCoinSet(string.IsNullOrEmpty(coins) || coins == Skins.DefaultCoins ? theme.CoinSet : coins);
+        }
 
-            var mapleNormal = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_nor_gl_2k");
-            var mapleGloss = Resources.Load<Texture2D>("Carrom/Art/Wood/white_maple_veneer_rough_2k");
+        const string MapleNormal = "Carrom/Art/Wood/white_maple_veneer_nor_gl_2k", MapleGloss = "Carrom/Art/Wood/white_maple_veneer_rough_2k";
+
+        void PaintBoardFor(BoardTheme theme)
+        {
+            // Two 2K maps: loaded without stopping the main thread. Until they are in, the
+            // surface is flat lacquer at the theme's gloss.
+            if (_mapleNormal == null && !_mapsLoading) StartCoroutine(LoadMaps());
+            ApplyGloss(theme);
+            PaintBoard(theme, _boardSize);
+        }
+
+        void ApplyGloss(BoardTheme theme)
+        {
+            Materials.SetMaps(_surface, null, _mapleNormal, _mapleGloss);
             // The maple's gloss map is made at 0.75 (ArtImportRules); the theme scales it.
-            Materials.SetMaps(_surface, null, mapleNormal, mapleGloss);
-            Materials.SetSmoothness(_surface, mapleGloss != null ? theme.Gloss / 0.75f : theme.Gloss);
-            // A 2048 board first — painted in a second or two — then, after the coins
-            // and striker, the full-size one where memory allows.
-            PaintBoard(theme, Math.Min(2048, _boardSize), mapleNormal, mapleGloss, then: _boardSize > 2048);
+            Materials.SetSmoothness(_surface, _mapleGloss != null ? theme.Gloss / 0.75f : theme.Gloss);
+        }
 
-            SetCoinSet(theme.CoinSet);
+        IEnumerator LoadMaps()
+        {
+            _mapsLoading = true;
+            _painting++;
+            try
+            {
+                var normal = Resources.LoadAsync<Texture2D>(MapleNormal);
+                var gloss = Resources.LoadAsync<Texture2D>(MapleGloss);
+                yield return normal;
+                yield return gloss;
+                _mapleNormal = normal.asset as Texture2D;
+                _mapleGloss = gloss.asset as Texture2D;
+                ApplyGloss(BoardThemes.Get(ThemeId));
+            }
+            finally
+            {
+                _mapsLoading = false;
+                _painting--;
+            }
         }
 
         /// <summary>The grade turned on or off (the tier changed): paint every unlit part again for it.</summary>
@@ -314,56 +484,93 @@ namespace Carrom.Game.Play
             PaintOverlays();
         }
 
-        /// <summary>The arena: painted here, now (it is small), into a half-float texture so its gradient never bands.</summary>
+        /// <summary>
+        /// The arena: painted on the painter's thread (urgent: it is small and fills most of the
+        /// screen) into a half-float texture, so its gradient never bands. The camera's clear
+        /// follows at once.
+        /// </summary>
         void PaintArena(BoardTheme theme)
         {
-            var data = Arena.Paint(theme, Grade.Active);
-            if (_arenaTex == null)
-            {
-                bool half = SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf);
-                _arenaTex = new Texture2D(Arena.Width, Arena.Height, half ? TextureFormat.RGBAHalf : TextureFormat.RGBA32, false, half)
-                {
-                    name = "Arena", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
-                };
-            }
-            if (_arenaTex.format == TextureFormat.RGBAHalf)
-            {
-                var halves = new ushort[data.Length];
-                for (int i = 0; i < data.Length; i++) halves[i] = Mathf.FloatToHalf(data[i]);
-                _arenaTex.SetPixelData(halves, 0);
-            }
-            else
-            {
-                // No half floats: 8-bit sRGB, as the texture was made.
-                var bytes = new Color32[Arena.Width * Arena.Height];
-                for (int i = 0; i < bytes.Length; i++)
-                    bytes[i] = new Color32(Srgb(data[i * 4]), Srgb(data[i * 4 + 1]), Srgb(data[i * 4 + 2]), 255);
-                _arenaTex.SetPixels32(bytes);
-            }
-            _arenaTex.Apply(false);
-            Materials.SetMaps(_arenaMat, _arenaTex, null, null);
             var rig = FindAnyObjectByType<CameraRig>();
             if (rig != null && rig.Camera != null) rig.Camera.backgroundColor = Arena.Clear(theme);
+            bool graded = Grade.Active;
+            string key = $"arena:{theme.Id}:{(graded ? "graded" : "raw")}";
+            if (key == _arenaFor) return;
+            _arenaFor = key;
+            // Before the first paint the quad stays its theme's darkest colour, flat (Build).
+            if (_arenaHalf == null) _arenaHalf = SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf);
+            bool half = _arenaHalf.Value;
+            ArtCache.RequestWork(key, () => Arena.PaintFor(theme, graded, half), urgent: true);
+            StartCoroutine(WaitForArena(key));
         }
 
-        static byte Srgb(float linear) => (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(linear)) * 255f), 0, 255);
+        IEnumerator WaitForArena(string key)
+        {
+            _painting++;
+            try
+            {
+                object painted;
+                while (!ArtCache.TryTakeWork(key, out painted)) yield return null;
+                // Superseded (another theme or grade was asked for meanwhile), or failed: the
+                // last arena, or the flat colour, stays.
+                if (key != _arenaFor || painted == null) yield break;
+                bool half = painted is ushort[];
+                var format = half ? TextureFormat.RGBAHalf : TextureFormat.RGBA32;
+                if (_arenaTex == null || _arenaTex.format != format)
+                {
+                    if (_arenaTex != null) Destroy(_arenaTex);
+                    // Half floats are linear; the 8-bit fallback is sRGB, as it was painted.
+                    _arenaTex = new Texture2D(Arena.Width, Arena.Height, format, false, half)
+                    {
+                        name = "Arena", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+                    };
+                }
+                if (painted is ushort[] halves) _arenaTex.SetPixelData(halves, 0);
+                else _arenaTex.SetPixels32((Color32[])painted);
+                _arenaTex.Apply(false);
+                Materials.SetMaps(_arenaMat, _arenaTex, null, null);
+                Materials.SetTint(_arenaMat, Color.white);
+                ArenaPainted = true;
+            }
+            finally
+            {
+                _painting--;
+            }
+        }
 
-        /// <summary>The rail's lacquer and the caps' metal, painted for the tier in force.</summary>
+        /// <summary>The rail's lacquer, the caps' metal and the rims' bead, painted for the tier in force.</summary>
         void PaintFrame(BoardTheme theme)
         {
             bool graded = Grade.Active;
             string tier = graded ? "graded" : "raw";
-            Paint($"rail:{theme.Id}:{tier}", () => () => new PaintedMaps { Albedo = ProceduralTextures.Rail(512, theme, graded) }, maps =>
+            int size = _look.FrameTexture;
+            // Until the first rail arrives it is this theme's lacquer, flat; after that the last
+            // theme's rail stays until this one's is painted.
+            if (_rail.GetTexture("_BaseMap") == null) Materials.SetTint(_rail, Grade.Paint((Color)theme.Rail));
+            Paint($"rail:{theme.Id}:{tier}:{size}", () => () => new PaintedMaps { Albedo = ProceduralTextures.Rail(size, theme, graded) }, maps =>
             {
                 if (ThemeId != theme.Id || Grade.Active != graded || maps?.Albedo == null) return;
                 maps.Albedo.wrapMode = TextureWrapMode.Clamp;
                 Materials.SetMaps(_rail, maps.Albedo, null, null);
-            });
+                Materials.SetTint(_rail, Color.white);
+            }, urgent: true);
+            // Until the first bead arrives the rims show its colour, flat; after that the last
+            // theme's bead stays until this one's is painted, as the rail does.
+            if (_rim.GetTexture("_BaseMap") == null) Materials.SetTint(_rim, Grade.Paint(ProceduralTextures.RimColour(theme)));
+            Paint($"bead:{theme.Id}:{tier}", () => () => new PaintedMaps { Albedo = ProceduralTextures.PocketBead(128, theme, graded) }, maps =>
+            {
+                if (ThemeId != theme.Id || Grade.Active != graded || maps?.Albedo == null) return;
+                // Round the hole: its two ends meet.
+                maps.Albedo.wrapModeU = TextureWrapMode.Repeat;
+                maps.Albedo.wrapModeV = TextureWrapMode.Clamp;
+                Materials.SetMaps(_rim, maps.Albedo, null, null);
+                Materials.SetTint(_rim, Color.white);
+            }, urgent: true);
             var metal = theme.Cap ?? Metal.Gold;
             string capKey = $"caps:{metal.Light.r:X2}{metal.Light.g:X2}{metal.Light.b:X2}{metal.Mid.r:X2}{metal.Mid.g:X2}{metal.Mid.b:X2}:{tier}";
             // The caps' glint is brighter than scene white: painted down, restored by the tint.
             var capTint = Grade.Scale(ProceduralTextures.CapScale(metal, graded));
-            Paint(capKey, () => () => new PaintedMaps { Albedo = ProceduralTextures.CornerCaps(512, metal, graded) }, maps =>
+            Paint($"{capKey}:{size}", () => () => new PaintedMaps { Albedo = ProceduralTextures.CornerCaps(size, metal, graded) }, maps =>
             {
                 if (ThemeId != theme.Id || Grade.Active != graded || maps?.Albedo == null) return;
                 maps.Albedo.wrapMode = TextureWrapMode.Clamp;
@@ -372,45 +579,54 @@ namespace Carrom.Game.Play
                     Materials.SetMaps(m, maps.Albedo, null, null);
                     Materials.SetTint(m, capTint);
                 }
-            });
+                foreach (var cap in _caps) cap.gameObject.SetActive(true);
+            }, urgent: true);
         }
 
-        /// <summary>Dark lacquer, or polished brass.</summary>
-        static void Trim(Material m, Color32 colour, bool brass, float lacquerGloss, float brassGloss)
-        {
-            Materials.SetTint(m, (Color)colour);
-            Materials.SetMetal(m, brass ? BrassMetal : 0f);
-            Materials.SetSmoothness(m, brass ? brassGloss : lacquerGloss);
-        }
-
-        /// <summary>How metallic brass trim is (partly: a fully metallic ring mirrors only the dim room).</summary>
-        const float BrassMetal = 0.7f;
-
-        void PaintBoard(BoardTheme theme, int size, Texture2D normal, Texture2D gloss, bool then)
+        /// <summary>One board in memory at a time: the theme on screen, at the size it is shown.</summary>
+        void PaintBoard(BoardTheme theme, int size, bool mapleAsked = false)
         {
             string key = $"board:{theme.Id}:{size}";
-            string full = $"board:{theme.Id}:{_boardSize}";
-            // Already holding the full-size board for this theme: nothing to upgrade.
-            if (then && ArtCache.TryGet(full, out var done) && done != null)
+            // The veneer is read first, without holding up the main thread; a board painted or
+            // painting needs none.
+            if (!mapleAsked && !ArtCache.MapleRead && !ArtCache.Known(key))
             {
-                PaintBoard(theme, _boardSize, normal, gloss, then: false);
+                StartCoroutine(ReadMapleThenPaint(theme, size));
                 return;
             }
             Paint(key, () =>
             {
                 var maple = ArtCache.Maple();
-                return () => new PaintedMaps { Albedo = ProceduralTextures.BoardSurface(size, theme, maple) };
+                return () => new PaintedMaps { Albedo = ProceduralTextures.BoardSurface(size, theme, maple()) };
             }, maps =>
             {
-                if (ThemeId != theme.Id) return;
+                if (ThemeId != theme.Id || _boardSize != size) return;
                 if (maps?.Albedo != null)
                 {
-                    Materials.SetMaps(_surface, maps.Albedo, normal, gloss);
+                    Materials.SetMaps(_surface, maps.Albedo, _mapleNormal, _mapleGloss);
                     Materials.SetTint(_surface, SurfaceTint);
                 }
-                ArtCache.ReleaseAll("board:", key, full);
-                if (then) PaintBoard(theme, _boardSize, normal, gloss, then: false);
+                ArtCache.ReleaseAll("board:", key);
+                // 16 MB of veneer pixels, needed again only for another theme's board, and
+                // reading them back is a copy of its bytes (ArtCache.Maple), not a decode.
+                ArtCache.ForgetMaple();
             });
+        }
+
+        IEnumerator ReadMapleThenPaint(BoardTheme theme, int size)
+        {
+            _painting++;
+            try
+            {
+                yield return ArtCache.ReadMapleAsync();
+            }
+            finally
+            {
+                _painting--;
+            }
+            // Another theme or size was asked for meanwhile: that one paints instead.
+            if (ThemeId != theme.Id || _boardSize != size) yield break;
+            PaintBoard(theme, size, mapleAsked: true);
         }
 
         /// <summary>Show the coin set <paramref name="id"/> (unknown: the classic set).</summary>
@@ -426,12 +642,15 @@ namespace Carrom.Game.Play
 
         void PaintCoin(CoinSet set, Kind kind, Material target, int seed)
         {
-            Paint($"coins:{set.Id}:{kind}", () => () => ProceduralTextures.Coin(512, set, kind, seed), maps =>
+            int size = _look.PieceTexture;
+            Paint($"coins:{set.Id}:{kind}:{size}", () => () => ProceduralTextures.Coin(size, set, kind, seed), maps =>
             {
-                if (CoinSetId != set.Id || maps == null) return;
+                if (CoinSetId != set.Id || _look.PieceTexture != size || maps == null) return;
                 Materials.SetMaps(target, maps.Albedo, maps.Normal, maps.Gloss);
                 Materials.SetTint(target, Color.white);
                 Materials.SetSmoothness(target, 1f);
+                // A few sets (three maps each, per kind) at most: a shop browse must not keep them all.
+                ArtCache.Trim("coins:", 9);
             });
         }
 
@@ -442,12 +661,15 @@ namespace Carrom.Game.Play
             StrikerSkinId = skin.Id;
             if (!_built) return;
             Fx.SetTrailColour(Skins.TrailColour(skin));
-            Paint($"striker:{skin.Id}", () => () => ProceduralTextures.Striker(512, skin), maps =>
+            int size = _look.PieceTexture;
+            Paint($"striker:{skin.Id}:{size}", () => () => ProceduralTextures.Striker(size, skin), maps =>
             {
-                if (StrikerSkinId != skin.Id || maps == null) return;
+                if (StrikerSkinId != skin.Id || _look.PieceTexture != size || maps == null) return;
                 Materials.SetMaps(_striker, maps.Albedo, maps.Normal, maps.Gloss);
                 Materials.SetTint(_striker, Color.white);
                 Materials.SetSmoothness(_striker, 1f);
+                // A match swaps two strikers every turn; online opponents bring theirs. Keep a few.
+                ArtCache.Trim("striker:", 4);
             });
         }
 
@@ -456,14 +678,16 @@ namespace Carrom.Game.Play
         /// <paramref name="prepare"/> runs on the main thread (it may read Unity
         /// assets) and returns the work for the painter thread.
         /// </summary>
-        void Paint(string key, Func<Func<PaintedMaps>> prepare, Action<ArtCache.Maps> apply)
+        void Paint(string key, Func<Func<PaintedMaps>> prepare, Action<ArtCache.Maps> apply, bool urgent = false)
         {
             if (ArtCache.TryGet(key, out var ready))
             {
                 apply(ready);
                 return;
             }
-            ArtCache.Request(key, prepare());
+            // Already painting (an earlier table asked): no need to prepare it again, which for a
+            // board would read the veneer for nothing.
+            if (!ArtCache.Known(key)) ArtCache.Request(key, prepare(), urgent);
             StartCoroutine(WaitForPaint(key, apply));
         }
 
@@ -496,6 +720,8 @@ namespace Carrom.Game.Play
         public void Place(int id, long x, long y, bool visible)
         {
             _placed[id]++;
+            // Pieces move only when something happens; the frame after shows it at the full rate.
+            FramePace.Poke();
             var p = _pieces[id];
             p.gameObject.SetActive(visible);
             _shadows[id].gameObject.SetActive(visible);
@@ -529,10 +755,11 @@ namespace Carrom.Game.Play
         /// </summary>
         void ApplyShadowQuality()
         {
-            _shadowReach = _realShadows ? 0.0032f : 0.004f;
+            bool real = _look.RealShadows;
+            _shadowReach = real ? 0.0032f : 0.004f;
             for (int id = 0; id < Layout.BodyCount; id++)
             {
-                float size = (id == Layout.Striker ? StrikerRadius : CoinRadius) * 2f * (_realShadows ? 1.55f : 1.68f);
+                float size = (id == Layout.Striker ? StrikerRadius : CoinRadius) * 2f * (real ? 1.55f : 1.68f);
                 _shadows[id].localScale = new Vector3(size, 1, size);
             }
         }
@@ -540,6 +767,7 @@ namespace Carrom.Game.Play
         /// <summary>Interpolated placement used during playback.</summary>
         public void PlaceWorld(int id, Vector3 w)
         {
+            FramePace.Poke();
             _pieces[id].localPosition = w;
             var o = ShadowOffset;
             _shadows[id].localPosition = new Vector3(w.x + o.x, Mathf.Max(0.0004f, w.y + 0.0004f), w.z + o.y);
@@ -609,6 +837,7 @@ namespace Carrom.Game.Play
             for (float t = 0; t < 1; t += Time.deltaTime / SinkSeconds)
             {
                 if (_placed[id] != placed) yield break;
+                FramePace.Poke();
                 // Quick off the mark, settling into the hole.
                 float e = 1f - (1f - t) * (1f - t);
                 p.localPosition = Vector3.Lerp(start, down, e);
@@ -649,6 +878,7 @@ namespace Carrom.Game.Play
                     shadow.localScale = shadowSize;
                     yield break;
                 }
+                FramePace.Poke();
                 float k = t < 0.3f ? 1f + 0.1f * (t / 0.3f) : 1.1f * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 0.7f));
                 p.localScale = new Vector3(k, k, k);
                 shadow.localScale = shadowSize * Mathf.Min(1f, k);
@@ -716,6 +946,7 @@ namespace Carrom.Game.Play
             float size = 1f;
             for (float t = 0; t < 1f; t += Time.deltaTime / seconds)
             {
+                FramePace.Poke();
                 // Eased in and out along a quadratic arc: out of the pocket, over the board, into the panel.
                 float e = t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
                 var a = Vector3.Lerp(from, lift, e);
@@ -797,18 +1028,21 @@ namespace Carrom.Game.Play
         MeshFilter _powerMesh;
         Mesh _shotMesh, _shotEdgeMesh;
         float _powerScale = 1f, _shotScale = 1f;
-        float _lastPower = -1;
+        /// <summary>The power ring fills in this many steps, each its own mesh once shown.</summary>
+        const int GaugeSteps = 48;
+        readonly Mesh[] _gauge = new Mesh[GaugeSteps + 1];
+        int _lastPower = -1;
         float _haloSince;
         bool _haloValid = true;
         bool _deflectUnsure;
 
-        void BuildAim(Transform root)
+        void BuildAim(Transform root, SpriteSheet sprites)
         {
-            _haloMat = Materials.Overlay(ProceduralTextures.TurnHalo(256).ToTexture("TurnHalo"), Color.white);
+            _haloMat = Materials.Overlay(sprites.Texture("TurnHalo"), Color.white);
             _halo = Spawn("Halo", ProceduralMeshes.FlatQuad(StrikerRadius * 3f), _haloMat, root, Vector3.zero, shadows: false);
 
-            var soft = ProceduralTextures.SoftLine(64).ToTexture("SoftLine");
-            var glow = ProceduralTextures.Ribbon(64, 4f, along: false).ToTexture("GlowLine");
+            var soft = sprites.Texture("SoftLine");
+            var glow = sprites.Texture("GlowLine");
             _guideShade = Line("AimGuideShadow", soft, 0.0046f, order: 0);
             _guideGlow = Line("AimGuideGlow", glow, 0.0105f, order: 1);
             _guide = Line("AimGuide", soft, 0.0026f, order: 2);
@@ -840,7 +1074,7 @@ namespace Carrom.Game.Play
             _ghost = Spawn("Ghost", ProceduralMeshes.Ring(StrikerRadius * 0.9f, StrikerRadius, 96), _ghostMat, root, Vector3.zero, shadows: false);
             Order(_ghostFill, 1);
             Order(_ghost, 3);
-            var dot = ProceduralTextures.Dot(64).ToTexture("Dot");
+            var dot = sprites.Texture("Dot");
             var dotMesh = ProceduralMeshes.FlatQuad(0.0062f);
             for (int i = 0; i < TailDots; i++)
             {
@@ -853,15 +1087,20 @@ namespace Carrom.Game.Play
             _trackMat = Materials.Overlay(null, Color.white);
             _powerTrack = Spawn("PowerTrack", ProceduralMeshes.Ring(StrikerRadius * TrackInner, StrikerRadius * TrackOuter, 96), _trackMat, root, Vector3.zero, shadows: false);
             _powerMat = Materials.Overlay(null, Color.white);
-            _power = Spawn("Power", ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, 0.02f), _powerMat, root, Vector3.zero, shadows: false);
+            _gauge[0] = ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, 0.02f);
+            _power = Spawn("Power", _gauge[0], _powerMat, root, Vector3.zero, shadows: false);
             _powerMesh = _power.GetComponent<MeshFilter>();
             Order(_powerTrack, 0);
             Order(_power, 1);
-            PaintOverlays();
+            PaintOverlays(sprites);
         }
 
-        /// <summary>The overlays' colours for the tier in force (Grade).</summary>
-        void PaintOverlays()
+        /// <summary>
+        /// The overlays' colours for the tier in force (Grade): the power ring's and the shot
+        /// arrow's paint from <paramref name="sprites"/> when they were painted for it, else
+        /// painted now (a tier change; they are small).
+        /// </summary>
+        void PaintOverlays(SpriteSheet sprites = null)
         {
             if (_guide == null) return;
             Materials.SetTint(_guideShade.sharedMaterial, Grade.Paint(new Color(Ink.r, Ink.g, Ink.b, 0.32f)));
@@ -871,11 +1110,19 @@ namespace Carrom.Game.Play
             Materials.SetTint(_ghostMat, Grade.Paint(new Color(1f, 1f, 1f, 0.95f)));
             Materials.SetTint(_ghostFillMat, Grade.Paint(new Color(1f, 1f, 1f, 0.2f)));
             Materials.SetTint(_trackMat, Grade.Paint(new Color(0.05f, 0.03f, 0.02f, 0.6f)));
-            var gradient = ProceduralTextures.PowerGradient(64, Grade.Active, out _powerScale).ToTexture("PowerGradient");
+            if (sprites == null || !sprites.Has("PowerGradient"))
+            {
+                sprites = new SpriteSheet();
+                sprites.Add("PowerGradient", ProceduralTextures.PowerGradient(64, Grade.Active, out sprites.PowerScale));
+                sprites.Add("ShotArrow", ProceduralTextures.AimArrow(128, 32, Grade.Active, out sprites.ArrowScale));
+            }
+            _powerScale = sprites.PowerScale;
+            _shotScale = sprites.ArrowScale;
+            var gradient = sprites.Texture("PowerGradient");
             gradient.wrapMode = TextureWrapMode.Clamp;
             Materials.SetMaps(_powerMat, gradient, null, null);
             Materials.SetTint(_powerMat, Grade.Scale(_powerScale));
-            var arrow = ProceduralTextures.AimArrow(128, 32, Grade.Active, out _shotScale).ToTexture("ShotArrow");
+            var arrow = sprites.Texture("ShotArrow");
             arrow.wrapMode = TextureWrapMode.Clamp;
             Materials.SetMaps(_shotMat, arrow, null, null);
             Materials.SetTint(_shotMat, Grade.Scale(_shotScale));
@@ -932,17 +1179,6 @@ namespace Carrom.Game.Play
 
         void Update()
         {
-            if (_built && Time.unscaledTime >= _qualityCheck)
-            {
-                _qualityCheck = Time.unscaledTime + 1f;
-                bool real = Settings.Quality != Quality.Low;
-                if (real != _realShadows)
-                {
-                    _realShadows = real;
-                    ApplyShadowQuality();
-                    ApplyLowLook();
-                }
-            }
             if (_built && !Mathf.Approximately(Lighting.ViewYaw, _viewYaw)) FaceView(Lighting.ViewYaw);
             if (_halo == null || !_halo.gameObject.activeSelf) return;
             // The turn halo: fades in, then breathes slowly; steady red on a spot you may not use.
@@ -975,6 +1211,8 @@ namespace Carrom.Game.Play
         /// </summary>
         public void ShowAim(Vector3 from, Vector3 contact, Vector3? deflectTo, float power01, bool guide, bool unsure = false)
         {
+            // An opponent's aim arrives without a touch on this phone: it moves all the same.
+            FramePace.Poke();
             var up = Vector3.up * AimLift;
             var shadeShift = new Vector3(Lighting.ShadowDirection.x * 0.0011f, -0.0002f, Lighting.ShadowDirection.y * 0.0011f);
             var travel = contact - from;
@@ -1065,12 +1303,15 @@ namespace Carrom.Game.Play
             _powerTrack.gameObject.SetActive(showPower);
             _power.localPosition = new Vector3(from.x, 0.0009f, from.z);
             _powerTrack.localPosition = new Vector3(from.x, 0.0008f, from.z);
-            float stepped = Mathf.Round(power01 * 48f) / 48f;
-            if (!Mathf.Approximately(stepped, _lastPower))
+            int step = Mathf.RoundToInt(Mathf.Clamp01(power01) * GaugeSteps);
+            if (step != _lastPower)
             {
-                _lastPower = stepped;
-                if (_powerMesh.sharedMesh != null) Destroy(_powerMesh.sharedMesh);
-                _powerMesh.sharedMesh = ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, Mathf.Max(0.02f, stepped));
+                _lastPower = step;
+                // One mesh per step, made once and kept: a drag used to make and destroy one per step.
+                var arc = _gauge[step];
+                if (arc == null)
+                    _gauge[step] = arc = ProceduralMeshes.GaugeArc(StrikerRadius * PowerInner, StrikerRadius * PowerOuter, Mathf.Max(0.02f, step / (float)GaugeSteps));
+                _powerMesh.sharedMesh = arc;
             }
             // GaugeArc is centred on +x: turn it so its middle sits on the pull, behind the striker.
             var back = -dir;
@@ -1111,9 +1352,13 @@ namespace Carrom.Game.Play
             float headLength = width * 1.25f, headHalf = width * 1.05f;
             float shaft = Mathf.Max(width * 0.3f, length - headLength);
             float hw = width / 2f + o, hh = headHalf + o * 1.6f;
-            var v = new List<Vector3>();
-            var uv = new List<Vector2>();
-            var tri = new List<int>();
+            // Rebuilt at every move of a finger: the lists are kept, not made each time.
+            var v = ArrowVerts;
+            var uv = ArrowUvs;
+            var tri = ArrowTris;
+            v.Clear();
+            uv.Clear();
+            tri.Clear();
             const float neckU = 0.8f;
             float total = shaft + hw;
             float U(float z) => Mathf.Clamp01((z + hw) / total) * neckU;
@@ -1128,7 +1373,7 @@ namespace Carrom.Game.Play
                 var p = new Vector3(Mathf.Cos(a) * hw, 0f, Mathf.Sin(a) * hw);
                 v.Add(p);
                 uv.Add(new Vector2(U(p.z), 0.5f + p.x / (2f * hw)));
-                if (i > 0) tri.AddRange(new[] { centre, centre + i + 1, centre + i });
+                if (i > 0) Tri(tri, centre, centre + i + 1, centre + i);
             }
             // The shaft.
             int s = v.Count;
@@ -1136,22 +1381,35 @@ namespace Carrom.Game.Play
             v.Add(new Vector3(hw, 0f, 0f)); uv.Add(new Vector2(U(0f), 1f));
             v.Add(new Vector3(hw, 0f, shaft)); uv.Add(new Vector2(neckU, 1f));
             v.Add(new Vector3(-hw, 0f, shaft)); uv.Add(new Vector2(neckU, 0f));
-            tri.AddRange(new[] { s, s + 3, s + 2, s, s + 2, s + 1 });
+            Tri(tri, s, s + 3, s + 2);
+            Tri(tri, s, s + 2, s + 1);
             // The head.
             int h = v.Count;
             float tip = shaft + headLength + o * 2.2f;
             v.Add(new Vector3(-hh, 0f, shaft)); uv.Add(new Vector2(neckU, 0f));
             v.Add(new Vector3(hh, 0f, shaft)); uv.Add(new Vector2(neckU, 1f));
             v.Add(new Vector3(0f, 0f, tip)); uv.Add(new Vector2(1f, 0.5f));
-            tri.AddRange(new[] { h, h + 2, h + 1 });
+            Tri(tri, h, h + 2, h + 1);
+            var normals = ArrowNormals;
+            while (normals.Count < v.Count) normals.Add(Vector3.up);
+            if (normals.Count > v.Count) normals.RemoveRange(v.Count, normals.Count - v.Count);
             mesh.Clear();
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
-            var normals = new Vector3[v.Count];
-            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
-            mesh.normals = normals;
+            mesh.SetNormals(normals);
             mesh.SetTriangles(tri, 0);
             mesh.RecalculateBounds();
+        }
+
+        static readonly List<Vector3> ArrowVerts = new List<Vector3>(), ArrowNormals = new List<Vector3>();
+        static readonly List<Vector2> ArrowUvs = new List<Vector2>();
+        static readonly List<int> ArrowTris = new List<int>();
+
+        static void Tri(List<int> tri, int a, int b, int c)
+        {
+            tri.Add(a);
+            tri.Add(b);
+            tri.Add(c);
         }
 
         /// <summary>The coin on the board nearest <paramref name="at"/>, within <paramref name="within"/> (-1: none).</summary>
@@ -1213,10 +1471,11 @@ namespace Carrom.Game.Play
             }
         }
 
-        static void SetLine(LineRenderer line, params Vector3[] points)
+        static void SetLine(LineRenderer line, Vector3 a, Vector3 b)
         {
-            line.positionCount = points.Length;
-            line.SetPositions(points);
+            if (line.positionCount != 2) line.positionCount = 2;
+            line.SetPosition(0, a);
+            line.SetPosition(1, b);
         }
 
         public void HideAim()

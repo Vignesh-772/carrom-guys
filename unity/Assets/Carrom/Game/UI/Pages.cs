@@ -40,6 +40,9 @@ namespace Carrom.Game.UI
             style.flexShrink = 1;
             pickingMode = PickingMode.Position;
             _content = new VisualElement { name = "drag-scroll-content", pickingMode = PickingMode.Ignore };
+            // Moved as one on the GPU, as ScrollView's content is: otherwise every step of a
+            // scroll re-transforms the whole page's vertices on the CPU.
+            _content.usageHints = UsageHints.GroupTransform;
             _content.style.position = Position.Absolute;
             _content.style.left = _content.style.right = _content.style.top = 0;
             _content.style.flexDirection = FlexDirection.Column;
@@ -195,6 +198,8 @@ namespace Carrom.Game.UI
 
         void Apply(float offset)
         {
+            // A coasting fling is motion: drawn at the full rate (FramePace).
+            if (offset != _offset) Play.FramePace.Poke();
             _offset = offset;
             _content.style.translate = new Translate(0, -offset);
         }
@@ -331,6 +336,7 @@ namespace Carrom.Game.UI
             style.flexShrink = 0;
             pickingMode = PickingMode.Position;
             _content = new VisualElement { name = "hscroll-content", pickingMode = PickingMode.Ignore };
+            _content.usageHints = UsageHints.GroupTransform;
             _content.style.flexDirection = FlexDirection.Row;
             _content.style.alignItems = Align.Stretch;
             _content.style.flexShrink = 0;
@@ -478,6 +484,7 @@ namespace Carrom.Game.UI
 
         void Apply(float offset)
         {
+            if (offset != _offset) Play.FramePace.Poke();
             _offset = offset;
             _content.style.translate = new Translate(-offset, 0);
         }

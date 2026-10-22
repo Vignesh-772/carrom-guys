@@ -20,6 +20,11 @@
 // the frame's corner instead of being cut to a quarter by it. Powder and the
 // striker's ribbon lie on the board, under the pieces. Nothing but the
 // confetti outlives about half a second.
+//
+// The hot sprites are the only things on the table bright enough to pass the
+// bloom threshold, so the rendering setup runs bloom only while one is alive
+// (AnyHot): its passes cost about a third of a frame's bandwidth, and for
+// the rest of the game they would add nothing.
 using System;
 using System.Collections.Generic;
 using Carrom.Game.Art;
@@ -64,6 +69,8 @@ namespace Carrom.Game.Effects
             public float Spin, Angle;
             public Color Colour, Colour1;
             public float Fade; // exponent on the fade-out
+            /// <summary>A hot sprite (ring, star, spark): bright enough for bloom.</summary>
+            public bool Hot;
         }
 
         sealed class Flake
@@ -117,28 +124,73 @@ namespace Carrom.Game.Effects
         /// <summary>A coin's streak covers this much of its travel (seconds), up to StreakMaxLength (metres).</summary>
         const float StreakSeconds = 0.025f, StreakMaxLength = 0.12f;
 
+        static readonly List<Fx> Live = new List<Fx>();
+        int _hot;
+
+        /// <summary>A hot sprite is alive on some table: bloom has something to do.</summary>
+        public static bool AnyHot
+        {
+            get
+            {
+                foreach (var fx in Live)
+                    if (fx._hot > 0) return true;
+                return false;
+            }
+        }
+
+        void OnEnable()
+        {
+            if (!Live.Contains(this)) Live.Add(this);
+        }
+
+        void OnDisable() => Live.Remove(this);
+
         /// <summary>Raised for every pocket burst (tests time their captures on it).</summary>
         public event Action<Vector3, BurstKind> Burst;
 
-        public void Init(Transform striker)
+        /// <summary>
+        /// Paint the effects' sprites into <paramref name="sheet"/>: pure managed code, run on
+        /// the painter's thread at launch (BoardView) and here only when none were handed over.
+        /// </summary>
+        public static void PaintSprites(SpriteSheet sheet)
         {
-            _striker = striker;
-            _quad = ProceduralMeshes.FlatQuad(1f);
-            _ring = Texture("FxRing", ProceduralTextures.HotRing(256, RingAt));
-            _star = Texture("FxStar", ProceduralTextures.HotStar(128));
-            _spark = Texture("FxSpark", ProceduralTextures.HotStreak(64));
-            _dust = Texture("FxDust", ProceduralTextures.Dust(128, 5));
-            _sparkle = Texture("FxSparkle", ProceduralTextures.Sparkle(128));
-            _flake = Texture("FxFlake", ProceduralTextures.SoftSquare(32, 0.12f, 255, 255));
+            sheet.Add("FxRing", ProceduralTextures.HotRing(256, RingAt));
+            sheet.Add("FxStar", ProceduralTextures.HotStar(128));
+            sheet.Add("FxSpark", ProceduralTextures.HotStreak(64));
+            sheet.Add("FxDust", ProceduralTextures.Dust(128, 5));
+            sheet.Add("FxSparkle", ProceduralTextures.Sparkle(128));
+            sheet.Add("FxFlake", ProceduralTextures.SoftSquare(32, 0.12f, 255, 255));
             // Even across its middle with a short soft edge: a gaussian's long thin edge,
             // the colour laid thinly over maple, read as a grey fringe.
             // Even across its middle with a short soft edge: a long soft edge laid the
             // colour thinly over maple, and blue thinly over yellow is grey.
             // Even along their length (the line's own gradient and taper end them).
-            _ribbon = Texture("FxRibbon", ProceduralTextures.Ribbon(64, 1.6f, along: false, flat: 5f));
-            _ribbonCore = Texture("FxRibbonCore", ProceduralTextures.Ribbon(64, 7f, along: false, flat: 2.6f));
-            _thread = Texture("FxThread", ProceduralTextures.Ribbon(64, 5f));
-            _ghostRing = Texture("FxGhostRing", ProceduralTextures.CrispRing(128, 0.9f, 0.1f));
+            sheet.Add("FxRibbon", ProceduralTextures.Ribbon(64, 1.6f, along: false, flat: 5f));
+            sheet.Add("FxRibbonCore", ProceduralTextures.Ribbon(64, 7f, along: false, flat: 2.6f));
+            sheet.Add("FxThread", ProceduralTextures.Ribbon(64, 5f));
+            sheet.Add("FxGhostRing", ProceduralTextures.CrispRing(128, 0.9f, 0.1f));
+        }
+
+        /// <summary>Set up for the striker <paramref name="striker"/>, with sprites painted ahead (<see cref="PaintSprites"/>) or, without them, painted now.</summary>
+        public void Init(Transform striker, SpriteSheet sprites = null)
+        {
+            _striker = striker;
+            _quad = ProceduralMeshes.FlatQuad(1f);
+            if (sprites == null || !sprites.Has("FxRing"))
+            {
+                sprites = new SpriteSheet();
+                PaintSprites(sprites);
+            }
+            _ring = Texture("FxRing", sprites);
+            _star = Texture("FxStar", sprites);
+            _spark = Texture("FxSpark", sprites);
+            _dust = Texture("FxDust", sprites);
+            _sparkle = Texture("FxSparkle", sprites);
+            _flake = Texture("FxFlake", sprites);
+            _ribbon = Texture("FxRibbon", sprites);
+            _ribbonCore = Texture("FxRibbonCore", sprites);
+            _thread = Texture("FxThread", sprites);
+            _ghostRing = Texture("FxGhostRing", sprites);
 
             // The skin's colour at the rim, nearly solid to a short clean edge (laid on
             // thinly, blue over yellow maple is grey, and added, it went lavender), with a
@@ -147,7 +199,22 @@ namespace Carrom.Game.Effects
             // the striker's head as a dark crescent.
             _trailGlow = Ribbon("StrikerTrail", _ribbon, 0, additive: false);
             _trailCore = Ribbon("StrikerTrailCore", _ribbonCore, 1, additive: true);
+            // About as wide as the striker at its head (which covers it), narrowing to
+            // nothing: the taper, not a fade, carries it out, so its colour stays clear
+            // to the tip instead of thinning to grey over the maple. Set once: both used to be
+            // made afresh every frame the striker flew.
+            var taper = new AnimationCurve(new Keyframe(0f, 0f, 0f, 1.6f), new Keyframe(0.5f, 0.74f), new Keyframe(1f, 1f, 0.4f, 0f));
+            _trailGlow.widthCurve = taper;
+            _trailCore.widthCurve = taper;
+            var g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.3f), new GradientAlphaKey(1f, 1f) });
+            _trailGlow.colorGradient = g;
+            _trailCore.colorGradient = g;
         }
+
+        readonly List<Vector3> _trailPoints = new List<Vector3>();
 
         Texture2D _ghostRing;
 
@@ -174,9 +241,9 @@ namespace Carrom.Game.Effects
             return lr;
         }
 
-        static Texture2D Texture(string name, Pixels px)
+        static Texture2D Texture(string name, SpriteSheet sprites)
         {
-            var t = px.ToTexture(name);
+            var t = sprites.Texture(name);
             t.wrapMode = TextureWrapMode.Clamp;
             return t;
         }
@@ -478,8 +545,10 @@ namespace Carrom.Game.Effects
         /// gone in about four seconds. For the match to call when the local
         /// player wins; <paramref name="centre"/> is kept for callers and unused.
         /// </summary>
-        public void Confetti(Vector3 centre, int count = 140)
+        public void Confetti(Vector3 centre, int count = -1)
         {
+            // Each flake is an object of its own; an old phone's tier asks for fewer.
+            if (count < 0) count = Services.QualityTier.Look.Confetti;
             var cam = ViewCamera();
             var up = Lighting.ScreenUp;
             var right = Lighting.ScreenRight;
@@ -613,6 +682,7 @@ namespace Carrom.Game.Effects
                 s.Active = false;
                 s.T.gameObject.SetActive(false);
             }
+            _hot = 0;
             foreach (var f in _flakes) Release(f);
             _flakes.Clear();
             _recentBursts.Clear();
@@ -642,6 +712,8 @@ namespace Carrom.Game.Effects
                 _sprites.Add(s);
             }
             s.M.SetTexture("_BaseMap", tex);
+            s.Hot = tex == _ring || tex == _star || tex == _spark;
+            if (s.Hot) _hot++;
             s.Active = true;
             s.T.gameObject.SetActive(true);
             s.Age = 0;
@@ -665,19 +737,24 @@ namespace Carrom.Game.Effects
         void Update()
         {
             float dt = Time.deltaTime;
+            bool moving = _flakes.Count > 0 || _follows.Count > 0;
             foreach (var s in _sprites)
             {
                 if (!s.Active) continue;
+                moving = true;
                 s.Age += dt;
                 if (s.Age >= s.Life)
                 {
                     s.Active = false;
                     s.T.gameObject.SetActive(false);
+                    if (s.Hot) _hot--;
                     continue;
                 }
                 Animate(s, dt);
             }
             UpdateConfetti(dt);
+            // An effect on the table is motion: every frame is drawn while one lives.
+            if (moving) Play.FramePace.Poke();
         }
 
         // After the coroutines have moved the striker this frame, so the ribbon ends at it.
@@ -849,7 +926,9 @@ namespace Carrom.Game.Effects
                     ghost.Angle = 0f;
                 }
             }
-            var points = new List<Vector3> { head };
+            var points = _trailPoints;
+            points.Clear();
+            points.Add(head);
             float run = 0;
             for (int i = _history.Count - 1; i >= 0 && run < reach; i--)
             {
@@ -881,21 +960,10 @@ namespace Carrom.Game.Effects
                 _trailGlow.SetPosition(i, points[i]);
                 _trailCore.SetPosition(i, points[i]);
             }
-            // About as wide as the striker at its head (which covers it), narrowing to
-            // nothing: the taper, not a fade, carries it out, so its colour stays clear
-            // to the tip instead of thinning to grey over the maple.
+            // The taper and the gradient are set once (Init); the width follows the speed.
             float r = Play.BoardView.StrikerRadius;
             _trailGlow.widthMultiplier = r * 1.9f * (0.7f + 0.3f * strength);
             _trailCore.widthMultiplier = r * 1.1f * (0.7f + 0.3f * strength);
-            var taper = new AnimationCurve(new Keyframe(0f, 0f, 0f, 1.6f), new Keyframe(0.5f, 0.74f), new Keyframe(1f, 1f, 0.4f, 0f));
-            _trailGlow.widthCurve = taper;
-            _trailCore.widthCurve = taper;
-            var g = new Gradient();
-            g.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.3f), new GradientAlphaKey(1f, 1f) });
-            _trailGlow.colorGradient = g;
-            _trailCore.colorGradient = g;
             var c = _trailColour;
             var core = Color.Lerp(c, Color.white, 0.75f);
             Materials.SetTint(_trailGlow.sharedMaterial, Grade.Paint(new Color(c.r, c.g, c.b, 0.95f * alpha)));

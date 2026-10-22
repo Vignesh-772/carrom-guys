@@ -1,12 +1,26 @@
 // The whole game hangs off this one object: it builds the table, lighting,
 // camera, sound and UI, and moves between home, setup and play.
 // Boot creates it in whatever scene loads first, so no scene wiring is needed.
+//
+// The launch is staged. Awake builds only the interface and the loading
+// view (LoadingScreen), so the first frame comes as soon as the engine is up
+// and shows the brand, never a blank or white screen. Start then builds the
+// rest behind it a step at a time, several in a frame on a fast phone, one a
+// frame on a slow one, and reveals the home screen once it has been drawn
+// under the loading view and the table's launch paint is in, or after a
+// timeout whatever is missing (LaunchGate). Each step is timed
+// (StartupMarks). A step that throws is logged and the launch goes on:
+// whatever it broke, the loading view must never stay up for ever.
 using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
 using Carrom.Core;
 using Carrom.Game.Play;
 using Carrom.Game.Services;
 using Carrom.Game.UI;
 using UnityEngine;
+using Debug = UnityEngine.Debug;
 
 namespace Carrom.Game
 {
@@ -42,8 +56,37 @@ namespace Carrom.Game
 
         public bool OnHome => _onHome;
 
+        /// <summary>The launch is over: the home screen is revealed and the loading view gone.</summary>
+        public bool Ready { get; private set; }
+
+        /// <summary>Raised once, when <see cref="Ready"/> turns true.</summary>
+        public event Action Readied;
+
+        /// <summary>The loading view while the launch is under way; null once it has gone.</summary>
+        public LoadingScreen Loading { get; private set; }
+
+        /// <summary>The home screen was revealed by the timeout, not because everything was ready.</summary>
+        public bool RevealTimedOut { get; private set; }
+
+        /// <summary>The first frame drawn showed the loading view, and nothing of the table had been built.</summary>
+        public bool LoadingOnFirstFrame { get; private set; }
+
+        /// <summary>The longest the loading view waits, once every step is done, for the home screen and the table's launch paint (seconds).</summary>
+        public static float RevealTimeoutSeconds = 6f;
+
+        /// <summary>A launch takes this long a frame (ms) before the loading view gets a frame of its own.</summary>
+        public const int StepBudgetMs = 50;
+
+        /// <summary>The loading view's fade (seconds).</summary>
+        public const float RevealSeconds = 0.25f;
+
+        /// <summary>Holds the reveal while it says true (tests prove the timeout lets a stuck launch through).</summary>
+        public static Func<bool> HoldReveal;
+
         bool _onHome;
         Action _rematch;
+        Camera _camera;
+        TierLook _look;
 
         void Awake()
         {
@@ -52,35 +95,173 @@ namespace Carrom.Game
             // references. A scene load replaces the whole table, App included
             // (Boot creates a new one).
             StartupTimings.Mark("app_awake", checkpoint: true);
+            StartupMarks.Mark("app_awake");
             Instance = this;
             Application.targetFrameRate = ClientConfig.Current.TargetFrameRate;
             ClientConfig.Changed += OnClientConfig;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            // The tier, with the render size it sets, before the first frame: a size changed
+            // after it would flash the screen.
+            _look = QualityTier.Look;
 
-            var cam = Camera.main;
-            if (cam == null)
+            _camera = Camera.main;
+            if (_camera == null)
             {
-                cam = new GameObject("Main Camera").AddComponent<Camera>();
-                cam.tag = "MainCamera";
+                _camera = new GameObject("Main Camera").AddComponent<Camera>();
+                _camera.tag = "MainCamera";
             }
-            Art.Lighting.SetUp(Settings.Quality);
+            // The launch colour until the table draws: never the scene's sky, never white.
+            _camera.clearFlags = CameraClearFlags.SolidColor;
+            _camera.backgroundColor = LoadingScreen.Colour;
 
-            Board = new GameObject("Board").AddComponent<BoardView>();
-            Board.Build(TextureSize());
-            Rig = cam.gameObject.AddComponent<CameraRig>();
-            Rig.Attach(cam);
-            Sound = gameObject.AddComponent<SoundBank>();
             Ui = gameObject.AddComponent<UiRoot>();
             Ui.Build();
+            Loading = LoadingScreen.Show(Ui);
+        }
+
+        /// <summary>The launch after the first frame: the steps, the wait for the home screen, the reveal.</summary>
+        IEnumerator Start()
+        {
+            // The first frame draws the loading view alone.
+            yield return null;
+            LoadingOnFirstFrame = Loading != null && Loading.Shown && Board == null;
+            StartupMarks.Mark("first_frame");
+
+            var steps = new List<(string mark, Func<IEnumerator> run)>
+            {
+                ("lighting", Step(() => Art.Lighting.SetUp(_look))),
+                ("camera", Step(AttachCamera)),
+                // The player's own board, coins and striker are painted first (the painter takes
+                // one job at a time): they are what the first match shows.
+                ("board", BuildBoard),
+                ("table_drawn", DrawTable),
+                ("sound", Step(() => Sound = gameObject.AddComponent<SoundBank>())),
+                ("match", Step(SetUpMatch)),
+                ("home", Step(GoHome)),
+            };
+            var budget = Stopwatch.StartNew();
+            for (int i = 0; i < steps.Count; i++)
+            {
+                var (mark, run) = steps[i];
+                IEnumerator step = null;
+                try
+                {
+                    step = run();
+                }
+                catch (Exception e)
+                {
+                    Failed(mark, e);
+                }
+                while (step != null)
+                {
+                    bool more;
+                    try
+                    {
+                        more = step.MoveNext();
+                    }
+                    catch (Exception e)
+                    {
+                        Failed(mark, e);
+                        break;
+                    }
+                    if (!more) break;
+                    // The step asked for a frame (to wait for the painter, or to be drawn).
+                    FramePace.Poke();
+                    yield return null;
+                    budget.Restart();
+                }
+                StartupMarks.Mark(mark);
+                if (Loading != null) Loading.Progress = LaunchGate.Progress(i + 1, steps.Count);
+                if (budget.ElapsedMilliseconds < StepBudgetMs) continue;
+                FramePace.Poke();
+                yield return null;
+                budget.Restart();
+            }
+
+            // The home screen is drawn under the loading view first; the reveal waits for that
+            // and for the arena (most of the screen around the board), at most the timeout.
+            float waited = 0f;
+            int drawn = 0;
+            while (true)
+            {
+                bool painted = Board != null && Board.ArenaPainted && !(HoldReveal?.Invoke() ?? false);
+                if (LaunchGate.Reveal(_onHome, drawn, painted, waited, RevealTimeoutSeconds))
+                {
+                    RevealTimedOut = !(_onHome && drawn >= LaunchGate.FramesUnderCover && painted);
+                    break;
+                }
+                FramePace.Poke();
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+                drawn++;
+            }
+
+            StartupMarks.Mark("reveal");
+            if (Loading != null)
+            {
+                Loading.Progress = 1f;
+                Loading.Release();
+                for (float t = 0f; t < RevealSeconds; t += Time.unscaledDeltaTime)
+                {
+                    Loading.Fade(1f - t / RevealSeconds);
+                    FramePace.Poke();
+                    yield return null;
+                }
+                Loading.Remove();
+                Loading = null;
+            }
+            Ready = true;
+            StartupMarks.Mark("ready");
+            StartupMarks.LogOnce(RevealTimedOut ? $"revealed by the {RevealTimeoutSeconds:0.#} s timeout" : null);
+            Readied?.Invoke();
+        }
+
+        static Func<IEnumerator> Step(Action action) => () =>
+        {
+            action();
+            return null;
+        };
+
+        static void Failed(string step, Exception e) =>
+            Debug.LogError($"[carrom] launch step {step} failed; carrying on without it: {e}");
+
+        void AttachCamera()
+        {
+            Rig = _camera.gameObject.AddComponent<CameraRig>();
+            Rig.Attach(_camera);
+            // Under an opaque page the camera draws nothing; idle frames are drawn at half rate.
+            Ui.TableCoveredChanged += covered => Rig.Covered = covered;
+        }
+
+        IEnumerator BuildBoard()
+        {
+            Board = new GameObject("Board").AddComponent<BoardView>();
+            return Board.BuildSteps(Cosmetics.Board, Cosmetics.Coins, Cosmetics.Striker);
+        }
+
+        /// <summary>
+        /// The opening on the board, drawn behind the loading view for a couple of frames: the
+        /// driver builds the table's pipelines (lit pieces, their shadows, the painted frame)
+        /// now, not in the first match's first frame. Nothing recorded or shipped is needed.
+        /// </summary>
+        IEnumerator DrawTable()
+        {
+            Board.ShowState(new GameState(new GameConfig(Mode.Freestyle, 2)));
+            yield return null;
+            yield return null;
+        }
+
+        void SetUpMatch()
+        {
+            gameObject.AddComponent<FramePace>();
             Match = gameObject.AddComponent<MatchController>();
             Match.Init(Board, Rig, Sound, Ui.Hud);
             Ui.Hud.Controller = Match;
             Ui.Aim = Match.Aim;
             Ui.Hud.OnQuit = GoHome;
-            Ui.BackPressed += () => { if (!_onHome) GoHome(); };
+            Ui.BackPressed += () => { if (!_onHome && Ready) GoHome(); };
             Match.MatchEnded += ReportToProgression;
             Match.MatchEnded += GameEvents.MatchEnded;
-            StartupTimings.Mark("app_built", checkpoint: true);
         }
 
         /// <summary>
@@ -130,21 +311,14 @@ namespace Carrom.Game
             });
         }
 
-        void Start() => GoHome();
-
-        // The frame rate follows a fetch at once; the quality cut-off is read as the table is
-        // built, so a new one shows from the next launch.
+        // The frame rate follows a fetch at once; the tier cut-offs are read as the table is
+        // built (QualityTier), so new ones show from the next launch.
         static void OnClientConfig(ClientConfig c) => Application.targetFrameRate = c.TargetFrameRate;
 
-        void OnDestroy() => ClientConfig.Changed -= OnClientConfig;
-
-        static int TextureSize()
+        void OnDestroy()
         {
-            var q = Settings.Quality;
-            if (q == Quality.Auto) q = SystemInfo.systemMemorySize >= ClientConfig.Current.HighQualityMinRamMb ? Quality.High : Quality.Medium;
-            // A phone shows the board roughly 1000 pixels across, so 1024 is about
-            // one texel per pixel; 2048 cost seconds of painting for no visible gain.
-            return q == Quality.Low ? 512 : 1024;
+            ClientConfig.Changed -= OnClientConfig;
+            if (Instance == this) Instance = null;
         }
 
         public void GoHome()
@@ -159,7 +333,7 @@ namespace Carrom.Game
             Board.ShowState(new GameState(new GameConfig(Mode.Freestyle, 2)));
             // The menus sit over the player's own board and coins (a Journey stage may have
             // left its chapter's). Painted only when it differs: a theme takes a moment.
-            if (Board.ThemeId != Cosmetics.Board) Board.ApplyTheme(Cosmetics.Board);
+            if (Board.ThemeId != Cosmetics.Board) Board.ApplyTheme(Cosmetics.Board, Cosmetics.Coins);
             if (Cosmetics.Coins != Art.Skins.DefaultCoins && Board.CoinSetId != Cosmetics.Coins) Board.SetCoinSet(Cosmetics.Coins);
             Ui.Show(Screens.Home(
                 () => ShowSetup(vsComputer: true),

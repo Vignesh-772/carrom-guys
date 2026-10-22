@@ -203,12 +203,13 @@ changing architecture; each ADR says what would make us reverse it.
   right. A new number on screen goes in `AppConfig.cs` and its test.
 - **Remote Config is the app's alone** (owner's call, 4 October 2026).
   `ClientConfig` holds settings only the app decides (links, invite text, the
-  computer's ladder and names, lobby tips, frame rate and quality cut-offs,
-  launch sign-in, room voice on iOS, the AdMob rewarded unit, the App Store
-  link), from the client template in `remoteconfig/`. Anything the server
-  enforces belongs in `AppConfig`, never there. A new setting goes in
-  `ClientConfig.Keys`, its parser and the template together: a test fails
-  until the template's defaults are the compiled ones and all parse.
+  computer's ladder and names, lobby tips, frame rates and the graphics
+  tiers' cut-offs, launch sign-in, room voice on iOS, the AdMob rewarded unit,
+  the App Store link, telemetry's switches), from the client template in
+  `remoteconfig/`. Anything the server enforces belongs in `AppConfig`, never
+  there. A new setting goes in `ClientConfig.Keys`, its parser and the
+  template together: a test fails until the template's defaults are the
+  compiled ones and all parse.
 - **The forced update is a screen, not a toast** (`UpdateScreen`): socket 4001,
   any REST 426, and a 4006 or 409 `rules_mismatch` with this app behind. It
   sits on `UiRoot.Root`, above the overlay, because a failed connect goes
@@ -436,6 +437,74 @@ changing architecture; each ADR says what would make us reverse it.
   layer that reports through them, and `dotnet/Carrom.Telemetry.Tests` adds
   `TelemetryBatch`, `FrameTimes` and `ClientConfig` (with the `AdMobIds` and
   `AppConfig` it reads). Keep UnityEngine out of those files.
+- **Graphics tiers change the picture, never the game.** Low / Medium /
+  High come from `DeviceTier.Detect` (cut-offs in `ClientConfig`), the
+  player's pick in Settings, or a step-down; what each draws is `TierLook`.
+  Read the tier in force from `QualityTier.Current` / `.Look`, never from
+  `Settings.Quality` (that is the pick, Auto included). Low is the lite
+  board: no real-time shadows (the contact blobs grow to stand in), no HDR,
+  MSAA or post, the key light alone, 1024 board, 128 pieces, 720 px render.
+- **Per-tier URP settings only ever turn a feature off or down.** MSAA and
+  the shadow map size are set on the loaded `Mobile_RPAsset` in players only
+  (in the editor that object is the project's file and would be saved);
+  HDR, MSAA, shadows and post are per-camera switches. URP strips shader
+  variants by the shipped assets, so a feature switched *on* at runtime that
+  no asset ships (soft-shadow quality Low, say) has no shader on the phone.
+  With off-variants stripped, URP keeps `_ADDITIONAL_LIGHTS` on with zero
+  lights and samples an empty shadow map: Low relies on both.
+- **Nothing draws the table under an opaque page.** A layer that hides every
+  pixel under it is marked `UiRoot.MarkOpaque` (the lobby wall
+  `HomeScreen.Backdrop`, a story beat, a character card); fully shown over
+  the safe area, it culls the camera (`CameraRig.Covered`). Never mark a
+  see-through layer, and never stand a screen that should show the board on
+  the backdrop. Captures render the UI into a texture, which never covers.
+- **Idle frames are drawn at half rate** (`FramePace`, `idle_frame_rate`).
+  Whatever moves calls `FramePace.Poke()`: tweens, scrolling, pieces,
+  flights, effects, the camera's shake and touches already do. A new mover
+  that forgets judders at 30 fps. Endless UI loops (`Tween.Pulse`) do not
+  poke, on purpose. Off in the editor unless a test sets
+  `FramePace.InEditor`, so captures never read a skipped frame. A step-down
+  is earned on phones only and kept in PlayerPrefs per app version.
+- **The board texture is sized to the screen** (`BoardView.BoardTextureSize`,
+  about one texel a pixel, at most 2048, 1024 on Low): this camera never
+  samples a larger one's top mip. Store art asks for more outright
+  (`PaintBoardAt(4096)` in `CaptureMarketing`); play never does.
+- **`Carrom.ArtPreview` compiles a fixed list of `Art/` files** (painters,
+  `FrameShape`, `Grade`, …) and `tool/check.sh` does not build it. A painter
+  may only call into that list: geometry shared by a mesh and its paint goes
+  in `FrameShape` (the pocket rim's profile lives there for this).
+- **The launch is staged behind a loading view** (`docs/launch.md`).
+  `App.Awake` builds only the interface and `LoadingScreen`. The table,
+  sound, match and home screen are steps in `App.Start`. Until `App.Ready`,
+  `App.Board`, `Rig`, `Sound` and `Match` may still be null. Play tests
+  boot with `yield return TestBoot.Main()`, never a count of frames. A step
+  that throws is logged and skipped, and `LaunchGate`'s timeout reveals the
+  home screen whatever is missing, so nothing can hold the loading view up.
+- **The launch colour is `#231F20` everywhere:** Android's splash, the iOS
+  launch screen (a background-colour type; Unity's Default storyboard has a
+  white root), the loading view and the camera's clear until the table
+  draws. It is defined once, as `LoadingScreen.Colour`. `LaunchSettingsTests`
+  holds ProjectSettings to it.
+- **Nothing on the table is ever drawn plain white while it is painted.**
+  The arena and the small sprites are painter jobs too
+  (`ArtCache.RequestWork`, urgent, `TableSprites`). Each stand-in is the
+  theme's own colour; the caps stay hidden until they are painted. A new
+  untextured unlit part needs a coloured stand-in, or
+  `BootSmokeTests.AssertNothingWhite` fails.
+- **The maple veneer ships uncompressed (RGB24, readable).** Reading it is
+  one copy of its bytes, and the painter expands them. Imported as ASTC, the
+  engine decoded it on the main thread at every launch. Its pixels are let
+  go after each board paint, because reading them again is cheap.
+- **Vulkan's deny list lives in `VulkanFilters`.** Every Android build
+  rewrites `Assets/Settings/VulkanDeviceFilters.asset` from it and keeps
+  GLES3 listed after Vulkan; without GLES3, a denied phone cannot start.
+  Patterns match the whole string, because the docs don't say whether the
+  engine searches or matches.
+- **Service start-ups wait for the first frame** (`AfterFirstFrame`).
+  Remote Config, Play Games and app config start one per frame after the
+  loading view is drawn: JNI and binder calls on the main thread held up
+  the first frame. The cached configs adopted before the scene are all the
+  first frames need.
 
 ## Working in this repo
 

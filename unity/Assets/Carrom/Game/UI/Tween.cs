@@ -6,9 +6,16 @@
 //
 // One tween runs per element and channel ("scale", "opacity", ...): starting
 // another on the same channel replaces it, so rapid taps never fight.
+//
+// A tween keeps every frame drawn while it runs (FramePace); the endless
+// loops (a pulse, a spin) do not, and are drawn at the idle rate between
+// touches. Those loops move their element on the GPU (DynamicTransform):
+// otherwise UI Toolkit re-transforms the element's whole subtree on the CPU
+// at every step.
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Carrom.Game.Play;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -58,6 +65,7 @@ namespace Carrom.Game.UI
             ease ??= Ease.OutCubic;
             var table = Running.GetOrCreateValue(e);
             if (table.TryGetValue(channel, out var old)) old.Pause();
+            FramePace.Poke((delayMs + Math.Max(0, ms)) / 1000f + FramePace.Linger);
             long start = -1;
             bool finished = false;
             step(ease(0));
@@ -171,6 +179,7 @@ namespace Carrom.Game.UI
         public static void Pulse(VisualElement e, float amount = 0.05f, int periodMs = 1100)
         {
             long start = -1;
+            Loops(e);
             var table = Running.GetOrCreateValue(e);
             if (table.TryGetValue("pulse", out var old)) old.Pause();
             var item = e.schedule.Execute(() =>
@@ -190,6 +199,7 @@ namespace Carrom.Game.UI
         public static void Spin(VisualElement e, float degreesPerSecond)
         {
             long start = -1;
+            Loops(e);
             var table = Running.GetOrCreateValue(e);
             if (table.TryGetValue("spin", out var old)) old.Pause();
             var item = e.schedule.Execute(() =>
@@ -210,6 +220,17 @@ namespace Carrom.Game.UI
             e.RegisterCallback<PointerCancelEvent>(ev => release(ev));
             // A list that starts scrolling takes the pointer away: spring back then too.
             e.RegisterCallback<PointerCaptureOutEvent>(ev => release(ev));
+        }
+
+        /// <summary>
+        /// <paramref name="e"/> moves for as long as it is on screen: its transform goes to the
+        /// GPU. Only for loops; a one-off tween's element would keep the hint (and the batch it
+        /// breaks) for nothing after a fraction of a second.
+        /// </summary>
+        public static void Loops(VisualElement e)
+        {
+            if ((e.usageHints & (UsageHints.DynamicTransform | UsageHints.GroupTransform)) == 0)
+                e.usageHints |= UsageHints.DynamicTransform;
         }
 
         static float CurrentScale(VisualElement e)

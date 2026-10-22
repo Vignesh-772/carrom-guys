@@ -104,8 +104,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator OnA16By9PhoneTheCareerHudStillFitsAroundTheBoard()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var rt = new RenderTexture(1080, 1920, 0, RenderTextureFormat.ARGB32);
             app.Ui.Panel.targetTexture = rt;
@@ -192,8 +191,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator TheHudBandsNeverCoverTheBoardSquare()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
             app.Ui.Panel.targetTexture = rt;
@@ -267,8 +265,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator TheShopOpensWithTheServersShopFlagAndSaysComingSoonWithoutIt()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var served = Carrom.Game.Net.AppConfig.Current;
             try
@@ -303,8 +300,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator HelpOffersAReportFormThatCanCarryTheRecentLog()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             app.GoHome();
             yield return null;
@@ -348,8 +344,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator ARoomShowsItsScoreboardAndLetsTheHostHandItOver()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             string handedTo = null;
             var scores = new List<RoomScore> { new RoomScore { PublicId = "a1", Name = "Arjun", Wins = 2, Games = 3 }, new RoomScore { PublicId = "d2", Name = "Divya", Wins = 1, Games = 3 } };
@@ -380,8 +375,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator TheFriendsPageShowsYourCodeYourRequestsAndEveryFriendWithTheirPresence()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Carrom.Game.Net.FriendRequest accepted = null, declined = null;
             var view = FriendsView(app, FakeFriends());
@@ -423,8 +417,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator ARoomInviteInTheInboxHasAJoinButtonThatJoinsByItsCode()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             app.GoHome();
             yield return null;
@@ -537,8 +530,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator OpeningSettingsLeavesTheHomeScreenUntouchedBehindIt()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             app.GoHome();
             yield return null;
@@ -614,8 +606,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator AGrantCelebratesOnceAndOnlyOffTheTable()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var savedProgress = Progress.Service;
             var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
@@ -668,8 +659,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator AClaimOnTheRewardsHubKeepsItsPopupThroughTheRedraw()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var savedProgress = Progress.Service;
             var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
@@ -701,8 +691,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator StoryBeatsQueueAndAnEmptyBeatContinuesAtOnce()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var savedCareer = CareerMode.Service;
             try
@@ -759,8 +748,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator ADragScrollsTheListWithoutPressingTheCardUnderTheFinger()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
             app.Ui.Panel.targetTexture = rt;
@@ -897,8 +885,7 @@ namespace Carrom.Play.Tests
 
         static IEnumerator WithMenus(System.Func<App, FakeCareer, IEnumerator> body)
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var savedProgress = Progress.Service;
             var savedCareer = CareerMode.Service;
@@ -1007,8 +994,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator AShelfScrollsSidewaysWhileThePageStillScrollsUpAndDown()
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             var rt = new RenderTexture(1080, 2400, 0, RenderTextureFormat.ARGB32);
             app.Ui.Panel.targetTexture = rt;

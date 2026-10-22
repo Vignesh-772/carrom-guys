@@ -288,6 +288,7 @@ namespace Carrom.Game.UI
         /// <summary>A chest that wants opening: a quick wiggle, then a rest.</summary>
         static void Shake(VisualElement e)
         {
+            Tween.Loops(e);
             long start = (long)(Time.realtimeSinceStartupAsDouble * 1000);
             e.style.transformOrigin = new TransformOrigin(new Length(50, LengthUnit.Percent), new Length(85, LengthUnit.Percent));
             e.schedule.Execute(() =>

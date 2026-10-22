@@ -12,8 +12,14 @@
 // the bands would overlap it, when the board shrinks to fit between them.
 // The board is kept off-centre with a lens shift (an off-axis projection),
 // not by moving the camera, so its perspective stays symmetric.
+//
+// Behind an opaque full-screen page (the lobby, every menu page, a story
+// beat) the camera draws nothing but its clear colour: the table was being
+// rendered in full, shadows, HDR, MSAA and bloom included, under menus that
+// hid every pixel of it.
 using System;
 using Carrom.Game.Art;
+using Carrom.Game.Services;
 using UnityEngine;
 
 namespace Carrom.Game.Play
@@ -36,6 +42,25 @@ namespace Carrom.Game.Play
         public int Seat { get; private set; }
 
         float _shakeAmplitude, _shakeTime, _shakeDuration;
+        int _cullingMask = ~0;
+        bool _covered;
+
+        /// <summary>
+        /// An opaque page hides the whole table (UiRoot says so): the camera culls
+        /// everything and renders straight to the screen, so only its clear remains. The
+        /// rendering setup turns its shadows and post-processing off as well.
+        /// </summary>
+        public bool Covered
+        {
+            get => _covered;
+            set
+            {
+                if (_covered == value) return;
+                _covered = value;
+                ApplyLook();
+                if (!value && Camera != null) Apply();
+            }
+        }
 
         /// <summary>A small decaying jolt (metres, seconds) — the break, nothing else.</summary>
         public void Shake(float amplitude, float seconds)
@@ -51,8 +76,10 @@ namespace Carrom.Game.Play
             cam.fieldOfView = FieldOfView;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.05f, 0.035f, 0.025f);
-            cam.allowHDR = true;
-            cam.allowMSAA = true;
+            _cullingMask = cam.cullingMask == 0 ? ~0 : cam.cullingMask;
+            QualityTier.Changed -= OnTier;
+            QualityTier.Changed += OnTier;
+            ApplyLook();
             Apply();
             try
             {
@@ -64,6 +91,23 @@ namespace Carrom.Game.Play
                 Debug.LogWarning($"[carrom] camera setup failed: {e.Message}");
                 Crash.Report(e, "render.setup", ("gfx_api", SystemInfo.graphicsDeviceType.ToString()), ("gpu", SystemInfo.graphicsDeviceName));
             }
+        }
+
+        void OnDestroy() => QualityTier.Changed -= OnTier;
+
+        void OnTier(Quality tier) => ApplyLook();
+
+        /// <summary>
+        /// HDR and MSAA as the tier draws (Low: neither, so URP renders straight to the
+        /// screen), and nothing at all while covered.
+        /// </summary>
+        void ApplyLook()
+        {
+            if (Camera == null) return;
+            var look = QualityTier.Look;
+            Camera.cullingMask = _covered ? 0 : _cullingMask;
+            Camera.allowHDR = !_covered && look.Post;
+            Camera.allowMSAA = !_covered && look.Msaa > 1;
         }
 
         /// <summary>Put board seat <paramref name="seat"/> at the bottom of the screen. Always a snap.</summary>
@@ -85,7 +129,7 @@ namespace Carrom.Game.Play
 
         void LateUpdate()
         {
-            if (Camera == null) return;
+            if (Camera == null || _covered) return;
             Apply();
         }
 
@@ -129,6 +173,7 @@ namespace Carrom.Game.Play
         {
             if (_shakeTime <= 0) return Vector3.zero;
             _shakeTime -= Time.deltaTime;
+            FramePace.Poke();
             float k = Mathf.Clamp01(_shakeTime / _shakeDuration);
             return new Vector3(UnityEngine.Random.Range(-1f, 1f), 0, UnityEngine.Random.Range(-1f, 1f)) * (_shakeAmplitude * k);
         }

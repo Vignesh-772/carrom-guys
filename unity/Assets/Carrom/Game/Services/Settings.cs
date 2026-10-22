@@ -38,17 +38,22 @@ namespace Carrom.Game.Services
         /// <summary>A development build's analytics, off unless a developer turns them on (crash reports are sent either way).</summary>
         public static bool DevAnalytics { get => Bool("dev_analytics", false); set => SetBool("dev_analytics", value); }
 
+        /// <summary>The graphics tier the player picked (Auto: QualityTier decides). QualityTier.Current is the one in force.</summary>
         public static Quality Quality
         {
             get => (Quality)PlayerPrefs.GetInt("quality", 0);
             set
             {
-                bool changed = Quality != value;
+                if (value == Quality) return;
                 PlayerPrefs.SetInt("quality", (int)value);
                 PlayerPrefs.Save();
-                if (changed) Analytics.Event(EventNames.SettingsChange, ("setting", "quality"), ("value", value));
+                Analytics.Event(EventNames.SettingsChange, ("setting", "quality"), ("value", value));
+                QualityChanged?.Invoke();
             }
         }
+
+        /// <summary>Raised when the player picks another graphics tier.</summary>
+        public static event System.Action QualityChanged;
 
         public static string PlayerName
         {

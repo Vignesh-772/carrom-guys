@@ -11,6 +11,7 @@ using Carrom.Game;
 using Carrom.Game.Art;
 using Carrom.Game.Effects;
 using Carrom.Game.Play;
+using Carrom.Game.Services;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -500,33 +501,54 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheRimLightsAreSquareToTheRailsAndTheGlintIsOffToTheSide()
+        public IEnumerator ThePocketRimsArePaintedSoNoExtraLightIsInEveryPixelsLoop()
         {
             App app = null;
             yield return BootApp(a => app = a);
-            int rails = 0;
+            var lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+            Assert.That(lights.Length, Is.LessThanOrEqualTo(3),
+                "the key, the fill and the glint: URP evaluates every extra directional light in every lit pixel, and two rail lights for a 3 px ring cost the whole board");
             foreach (var (light, layers) in Lighting.Layered)
             {
-                if (layers == Lighting.FrameLayer)
-                {
-                    rails++;
-                    var f = light.transform.forward;
-                    float tilt = Vector3.Angle(f, Vector3.down);
-                    Assert.That(tilt, Is.EqualTo(Lighting.RailLightTilt).Within(0.5f), $"{light.name} comes in {Lighting.RailLightTilt}° off vertical");
-                    Assert.That(Mathf.Min(Mathf.Abs(f.x), Mathf.Abs(f.z)), Is.LessThan(1e-3f),
-                        $"{light.name} is square to a pair of rails: from the diagonal, a rail rounded only across its width cannot mirror it");
-                }
-                if (layers == Lighting.PieceLayer)
-                {
-                    Assert.That(light.type, Is.EqualTo(LightType.Directional), "the glint is a far light from one side");
-                    Assert.That(Vector3.Angle(light.transform.forward, Vector3.down), Is.GreaterThan(20f),
-                        "the glint comes in from the side: from overhead it put a white blob on the middle of every striker's design");
-                }
+                if (layers != Lighting.PieceLayer) continue;
+                Assert.That(light.type, Is.EqualTo(LightType.Directional), "the glint is a far light from one side");
+                Assert.That(Vector3.Angle(light.transform.forward, Vector3.down), Is.GreaterThan(20f),
+                    "the glint comes in from the side: from overhead it put a white blob on the middle of every striker's design");
             }
-            Assert.That(rails, Is.EqualTo(2), "a rail light from the top and one from the left");
-            Assert.That(LayersOf(app.Board.transform, "PocketRim") & Lighting.FrameLayer, Is.Not.EqualTo(0u), "they light the pocket rims, so the bead reads at any size");
-            Assert.That(LayersOf(app.Board.transform, "Frame") & (Lighting.FrameLayer | Lighting.PieceLayer), Is.EqualTo(0u),
-                "the rails are painted, not lit by them: lit, a thin rail mirrored a light as a chrome-white stripe");
+            Assert.That(RendererOf(app.Board.transform, "PocketRim").sharedMaterial.shader.name, Does.Contain("Unlit"),
+                "the rims' bead is painted (ProceduralTextures.PocketBead), lit from the screen's upper left as the rail is");
+            Assert.That(LayersOf(app.Board.transform, "Frame") & Lighting.PieceLayer, Is.EqualTo(0u),
+                "the rails are painted, not lit: lit, a thin rail mirrored a light as a chrome-white stripe");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator LowDrawsWithTheKeyLightAloneAndNoHdrOrMsaaTarget()
+        {
+            var chosen = Settings.Quality;
+            App app = null;
+            yield return BootApp(a => app = a);
+            try
+            {
+                var seats = new[] { new SeatInfo { Name = "A", Kind = SeatKind.Local }, new SeatInfo { Name = "B", Kind = SeatKind.Local } };
+                app.StartSession(new LocalSession(new GameConfig(Mode.Freestyle, 2), seats));
+                Settings.Quality = Quality.Low;
+                for (int i = 0; i < 3; i++) yield return null;
+                Assert.That(QualityTier.Current, Is.EqualTo(Quality.Low), "a pick in Settings is the tier in force");
+                var cam = app.Rig.Camera;
+                Assert.That(cam.cullingMask, Is.Not.EqualTo(0), "a match is on: the table is drawn");
+                Assert.That(cam.allowHDR, Is.False, "Low has no HDR target: without one URP can draw straight to the screen");
+                Assert.That(cam.allowMSAA, Is.False, "Low has no MSAA");
+                int on = 0;
+                foreach (var (light, _) in Lighting.Layered)
+                    if (light != null && light.enabled) on++;
+                Assert.That(on, Is.EqualTo(1), "Low lights the table with the key light alone: no lit pixel loops over extra lights");
+            }
+            finally
+            {
+                Settings.Quality = chosen;
+            }
+            yield return null;
             app.GoHome();
         }
 
@@ -640,11 +662,18 @@ namespace Carrom.Play.Tests
 
         static IEnumerator BootApp(System.Action<App> got)
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
             got(app);
+        }
+
+        static MeshRenderer RendererOf(Transform root, string name)
+        {
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.gameObject.name == name) return r;
+            Assert.Fail($"the table has a {name}");
+            return null;
         }
 
         static uint LayersOf(Transform root, string name)
@@ -667,7 +696,7 @@ namespace Carrom.Play.Tests
             Assert.That(LayersOf(app.Board.transform, "Surface") & Lighting.PieceLayer, Is.EqualTo(0u), "the surface does not: the glint is for the pieces' gloss");
             foreach (var (light, layers) in Lighting.Layered)
             {
-                Assert.That(light, Is.Not.Null, "the glint and the rim lights exist");
+                Assert.That(light, Is.Not.Null, "the key, the fill and the glint exist");
                 Assert.That((uint)light.renderingLayerMask, Is.EqualTo(layers), $"{light.name} lights only its own layers");
             }
             app.GoHome();

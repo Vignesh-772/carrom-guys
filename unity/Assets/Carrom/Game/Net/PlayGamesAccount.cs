@@ -91,9 +91,10 @@ namespace Carrom.Game.Net
         /// <summary>The button's sign-in is running: a second press only says so.</summary>
         public bool Busy => _button;
 
-        // Once per process: the scene loads again for every test.
+        // Once per process: the scene loads again for every test. After the first frame: asking
+        // Play services is a synchronous binder call, and the loading view comes first.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void StartAtLaunch() => Shared.OnLaunch().Forget("play_games.launch");
+        static void StartAtLaunch() => AfterFirstFrame.Run("Play Games", () => Shared.OnLaunch().Forget("play_games.launch"));
 
         /// <summary>What a launch does with Play Games. Never throws.</summary>
         public async Awaitable OnLaunch()

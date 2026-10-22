@@ -25,10 +25,18 @@
 //
 // The AdMob app id comes from -admobAppId or CARROM_ADMOB_APP_ID (AdMobBuild).
 // A release without one builds, with no ads; one with Google's sample id fails.
+//
+// What a launch needs is set here too, so no build can lose it: the launch
+// colour behind Android's splash (LoadingScreen.Colour; the iOS launch screen's
+// is in ProjectSettings), the Vulkan filter that keeps risky phones on GLES3
+// (VulkanFilters), Android game data compressed with LZ4HC, which loads faster
+// than the default ZIP, and no stack traces on a release build's ordinary log
+// lines.
 using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Carrom.Game.UI;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEditor.Build;
@@ -107,6 +115,10 @@ namespace Carrom.Editor
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SplashScreen.show = false;
+            // Android's static splash and its Android 12 splash take this colour; the loading
+            // view that follows them is the same, so the hand-over shows nothing.
+            PlayerSettings.SplashScreen.backgroundColor = LoadingScreen.Colour;
+            VulkanFilters.Apply();
             PlayerSettings.Android.forceInternetPermission = true;
             // Dev builds talk to a laptop server over plain HTTP (http://10.0.2.2:8080
             // from the emulator); release builds only ever use HTTPS.
@@ -134,13 +146,26 @@ namespace Carrom.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)) ?? ".");
             // An Xcode export starts clean, so nothing from the last one (or a hand edit) rides along.
             if (target == BuildTarget.iOS && Directory.Exists(Path.Combine(output, "Unity-iPhone.xcodeproj"))) Directory.Delete(output, true);
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            // Set for this build only: the editor's console reads the same setting.
+            var quiet = QuietLogs(options);
+            var kept = quiet.Select(PlayerSettings.GetStackTraceLogType).ToArray();
+            BuildReport report;
+            try
             {
-                scenes = scenes,
-                locationPathName = output,
-                target = target,
-                options = options,
-            });
+                foreach (var type in quiet) PlayerSettings.SetStackTraceLogType(type, StackTraceLogType.None);
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = output,
+                    target = target,
+                    // Android's default is ZIP, its slowest to load; an Xcode export keeps Unity's own.
+                    options = target == BuildTarget.Android ? Compressed(options) : options,
+                });
+            }
+            finally
+            {
+                for (int i = 0; i < quiet.Length; i++) PlayerSettings.SetStackTraceLogType(quiet[i], kept[i]);
+            }
             var summary = report.summary;
             Debug.Log($"[carrom-build] {summary.result}: {output} ({summary.totalSize / (1024 * 1024)} MB, {summary.totalErrors} errors)");
             if (Application.isBatchMode) EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
@@ -232,6 +257,26 @@ namespace Carrom.Editor
 
         static Texture2D LoadIcon(string path) =>
             AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? throw new FileNotFoundException("The app icon is missing; paint it with: dotnet run --project dotnet/Carrom.ArtPreview -c Release -- icon", path);
+
+        /// <summary>
+        /// Game data compressed with LZ4HC (LZ4 for development builds, which build faster):
+        /// Unity's default for Android is ZIP, the slowest of its options to load. The bundle
+        /// keeps data.unity3d uncompressed itself, so this is what a phone reads.
+        /// </summary>
+        public static BuildOptions Compressed(BuildOptions options)
+        {
+            options &= ~(BuildOptions.CompressWithLz4 | BuildOptions.CompressWithLz4HC);
+            return options | ((options & BuildOptions.Development) != 0 ? BuildOptions.CompressWithLz4 : BuildOptions.CompressWithLz4HC);
+        }
+
+        /// <summary>
+        /// The log types a build of <paramref name="options"/> records no stack trace for. A
+        /// release walks no stack for ordinary lines and warnings: dozens at launch, each a
+        /// stack walk on a slow phone's main thread. Errors and exceptions keep theirs, and
+        /// development builds keep them all.
+        /// </summary>
+        public static LogType[] QuietLogs(BuildOptions options) =>
+            (options & BuildOptions.Development) != 0 ? Array.Empty<LogType>() : new[] { LogType.Log, LogType.Warning };
 
         internal static string Arg(string name)
         {

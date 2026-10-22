@@ -12,7 +12,6 @@ using Carrom.Game.Services;
 using Carrom.Game.UI;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
@@ -40,9 +39,8 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator OnIosTheLobbyShowsOnlyWhatCanBePlayed()
         {
-            SceneManager.LoadScene("Main");
-            yield return Frames(5);
-            var app = Object.FindAnyObjectByType<App>();
+            yield return TestBoot.Main();
+            var app = App.Instance;
             bool saved = PlatformRules.Ios;
             // The career service always has a standing (a starting rating), so the lobby is
             // checked with one: "no standing" never happens in the app.
@@ -84,9 +82,8 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator EveryOtherRoomMemberHasACardWithReportAndBlock()
         {
-            SceneManager.LoadScene("Main");
-            yield return Frames(5);
-            var app = Object.FindAnyObjectByType<App>();
+            yield return TestBoot.Main();
+            var app = App.Instance;
             string opened = null;
             // The table knows "you" by public id when signed in (an earlier test may have left a session), else by name.
             string myId = Carrom.Game.Net.Session.Shared.User?.PublicId ?? "ME0001";
@@ -114,9 +111,8 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator EveryFriendAndFriendRequestOpensTheirCard()
         {
-            SceneManager.LoadScene("Main");
-            yield return Frames(5);
-            var app = Object.FindAnyObjectByType<App>();
+            yield return TestBoot.Main();
+            var app = App.Instance;
             var opened = new List<string>();
             var list = new Carrom.Game.Net.FriendList
             {
