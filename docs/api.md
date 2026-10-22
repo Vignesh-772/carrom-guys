@@ -139,7 +139,7 @@ Several phones, on either platform, may hold one account. **Two accounts are nev
 - **`/auth/exchange`** behaves as for `device` and `google`: it creates the account on first sight, which needs `age_bracket`. A new account with no `display_name` is named after the Play Games display name.
 - **The Google identity.** When the player granted `OPEN_ID`, Google's token answer also carries an `id_token`.
   - **Checks:** the server checks its `iss` (`https://accounts.google.com` or `accounts.google.com`), `aud` (the web client id) and `exp`. It came straight from Google over TLS on a request this server authenticated, which OpenID Connect accepts in place of a signature check.
-  - **Recording:** it records provider `google`, subject `sub`, on the account this request signed in to, linked to or redeemed into, when no account holds it yet. When another account holds it, the server leaves it there and logs the clash.
+  - **Recording:** it records provider `google`, subject `sub`, on the account this request signed in to, linked to or redeemed into, when no account holds it yet. In a redeem, only when the Play Games player itself is on that account now: a player left on another account keeps its Google identity for its own next sign-in, so one person is never split across two accounts. When another account holds it, the server leaves it there and logs the clash.
   - It never fails the request and changes no answer. A sign-in that stops at the age gate keeps it for the retry, together with the player.
 - **Errors** (as the server sends them; `message` is a fixed sentence, but the app maps codes and never shows it):
 
@@ -277,7 +277,7 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
       - When another account with **no progress** holds it, it is moved here and logged on both accounts. Only a redeem ever moves an identity.
       - When another account that has progress holds it, it stays there (`identity_taken`).
       - A failed verification goes in `not_attached` and never fails the redeem.
-    - **The Google identity** from a Play Games code is recorded as in Play Games above, never moved.
+    - **The Google identity** from a Play Games code is recorded as in Play Games above, never moved, and only when the Play Games player was attached (or already here).
   - **The order:** the code is checked, then the identity verified, then one transaction spends the code (if it is still live), attaches the identities and issues the session. The session the phone had stays valid on the server; the app forgets it.
 
 **Errors** on `check` and `redeem`:
@@ -296,6 +296,8 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
 - **Per caller:** 5 wrong tries in 15 minutes per `device_fingerprint` and per signed-in account. 20 an hour per address: the last `X-Forwarded-For` entry, which Caddy adds, or else the socket's peer.
 - **Server-wide:** 300 wrong tries an hour. Past that, every `check` and `redeem` gets `429` for the rest of the hour, and the server logs an error.
 - **Where the counts live:** the caller and server-wide counts may be kept in memory (one process; a restart clears them). A code's own count is stored with the code.
+- **Guesses sent at once** are held to the same limits: a guess is counted when the server lets it through, before it is judged, and handed back if it is right. A code is judged while its row is held, so once its fifth wrong try locks it, no guess waiting behind that one gets in.
+- **What that bounds:** the alphabet gives 31^6 ≈ 8.9 × 10^8 codes. At most 300 guesses an hour reach the codes, so with L codes live the chance that any guess in an hour signs in is at most 300·L / 8.9 × 10^8 ≈ 3.4 × 10^-7 · L: for one code over its ten minutes, which can straddle two of the server's hours (600 guesses), about one in 1.5 million; for an attacker who keeps the server at its limit all year with ten codes always live, about 3%, while the server logs an error every hour.
 
 **Storage and the log:**
 - **The code** is never stored. The server keeps an HMAC-SHA-256 of its first three characters and of all six, keyed from `JWT_SECRET_CARROM` (rotating that secret voids live codes).
