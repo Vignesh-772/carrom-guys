@@ -1,0 +1,164 @@
+{
+  "room_id": "r_01HZT",
+  "t": "tournament_update",
+  "tournament": {
+    "champion": 3,
+    "entrants": [
+      {
+        "name": "Ravi",
+        "public_id": "p5x8n4",
+        "seed": 1
+      },
+      {
+        "name": "Guest 4821",
+        "public_id": "p1x8n4",
+        "seed": 2
+      },
+      {
+        "name": "Vicky",
+        "public_id": "p0x8n4",
+        "seed": 3
+      },
+      {
+        "name": "Meena",
+        "public_id": "p4x8n4",
+        "seed": 4
+      },
+      {
+        "name": "Anu",
+        "public_id": "p2x8n4",
+        "seed": 5
+      },
+      {
+        "left": true,
+        "name": "Karthik",
+        "public_id": "p3x8n4",
+        "seed": 6
+      }
+    ],
+    "id": "t_01HZT",
+    "mode": "freestyle",
+    "rounds": [
+      [
+        {
+          "a": 1,
+          "b": null,
+          "result": {
+            "how": "bye",
+            "winner": 1
+          },
+          "status": "done"
+        },
+        {
+          "a": 4,
+          "b": 5,
+          "match_id": "m_45",
+          "result": {
+            "how": "played",
+            "reason": "finished",
+            "score": [
+              160,
+              70
+            ],
+            "winner": 4
+          },
+          "status": "done"
+        },
+        {
+          "a": 2,
+          "b": null,
+          "result": {
+            "how": "bye",
+            "winner": 2
+          },
+          "status": "done"
+        },
+        {
+          "a": 3,
+          "b": 6,
+          "result": {
+            "how": "walkover",
+            "winner": 3
+          },
+          "status": "done"
+        }
+      ],
+      [
+        {
+          "a": 1,
+          "b": 4,
+          "match_id": "m_14",
+          "result": {
+            "how": "played",
+            "reason": "finished",
+            "score": [
+              160,
+              120
+            ],
+            "winner": 1
+          },
+          "status": "done"
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "match_id": "m_23",
+          "result": {
+            "how": "played",
+            "reason": "resigned",
+            "score": [
+              40,
+              90
+            ],
+            "winner": 3
+          },
+          "status": "done"
+        }
+      ],
+      [
+        {
+          "a": 1,
+          "b": 3,
+          "match_id": "m_13",
+          "result": {
+            "how": "played",
+            "reason": "finished",
+            "score": [
+              130,
+              160
+            ],
+            "winner": 3
+          },
+          "status": "done"
+        }
+      ]
+    ],
+    "standings": [
+      {
+        "place": 1,
+        "seed": 3
+      },
+      {
+        "place": 2,
+        "seed": 1
+      },
+      {
+        "place": 3,
+        "seed": 2
+      },
+      {
+        "place": 3,
+        "seed": 4
+      },
+      {
+        "place": 5,
+        "seed": 5
+      },
+      {
+        "place": 5,
+        "seed": 6
+      }
+    ],
+    "status": "finished"
+  }
+}

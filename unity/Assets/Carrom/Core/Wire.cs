@@ -29,12 +29,30 @@ namespace Carrom.Core
         public const int RulesUnsupported = 4006;
     }
 
+    /// <summary>
+    /// What this app can show beyond what every build understood: sent as the socket's
+    /// &amp;features= and REST's x-client-features (comma-separated). Mirror of wire.rs's
+    /// feature module; the rules version says how a shot plays, this which screens an app has.
+    /// </summary>
+    public static class ClientFeature
+    {
+        /// <summary>Tournament rooms. Only an app that names it may join one or is sent one's messages.</summary>
+        public const string Tournaments = "tournaments";
+    }
+
     /// <summary>What a match is, as match_found and state_resume say. Null from older servers.</summary>
     public enum MatchKind
     {
         Quick,
         Friendly,
-        /// <summary>Reserved: no tournament rooms run yet.</summary>
+        /// <summary>A tournament room's bracket match. Settles like a friendly.</summary>
+        Tournament,
+    }
+
+    /// <summary>What a room is, as room_update says. Null from servers before tournament rooms: friendly.</summary>
+    public enum RoomKind
+    {
+        Friendly,
         Tournament,
     }
 
@@ -44,6 +62,122 @@ namespace Carrom.Core
         public string PublicId;
         public string Name;
         public string StrikerSkin;
+        /// <summary>Tournaments this player has won; 0 when the server leaves it out.</summary>
+        public int TournamentTrophies;
+    }
+
+    /// <summary>A tournament room's knockout, whole. Players are named by seed: Entrants[s - 1] holds seed s.</summary>
+    public sealed class TournamentView
+    {
+        public string Id;
+        /// <summary>Null for a status this build does not know.</summary>
+        public TournamentStatus? Status;
+        public Mode Mode;
+        /// <summary>Seed order: seed 1 first.</summary>
+        public List<TournamentEntrant> Entrants = new List<TournamentEntrant>();
+        /// <summary>First round first. Match i of a round is fed by matches 2i (its A) and 2i + 1 (its B) of the round before.</summary>
+        public List<List<BracketMatchView>> Rounds = new List<List<BracketMatchView>>();
+        /// <summary>The round being played (0 is the first); null once over.</summary>
+        public int? Round;
+        /// <summary>The winning seed; null until then, and when nobody won the final.</summary>
+        public int? Champion;
+        /// <summary>Everyone's place, best first, once finished.</summary>
+        public List<Standing> Standings = new List<Standing>();
+        /// <summary>Why an abandoned tournament stopped.</summary>
+        public TournamentEnded? Ended;
+    }
+
+    public enum TournamentStatus
+    {
+        Running,
+        Finished,
+        /// <summary>Stopped before its final (see <see cref="TournamentView.Ended"/>). Nobody gets a trophy.</summary>
+        Abandoned,
+    }
+
+    public enum TournamentEnded
+    {
+        /// <summary>The server restarted mid-tournament; the host's room card came back.</summary>
+        ServerRestart,
+        /// <summary>A moderator closed the room.</summary>
+        Closed,
+        EveryoneLeft,
+    }
+
+    public sealed class TournamentEntrant
+    {
+        public int Seed;
+        public string PublicId;
+        public string Name;
+        /// <summary>Left after the start: every match of theirs not yet played is lost by walkover.</summary>
+        public bool Left;
+    }
+
+    public sealed class BracketMatchView
+    {
+        /// <summary>Seeds; null while not known, and for the empty side of a bye.</summary>
+        public int? A, B;
+        /// <summary>Null for a status this build does not know.</summary>
+        public MatchStatus? Status;
+        /// <summary>From ReadyCheck on: what tournament_ready, spectate and the match's match_found use.</summary>
+        public string MatchId;
+        /// <summary>ReadyCheck: the seeds that said they are ready.</summary>
+        public List<int> Ready = new List<int>();
+        /// <summary>ReadyCheck: time left before the gate closes.</summary>
+        public long? RemainingMs;
+        /// <summary>Playing: how many are watching.</summary>
+        public int Watchers;
+        /// <summary>Done: how it was decided.</summary>
+        public MatchResultView Result;
+    }
+
+    public enum MatchStatus
+    {
+        /// <summary>Its players are not both known, or its round has not opened.</summary>
+        Waiting,
+        /// <summary>Its ready gate is open: each player must send tournament_ready.</summary>
+        ReadyCheck,
+        Playing,
+        Done,
+    }
+
+    public sealed class MatchResultView
+    {
+        /// <summary>The seed who went through; null when nobody did.</summary>
+        public int? Winner;
+        public Decided? How;
+        /// <summary>Played: how the game ended.</summary>
+        public EndReason? Reason;
+        /// <summary>Played: A's then B's final score, as the board showed it (<see cref="GameState.ScoreOf"/>).</summary>
+        public List<int> Score = new List<int>();
+    }
+
+    public enum Decided
+    {
+        Played,
+        /// <summary>The other player missed the ready gate, or had left.</summary>
+        Walkover,
+        /// <summary>There was no other player.</summary>
+        Bye,
+        /// <summary>Neither came: nobody goes through, and the next opponent has a bye.</summary>
+        NoWinner,
+    }
+
+    public sealed class Standing
+    {
+        public int Seed;
+        /// <summary>1 champion, 2 runner-up, 3 both semi-final losers, 5 every quarter-final loser.</summary>
+        public int Place;
+    }
+
+    public enum SpectateEndReason
+    {
+        /// <summary>The match ended (its game_over came just before).</summary>
+        Over,
+        /// <summary>This player's own match is being dealt (match_found follows).</summary>
+        YourMatch,
+        /// <summary>No longer in the room, or the room closed.</summary>
+        Left,
     }
 
     public sealed class RoomScore
@@ -85,6 +219,11 @@ namespace Carrom.Core
         public sealed class Resign : ClientMsg { }
         public sealed class StateRequest : ClientMsg { }
         public sealed class Ping : ClientMsg { }
+        /// <summary>At this match's ready gate; it is dealt once both players have said so.</summary>
+        public sealed class TournamentReady : ClientMsg { public string MatchId; }
+        /// <summary>Watch a live match of this player's tournament room, instead of any watched before.</summary>
+        public sealed class Spectate : ClientMsg { public string MatchId; }
+        public sealed class SpectateStop : ClientMsg { }
     }
 
     public abstract class ServerMsg
@@ -101,8 +240,10 @@ namespace Carrom.Core
         public sealed class RoomUpdate : ServerMsg
         {
             public string RoomId; public string Code; public int Host; public List<SeatView> Seats;
-            /// <summary>Wins and games across the room's matches; empty before the first.</summary>
+            /// <summary>Wins and games across the room's matches; empty before the first, and in a tournament room.</summary>
             public List<RoomScore> Scoreboard = new List<RoomScore>();
+            /// <summary>Null from servers before tournament rooms (a friendly room), and for kinds this build does not know.</summary>
+            public RoomKind? Kind;
         }
         public sealed class TurnStarted : ServerMsg { public long TurnNumber; public int Player; public long RemainingMs; }
         public sealed class OpponentAim : ServerMsg { public int Player; public long Place; public long DirX; public long DirY; public int Power; }
@@ -136,6 +277,20 @@ namespace Carrom.Core
         public sealed class OfferBotGame : ServerMsg { }
         public sealed class Pong : ServerMsg { }
         public sealed class Error : ServerMsg { public string Code; public string Message; }
+        /// <summary>A tournament room's knockout, whole; only to members whose socket named tournaments.</summary>
+        public sealed class TournamentUpdate : ServerMsg { public string RoomId; public TournamentView Tournament; }
+        /// <summary>A watched match's table as it stands, before the Spectated events that follow.</summary>
+        public sealed class SpectateSnapshot : ServerMsg
+        {
+            public string MatchId; public List<PlayerView> Players; public GameState State;
+            public int TurnSeconds; public long RemainingMs; public int Rules;
+        }
+        /// <summary>
+        /// Something that happened in a watched match, exactly as its players get it. Event is null
+        /// for a message this build does not know; a MatchId no longer watched is stale.
+        /// </summary>
+        public sealed class Spectated : ServerMsg { public string MatchId; public ServerMsg Event; }
+        public sealed class SpectateEnd : ServerMsg { public string MatchId; public SpectateEndReason? Reason; }
     }
 
     public sealed class RatingChange
@@ -177,6 +332,9 @@ namespace Carrom.Core
             ClientMsg.Resign _ => Tag("resign"),
             ClientMsg.StateRequest _ => Tag("state_request"),
             ClientMsg.Ping _ => Tag("ping"),
+            ClientMsg.TournamentReady r => Tag("tournament_ready", new JObject { ["match_id"] = r.MatchId }),
+            ClientMsg.Spectate s => Tag("spectate", new JObject { ["match_id"] = s.MatchId }),
+            ClientMsg.SpectateStop _ => Tag("spectate_stop"),
             _ => throw new ArgumentException($"unknown client message {m.GetType().Name}"),
         };
 
@@ -200,6 +358,9 @@ namespace Carrom.Core
             "resign" => new ClientMsg.Resign(),
             "state_request" => new ClientMsg.StateRequest(),
             "ping" => new ClientMsg.Ping(),
+            "tournament_ready" => new ClientMsg.TournamentReady { MatchId = (string)o["match_id"] },
+            "spectate" => new ClientMsg.Spectate { MatchId = (string)o["match_id"] },
+            "spectate_stop" => new ClientMsg.SpectateStop(),
             _ => null,
         };
 
@@ -235,6 +396,7 @@ namespace Carrom.Core
                 Scoreboard = o["scoreboard"] is JArray sb
                     ? sb.Select(r => new RoomScore { PublicId = (string)r["public_id"], Name = (string)r["name"], Wins = (int)r["wins"], Games = (int)r["games"] }).ToList()
                     : new List<RoomScore>(),
+                Kind = Named<RoomKind>(o["kind"], RoomKindNames),
             },
             "turn" => new ServerMsg.TurnStarted { TurnNumber = (long)o["turn"], Player = (int)o["player"], RemainingMs = (long)o["remaining_ms"] },
             "opponent_aim" => new ServerMsg.OpponentAim
@@ -282,6 +444,19 @@ namespace Carrom.Core
             "offer_bot_game" => new ServerMsg.OfferBotGame(),
             "pong" => new ServerMsg.Pong(),
             "error" => new ServerMsg.Error { Code = (string)o["code"], Message = (string)o["message"] },
+            "tournament_update" => new ServerMsg.TournamentUpdate { RoomId = (string)o["room_id"], Tournament = TournamentFrom(o["tournament"]) },
+            "spectate_snapshot" => new ServerMsg.SpectateSnapshot
+            {
+                MatchId = (string)o["match_id"],
+                Players = o["players"].Select(PlayerFrom).ToList(),
+                State = CoreJson.StateFrom(o["state"]),
+                TurnSeconds = (int)o["turn_seconds"],
+                RemainingMs = (long)o["remaining_ms"],
+                Rules = (int)o["rules"],
+            },
+            // The event is the players' own message, so it reads with the same parser.
+            "spectated" => new ServerMsg.Spectated { MatchId = (string)o["match_id"], Event = o["event"] is JObject e ? ParseServer(e) : null },
+            "spectate_end" => new ServerMsg.SpectateEnd { MatchId = (string)o["match_id"], Reason = Named<SpectateEndReason>(o["reason"], SpectateEndNames) },
             _ => null,
         };
 
@@ -304,6 +479,7 @@ namespace Carrom.Core
                 // Omitted when empty, exactly as the server's serde does.
                 if (x.Scoreboard != null && x.Scoreboard.Count > 0)
                     o["scoreboard"] = new JArray(x.Scoreboard.Select(r => new JObject { ["public_id"] = r.PublicId, ["name"] = r.Name, ["wins"] = r.Wins, ["games"] = r.Games }));
+                if (x.Kind.HasValue) o["kind"] = RoomKindNames[(int)x.Kind.Value];
             })),
             ServerMsg.TurnStarted x => Tag("turn", new JObject { ["turn"] = x.TurnNumber, ["player"] = x.Player, ["remaining_ms"] = x.RemainingMs }),
             ServerMsg.OpponentAim x => Tag("opponent_aim", new JObject
@@ -342,8 +518,129 @@ namespace Carrom.Core
             ServerMsg.OfferBotGame _ => Tag("offer_bot_game"),
             ServerMsg.Pong _ => Tag("pong"),
             ServerMsg.Error x => Tag("error", new JObject { ["code"] = x.Code, ["message"] = x.Message }),
+            ServerMsg.TournamentUpdate x => Tag("tournament_update", new JObject { ["room_id"] = x.RoomId, ["tournament"] = TournamentJson(x.Tournament) }),
+            ServerMsg.SpectateSnapshot x => Tag("spectate_snapshot", new JObject
+            {
+                ["match_id"] = x.MatchId, ["players"] = Players(x.Players), ["state"] = CoreJson.ToJson(x.State),
+                ["turn_seconds"] = x.TurnSeconds, ["remaining_ms"] = x.RemainingMs, ["rules"] = x.Rules,
+            }),
+            ServerMsg.Spectated x => Tag("spectated", new JObject
+            {
+                ["match_id"] = x.MatchId, ["event"] = x.Event == null ? JValue.CreateNull() : (JToken)ToJson(x.Event),
+            }),
+            ServerMsg.SpectateEnd x => Tag("spectate_end", new JObject
+            {
+                ["match_id"] = x.MatchId, ["reason"] = x.Reason.HasValue ? SpectateEndNames[(int)x.Reason.Value] : (JToken)JValue.CreateNull(),
+            }),
             _ => throw new ArgumentException($"unknown server message {m.GetType().Name}"),
         };
+
+        // ---- tournaments ----
+        // Name tables in each enum's declaration order, as wire.rs's serde names them.
+
+        static readonly string[] RoomKindNames = { "friendly", "tournament" };
+        static readonly string[] TournamentStatusNames = { "running", "finished", "abandoned" };
+        static readonly string[] TournamentEndedNames = { "server_restart", "closed", "everyone_left" };
+        static readonly string[] MatchStatusNames = { "waiting", "ready_check", "playing", "done" };
+        static readonly string[] DecidedNames = { "played", "walkover", "bye", "no_winner" };
+        static readonly string[] SpectateEndNames = { "over", "your_match", "left" };
+
+        /// <summary>A name this build does not know reads as absent rather than failing the whole frame.</summary>
+        static T? Named<T>(JToken t, string[] names) where T : struct, Enum
+        {
+            if (!(t is JValue v) || v.Type != JTokenType.String) return null;
+            int i = Array.IndexOf(names, (string)v);
+            return i < 0 ? (T?)null : (T)Enum.ToObject(typeof(T), i);
+        }
+
+        static void PutNamed<T>(JObject o, string key, T? value, string[] names) where T : struct, Enum
+        {
+            if (value.HasValue) o[key] = names[Convert.ToInt32(value.Value)];
+        }
+
+        static TournamentView TournamentFrom(JToken t) => new TournamentView
+        {
+            Id = (string)t["id"],
+            Status = Named<TournamentStatus>(t["status"], TournamentStatusNames),
+            Mode = CoreJson.ParseMode((string)t["mode"]),
+            Entrants = t["entrants"].Select(e => new TournamentEntrant
+            {
+                Seed = (int)e["seed"], PublicId = (string)e["public_id"], Name = (string)e["name"], Left = (bool?)e["left"] ?? false,
+            }).ToList(),
+            Rounds = t["rounds"].Select(r => r.Select(BracketMatchFrom).ToList()).ToList(),
+            Round = (int?)t["round"],
+            Champion = (int?)t["champion"],
+            Standings = t["standings"] is JArray s
+                ? s.Select(x => new Standing { Seed = (int)x["seed"], Place = (int)x["place"] }).ToList()
+                : new List<Standing>(),
+            Ended = Named<TournamentEnded>(t["ended"], TournamentEndedNames),
+        };
+
+        static BracketMatchView BracketMatchFrom(JToken m) => new BracketMatchView
+        {
+            A = (int?)m["a"],
+            B = (int?)m["b"],
+            Status = Named<MatchStatus>(m["status"], MatchStatusNames),
+            MatchId = (string)m["match_id"],
+            Ready = m["ready"] is JArray r ? r.Select(x => (int)x).ToList() : new List<int>(),
+            RemainingMs = (long?)m["remaining_ms"],
+            Watchers = (int?)m["watchers"] ?? 0,
+            Result = m["result"] is JObject res
+                ? new MatchResultView
+                {
+                    Winner = (int?)res["winner"],
+                    How = Named<Decided>(res["how"], DecidedNames),
+                    Reason = res["reason"] is JValue reason && reason.Type == JTokenType.String ? ParseReason((string)reason) : (EndReason?)null,
+                    Score = res["score"] is JArray sc ? sc.Select(x => (int)x).ToList() : new List<int>(),
+                }
+                : null,
+        };
+
+        /// <summary>Optional fields omitted when empty, exactly as the server's serde does.</summary>
+        static JObject TournamentJson(TournamentView t)
+        {
+            var o = new JObject
+            {
+                ["id"] = t.Id,
+                ["mode"] = CoreJson.ModeName(t.Mode),
+                ["entrants"] = new JArray(t.Entrants.Select(e =>
+                {
+                    var j = new JObject { ["seed"] = e.Seed, ["public_id"] = e.PublicId, ["name"] = e.Name };
+                    if (e.Left) j["left"] = true;
+                    return j;
+                })),
+                ["rounds"] = new JArray(t.Rounds.Select(r => new JArray(r.Select(BracketMatchJson)))),
+            };
+            PutNamed(o, "status", t.Status, TournamentStatusNames);
+            if (t.Round.HasValue) o["round"] = t.Round.Value;
+            if (t.Champion.HasValue) o["champion"] = t.Champion.Value;
+            if (t.Standings != null && t.Standings.Count > 0)
+                o["standings"] = new JArray(t.Standings.Select(s => new JObject { ["seed"] = s.Seed, ["place"] = s.Place }));
+            PutNamed(o, "ended", t.Ended, TournamentEndedNames);
+            return o;
+        }
+
+        static JObject BracketMatchJson(BracketMatchView m)
+        {
+            var o = new JObject { ["a"] = Int(m.A), ["b"] = Int(m.B) };
+            PutNamed(o, "status", m.Status, MatchStatusNames);
+            if (m.MatchId != null) o["match_id"] = m.MatchId;
+            if (m.Ready != null && m.Ready.Count > 0) o["ready"] = new JArray(m.Ready);
+            if (m.RemainingMs.HasValue) o["remaining_ms"] = m.RemainingMs.Value;
+            if (m.Watchers != 0) o["watchers"] = m.Watchers;
+            if (m.Result != null)
+            {
+                var r = new JObject { ["winner"] = Int(m.Result.Winner) };
+                PutNamed(r, "how", m.Result.How, DecidedNames);
+                if (m.Result.Reason.HasValue) r["reason"] = ReasonName(m.Result.Reason.Value);
+                if (m.Result.Score != null && m.Result.Score.Count > 0) r["score"] = new JArray(m.Result.Score);
+                o["result"] = r;
+            }
+            return o;
+        }
+
+        /// <summary>A number or JSON null, as serde writes an Option that is always present.</summary>
+        static JToken Int(int? n) => n.HasValue ? new JValue(n.Value) : JValue.CreateNull();
 
         public static WireGrant ParseGrant(JToken t)
         {
@@ -390,6 +687,7 @@ namespace Carrom.Core
             PublicId = (string)p["public_id"],
             Name = (string)p["name"],
             StrikerSkin = (string)p["striker_skin"],
+            TournamentTrophies = (int?)p["tournament_trophies"] ?? 0,
         };
 
         static JObject PlayerJson(PlayerView p) => new JObject
@@ -398,7 +696,11 @@ namespace Carrom.Core
             ["public_id"] = p.PublicId,
             ["name"] = p.Name,
             ["striker_skin"] = Str(p.StrikerSkin),
-        };
+        }.Also(o =>
+        {
+            // Left out when 0, as the server's serde does.
+            if (p.TournamentTrophies != 0) o["tournament_trophies"] = p.TournamentTrophies;
+        });
 
         /// <summary>A string or JSON null — never a String-typed null, which compares unequal to null.</summary>
         static JToken Str(string s) => s == null ? JValue.CreateNull() : new JValue(s);

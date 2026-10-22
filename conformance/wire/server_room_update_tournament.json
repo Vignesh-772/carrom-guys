@@ -1,0 +1,50 @@
+{
+  "code": "T4RN8",
+  "host": 0,
+  "kind": "tournament",
+  "room_id": "r_01HZT",
+  "seats": [
+    {
+      "player": {
+        "name": "Vicky",
+        "player": 0,
+        "public_id": "k7q2m9",
+        "striker_skin": "striker.gold",
+        "tournament_trophies": 2
+      },
+      "ready": true,
+      "seat": 0
+    },
+    {
+      "player": {
+        "name": "Guest 4821",
+        "player": 1,
+        "public_id": "p3x8n4",
+        "striker_skin": null
+      },
+      "ready": false,
+      "seat": 1
+    },
+    {
+      "player": null,
+      "ready": false,
+      "seat": 2
+    },
+    {
+      "player": null,
+      "ready": false,
+      "seat": 3
+    },
+    {
+      "player": null,
+      "ready": false,
+      "seat": 4
+    },
+    {
+      "player": null,
+      "ready": false,
+      "seat": 5
+    }
+  ],
+  "t": "room_update"
+}
