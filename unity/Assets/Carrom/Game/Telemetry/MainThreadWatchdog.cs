@@ -7,7 +7,8 @@
 // that is stuck), with the screen and the last breadcrumbs.
 //
 // The direct path calls JNI from this thread: AndroidTelemetrySink attaches it
-// to the JVM first and reuses the bridge class the main thread looked up.
+// to the JVM first and reuses the bridge class the main thread looked up. An
+// attached thread must never end undetached, so this one never ends.
 using System;
 using System.Diagnostics;
 using System.Threading;
@@ -88,6 +89,11 @@ namespace Carrom.Game
                     // Decoration.
                 }
             }
+            // Parked, never returned from: SendNow attached this thread to the JVM, JNI says an
+            // attached thread must detach before it exits, and ART can abort the process when
+            // one does not ("Native thread exited without calling DetachCurrentThread"). A
+            // parked background thread costs nothing and goes with the process.
+            Thread.Sleep(Timeout.Infinite);
         }
     }
 }

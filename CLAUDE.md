@@ -187,7 +187,10 @@ changing architecture; each ADR says what would make us reverse it.
   only queue; JNI happens in `Telemetry.Drain` on Unity's main thread (the
   player-loop system), or on the watchdog's thread after
   `AndroidJNI.AttachCurrentThread`, with the bridge class the main thread
-  found (an attached native thread cannot look up the app's classes). No sink
+  found (an attached native thread cannot look up the app's classes). JNI
+  says an attached thread must detach before it exits (ART can abort the app
+  when one does not), so the watchdog parks for good after its last report
+  instead of returning. No sink
   is installed outside an Android player, so the editor, tests and iOS send
   nothing. Consent is `Telemetry.Decide`: Settings' toggle off sends nothing,
   under 13 gets crash reports only and no user id, a development build no

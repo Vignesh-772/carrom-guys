@@ -624,5 +624,17 @@ namespace Carrom.Telemetry.Tests
             Assert.That(meta["firebase_analytics_collection_enabled"], Is.EqualTo("false"),
                 "analytics wait for the player's consent; the bridge turns them on");
         }
+
+        [Test]
+        public void TheWatchdogThreadNeverEndsOnceItMayBeAttachedToTheJvm()
+        {
+            string source = File.ReadAllText(Path.Combine(UnityDir(), "Assets", "Carrom", "Game", "Telemetry", "MainThreadWatchdog.cs"));
+            int run = source.IndexOf("static void Run()", StringComparison.Ordinal);
+            Assert.That(run, Is.GreaterThan(0), "MainThreadWatchdog.Run is the watchdog thread's body, and the file's last method");
+            string body = source.Substring(run);
+            Assert.That(body, Does.Contain("Thread.Sleep(Timeout.Infinite);"),
+                "SendNow attaches the watchdog's thread to the JVM, and an attached thread that exits undetached can abort the app: it parks instead");
+            Assert.That(Regex.IsMatch(body, @"\breturn\b"), Is.False, "a return would end the attached thread");
+        }
     }
 }
