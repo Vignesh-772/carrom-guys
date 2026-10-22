@@ -1421,17 +1421,49 @@ mod tests {
     /// is due after the board-size decision; until then these two are spared
     /// exactly those two checks, and `stages_awaiting_generate_still_need_it`
     /// fails as soon as one fits again, so the list cannot outlive its reason.
-    const AWAITING_GENERATE: [&str; 2] = ["2-11", "5-5"];
+    /// The spare is only as wide as the numbers they were re-solved to, so
+    /// another re-solve that leaves either worse still fails.
+    const AWAITING_GENERATE: [Awaiting; 2] = [
+        Awaiting {
+            id: "2-11",
+            replay: 41,
+            fall: 1,
+        },
+        Awaiting {
+            id: "5-5",
+            replay: 50,
+            fall: 8,
+        },
+    ];
 
-    fn awaiting_generate(s: &Stage) -> bool {
-        AWAITING_GENERATE.contains(&s.id.as_str())
+    struct Awaiting {
+        id: &'static str,
+        /// The least replay it may show while it waits (everyone else: 50).
+        replay: u32,
+        /// How far its difficulty may fall below the stage before it.
+        fall: u32,
+    }
+
+    fn awaiting_generate(s: &Stage) -> Option<&'static Awaiting> {
+        AWAITING_GENERATE.iter().find(|a| a.id == s.id)
     }
 
     #[test]
     fn stages_awaiting_generate_still_need_it() {
-        for c in &journey().chapters {
+        let j = journey();
+        for a in &AWAITING_GENERATE {
+            assert!(
+                j.chapters
+                    .iter()
+                    .flat_map(|c| &c.stages)
+                    .any(|s| s.id == a.id),
+                "{}: listed in AWAITING_GENERATE but the journey has no such stage",
+                a.id
+            );
+        }
+        for c in &j.chapters {
             for (k, s) in c.stages.iter().enumerate() {
-                if !awaiting_generate(s) {
+                if awaiting_generate(s).is_none() {
                     continue;
                 }
                 let falls = k > 0 && s.difficulty < c.stages[k - 1].difficulty;
@@ -1532,9 +1564,10 @@ mod tests {
                 s.robustness
             );
             assert!(
-                s.replay >= 50 || awaiting_generate(s),
-                "{}: plain wobbled replays of the solution three-star it {}% of the time, under 50%: \
-                 the three-star line is a knife-edge; journey_tool must pick or draw a kinder one",
+                s.replay >= 50 || awaiting_generate(s).is_some_and(|a| s.replay >= a.replay),
+                "{}: plain wobbled replays of the solution three-star it {}% of the time, under 50% \
+                 (or under what AWAITING_GENERATE spares it): the three-star line is a knife-edge; \
+                 journey_tool must pick or draw a kinder one",
                 s.id,
                 s.replay
             );
@@ -1706,7 +1739,9 @@ mod tests {
             let (finale, rest) = c.stages.split_last().expect("stages");
             for w in rest.windows(2) {
                 assert!(
-                    w[1].difficulty >= w[0].difficulty || awaiting_generate(&w[1]),
+                    w[1].difficulty >= w[0].difficulty
+                        || awaiting_generate(&w[1])
+                            .is_some_and(|a| w[0].difficulty - w[1].difficulty <= a.fall),
                     "{}: difficulty {} falls below {} ({})",
                     w[1].id,
                     w[1].difficulty,

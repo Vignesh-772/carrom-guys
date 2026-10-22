@@ -110,7 +110,8 @@ changing architecture; each ADR says what would make us reverse it.
   physics change breaks a stored solution between generates, re-solve only
   those stages (`journey_tool -- 2-11`); if their new numbers miss the
   replay floor or the difficulty ramp, which only `generate` can restore,
-  list them in `challenge.rs`'s `AWAITING_GENERATE`. A test fails once a
+  list them in `challenge.rs`'s `AWAITING_GENERATE` with the replay and
+  ramp fall they reached, which is all they are spared. A test fails once a
   listed stage fits again, so the next `generate` empties the list.
 - **The story is data; its structure is contract.** Names, dialogue and
   strengths in `career.json` / `characters.json` / `story.json` change freely.
