@@ -551,6 +551,12 @@ changing architecture; each ADR says what would make us reverse it.
   one copy of its bytes, and the painter expands them. Imported as ASTC, the
   engine decoded it on the main thread at every launch. Its pixels are let
   go after each board paint, because reading them again is cheap.
+- **Two import rules that touch the same files need an order.** Unity runs
+  postprocessors of equal `GetPostprocessOrder` in no promised order: with
+  `UiAssetImport` last, the story busts got its portraits' mips and stayed
+  uncompressed. `ArtImportRules` (the narrower rule) runs at order 1. Raise
+  its `GetVersion` when a rule changes, or a Library imported under the old
+  rule keeps the old textures (the `.meta` alone does not decide them).
 - **Vulkan's deny list lives in `VulkanFilters`.** Every Android build
   rewrites `Assets/Settings/VulkanDeviceFilters.asset` from it and keeps
   GLES3 listed after Vulkan; without GLES3, a denied phone cannot start.

@@ -22,8 +22,10 @@ namespace Carrom.Game.UI.EditorTools
             t.alphaIsTransparency = true;
             // Portraits are drawn at 512 px and shown anywhere from 84 to 460 px; mipmaps
             // keep their line art from sparkling when shrunk. Kit sprites are drawn at the
-            // size they are shown, so they skip them.
-            t.mipmapEnabled = assetPath.Contains("/Portraits/");
+            // size they are shown, so they skip them. So do the story busts (Portraits/Busts):
+            // they are shown at about their own size, and with mips Unity left them
+            // uncompressed (ArtImportRules compresses them, and runs after this).
+            t.mipmapEnabled = assetPath.Contains("/Portraits/") && !assetPath.Contains("/Portraits/Busts/");
             t.npotScale = TextureImporterNPOTScale.None;
             t.wrapMode = TextureWrapMode.Clamp;
             t.filterMode = FilterMode.Bilinear;

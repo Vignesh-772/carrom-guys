@@ -45,6 +45,15 @@ namespace Carrom.Editor
 
         public const string BustRoot = "Assets/Carrom/Resources/Carrom/UI/Portraits/Busts/";
 
+        // The busts are interface images too, so UiAssetImport sets them up as well; this
+        // rule is the narrower one and must have the last word. Postprocessors of equal
+        // order run in no promised order (Unity ran UiAssetImport last and gave the busts mips).
+        public override int GetPostprocessOrder() => 1;
+
+        // Raised whenever a rule here changes: a Library imported under the old rules
+        // (busts with mips, from the order above) reimports instead of keeping them.
+        public override uint GetVersion() => 1;
+
         void OnPreprocessTexture()
         {
             if (assetPath.StartsWith(BustRoot))
