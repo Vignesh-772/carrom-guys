@@ -38,9 +38,10 @@ namespace Carrom.Game.Art
 
         /// <summary>
         /// The scale of the centre circle and its design. They are drawn round the
-        /// 6 October opening (18 mm coins on a 36.2 mm pitch, reaching 90.4 mm, inside
-        /// ICF's 170 mm circle) and grow with the opening, so bigger coins still sit in
-        /// the circle as those did instead of spilling over it.
+        /// 6 October opening (coins of 18 mm radius on a 36.2 mm pitch, reaching 90.4 mm
+        /// from the centre, 5.4 mm past the line of ICF's 85 mm circle) and grow with the
+        /// opening, so bigger coins still sit in the circle as those did instead of
+        /// spilling over it.
         /// </summary>
         public static float CentreScale => OpeningRimMm / 90.4f;
 
