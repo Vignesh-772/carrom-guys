@@ -118,7 +118,13 @@ changing architecture; each ADR says what would make us reverse it.
   `generate` empties the list. `journey_tool --check` stops at the first
   stage whose layout breaks the rules, so after a size change list them all
   first (`Stage::check`'s rules), fix them by hand, and re-solve those too:
-  stored numbers describe the layout they were measured on.
+  stored numbers describe the layout they were measured on. They describe
+  the physics too: a stage whose solution still wins after a physics change
+  keeps the old physics' numbers, and the Journey tests read only the file,
+  so they pass on them. `journey_tool --fresh` re-measures every stage
+  without writing (after the 40 mm coins the unchanged stages' replay moved
+  by up to 54 points), so a physics change is unfinished until `generate`,
+  or a re-solve of every stage, has run.
 - **Piece sizes move together.** Coin, striker, pocket inset and capture
   and the opening's pitch keep the proportions of 6 October (a `params.rs`
   test), so a resize is all five. Besides the corpora and the Journey it
