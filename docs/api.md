@@ -270,7 +270,7 @@ A signed-in phone shows a code, and another phone, Android or iPhone, types it t
     - `attached` lists the providers this request's identities now give the account, counting any it already held, for example `["device", "google", "play_games"]`.
     - `not_attached` is a list of `{provider, reason}`. The reason is the code the provider's own link would have answered: `identity_taken`, `bad_identity_token`, `provider_unavailable` or `provider_not_configured`. A malformed device id gives `bad_device` (a device id is 16 to 128 letters, digits, `-` or `_`).
   - **What is attached:**
-    - **The device id:** attached when no account holds it; the app always sends a fresh one. When another account holds it, the server leaves it there.
+    - **The device id:** attached when no account holds it; the app always sends a fresh one. When another account holds it, the server leaves it there and `not_attached` lists `{provider: "device", reason: "identity_taken"}`. A device id goes only in `device`: offered as `identity` it answers `provider_not_configured`, so it cannot skip the fresh-id rule.
     - **The identity:** verified as `/auth/link` verifies it.
       - When no account holds it, it is attached.
       - When this account holds it already, nothing changes.
