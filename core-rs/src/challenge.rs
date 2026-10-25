@@ -1417,140 +1417,16 @@ mod tests {
     /// Stages an in-place re-solve (`journey_tool -- <ids>`) left short of
     /// what only `journey_tool generate` can restore, by drawing new layouts:
     /// a floor (robustness 30%, replay 50%), the difficulty ramp, or a
-    /// finale's margin. Two physics changes stopped stored solutions winning
-    /// and were re-solved that way: contacts at the moment of touch (2-11,
-    /// 5-5) and the 22 October bigger pieces (25 stages; layouts drawn for
-    /// 36 mm coins, measured on 40 mm ones). 3-5, 3-6 and 6-3 were re-solved
-    /// too, as their layouts were pulled in to fit the bigger coins. A stage
-    /// whose neighbour was re-solved can fall out of the ramp without being
-    /// re-solved itself, so it is listed too. The generate is due next; until it runs these are
-    /// spared exactly the checks named, no further than the numbers they
-    /// stand at, so another re-solve that leaves one worse still fails, and
-    /// `stages_awaiting_generate_still_need_it` fails as soon as one fits
-    /// again, so the list cannot outlive its reason.
-    const AWAITING_GENERATE: [Awaiting; 23] = [
-        Awaiting {
-            id: "2-2",
-            fall: 4,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "2-11",
-            replay: 41,
-            fall: 3,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "3-6",
-            fall: 5,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "3-8",
-            fall: 13,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "3-10",
-            fall: 8,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "3-12",
-            short: 5,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "4-8",
-            fall: 10,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "4-11",
-            robustness: 16,
-            replay: 12,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "4-12",
-            short: 31,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "5-3",
-            replay: 29,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "5-4",
-            fall: 16,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "5-5",
-            fall: 8,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "5-10",
-            fall: 52,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "5-12",
-            replay: 47,
-            short: 2,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-2",
-            replay: 10,
-            fall: 1,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-3",
-            fall: 13,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-4",
-            replay: 18,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-5",
-            fall: 13,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-6",
-            replay: 43,
-            fall: 2,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-9",
-            replay: 32,
-            fall: 3,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-10",
-            fall: 13,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-11",
-            replay: 44,
-            ..SPARES_NOTHING
-        },
-        Awaiting {
-            id: "6-12",
-            short: 13,
-            ..SPARES_NOTHING
-        },
-    ];
+    /// finale's margin. A stage whose neighbour was re-solved can fall out of
+    /// the ramp without being re-solved itself, so it is listed too. Until
+    /// the next generate these are spared exactly the checks named, no
+    /// further than the numbers they stand at, so another re-solve that
+    /// leaves one worse still fails, and `stages_awaiting_generate_still_need_it`
+    /// fails as soon as one fits again, so the list cannot outlive its
+    /// reason. Empty since the 22 October generate, which redrew every stage
+    /// for contacts at the moment of touch and 40 mm coins. An entry reads
+    /// `Awaiting { id: "2-11", replay: 41, fall: 3, ..SPARES_NOTHING }`.
+    const AWAITING_GENERATE: [Awaiting; 0] = [];
 
     struct Awaiting {
         id: &'static str,
@@ -1566,6 +1442,8 @@ mod tests {
     }
 
     /// What an entry spares in the checks it does not name: nothing.
+    // Unused while the list is empty; kept for the next re-solve.
+    #[allow(dead_code)]
     const SPARES_NOTHING: Awaiting = Awaiting {
         id: "",
         robustness: 30,
