@@ -3,9 +3,10 @@
 Players may watch an ad for coins or a room card (ADR 0005). The client half
 is built: AdMob and Google's consent form (UMP) through
 `unity/Assets/Plugins/Android/Ads.androidlib`, with no Unity plugin. The
-server half is live. What is missing is the owner's AdMob account and its
-ids. Until they exist, development builds show Google's test ads and release
-builds show no ad offers at all.
+server half is live. The owner's AdMob ids are in the app since 22 October
+2026 (`AdMobIds.Owner*`): app `ca-app-pub-9895139429144805~3704187033`,
+rewarded unit `ca-app-pub-9895139429144805/4634125324`. Development builds
+still show only Google's test ads.
 
 ## How a reward travels
 
@@ -34,10 +35,10 @@ credits, after AdMob's signed callback.
 
 | What | Looks like | Where it goes |
 |---|---|---|
-| AdMob publisher id | `pub-1234567890123456` | `app-ads.txt` (below) |
-| AdMob app id, Android | `ca-app-pub-1234567890123456~1234567890` | The release build: `CARROM_ADMOB_APP_ID=… tool/unity.sh aab 7 0.1.0` (or `-admobAppId …` to `BuildScript.AndroidRelease`). Never typed into the repo. |
+| AdMob publisher id | `pub-9895139429144805` | `site/public/app-ads.txt` (below) |
+| AdMob app id, Android | `ca-app-pub-9895139429144805~3704187033` | `AdMobIds.OwnerAppIdAndroid`: every release carries it unless the build names another (`CARROM_ADMOB_APP_ID=…` or `-admobAppId …`). `CARROM_ADMOB_APP_ID=` (empty) builds a release without the ads SDK. |
 | AdMob app id, iOS | `ca-app-pub-…~…` | Not used this release: iOS shows no ad offers. |
-| Rewarded ad unit, Android | `ca-app-pub-1234567890123456/9876543210` | Two places: Firebase Remote Config `admob_rewarded_unit_android` (the unit the app loads), and the admin dashboard's `ads.rewarded_ad_units` (the units whose callbacks the server credits). |
+| Rewarded ad unit, Android | `ca-app-pub-9895139429144805/4634125324` | Compiled in (`AdMobIds.OwnerRewardedUnitAndroid`) and the template's default for Remote Config `admob_rewarded_unit_android` (the unit the app loads; change it there without a build). Also the admin dashboard's `ads.rewarded_ad_units` (the units whose callbacks the server credits): `4634125324`. |
 | SSV callback URL | `https://api.vickyapp.in/carrom/v1/ads/ssv` | On every rewarded unit in AdMob (below). |
 | Consent message | | AdMob → Privacy & messaging (below). |
 
@@ -55,8 +56,13 @@ unit only splits AdMob's reports.
      the signature over the callback still percent-encoded, so a space would
      fail every callback until the server track's Tink-parity fix is
      deployed.
-   - **Server-side verification:** turn it on, paste
-     `https://api.vickyapp.in/carrom/v1/ads/ssv` and press **Verify URL**.
+   - **Server-side verification** is not on the app's page or the home
+     dashboard: it is on the ad unit. Apps → the app → **Ad units** → click
+     the unit's name → **Advanced settings** → the pencil beside
+     **Server-side verification** → **Set up and verify callback URL**.
+     Paste `https://api.vickyapp.in/carrom/v1/ads/ssv`, leave User ID and
+     Custom data empty, press **Verify URL**, then **Use verified URL** and
+     **Save**. AdMob will not save a URL that has not passed the check.
      The server answers the console's test with
      `200 {"credited": false, "reason": "no_ticket"}`, which is the
      expected result.
@@ -94,12 +100,14 @@ unit only splits AdMob's reports.
 
 ### app-ads.txt
 
-Host a file at the root of the developer website named in the Play Store
-listing (for example `https://carrom.vickyapp.in/app-ads.txt`; if the
-listing names that site, the file goes in `site/public/app-ads.txt`):
+The file is `site/public/app-ads.txt`, served at
+`https://carrom-guys.web.app/app-ads.txt` once the site is deployed. AdMob
+looks for it at the root of the developer website named in the Play Store
+listing, so the listing's website must be `https://carrom-guys.web.app`
+(or the file must be copied to the root of whatever site it names):
 
 ```
-google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0
+google.com, pub-9895139429144805, DIRECT, f08c47fec0942fa0
 ```
 
 Then check it under AdMob → Apps → app-ads.txt. Without it, AdMob limits
@@ -129,7 +137,8 @@ how many ads the app is served.
 | Development, against the live server | Google's sample app id | Google's test unit | Shown | No ticket is taken (Google's test units never call any server back). The app shows "Test ad watched". |
 | Development, against a laptop server with `ADS_SSV_MODE=insecure-dev` | Google's sample app id | Google's test unit | Shown | The app plays AdMob's callback itself (`DevSsv`), so the whole flow runs. |
 | Editor, development | `FakeAdNetwork` (a two-second stand-in) | Google's test unit | Shown | As the line above. |
-| Release, no `CARROM_ADMOB_APP_ID` | Left out: no dependency, no manifest entry, no bridge | none | Hidden | The SDK crashes at launch without an app id, so a build without one leaves the SDK out entirely. |
+| Release, no `CARROM_ADMOB_APP_ID` | The owner's app id | as below | | |
+| Release, `CARROM_ADMOB_APP_ID=` (empty) | Left out: no dependency, no manifest entry, no bridge | none | Hidden | The SDK crashes at launch without an app id, so a build without one leaves the SDK out entirely. |
 | Release, Google's sample id | Refused: the build fails | | | Test ads in a release would never pay. |
 | Release, real app id, no unit or a bad unit | Present | none | Hidden | |
 | Release, real app id and a unit the server credits | Present | the owner's | Shown | Real ads, credited by the server's SSV. |

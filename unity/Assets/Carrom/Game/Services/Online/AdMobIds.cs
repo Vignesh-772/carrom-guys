@@ -25,6 +25,12 @@ namespace Carrom.Game.Services.Online
 
         const string SamplePublisher = "ca-app-pub-3940256099942544";
 
+        /// <summary>The owner's AdMob app id for Android: what a release carries when the build names none.</summary>
+        public const string OwnerAppIdAndroid = "ca-app-pub-9895139429144805~3704187033";
+
+        /// <summary>The owner's rewarded unit for Android: ClientConfig's default, so a launch before Remote Config answers still offers ads.</summary>
+        public const string OwnerRewardedUnitAndroid = "ca-app-pub-9895139429144805/4634125324";
+
         /// <summary>The Gradle property the build writes the app id into; Ads.androidlib/build.gradle reads it.</summary>
         public const string GradleProperty = "carromAdmobAppId";
 

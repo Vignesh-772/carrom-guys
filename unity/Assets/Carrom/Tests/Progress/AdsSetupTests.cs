@@ -261,9 +261,21 @@ namespace Carrom.Progress.Tests
             Assert.That(c.AdMobRewardedUnitAndroid, Is.EqualTo(RealUnit));
             Assert.That(refused, Is.Empty);
             c = ClientConfig.From(new Dictionary<string, string> { ["admob_rewarded_unit_android"] = RealApp }, refused);
-            Assert.That(c.AdMobRewardedUnitAndroid, Is.EqualTo(""), "an app id pasted where the unit goes is refused, and the offers stay hidden");
+            Assert.That(c.AdMobRewardedUnitAndroid, Is.EqualTo(AdMobIds.OwnerRewardedUnitAndroid), "an app id pasted where the unit goes is refused, and the compiled unit stays");
             Assert.That(refused, Is.EqualTo(new[] { "admob_rewarded_unit_android" }));
-            Assert.That(ClientConfig.Defaults.AdMobRewardedUnitAndroid, Is.EqualTo(""), "no unit is compiled in: the owner's comes from Remote Config");
+            Assert.That(ClientConfig.Defaults.AdMobRewardedUnitAndroid, Is.EqualTo(AdMobIds.OwnerRewardedUnitAndroid),
+                "the owner's unit is compiled in, so a launch before Remote Config answers still offers ads");
+        }
+
+        [Test]
+        public void TheOwnersIdsAreARealAppAndUnitOfOneAccount()
+        {
+            Assert.That(AdMobIds.ForBuild(false, AdMobIds.OwnerAppIdAndroid, out var error), Is.EqualTo(AdMobIds.OwnerAppIdAndroid),
+                "a release falls back to the owner's app id; one the build refuses would fail every release");
+            Assert.That(error, Is.Null);
+            Assert.That(AdMobIds.IsUnitId(AdMobIds.OwnerRewardedUnitAndroid) && !AdMobIds.IsSample(AdMobIds.OwnerRewardedUnitAndroid), Is.True);
+            Assert.That(AdMobIds.RewardedUnit(false, AdMobIds.OwnerAppIdAndroid, ClientConfig.Defaults.AdMobRewardedUnitAndroid, new AdRules()),
+                Is.EqualTo(AdMobIds.OwnerRewardedUnitAndroid), "AdMob serves a unit only to its own account's app id");
         }
     }
 }

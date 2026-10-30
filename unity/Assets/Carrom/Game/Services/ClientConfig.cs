@@ -127,7 +127,7 @@ namespace Carrom.Game.Services
         /// says, and a release refuses Google's sample ids or another account's unit
         /// (AdMobIds.RewardedUnit). The server pays by its own ticket, not by the unit.
         /// </summary>
-        public string AdMobRewardedUnitAndroid = "";
+        public string AdMobRewardedUnitAndroid = Online.AdMobIds.OwnerRewardedUnitAndroid;
 
         /// <summary>Firebase Analytics for everyone, or for no one (crash reports are not affected).</summary>
         public bool AnalyticsEnabled = true;
