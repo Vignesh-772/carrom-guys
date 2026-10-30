@@ -91,7 +91,8 @@ def main() -> int:
         status = "completed" if track == "internal" else "draft"
         release = {"versionCodes": [str(version_code)], "status": status}
         if name := os.environ.get("PLAY_RELEASE_NAME"):
-            release["name"] = name
+            # Play refuses the whole commit for a release name past 50 characters.
+            release["name"] = name[:50]
         url = f"{BASE}/{package}/edits/{edit_id}/tracks/{track}"
         # An app that has never been published takes only draft releases.
         if call("PUT", url, body={"track": track, "releases": [release]}, refused="draft app") is None:
