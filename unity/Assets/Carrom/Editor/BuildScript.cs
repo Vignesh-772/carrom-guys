@@ -24,7 +24,8 @@
 // game's art by dotnet/Carrom.ArtPreview, "icon").
 //
 // The AdMob app id comes from -admobAppId or CARROM_ADMOB_APP_ID (AdMobBuild).
-// A release without one builds, with no ads; one with Google's sample id fails.
+// A release without one carries the owner's; an empty one builds with no ads;
+// one with Google's sample id fails.
 //
 // What a launch needs is set here too, so no build can lose it: the launch
 // colour behind Android's splash (LoadingScreen.Colour; the iOS launch screen's

@@ -1,8 +1,9 @@
 // AdMob's identifiers, and which of them a build may use. The app id is the
 // build's: Editor/AdMobBuild.cs writes it into the manifest, where the SDK reads
-// it at launch (and crashes the app without one, so a build given none leaves
-// the SDK out). The rewarded unit is ClientConfig's, from Remote Config: which
-// unit this platform loads is the app's own choice. Which units pay is the
+// it at launch (and crashes the app without one, so a build given an empty id
+// leaves the SDK out; a release given none carries the owner's). The rewarded
+// unit is ClientConfig's, from Remote Config: which unit this platform loads is
+// the app's own choice. Which units pay is the
 // server's (app-config ads.rewarded_ad_units, AppConfig), so a release offers
 // only a unit that list lets through. Development builds use Google's sample
 // ids, which serve test ads and earn nothing; a release that carried one would

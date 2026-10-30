@@ -4,7 +4,7 @@
 //
 // The AdMob app id comes from the build, not from this folder: Editor/AdMobBuild.cs
 // writes it into the generated project's gradle.properties (Google's sample id in
-// development builds, the owner's in a release given CARROM_ADMOB_APP_ID). The SDK
+// development builds; in a release CARROM_ADMOB_APP_ID's, else the owner's). The SDK
 // reads that id from the manifest the moment the app starts and crashes the app
 // without one, so a build with no id leaves the SDK out altogether: no
 // dependency, no manifest entry, no bridge class. The game then finds no
