@@ -43,6 +43,16 @@ namespace Carrom.Game
         /// <summary>A match the server plays on another rules version than this app's: a server deployed out of order.</summary>
         public const string NetRulesMismatch = "net_rules_mismatch";
 
+        // ---- accounts (AccountLog.Reported) ----
+        /// <summary>A link code was made and is on screen.</summary>
+        public const string LinkCodeShown = "link_code_shown";
+        /// <summary>This phone signed in to another phone's account with a code.</summary>
+        public const string LinkCodeRedeemed = "link_code_redeemed";
+        /// <summary>A step of a link code failed: step (create, check, redeem) and reason (the server's code).</summary>
+        public const string LinkCodeFailed = "link_code_failed";
+        /// <summary>A Sign in with Apple step ended: step (sheet, exchange, link, switch) and outcome.</summary>
+        public const string AppleSignIn = "apple_sign_in";
+
         // ---- the shop ----
         /// <summary>A buy or equip button pressed, before the server answers.</summary>
         public const string PurchaseIntent = "purchase_intent";

@@ -70,13 +70,16 @@ namespace Carrom.Game
 
         /// <summary>
         /// What other parts of the game report through events of their own, without knowing
-        /// telemetry: every Play Games step (SignInLog), every rewarded-ad step (AdFunnel), and
-        /// the graphics tier changing (QualityTier). Idempotent.
+        /// telemetry: every Play Games step (SignInLog), every link-code and Sign in with Apple
+        /// step (AccountLog), every rewarded-ad step (AdFunnel), and the graphics tier changing
+        /// (QualityTier). Idempotent.
         /// </summary>
         public static void Listen()
         {
             SignInLog.Reported -= OnSignInStep;
             SignInLog.Reported += OnSignInStep;
+            AccountLog.Reported -= OnAccount;
+            AccountLog.Reported += OnAccount;
             Services.Online.AdFunnel.Step -= OnAdStep;
             Services.Online.AdFunnel.Step += OnAdStep;
             QualityTier.Changed -= OnTier;
@@ -207,6 +210,20 @@ namespace Carrom.Game
             catch (Exception)
             {
                 // SignInLog would log a listener that threw, and the log would come back here.
+            }
+        }
+
+        // AccountLog shapes its events as Analytics.Event takes them, and never puts a code,
+        // token, nonce or device id in one.
+        static void OnAccount(AccountEvent e)
+        {
+            try
+            {
+                Analytics.Event(e.Name, e.Parameters);
+            }
+            catch (Exception)
+            {
+                // AccountLog would log a listener that threw, and the log would come back here.
             }
         }
 

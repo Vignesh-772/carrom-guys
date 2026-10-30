@@ -25,6 +25,13 @@ namespace Carrom.Game.Net
             ErrorCodes.ProviderNotConfigured or ErrorCodes.UnknownProvider => "Play Games sign-in isn't switched on yet. You can keep playing as a guest.",
             ErrorCodes.ProviderUnavailable => "Play Games isn't answering right now. Try again in a minute.",
             ErrorCodes.PlayGamesUnreachable => "Couldn't reach Play Games. Try again.",
+            ErrorCodes.AccountDeleted => "That account is being deleted.",
+            ErrorCodes.BadLinkCode => BadLinkCode,
+            ErrorCodes.BadLinkCodeFormat => "A link code is 6 letters and numbers. Check it and try again.",
+            ErrorCodes.SameAccount => "This phone is already signed in to that account.",
+            ErrorCodes.TooManyAttempts => "Too many tries. Try again later.",
+            ErrorCodes.TooManyLinkCodes => "That's a lot of codes in an hour. Try again later.",
+            ErrorCodes.LinkCodesBusy => "Couldn't make a code just now. Try again.",
             ErrorCodes.NoSuchRoom => "No open room with that code.",
             ErrorCodes.RoomFull => "That room is full.",
             ErrorCodes.RoomNotFull => "Waiting for every seat to fill.",
@@ -51,7 +58,17 @@ namespace Carrom.Game.Net
             _ => string.IsNullOrEmpty(serverMessage) ? "Something went wrong. Try again." : Capitalise(serverMessage),
         };
 
-        public static string Error(Exception e) => e is ApiException a ? Error(a.Code, a.Message) : "Something went wrong. Try again.";
+        public static string Error(Exception e)
+        {
+            if (!(e is ApiException a)) return Generic;
+            // The limits say how long to wait; the sentence is built from the server's number.
+            if (a.Code == ErrorCodes.TooManyAttempts) return "Too many tries. " + LinkCode.RetryIn(a.RetryAfterSeconds);
+            if (a.Code == ErrorCodes.TooManyLinkCodes) return "That's a lot of codes in an hour. " + LinkCode.RetryIn(a.RetryAfterSeconds);
+            return Error(a.Code, a.Message);
+        }
+
+        /// <summary>A link code no live code matches: wrong, expired, used, cancelled or locked all read alike.</summary>
+        public const string BadLinkCode = "That code didn't work. Check it, or make a new one on your other phone: codes last 10 minutes.";
 
         /// <summary>
         /// The same words, for an action that failed at <paramref name="where"/> ("shop.buy"). Anything
@@ -92,7 +109,7 @@ namespace Carrom.Game.Net
             return known == Generic ? PlayGamesGeneric : known;
         }
 
-        const string Generic = "Something went wrong. Try again.";
+        public const string Generic = "Something went wrong. Try again.";
 
         /// <summary>A shot_rejected reason: the hub's turn checks, or the rules' ShotError codes.</summary>
         public static string ShotRejected(string reason) => reason switch

@@ -118,6 +118,12 @@ static class Shapes
                 if (!Is(f.Value, Bool)) problems.Add($"app_config.flags.{f.Name}: {Describe(f.Value)}, the client reads boolean");
         // The rules versions the server plays: without this one listed, the app holds its Journey claims.
         RulesList(problems, c?["rules"], "app_config.rules");
+        // Absent from servers older than link codes; when present, a list of strings.
+        if (c?["auth_providers"] != null)
+        {
+            if (!Is(c["auth_providers"], Arr)) problems.Add($"app_config.auth_providers: {Describe(c["auth_providers"])}, the client reads array");
+            else Strings(problems, c["auth_providers"], "app_config.auth_providers");
+        }
         return problems;
     }
 

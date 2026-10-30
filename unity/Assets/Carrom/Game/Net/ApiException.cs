@@ -1,7 +1,7 @@
 // Every server error is {"error": code, "message": text}; this carries both,
 // plus the HTTP status. Status 0 with code "network" means no answer at all.
-// Some codes come with more fields (rules_mismatch's required and yours), so
-// the whole body is kept.
+// Some codes come with more fields (rules_mismatch's required and yours,
+// retry_after, the account a deletion waits on), so the whole body is kept.
 using System;
 using Newtonsoft.Json.Linq;
 
@@ -25,6 +25,9 @@ namespace Carrom.Game.Net
         public bool IsNetwork => Code == ErrorCodes.Network;
         public bool IsUnauthorized => Status == 401;
 
+        /// <summary>A 429's retry_after, in seconds; null when the server gave none.</summary>
+        public long? RetryAfterSeconds => Body?["retry_after"] is JToken t && t.Type == JTokenType.Integer ? (long?)(long)t : null;
+
         public override string ToString() => $"ApiException({Status} {Code}: {Message})";
     }
 
@@ -44,6 +47,11 @@ namespace Carrom.Game.Net
         public const string NoSuchUser = "no_such_user";
         public const string BadIdentity = "bad_identity";
         public const string SignedOut = "signed_out";
+        /// <summary>
+        /// 410 on /auth/exchange: the account is waiting to be deleted (from any phone) and the
+        /// request did not ask to restore it. Carries erase_at, public_id and name.
+        /// </summary>
+        public const string AccountDeleted = "account_deleted";
 
         // Play Games (and the other providers)
         /// <summary>409 on /auth/link: that Play Games player already belongs to another account.</summary>
@@ -61,6 +69,22 @@ namespace Carrom.Game.Net
         /// just now, so nothing was made in its place (Session.EnsureSignedIn). Try again, or Session.PlayAsGuest.
         /// </summary>
         public const string PlayGamesUnreachable = "play_games_unreachable";
+
+        // link codes (docs/api.md, Link codes)
+        /// <summary>400 on check and redeem: not 6 characters of the code alphabet.</summary>
+        public const string BadLinkCodeFormat = "bad_link_code_format";
+        /// <summary>404: no live code matches. Wrong, expired, used, cancelled and locked codes all read alike.</summary>
+        public const string BadLinkCode = "bad_link_code";
+        /// <summary>409 on redeem: this phone is already signed in to the code's account.</summary>
+        public const string SameAccount = "same_account";
+        /// <summary>409 on redeem: the phone's own account has progress and the request did not name it. Carries current.</summary>
+        public const string LeaveBehindRequired = "leave_behind_required";
+        /// <summary>429 on check and redeem: too many wrong tries. Carries retry_after.</summary>
+        public const string TooManyAttempts = "too_many_attempts";
+        /// <summary>429 on making a code: more than 5 in an hour. Carries retry_after.</summary>
+        public const string TooManyLinkCodes = "too_many_link_codes";
+        /// <summary>503 on making a code: no free code could be drawn. Try again.</summary>
+        public const string LinkCodesBusy = "link_codes_busy";
 
         // gates
         public const string UpdateRequired = "update_required";

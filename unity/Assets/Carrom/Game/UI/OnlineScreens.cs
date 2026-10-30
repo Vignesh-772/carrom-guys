@@ -104,7 +104,9 @@ namespace Carrom.Game.UI
         /// <summary>
         /// Signs in if needed. Returns false (having told the player why) if that failed. A
         /// phone whose account Play Games may hold, but which could not reach Play Games just
-        /// now, asks before making a guest in its place.
+        /// now, asks before making a guest in its place. A new install is offered its other ways
+        /// in (Sign in with Apple, a link code) before the age gate makes a new account, and an
+        /// account found waiting to be deleted is kept or let go only as the player says.
         /// </summary>
         public static async Awaitable<bool> SignIn(App app)
         {
@@ -112,21 +114,54 @@ namespace Carrom.Game.UI
             bool was = Session.Shared.IsSignedIn;
             string method = Session.Shared.HasStoredSession ? "stored" : "new";
             string bracket = null;
+            bool restore = false;
             while (true)
             {
                 string flow = bracket == null ? "online" : "age_gate";
                 try
                 {
-                    if (bracket == null) await Session.Shared.EnsureSignedIn();
-                    else await Session.Shared.EnsureSignedIn(bracket, Settings.PlayerName);
+                    if (bracket == null) await Session.Shared.EnsureSignedIn(null, null, restore);
+                    else await Session.Shared.EnsureSignedIn(bracket, Settings.PlayerName, restore);
                     if (!was) SignedIn(method, flow);
                     return true;
                 }
                 catch (Exception e) when (bracket == null && Session.NeedsAgeBracket(e))
                 {
                     GameEvents.SignIn(method, flow, "age_gate");
+                    // Nothing signs this phone in yet: whoever has played before brings their account here
+                    // rather than making one just to type a code or tap Apple's button later.
+                    while (AccountScreens.OffersAnotherWayIn)
+                    {
+                        var way = await AccountScreens.AskWayIn();
+                        if (way == null) return false;
+                        if (way == AccountScreens.WayIn.New) break;
+                        if (way == AccountScreens.WayIn.Apple && await AccountScreens.SignInWithApple())
+                        {
+                            GameEvents.SignIn("apple", "way_in", "ok");
+                            return true;
+                        }
+                        if (way == AccountScreens.WayIn.LinkCode && await AccountScreens.EnterLinkCode(app))
+                        {
+                            GameEvents.SignIn("link_code", "way_in", "ok");
+                            return true;
+                        }
+                    }
                     bracket = await AskAgeBracket(app);
                     if (bracket == null) return false;
+                }
+                catch (Exception e) when (Session.AccountDeleted(e))
+                {
+                    // Deleted on another phone (or this one): only the player's answer may bring it back.
+                    GameEvents.SignIn(method, flow, "account_deleted");
+                    var deleted = DeletedAccount.From((ApiException)e);
+                    bool? keep = await AccountScreens.AskKeepDeleted(deleted);
+                    if (keep == null) return false;
+                    if (keep == true) restore = true;
+                    else
+                    {
+                        Session.Shared.LetGo(deleted);
+                        app.Ui.Toast("Starting fresh on this phone");
+                    }
                 }
                 catch (Exception e) when (Session.PlayGamesUnreachable(e))
                 {
@@ -201,7 +236,7 @@ namespace Carrom.Game.UI
             GameEvents.SignIn(method, flow, "ok");
         }
 
-        static async Awaitable<string> AskAgeBracket(App app)
+        internal static async Awaitable<string> AskAgeBracket(App app)
         {
             var done = new AwaitableCompletionSource<string>();
             var box = PopupPanel.Build("WELCOME", out var content, "blue", 900);
@@ -249,13 +284,17 @@ namespace Carrom.Game.UI
         public static Awaitable SignInWithPlayGames(App app) => PlayGamesAccount.Shared.SignInFromButton();
 
         /// <summary>The popup for a Play Games player that already has a profile. True switches to it.</summary>
-        static async Awaitable<bool> AskSwitchToPlayGames()
+        static Awaitable<bool> AskSwitchToPlayGames() =>
+            AskSwitch("PLAY GAMES", "This Play Games account already has a Carrom profile. Switch to it?", "play-games-switch");
+
+        /// <summary>The popup for a sign-in whose player already has another profile. True switches to it.</summary>
+        internal static async Awaitable<bool> AskSwitch(string ribbon, string question, string switchName)
         {
             if (App.Instance == null) return false;
             var done = new AwaitableCompletionSource<bool>();
-            var box = PopupPanel.Build("PLAY GAMES", out var content, "blue", 900);
+            var box = PopupPanel.Build(ribbon, out var content, "blue", 900);
             content.Add(Ui.Title("Switch profiles?", 56, Ui.Ink));
-            var line = Ui.Body("This Play Games account already has a Carrom profile. Switch to it?", 32, Ui.Ink);
+            var line = Ui.Body(question, 32, Ui.Ink);
             line.style.whiteSpace = WhiteSpace.Normal;
             line.style.marginTop = 10;
             content.Add(line);
@@ -276,7 +315,7 @@ namespace Carrom.Game.UI
             keep.style.flexBasis = 0;
             buttons.Add(keep);
             var go = Ui.KitButton("Switch", () => Pick(true), Ui.Look.Primary, "sync", 130, 44);
-            go.name = "play-games-switch";
+            go.name = switchName;
             go.style.flexGrow = 1;
             go.style.flexBasis = 0;
             go.style.marginLeft = 20;
@@ -1264,9 +1303,11 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>The phone's share sheet with the room code (on a computer, the invite is copied instead).</summary>
-        static void ShareInvite(string code)
+        static void ShareInvite(string code) => ShareText(ClientConfig.Current.Invite(code), "Invite a friend", "Invite copied");
+
+        /// <summary>The phone's share sheet with <paramref name="text"/>; where there is none, it is copied and <paramref name="copied"/> said.</summary>
+        internal static void ShareText(string text, string chooserTitle, string copied)
         {
-            string text = ClientConfig.Current.Invite(code);
             if (IosNative.Share(text)) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
@@ -1276,7 +1317,7 @@ namespace Carrom.Game.UI
                 intent.Call<AndroidJavaObject>("setAction", intentClass.GetStatic<string>("ACTION_SEND")).Dispose();
                 intent.Call<AndroidJavaObject>("setType", "text/plain").Dispose();
                 intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_TEXT"), text).Dispose();
-                using var chooser = intentClass.CallStatic<AndroidJavaObject>("createChooser", intent, "Invite a friend");
+                using var chooser = intentClass.CallStatic<AndroidJavaObject>("createChooser", intent, chooserTitle);
                 using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
                 using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
                 activity.Call("startActivity", chooser);
@@ -1288,12 +1329,25 @@ namespace Carrom.Game.UI
             }
 #endif
             GUIUtility.systemCopyBuffer = text;
-            App.Instance?.Ui.Toast("Invite copied");
+            App.Instance?.Ui.Toast(copied);
         }
 
         public static async Awaitable OpenAccount(App app)
         {
             if (!await SignIn(app)) return;
+            var apple = AppleAccount.Shared;
+            if (apple.Offer)
+            {
+                // Whether an Apple ID already reaches this account (from any iPhone) is on /me.
+                try
+                {
+                    await Session.Shared.Me();
+                }
+                catch (Exception e)
+                {
+                    Debug.Log("[carrom] account: /me " + e.Message);
+                }
+            }
             var user = Session.Shared.User;
             var box = PopupPanel.Build("ACCOUNT", out var content, "blue", 900);
             var face = Widgets.Portrait(Portraits.Player, 180, "gold");
@@ -1306,7 +1360,7 @@ namespace Carrom.Game.UI
                 content.Add(id);
             }
             var playGames = PlayGamesAccount.Shared;
-            var note = Ui.Body(AccountNote(playGames.Available, playGames.Linked, user == null || user.Guest), 30, Ui.Muted);
+            var note = Ui.Body(AccountNote(playGames.Available, playGames.Linked, user == null || user.Guest, apple.Offered, apple.Linked), 30, Ui.Muted);
             note.style.whiteSpace = WhiteSpace.Normal;
             note.style.marginTop = 18;
             content.Add(note);
@@ -1324,6 +1378,35 @@ namespace Carrom.Game.UI
                 signIn.name = "account-play-games";
                 signIn.style.marginTop = 28;
                 content.Add(signIn);
+            }
+            if (apple.Offer)
+            {
+                var signIn = AppleButton.Build(() =>
+                {
+                    close?.Invoke();
+                    AccountScreens.SignInWithApple().Forget("account.apple_sign_in");
+                }, 130);
+                signIn.style.marginTop = 28;
+                content.Add(signIn);
+            }
+            if (AccountLink.Offered)
+            {
+                var link = Ui.KitButton("Link another device", () =>
+                {
+                    close?.Invoke();
+                    AccountScreens.ShowLinkCode(app);
+                }, Ui.Look.Secondary, "swap_horiz", 120, 38);
+                link.name = "account-link-device";
+                link.style.marginTop = 24;
+                content.Add(link);
+                var have = Ui.KitButton("I have a link code", () =>
+                {
+                    close?.Invoke();
+                    AccountScreens.EnterLinkCode(app, leaveOnline: true).Forget("account.enter_link_code");
+                }, Ui.Look.Cream, "lock_open", 120, 38);
+                have.name = "account-have-code";
+                have.style.marginTop = 18;
+                content.Add(have);
             }
             var buttons = Ui.Row();
             buttons.style.marginTop = 34;
@@ -1346,19 +1429,25 @@ namespace Carrom.Game.UI
 
         /// <summary>
         /// What the account popup says about keeping the account. Play Games is named only
-        /// where this phone has it: an iPhone has no way to carry a guest to a new phone yet,
-        /// and App Review refuses text about another platform's service.
+        /// where this phone has it, and Apple only where this phone can sign in with it: App
+        /// Review refuses text about another platform's service.
         /// </summary>
-        public static string AccountNote(bool playGamesHere, bool linked, bool guest) =>
+        public static string AccountNote(bool playGamesHere, bool linked, bool guest) => AccountNote(playGamesHere, linked, guest, false, false);
+
+        public static string AccountNote(bool playGamesHere, bool linked, bool guest, bool appleHere, bool appleLinked) =>
             linked ? "Signed in with Play Games. Your coins and items follow you to a new phone."
+            : appleLinked ? "Signed in with Apple. Your coins and items follow you to a new iPhone."
             : !guest ? "Your progress is saved on our server."
             : playGamesHere ? "Guest accounts live on this phone. Sign in with Play Games to keep your coins and items on a new phone."
+            : appleHere ? "Guest accounts live on this phone. Sign in with Apple to keep your coins and items on a new iPhone."
             : "Guest accounts live on this phone. Keep the game installed to keep your coins and items.";
 
         static void ConfirmDelete(App app)
         {
             var box = PopupPanel.Build("DELETE ACCOUNT?", out var content, "red", 900);
-            content.Add(Ui.Body("Your coins, room cards, items and game history are erased after 24 hours. Signing in again before then cancels it.", 30, Ui.Ink));
+            var what = Ui.Body(AccountWords.DeleteWarning, 30, Ui.Ink);
+            what.style.whiteSpace = WhiteSpace.Normal;
+            content.Add(what);
             Action close = null;
             var buttons = Ui.Row();
             buttons.style.marginTop = 36;

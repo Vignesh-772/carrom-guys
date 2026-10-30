@@ -46,7 +46,8 @@ namespace Carrom.Game.Net
 
         /// <summary>
         /// False for what is only a state: nobody signed in to Play Games at launch, no Play Games
-        /// on this phone, a new player asked for an age, a Play Games player who has a profile already.
+        /// on this phone, a new player asked for an age, a Play Games player who has a profile already,
+        /// a profile waiting to be deleted.
         /// </summary>
         public bool IsFailure
         {
@@ -54,7 +55,7 @@ namespace Carrom.Game.Net
             {
                 if (Status == PlayGamesStatus.Ok) return false;
                 if (Step == PlayGamesStep.Check && (Status == PlayGamesStatus.NotSignedIn || Status == PlayGamesStatus.Unavailable)) return false;
-                return ServerCode != ErrorCodes.AgeBracketRequired && ServerCode != ErrorCodes.IdentityTaken;
+                return ServerCode != ErrorCodes.AgeBracketRequired && ServerCode != ErrorCodes.IdentityTaken && ServerCode != ErrorCodes.AccountDeleted;
             }
         }
 

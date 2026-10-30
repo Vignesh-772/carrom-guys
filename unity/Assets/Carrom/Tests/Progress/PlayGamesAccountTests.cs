@@ -168,6 +168,10 @@ namespace Carrom.Progress.Tests
             public AwaitableCompletionSource<PlayGamesResult> PendingCheck;
             /// <summary>When set, the next code request waits for the test to answer it.</summary>
             public AwaitableCompletionSource<PlayGamesResult> PendingCode;
+            /// <summary>When set, a code asked for with OPEN_ID answers this instead.</summary>
+            public PlayGamesResult? OpenIdFailure;
+            /// <summary>For every code asked for, in order: whether it asked for OPEN_ID.</summary>
+            public readonly List<bool> OpenId = new List<bool>();
             public int Checks, SignIns, Codes, Forced, Updates;
 
             public bool Available => Ready;
@@ -194,14 +198,18 @@ namespace Carrom.Progress.Tests
                 return SignInAnswer;
             }
 
-            public Awaitable<PlayGamesResult> ServerAuthCode(bool forceRefresh)
+            public Awaitable<PlayGamesResult> ServerAuthCode(bool forceRefresh, bool openId)
             {
                 if (forceRefresh) Forced++;
+                OpenId.Add(openId);
+                if (openId && OpenIdFailure.HasValue) return Fail(OpenIdFailure.Value);
                 if (PendingCode == null) return Code(forceRefresh);
                 var pending = PendingCode;
                 PendingCode = null;
                 return pending.Awaitable;
             }
+
+            async Awaitable<PlayGamesResult> Fail(PlayGamesResult failure) => failure;
 
             async Awaitable<PlayGamesResult> Code(bool forceRefresh)
             {
@@ -786,6 +794,52 @@ namespace Carrom.Progress.Tests
             Assert.That(_asked, Is.Zero, "so there is no guest to offer a switch from");
             Assert.That(_told.Last(), Does.StartWith("Signed in with Play Games"));
             Assert.That(Carrom.Game.Services.Settings.PlayerName, Is.EqualTo("Kavya"));
+        }
+
+        [Test]
+        public void ALaunchNeverAsksForOpenIdButASwitchThePlayerChoseDoes()
+        {
+            Guest();
+            _server.PlayGamesOwner = "pg-owner";
+            var (session, account) = Launch();
+            Done(account.OnLaunch());
+            Assert.That(_games.OpenId, Is.EqualTo(new[] { false, true }),
+                "the launch's link asks without OPEN_ID (Google's consent screen must never show by itself); the switch the player chose asks with it");
+            Assert.That(session.User?.Id, Is.EqualTo("pg-owner"));
+        }
+
+        [Test]
+        public void EveryCodeTheButtonAsksForCarriesOpenId()
+        {
+            string guest = Guest();
+            var (_, account) = Launch();
+            Done(account.SignInFromButton());
+            Assert.That(_games.OpenId, Is.Not.Empty.And.All.True, "the player asked: the server may record their Google identity");
+            Assert.That(_server.PlayGamesOwner, Is.EqualTo(guest));
+        }
+
+        [Test]
+        public void AnOpenIdCodeThatFailsIsAskedForAgainWithoutIt()
+        {
+            Guest();
+            _games.OpenIdFailure = new PlayGamesResult(PlayGamesStatus.Failed, null, "ApiException: 8: ", 8);
+            var (_, account) = Launch();
+            LogAssert.Expect(LogType.Warning, Logged("flow=button step=code outcome=failed code=8 .*with OPEN_ID.*asking again without it"));
+            Done(account.SignInFromButton());
+            Assert.That(_games.OpenId, Is.EqualTo(new[] { true, false }), "a Google identity is never worth a failed sign-in: once more as a launch asks");
+            Assert.That(account.Linked, Is.True, "and the sign-in goes through");
+        }
+
+        [Test]
+        public void ADeclinedOrCancelledOpenIdAskIsNotRepeated()
+        {
+            Guest();
+            _games.OpenIdFailure = new PlayGamesResult(PlayGamesStatus.Cancelled, null, "ApiException: 16: ", 16, awayMs: 3000);
+            var (_, account) = Launch();
+            Done(account.SignInFromButton());
+            Assert.That(_games.OpenId, Is.EqualTo(new[] { true }), "the player backed out: nothing is asked behind their back");
+            Assert.That(account.Linked, Is.False);
+            Assert.That(_told.Last(), Is.EqualTo(PlayGamesAccount.Says(PlayGamesStatus.Cancelled)));
         }
 
         [Test]

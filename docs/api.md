@@ -56,6 +56,8 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 - **`matchmaking`** and **`match`** are the server's own timings; the app does not read them yet.
 - **`ads.rewarded_ad_units`** lists the rewarded ad units (`ca-app-pub-…/N` or just `N`) whose SSV callbacks the server credits; empty credits any unit (and the server logs a warning on each callback). A callback from another unit answers `200 {credited: false, reason: "unknown_ad_unit"}` and leaves the ticket for one of ours. The list is public: `GET /app-config` serves the whole document, and the ids ship in the app anyway. A release build offers ads only from a unit this list lets through (`AdRules.Credits`, the server's own rule). Which unit the app loads is Remote Config's `admob_rewarded_unit_android` (`docs/ads-setup.md`).
 - **`rules`** (`[1, 2]`) lists the rules versions this server plays, ascending; see [Rules versions](#rules-versions). The server adds it when serving the document. It is not stored: `PUT /admin/config` ignores it.
+- **`auth_providers`** (`["apple", "device", "play_games"]`) lists the providers this server's `/auth/exchange` takes now, ascending: `device` always, and each of `play_games`, `apple` and `google` once its credentials are set. Like `rules`, the server adds it when serving, never stores it, and puts it in the `ETag`. The app offers Sign in with Apple only when `apple` is listed. A document without the field comes from a server older than Apple sign-in and link codes. The app then offers neither, and Play Games keeps its own fallback (`unknown_provider`).
+- **`flags.link_codes`** switches link codes off (Accounts, below). Every `/auth/link-code` route then answers `403 feature_disabled`, and the app hides both entries. Unknown flags count as on, so link codes start on with no write to the document. That is also why the app looks for `auth_providers`, not this flag, to know the server has link codes at all.
 
 ## Rules versions
 A **rules version** names how a shot plays: the physics and its constants, the three rule sets, the opening layout and the Journey stages. It is `RULES_VERSION` in `core-rs/src/params.rs` and `Params.RulesVersion` on the phone, and the conformance corpus pins it. Two cores agree on a shot only if they carry the same number. It is neither the API's `/v1` nor the build number.
@@ -117,18 +119,38 @@ A **rules version** names how a shot plays: the physics and its constants, the t
   - The app holds each claim by the version stamped on it, and sends the reports queued after a held claim. Before any `/app-config` has been fetched or cached it holds nothing (with no server there is nothing to send to), and a new document that lists a held claim's version sends it.
 
 ## Accounts
-- `POST /auth/exchange` takes `{provider: "device"|"google"|"play_games", token, age_bracket?: "under_13"|"under_18"|"adult", display_name?, device_fingerprint?}`.
+A player has one account, on the server. A phone reaches it through **identities**, each a `(provider, subject)` that belongs to one account at most:
+- `device`: the phone's own random id. Every guest has one.
+- `play_games`: Android's Play Games player.
+- `apple`: Sign in with Apple on the iPhone.
+- `google`: recorded from Play Games for a later cross-platform Google sign-in. Nothing signs in with it yet.
+
+Several phones, on either platform, may hold one account. **Two accounts are never merged.** A link code carries an account to another phone. Why: [ADR 0008](adr/0008-account-linking.md).
+
+### Signing in
+- `POST /auth/exchange` takes `{provider: "device"|"google"|"play_games"|"apple", token, nonce?, authorization_code?, age_bracket?: "under_13"|"under_18"|"adult", display_name?, device_fingerprint?, restore?}`.
   - `device_fingerprint` is a salted SHA-256 (64 hex characters) of the phone's device identifier, for device binding. The welcome reward is paid once per phone, and the admin page shows accounts that share a phone. An invalid one is ignored.
-  - It returns `{access_token, refresh_token, user}`.
-  - The first sign-in with no age bracket answers `400 age_bracket_required`.
-- `POST /auth/refresh` takes `{refresh_token}` and returns the same shape. Refresh tokens rotate, and reusing an old one revokes the whole session chain.
-- `POST /auth/link` (Bearer) takes `{provider: "google"|"play_games", token}` and returns `{user}`. It attaches the identity to the signed-in (usually guest) account.
+  - `nonce` and `authorization_code` are for `apple` only ([Sign in with Apple](#sign-in-with-apple)).
+  - `restore` decides whether an account waiting to be deleted is brought back ([Deleting an account](#deleting-an-account)).
+  - It returns `{access_token, refresh_token, expires_in, user}`.
+  - The first sign-in of an identity with no age bracket answers `400 age_bracket_required`.
+  - `400 unknown_provider` means this server has no verifier for that provider. `auth_providers` in Config lists the ones it has.
+  - `410 account_deleted` means the account is waiting to be deleted and `restore` was not true.
+- `POST /auth/refresh` takes `{refresh_token}` and returns the same shape. Refresh tokens rotate. Reusing an old one revokes every session the account has, on every phone; each phone then comes back through its own identity.
+- `POST /auth/link` (Bearer) takes `{provider: "google"|"play_games"|"apple", token, nonce?, authorization_code?}` and returns `{user}`. It attaches the identity to the signed-in account.
+  - It never moves an identity. When another account holds it, the answer is `409 identity_taken`, and the app offers to switch: `/auth/exchange` with that identity.
+  - Its other errors: `401 bad_identity_token` (the provider refused the token), `501 provider_not_configured` (no verifier here) and `503 provider_unavailable`.
 
 ### Google Play Games
-- **The token** for `play_games` is a one-time **server auth code** from Play Games Services v2: `GamesSignInClient.requestServerSideAccess(WEB_CLIENT_ID, false)`, where `WEB_CLIENT_ID` is the web OAuth client of the `carrom-guys` project (`382383627088-53mjtm70mq4g7pnhtc4b5uj98t0b9ai2.apps.googleusercontent.com`).
+- **The token** for `play_games` is a one-time **server auth code** from Play Games Services v2: `GamesSignInClient.requestServerSideAccess(WEB_CLIENT_ID, forceRefresh, scopes)`. `WEB_CLIENT_ID` is the web OAuth client of the `carrom-guys` project (`382383627088-53mjtm70mq4g7pnhtc4b5uj98t0b9ai2.apps.googleusercontent.com`).
   - A code is single-use: every request that carries one needs a fresh code, including a retry.
+  - **Scopes:** `[AuthScope.OPEN_ID]` for a code the player asked for: a button, a switch or a link code. The launch's own requests use the two-argument call. The reason is that Google shows a one-time consent screen for an added scope, and launch must never show one. play-services-games-v2 22.1.0 has the three-argument call; it answers an `AuthResponse`, whose `getAuthCode()` is the token. When the three-argument call fails in any way but a cancel, the app asks once more with the two-argument call: a Google identity is never worth a failed sign-in. A player who declines the consent screen still gets a code, without `OPEN_ID`.
 - **The server** trades the code at `https://oauth2.googleapis.com/token` (`grant_type=authorization_code`, empty `redirect_uri`) with `CARROM_PLAY_GAMES_CLIENT_ID` / `CARROM_PLAY_GAMES_CLIENT_SECRET`, then reads `GET https://games.googleapis.com/games/v1/players/me`. The identity is provider `play_games`, subject `playerId`.
 - **`/auth/exchange`** behaves as for `device` and `google`: it creates the account on first sight, which needs `age_bracket`. A new account with no `display_name` is named after the Play Games display name.
+- **The Google identity.** When the player granted `OPEN_ID`, Google's token answer also carries an `id_token`.
+  - **Checks:** the server checks its `iss` (`https://accounts.google.com` or `accounts.google.com`), `aud` (the web client id) and `exp`. It came straight from Google over TLS on a request this server authenticated, which OpenID Connect accepts in place of a signature check.
+  - **Recording:** it records provider `google`, subject `sub`, on the account this request signed in to, linked to or redeemed into, when no account holds it yet. In a redeem, only when the Play Games player itself is on that account now: a player left on another account keeps its Google identity for its own next sign-in, so one person is never split across two accounts. When another account holds it, the server leaves it there and logs the clash.
+  - It never fails the request and changes no answer. A sign-in that stops at the age gate keeps it for the retry, together with the player.
 - **Errors** (as the server sends them). The server reads Google's own `error` field, not its HTTP status: only `invalid_grant` is the player's code; a refused client (`invalid_client`, `unauthorized_client`, `invalid_request`, `redirect_uri_mismatch`, any 401 or 403, a `players/me` refusal) is the server's own setup, and a timeout, 5xx, 429 or unreadable answer is Google failing. `message` is a fixed sentence, never Google's reply; the app maps the code to its own words anyway.
 
   | Endpoint | Status and code | Meaning | What the app does |
@@ -140,20 +162,230 @@ A **rules version** names how a shot plays: the physics and its constants, the t
   | link | `501 provider_not_configured` | the same, on link | the same |
   | both | `503 provider_unavailable` | the server could not finish with Google: Google refused this server's client, or is down | "Play Games isn't answering right now"; never blames the player, not retried at once. A phone with no account of its own makes no guest (below) |
   | exchange | `400 age_bracket_required` | a new Play Games player | The age gate, then the same exchange with a fresh code |
+  | exchange | `410 account_deleted` | the account is waiting to be deleted | [Deleting an account](#deleting-an-account) |
 - **What the app does** (`Game/Net/PlayGamesAccount.cs`, `Game/Net/Session.cs`):
-  - At launch, when Play Games has signed the player in by itself: a phone with no session and no guest of its own signs in with Play Games, which brings an account back after a reinstall. A new player is asked their age first, as always: the age gate's sign-in then goes through Play Games with a fresh code.
-  - A guest not yet linked is linked. On `identity_taken` the player is asked whether to switch; declining keeps the guest, and later launches stop asking.
-  - The account popup and the profile have "Sign in with Play Games" for an account not linked yet. It signs in to Play Games first, then to the game, so a phone with no session goes straight to the account Play Games holds. One sign-in runs at a time; the profile's button is locked and reads "Signing in…" meanwhile.
-  - The device id is kept only once the server has made its guest. When Play Games or the server cannot be reached during the sign-in of a phone with no account of its own, the sign-in stops with the app's own `play_games_unreachable` and nothing is made: going online asks "Couldn't reach Play Games" with Try again and Play as guest.
-  - Every step is logged with a `[signin]` prefix and reported to `SignInLog.Reported` (`docs/signin-checklist.md`).
-  - After an account deletion nothing signs back in until the player does, since signing in cancels the deletion.
+  - **At launch,** when Play Games has signed the player in by itself, a phone with no session and no guest of its own signs in with Play Games. That brings an account back after a reinstall. A new player is asked their age first, as always; the age gate's sign-in then goes through Play Games with a fresh code.
+  - **A guest not yet linked** is linked. On `identity_taken` the player is asked whether to switch. Declining keeps the guest, and later launches stop asking.
+  - **"Sign in with Play Games"** is on the account popup and the profile, for an account not linked yet.
+    - It signs in to Play Games first, then to the game, so a phone with no session goes straight to the account Play Games holds.
+    - One sign-in runs at a time. The profile's button is locked and reads "Signing in…" meanwhile.
+  - **The device id** is kept only once the server has made its guest. If Play Games or the server cannot be reached while a phone with no account of its own signs in, nothing is made: the sign-in stops with the app's own `play_games_unreachable`. Going online then asks "Couldn't reach Play Games", with Try again and Play as guest.
+  - **Logging:** every step is logged with a `[signin]` prefix and reported to `SignInLog.Reported` (`docs/signin-checklist.md`).
+  - **After an account deletion** nothing signs back in until the player does ([Deleting an account](#deleting-an-account)).
   - None of it blocks offline play.
-- `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}}`.
+
+### Sign in with Apple
+iPhone only. Available when `auth_providers` lists `apple`, which needs `CARROM_APPLE_AUDIENCES` on the server.
+- **The token** is the identity token (a JWT) from `ASAuthorizationAppleIDProvider`.
+  - The request asks for **no scopes**: no name, no email.
+  - Its `nonce` is the lowercase hex SHA-256 of a raw nonce. The raw nonce is 32 random bytes, base64url, made fresh for each request to Apple.
+  - The body's `nonce` is the raw nonce. `authorization_code` is the credential's `authorizationCode` as UTF-8 text; send it whenever there is one.
+- **The server** verifies the token against Apple's keys (`https://appleid.apple.com/auth/keys`):
+  - **Key refresh:** hourly. Also, a token that names a key the server does not hold makes it refetch the keys, at most once a minute.
+  - **The checks:** RS256; `iss` is `https://appleid.apple.com`; `aud` is one of `CARROM_APPLE_AUDIENCES` (comma-separated, the bundle id `in.vickyapp.carromguys`); `exp`, with 30 s of leeway; and the token's `nonce` claim equals the lowercase hex SHA-256 of the body's `nonce`. A missing nonce fails.
+  - **The identity** is provider `apple`, subject `sub` (stable for one Apple ID across our team's apps).
+- **A nonce is spent only by a request that succeeds,** one that issued a session or attached the identity. The server remembers spent nonces for the token's life.
+  - `age_bracket_required` and `identity_taken` leave the nonce unspent. So the age gate's retry and the switch to the other account send the same token and nonce, within the token's 10 minutes.
+  - Anything later needs a new request to Apple.
+- **A new account** follows the same rules as for the other providers. The name is `display_name` (the player's chosen name) or a generated one, never Apple's.
+- **`authorization_code`** is what makes revocation possible ([Deleting an account](#deleting-an-account)).
+  - When the server has the Apple key (`CARROM_APPLE_TEAM_ID`, `CARROM_APPLE_KEY_ID`, `CARROM_APPLE_PRIVATE_KEY`), it trades the code at `https://appleid.apple.com/auth/token`. The client id is the token's `aud`; the client secret is an ES256 JWT signed with that key, with `iss` the team, `sub` the client id and `aud` `https://appleid.apple.com`.
+  - It keeps Apple's refresh token for that `(account, sub)`, replacing any earlier one. It never logs the token or sends it to the app.
+  - A failed trade is logged and does not fail the sign-in. Without the key, nothing is traded.
+- **Errors:**
+
+  | Endpoint | Status and code | Meaning | What the app does |
+  |---|---|---|---|
+  | exchange | `401 bad_identity` | the token failed a check (signature, issuer, audience, expiry, nonce), or its nonce is spent | "Couldn't sign in with Apple. Try again." That token is never sent again; trying again asks Apple with a new nonce |
+  | link | `401 bad_identity_token` | the same, on link | the same |
+  | link | `409 identity_taken` | that Apple ID already has another Carrom account | Nothing is moved. Offers to switch: `/auth/exchange` with the same token and nonce |
+  | exchange | `400 unknown_provider` | no `CARROM_APPLE_AUDIENCES` here | Hides the button for the process (`auth_providers` should have hidden it already) |
+  | link | `501 provider_not_configured` | the same, on link | the same |
+  | both | `503 provider_unavailable` | the server holds none of Apple's keys (it could not fetch them) | "Sign in with Apple isn't answering right now. Try again in a minute." |
+  | exchange | `400 age_bracket_required` | a new Apple ID | The age gate, then the same exchange with the same token and nonce |
+  | exchange | `410 account_deleted` | the account is waiting to be deleted | [Deleting an account](#deleting-an-account) |
+- **What the app does** (iOS only; `Game/Net/AppleAccount.cs`, `Game/Services/AppleSignIn.cs`):
+  - **The plugin:** a native call in `Plugins/iOS/CarromNative.mm` runs the request (`ASAuthorizationAppleIDProvider`, no scopes, the hashed nonce); the C# side polls its answer once a frame. The Xcode post-process (`Editor/IosBuild.cs`) adds the Sign in with Apple capability (entitlement `com.apple.developer.applesignin` = `["Default"]`, in `CarromGuys.entitlements` when Unity's project names none) and links `AuthenticationServices` into UnityFramework.
+  - **The button** follows Apple's Human Interface Guidelines for a custom button: Apple's logo and "Sign in with Apple", white on black (`Game/UI/AppleButton.cs`). The logo is painted from its outline, like the rest of the game's art.
+  - **The paths** are Play Games's:
+    - A phone with no session exchanges (the age gate if new).
+    - A signed-in account not yet holding `apple` links.
+    - On `identity_taken` the app offers to switch.
+  - **Before any guest is made:** a new install's first sign-in asks "Played before?" with Sign in with Apple, "I have a link code" and "I'm new here" before the age gate makes a guest (Android shows the same without Apple).
+  - **No silent sign-in:** Apple has none, and its sheet always shows. The refresh token and device id keep a phone signed in; Apple is for a reinstall or a new iPhone.
+  - **Cancelling** Apple's sheet (`ASAuthorizationError` 1001) says nothing.
+  - **Words:** no text on iOS names Play Games, Google or Android, even when the account holds those identities.
+
+### Link codes
+A signed-in phone shows a code, and another phone, Android or iPhone, types it to sign in to the same account. All of these routes answer `403 feature_disabled` while `flags.link_codes` is off. The app offers link codes only when `/app-config` carries `auth_providers`, which servers without link codes lack.
+
+**The code.** It is 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ`, the alphabet of public ids and room codes (31 characters, with no 0, O, 1, I or L).
+- It works once and lasts 10 minutes. An account has one live code at most.
+- It is shown as two groups of three (`7KQ 2MX`). The server reads it after removing spaces and hyphens and upper-casing.
+
+**On the phone that has the account:**
+- `POST /auth/link-code` (Bearer, empty body) returns `201 {code, expires_at, expires_in}`.
+  - `expires_in` is 600 (seconds). The app counts down from it, so a phone whose clock is wrong still shows the right time.
+  - Any account may make one, guest or not, of any age.
+  - Making one cancels the account's earlier live code.
+  - The code appears in this answer only.
+  - **Errors:**
+    - `401`, as for every Bearer route (an account waiting to be deleted gets `401 no_such_user`).
+    - `429 too_many_link_codes {retry_after}`: more than 5 codes in an hour.
+    - `503 link_codes_busy`: no free code could be drawn. Try again.
+- `GET /auth/link-code` (Bearer) returns the newest code this account made in the last hour, as one of:
+  - `{status: "none"}`
+  - `{status: "live", expires_at}`
+  - `{status: "used", used_at, platform}`, where `platform` is the redeeming phone's `android` or `ios`, or null
+  - `{status: "expired", expires_at}`
+  - `{status: "cancelled"}`
+  - `{status: "locked"}` (five wrong tries; see Limits)
+
+  The app polls it every 5 s while the code is on screen.
+- `DELETE /auth/link-code` (Bearer) cancels the live code and answers `204`, also when there is none.
+
+**On the other phone.** Neither route needs a Bearer. A phone that has an account sends its own Bearer, so the server can say what it would leave behind. `device_fingerprint` is as for `/auth/exchange`.
+- `POST /auth/link-code/check {code, device_fingerprint?}` spends nothing and answers `200`:
+  ```json
+  {
+    "account": {"public_id": "Q7M2KX", "name": "Vicky", "avatar": "avatar_07", "level": 12, "coins": 3400,
+                "has_progress": true, "identities": ["device", "play_games"]},
+    "expires_at": "2026-10-22T10:10:00Z",
+    "current": null,
+    "same_account": false,
+    "leave_behind_required": false
+  }
+  ```
+  - `account` is the code's account.
+  - `current` is the Bearer's account in the same shape, or null without a Bearer.
+  - `same_account` means this phone is already signed in to the code's account.
+  - `leave_behind_required` means `current` is another account that has progress, so the redeem must name it.
+  - **The shape of an account:**
+    - `avatar` is null when none was chosen.
+    - `level` comes from the account's XP (1 for a new player).
+    - `has_progress` and `identities` are as on `/me`.
+- `POST /auth/link-code/redeem` signs this phone in to the code's account:
+  ```json
+  {
+    "code": "7KQ2MX",
+    "device": "<a fresh 32-character device id>",
+    "device_fingerprint": "<64 hex characters>",
+    "identity": {"provider": "play_games", "token": "<a fresh server auth code>"},
+    "leave_behind": "AB12CD"
+  }
+  ```
+  - `identity` is optional. For Apple it is `{"provider": "apple", "token", "nonce", "authorization_code"}`.
+  - `leave_behind` is the public id of the Bearer's account. It is required when `check` said `leave_behind_required`.
+  - It answers `200 {access_token, refresh_token, expires_in, user, attached, not_attached}`.
+    - `attached` lists the providers this request's identities now give the account, counting any it already held, for example `["device", "google", "play_games"]`.
+    - `not_attached` is a list of `{provider, reason}`. The reason is the code the provider's own link would have answered: `identity_taken`, `bad_identity_token`, `provider_unavailable` or `provider_not_configured`. A malformed device id gives `bad_device` (a device id is 16 to 128 letters, digits, `-` or `_`).
+  - **What is attached:**
+    - **The device id:** attached when no account holds it; the app always sends a fresh one. When another account holds it, the server leaves it there and `not_attached` lists `{provider: "device", reason: "identity_taken"}`. A device id goes only in `device`: offered as `identity` it answers `provider_not_configured`, so it cannot skip the fresh-id rule.
+    - **The identity:** verified as `/auth/link` verifies it.
+      - When no account holds it, it is attached.
+      - When this account holds it already, nothing changes.
+      - When another account with **no progress** holds it, it is moved here and logged on both accounts. Only a redeem ever moves an identity.
+      - When another account that has progress holds it, it stays there (`identity_taken`).
+      - A failed verification goes in `not_attached` and never fails the redeem.
+    - **The Google identity** from a Play Games code is recorded as in Play Games above, never moved, and only when the Play Games player was attached (or already here).
+  - **The order:** the code is checked, then the identity verified, then one transaction spends the code (if it is still live), attaches the identities and issues the session. The session the phone had stays valid on the server; the app forgets it.
+
+**Errors** on `check` and `redeem`:
+
+| Status and code | When | Counts as a wrong try |
+|---|---|---|
+| `400 bad_link_code_format` | not 6 characters of the alphabet | no |
+| `404 bad_link_code` | no live code matches. Wrong, expired, used, cancelled and locked codes all read alike | yes |
+| `409 same_account` (redeem) | the Bearer is the code's account; the code stays live (`check` says it in `same_account`) | no |
+| `409 leave_behind_required` (redeem) | the Bearer's account has progress and `leave_behind` does not name it. It carries `current`; the code stays live | no |
+| `429 too_many_attempts {retry_after}` | a wrong-try limit, below | — |
+| `401` | a Bearer that is expired or bad: refresh and send again, or send none | — |
+
+**Limits:**
+- **Per code:** the first three characters find a code and the last three prove it. A wrong code whose first three characters belong to a live code counts against that code. Its fifth such try locks it (`status: "locked"`), and its phone says to make a new one.
+- **Per caller:** 5 wrong tries in 15 minutes per `device_fingerprint` and per signed-in account. 20 an hour per address: the last `X-Forwarded-For` entry, which Caddy adds, or else the socket's peer.
+- **Server-wide:** 300 wrong tries an hour. Past that, every `check` and `redeem` gets `429` for the rest of the hour, and the server logs an error.
+- **Where the counts live:** the caller and server-wide counts may be kept in memory (one process; a restart clears them). A code's own count is stored with the code.
+- **Guesses sent at once** are held to the same limits: a guess is counted when the server lets it through, before it is judged, and handed back if it is right. A code is judged while its row is held, so once its fifth wrong try locks it, no guess waiting behind that one gets in.
+- **What that bounds:** the alphabet gives 31^6 ≈ 8.9 × 10^8 codes. At most 300 guesses an hour reach the codes, so with L codes live the chance that any guess in an hour signs in is at most 300·L / 8.9 × 10^8 ≈ 3.4 × 10^-7 · L: for one code over its ten minutes, which can straddle two of the server's hours (600 guesses), about one in 1.5 million; for an attacker who keeps the server at its limit all year with ten codes always live, about 3%, while the server logs an error every hour.
+
+**Storage and the log:**
+- **The code** is never stored. The server keeps an HMAC-SHA-256 of its first three characters and of all six, keyed from `JWT_SECRET_CARROM` (rotating that secret voids live codes).
+- **Each code's record** keeps its account, expiry and wrong tries, and how it ended: used (when, and the redeeming platform), cancelled or locked.
+- **The server log** gets one line for each create, cancel, lock, redeem, identity attached or moved, and wrong try. A line carries account ids and never a code, token, nonce or whole fingerprint.
+- **`account_events`:** creates, cancels, locks, redeems and identity links and moves are also written to this table, newest first. The admin `users/{id}` answer carries the account's events as `account_events: [{kind, provider?, other_public_id?, platform?, at}]`.
+  - The kinds: `link_code_created`, `link_code_cancelled`, `link_code_locked`, `link_code_redeemed` (on the account joined; other is the account left), `left_behind` (on the account left), `identity_linked`, `identity_moved_in` and `identity_moved_out`.
+  - These rows are erased with the account.
+
+**What the app does** (`Game/Net/AccountLink.cs`, `Game/UI/AccountScreens.cs`):
+- **"Link another device"** is in the Account popup, for any signed-in account.
+  - It makes a code and shows it with a countdown and "Cancel code".
+  - Closing the popup cancels a code that has not been used.
+  - When the code is used, it says "Your account is on your other phone too."
+  - When the code is locked or expired, it offers a new one.
+- **"I have a link code"** is in the Account popup. A new install's first sign-in offers it too, so nobody makes a guest just to type a code.
+  - The field takes only the alphabet's characters, upper-cased.
+  - A phone that has an account signs in to it first (it never makes one for this) and sends its Bearer.
+- **Asking before switching:** `check` first, then "Sign in as {name}, level {level}?".
+  - With `leave_behind_required`, the app names what stays behind: "{name}, level {level}, {coins} coins, will no longer be on this phone." It adds how to get that account back: "with Play Games" on Android or "with Sign in with Apple" on iOS when the account holds that identity, otherwise "It can't be recovered." A separate "Leave it and switch" button confirms.
+  - With `same_account`: "This phone is already signed in as {name}."
+- **The redeem** sends a fresh device id.
+  - **Android** also sends a fresh Play Games code (with `OPEN_ID`) when Play Games is signed in.
+  - **iOS** sends Apple's token only when this flow already holds a fresh one; it never shows Apple's sheet just for the redeem. After switching, the iPhone offers Sign in with Apple, which is `/auth/link`, so a reinstall keeps the account.
+- **After the redeem:**
+  - **The session:** the phone keeps the new session.
+  - **The device id:** it keeps the new device id only when `attached` lists `device`; otherwise it keeps none. It never keeps the old device id: a failed refresh would silently sign it back in to the account it left.
+  - **Play Games:** marked linked when attached. When `not_attached` lists `play_games` or `apple` as `identity_taken`, the app remembers that the player declined, so launches do not offer to switch.
+  - **The message:** "Signed in as {name}".
+- **Error messages:**
+  - `404`: "That code didn't work. Check it, or make a new one on your other phone: codes last 10 minutes."
+  - `429`: "Too many tries. Try again in {n} minutes."
+  - The server's `message` is never shown.
+- **Two phones on one account** can't both be online: the newer socket replaces the older (`4005`).
+- **Analytics:** every step is one `[account]` log line and one `AccountLog.Reported` event: `link_code_shown`, `link_code_redeemed` (`left_behind`, `identity`, `attached`), `link_code_failed` (`step`, `reason`, `status`) and `apple_sign_in` (`step`, `outcome`, `code`). None carries a code, token, nonce or device id.
+
+### The account
+- `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}, avatar, identities, has_progress}`.
   - `user` is `{id, public_id, name, age_bracket, guest}`.
-- `DELETE /me` returns `204`. The account is deleted after a 24-hour grace period, and signing in again within that window cancels the deletion.
+    - `guest` is true for an account made by a device id, and stays true after linking.
+    - How an account can be reached again is in `identities`.
+  - `identities` is the distinct providers the account holds, ascending, for example `["apple", "device"]`.
+  - `has_progress` is true when the account has any of the following:
+    - XP;
+    - a Journey star, a career win, a badge, an online match result or a reported game;
+    - a ledger entry other than the welcome grant and free refills (`welcome`, `refill`): a daily claim, a purchase, a win or a room start all count;
+    - an item it did not start with;
+    - a friend.
+
+    A new account that has only been named or given an avatar has none.
 - `PATCH /me` takes `{display_name?, avatar?}` and returns `{user}`, with the avatar included.
   - Avatars are `avatar_01` to `avatar_24`.
   - Errors: `400 bad_name` (its message gives the reason), `403 name_locked` (an under-13 account keeps the name the game gave it), `400 bad_avatar`.
+
+### Deleting an account
+- `DELETE /me` returns `204`. The account is erased after a 24-hour grace period.
+  - **At once:**
+    - every phone's session ends (refresh tokens are deleted, and Bearer routes stop seeing the account);
+    - its live link code is cancelled;
+    - Apple's tokens for it are revoked (below).
+  - **After 24 hours** the hourly sweep erases the account and everything on it: identities, link codes, account events and Apple tokens.
+- **Bringing it back:** within the 24 hours, `/auth/exchange` with `restore: true` cancels the deletion and signs in.
+  - **Without it,** an exchange that finds the account waiting answers `410 account_deleted {erase_at, public_id, name}` and issues nothing.
+  - **An absent `restore`** means false for `device` and true for every other provider, which is what builds from before the field expect.
+  - **The app** sends `true` only after the player's "Keep my account" answer. A linked phone's launch must never undo a deletion made on another phone, and neither may a "Switch profiles?" prompt, which says nothing of a deletion.
+  - A link code never restores an account: deleting one cancels its code, and an account waiting to be deleted cannot make one.
+- **Apple:** with Sign in with Apple, Apple requires the app's tokens to be revoked when the account is deleted.
+  - When the server has the Apple key, `DELETE /me` revokes every Apple refresh token it keeps for the account (`POST https://appleid.apple.com/auth/revoke`, `token_type_hint=refresh_token`, with the client secret as above).
+  - A failed revoke is logged and retried by the hourly sweep. Before erasing an account, the sweep revokes whatever is still kept, which also covers deletions an admin completes.
+  - Without the key, nothing can be revoked, and the server warns at boot.
+- **What the app does** (`Session.EnsureSignedIn`'s `restore`, `OnlineScreens.SignIn`, `AccountScreens.AskKeepDeleted`):
+  - **Every exchange** sends `restore` explicitly: `false`, except the retry after "Keep my account". A launch never restores, and nor does a switch (Play Games or Apple): one that finds its profile being deleted asks "Keep your account?" too.
+  - **The confirmation** for Account > Delete says what is erased (coins, room cards, items, progress and friends) and that the account leaves every phone it is on.
+  - **The deleting phone** forgets its session and device id, and signs in again only when the player does.
+  - **Another phone** that gets `410` asks "This account is being deleted. Keep it?"
+    - **"Keep my account"** exchanges again with `restore: true`.
+    - **"Let it go"** forgets the session and device id and remembers the account until `erase_at`. A later `410` for that account then signs in as a new player rather than asking again.
+    - **After a switch,** "Let it go" stays on the profile the phone is playing and forgets nothing; a launch then stops offering that switch.
 
 ## Friends and the inbox
 - `GET /friends` returns:
@@ -190,7 +422,7 @@ The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admi
 - **Read endpoints:**
   - `overview`
   - `users?q=`
-  - `users/{id}`: progress, wallet, ledger, reports and `shares_device_with`
+  - `users/{id}`: progress, wallet, ledger, reports, `shares_device_with` and `account_events` (link codes and identity changes, [Link codes](#link-codes))
   - `rooms`
   - `matches` (live)
   - `reports?status=`
@@ -333,6 +565,9 @@ Friendly rooms, per the owner's rules of 3 October 2026 (and of 21 October: a ro
 ## Differences in the implementation
 
 Verified against the server on `feat/multi-app-platform` by the client's live check.
+
+**Accounts**
+- Until the server's account-linking work deploys: no `/auth/link-code` routes, no `apple` provider, no `auth_providers` in Config, no `identities` or `has_progress` on `/me`, and no `restore`. Every sign-in brings back an account waiting to be deleted, as before.
 
 **Sessions**
 - Session answers also carry `expires_in`.

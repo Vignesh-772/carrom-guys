@@ -1,5 +1,6 @@
 // Telemetry's hooks into what other parts of the game announce on their own:
-// every Play Games step (SignInLog), every rewarded-ad step (AdFunnel). Each
+// every Play Games step (SignInLog), every link-code and Sign in with Apple
+// step (AccountLog), every rewarded-ad step (AdFunnel). Each
 // reaches analytics without that code knowing telemetry exists. Unity's
 // runner only: the hooks and GameEvents need the engine.
 using System.Linq;
@@ -54,6 +55,22 @@ namespace Carrom.Telemetry.Tests
             Assert.That(_sink.NonFatals.Select(r => r.Type), Is.EqualTo(new[] { "PlayGamesSignIn" }),
                 "a player backing out is no fault; Google or the server refusing is, and Crashlytics hears of it once");
             Assert.That(_sink.NonFatals[0].Keys["where"], Is.EqualTo("sign_in.exchange"));
+        }
+
+        [Test]
+        public void EveryAccountStepIsOneEventOfItsOwnNameWithItsParameters()
+        {
+            AccountLog.Report(AccountLog.LinkCodeShown, ("expires_in", 600));
+            AccountLog.Report(AccountLog.LinkCodeFailed, ("step", "redeem"), ("reason", ErrorCodes.BadLinkCode), ("status", 404));
+            AccountLog.Report(AccountLog.AppleSignIn, ("step", "exchange"), ("outcome", "ok"));
+            Carrom.Game.Telemetry.Drain();
+
+            Assert.That(_sink.Events.Select(e => e.name).Where(AccountLog.Names.Contains),
+                Is.EqualTo(new[] { EventNames.LinkCodeShown, EventNames.LinkCodeFailed, EventNames.AppleSignIn }),
+                "each step AccountLog reports reaches analytics once, under the name docs/analytics.md lists");
+            Assert.That(_sink.Param(EventNames.LinkCodeFailed, "step"), Is.EqualTo("redeem"));
+            Assert.That(_sink.Param(EventNames.LinkCodeFailed, "reason"), Is.EqualTo(ErrorCodes.BadLinkCode), "why a code failed is what the event is for");
+            Assert.That(_sink.Param(EventNames.AppleSignIn, "outcome"), Is.EqualTo("ok"));
         }
 
         [Test]

@@ -15,6 +15,13 @@
 // included: Play Games v2 reports most failures as a cancel, so the log is how
 // the real reason is found. Every call to Play Games has a time limit, and the
 // button runs one sign-in at a time.
+//
+// Codes the player asked for (the button, a switch, a link code's redeem) ask
+// for the OPEN_ID scope too, so the server can record the player's Google
+// identity for a later cross-platform sign-in. Google shows a one-time consent
+// screen for it, so a launch never asks; and when asking with it fails in any
+// way but a cancel, the code is asked for again without it: a Google identity
+// is never worth a failed sign-in.
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -44,6 +51,11 @@ namespace Carrom.Game.Net
         /// </summary>
         public Func<Awaitable<bool>> AskSwitch;
         /// <summary>
+        /// The profile a switch found is waiting to be deleted: true keeps it (and switches), false
+        /// or null stays on this phone's account. Set by the interface; unset, nothing is restored.
+        /// </summary>
+        public Func<DeletedAccount, Awaitable<bool?>> AskKeep;
+        /// <summary>
         /// The game's own sign-in, with its age gate, for a button pressed on a phone with no
         /// session yet. True when signed in; false when the player stopped (having been told why).
         /// Set by the interface; unset, the button signs in with Session.EnsureSignedIn.
@@ -65,6 +77,8 @@ namespace Carrom.Game.Net
         /// <summary>A launch or the button is running and links at its own end: sign-ins on the way do not.</summary>
         int _flows;
         int _launches;
+        /// <summary>A flow the player started is asking for codes: they carry OPEN_ID.</summary>
+        int _asked;
 
         /// <param name="delay">Waits out a time limit (Awaitable.WaitForSecondsAsync); tests hand in a clock they turn.</param>
         public PlayGamesAccount(Session session, IPlayGames games, string prefsPrefix = "", Func<float, CancellationToken, Awaitable> delay = null)
@@ -181,6 +195,7 @@ namespace Carrom.Game.Net
             }
             _button = true;
             _flows++;
+            _asked++;
             Label();
             try
             {
@@ -225,8 +240,55 @@ namespace Carrom.Game.Net
             {
                 _button = false;
                 _flows--;
+                _asked--;
                 Label();
             }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="work"/> (a link code's check or redeem) without the automatic link
+        /// that follows other sign-ins: a switch prompt must not open in the middle of that flow, and
+        /// the redeem itself says what became of this phone's Play Games player.
+        /// </summary>
+        public async Awaitable<T> Quietly<T>(Func<Awaitable<T>> work)
+        {
+            _flows++;
+            try
+            {
+                return await work();
+            }
+            finally
+            {
+                _flows--;
+            }
+        }
+
+        /// <summary>
+        /// A fresh code the player asked for (a link code's redeem), with OPEN_ID; Unavailable when
+        /// Play Games has not signed the player in. Never a code already sent.
+        /// </summary>
+        public async Awaitable<PlayGamesResult> CodeForPlayer()
+        {
+            if (!_games.Available || _session.PlayGamesCodes == null)
+                return new PlayGamesResult(PlayGamesStatus.Unavailable, null, "Play Games is not signed in");
+            _asked++;
+            try
+            {
+                return await _session.NextPlayGamesCode();
+            }
+            finally
+            {
+                _asked--;
+            }
+        }
+
+        /// <summary>
+        /// Launches stop offering a switch to the profile this phone's Play Games player has, for
+        /// this account: a link code's redeem found that player on another account and left it there.
+        /// </summary>
+        public void RememberDeclined(string userId)
+        {
+            if (!string.IsNullOrEmpty(userId)) Remember(userId);
         }
 
         /// <summary>
@@ -338,7 +400,20 @@ namespace Carrom.Game.Net
         {
             if (_connected) return;
             _connected = true;
-            _session.PlayGamesCodes = force => Timed(() => _games.ServerAuthCode(force), CallSeconds);
+            _session.PlayGamesCodes = Code;
+        }
+
+        /// <summary>One code: with OPEN_ID while a flow the player started asks, else as a launch asks.</summary>
+        async Awaitable<PlayGamesResult> Code(bool force)
+        {
+            if (_asked == 0) return await Timed(() => _games.ServerAuthCode(force, openId: false), CallSeconds);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var withOpenId = await Timed(() => _games.ServerAuthCode(force, openId: true), CallSeconds);
+            if (withOpenId.Ok || withOpenId.Status == PlayGamesStatus.Cancelled) return withOpenId;
+            SignInLog.Report(_session.PlayGamesFlow, PlayGamesStep.Code, new PlayGamesResult(withOpenId.Status, null,
+                "with OPEN_ID: " + (withOpenId.Message ?? withOpenId.Status.ToString()) + "; asking again without it", withOpenId.Code, withOpenId.AwayMs),
+                clock.ElapsedMilliseconds);
+            return await Timed(() => _games.ServerAuthCode(force, openId: false), CallSeconds);
         }
 
         /// <summary>Any other sign-in (the age gate's, a refresh): a guest made then is linked then.</summary>
@@ -368,6 +443,8 @@ namespace Carrom.Game.Net
             }
             // Unasked, only a guest is linked, once a process, and never one that said no to switching.
             if (!interactive && (!user.Guest || _triedLink.Contains(user.Id) || Declined(user.Id))) return;
+            // The profile Play Games would offer may be the one the player let go while it waits to be erased.
+            if (!interactive && _session.LettingGo) return;
             _triedLink.Add(user.Id);
             _linking = true;
             try
@@ -404,10 +481,29 @@ namespace Carrom.Game.Net
                 Debug.Log($"{SignInLog.Prefix} kept the guest; the Play Games profile stays where it is");
                 return;
             }
+            _asked++;
             try
             {
-                // The link spent the last code; the exchange gets its own.
-                await _session.WithFreshPlayGamesCode(PlayGamesStep.Switch, code => _session.SignInWithPlayGames(code));
+                // The link spent the last code; the exchange gets its own. "Switch profiles?" says
+                // nothing of a deletion (a launch may ask it), so a profile waiting to be deleted,
+                // perhaps from another phone, comes back only when the player keeps it here.
+                try
+                {
+                    await _session.WithFreshPlayGamesCode(PlayGamesStep.Switch, code => _session.SignInWithPlayGames(code));
+                }
+                catch (ApiException e) when (e.Code == ErrorCodes.AccountDeleted)
+                {
+                    bool? keep = AskKeep == null ? null : await AskKeep(DeletedAccount.From(e));
+                    if (keep != true)
+                    {
+                        GameEvents.SignIn("play_games", "switch", "kept_guest", ErrorCodes.AccountDeleted);
+                        Remember(guest.Id);
+                        Debug.Log($"{SignInLog.Prefix} the Play Games profile is being deleted and was not kept; the guest stays");
+                        if (keep == false) Tell?.Invoke("Staying on this profile.");
+                        return;
+                    }
+                    await _session.WithFreshPlayGamesCode(PlayGamesStep.Switch, code => _session.SignInWithPlayGames(code, restore: true));
+                }
                 TakeName();
                 Tell?.Invoke("Welcome back! You're on your Play Games profile.");
                 Changed?.Invoke();
@@ -419,6 +515,10 @@ namespace Carrom.Game.Net
             catch (ApiException e)
             {
                 Tell?.Invoke(Friendly.PlayGames(e));
+            }
+            finally
+            {
+                _asked--;
             }
         }
 

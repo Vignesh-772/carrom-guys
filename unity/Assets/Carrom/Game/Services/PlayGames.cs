@@ -113,7 +113,12 @@ namespace Carrom.Game.Services
         Awaitable<PlayGamesResult> SignIn();
         /// <summary>A new one-time server auth code for <see cref="PlayGames.WebClientId"/>. Single-use: one per request.</summary>
         /// <param name="forceRefresh">Play Games' forceRefreshToken: only after it handed back a code already spent.</param>
-        Awaitable<PlayGamesResult> ServerAuthCode(bool forceRefresh);
+        /// <param name="openId">
+        /// Ask for the OPEN_ID scope too, so the server can record the player's Google identity. Google
+        /// shows a one-time consent screen for it, so only codes the player asked for (a button, a
+        /// switch, a link code) ask; a launch never does.
+        /// </param>
+        Awaitable<PlayGamesResult> ServerAuthCode(bool forceRefresh, bool openId);
         /// <summary>Google's own prompt to update or switch on Google Play services.</summary>
         Awaitable<PlayGamesResult> UpdatePlayServices();
     }
@@ -216,7 +221,7 @@ namespace Carrom.Game.Services
         public bool PlayServicesNeedUpdate => false;
         public Awaitable<PlayGamesResult> IsAuthenticated() => Unavailable();
         public Awaitable<PlayGamesResult> SignIn() => Unavailable();
-        public Awaitable<PlayGamesResult> ServerAuthCode(bool forceRefresh) => Unavailable();
+        public Awaitable<PlayGamesResult> ServerAuthCode(bool forceRefresh, bool openId) => Unavailable();
         public Awaitable<PlayGamesResult> UpdatePlayServices() => Unavailable();
 
 #pragma warning disable CS1998 // Answers at once.
@@ -265,8 +270,8 @@ namespace Carrom.Game.Services
 
         public Awaitable<PlayGamesResult> IsAuthenticated() => Call(PlayGamesStep.Check, "isAuthenticated");
         public Awaitable<PlayGamesResult> SignIn() => Call(PlayGamesStep.SignIn, "signIn");
-        public Awaitable<PlayGamesResult> ServerAuthCode(bool forceRefresh) =>
-            Call(PlayGamesStep.Code, "requestServerAuthCode", PlayGames.WebClientId, forceRefresh);
+        public Awaitable<PlayGamesResult> ServerAuthCode(bool forceRefresh, bool openId) =>
+            Call(PlayGamesStep.Code, "requestServerAuthCode", PlayGames.WebClientId, forceRefresh, openId);
         public Awaitable<PlayGamesResult> UpdatePlayServices() => Call(PlayGamesStep.Update, "updatePlayServices");
 
         static AndroidJavaObject Activity()
@@ -275,7 +280,7 @@ namespace Carrom.Game.Services
             return player.GetStatic<AndroidJavaObject>("currentActivity");
         }
 
-        Awaitable<PlayGamesResult> Call(PlayGamesStep step, string method, string argument = null, bool forceRefresh = false)
+        Awaitable<PlayGamesResult> Call(PlayGamesStep step, string method, string argument = null, bool forceRefresh = false, bool openId = false)
         {
             var source = new AwaitableCompletionSource<PlayGamesResult>();
             if (step == PlayGamesStep.Update ? _bridgeMissing : !Available)
@@ -289,7 +294,7 @@ namespace Carrom.Game.Services
                 using var bridge = new AndroidJavaClass(BridgeClass);
                 using var activity = Activity();
                 if (argument == null) bridge.CallStatic(method, activity, callback);
-                else bridge.CallStatic(method, activity, argument, forceRefresh, callback);
+                else bridge.CallStatic(method, activity, argument, forceRefresh, openId, callback);
             }
             catch (Exception e)
             {

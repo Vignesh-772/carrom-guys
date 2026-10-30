@@ -11,11 +11,17 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
 
 - **iPhone only.** No iPad build, so no iPad screenshots and no iPad review.
   Portrait, full screen, iOS 16.0 or later (LiveKit's library needs 16), arm64, Metal.
-- **Guest accounts.** The account lives on the phone. There is no Play Games
-  on iOS, so no third-party sign-in is offered and Sign in with Apple is not
-  required yet (guideline 4.8). Account and Help text never mention Play Games,
-  Google or Android. Deleting the account works from Account > Delete
-  (guideline 5.1.1(v)). Sign in with Apple and a cross-device link code come next.
+- **Accounts.** A new player starts as a guest of the phone. **Sign in with
+  Apple** (Account, the profile, and a new install's "Played before?") brings
+  the account back after a reinstall or on a new iPhone, and **link codes**
+  carry it to and from an Android phone (`docs/adr/0008-account-linking.md`,
+  `docs/api.md` Accounts). Both appear only when the server lists them
+  (`auth_providers` in `/app-config`); against an older server the iPhone is
+  guest-only, as before. No third-party sign-in exists on iOS, so guideline 4.8
+  asks nothing more. Account and Help text never mention Play Games, Google or
+  Android. Deleting the account works from Account > Delete (guideline
+  5.1.1(v)), and the server revokes Apple's tokens when it has the Apple key
+  (below).
 - **No money.** No coin packs (they need Apple's in-app purchase, which the
   server cannot verify yet) and no ad offers (no ad SDK on iOS). The shop sells
   skins and room cards for coins earned in play, which guideline 3.1.1 allows.
@@ -62,9 +68,18 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
 4. **Apple Developer Program** membership (99 USD a year). Note the **Team ID**
    (developer.apple.com > Membership details): it is `CARROM_APPLE_TEAM_ID`.
 5. **Bundle ID** `in.vickyapp.carromguys` (Certificates, IDs & Profiles >
-   Identifiers). No capabilities are needed: no push, no Sign in with Apple, no
-   Game Center, no in-app purchase yet. Automatic signing registers it if it is
-   missing.
+   Identifiers). Automatic signing registers it if it is missing. Its one
+   capability is **Sign in with Apple**, from the app's entitlement (ADR 0008).
+   Automatic signing normally ticks it; check it under the identifier. There is
+   no push, Game Center or in-app purchase yet.
+   For Sign in with Apple the server needs:
+   - `CARROM_APPLE_AUDIENCES=in.vickyapp.carromguys`. Setting it turns Apple
+     sign-in on.
+   - A **key**, because Apple requires its tokens to be revoked when an account
+     is deleted. Create it under Keys > +, with Sign in with Apple enabled and
+     this App ID as its primary. Download the `.p8`; it can be downloaded only
+     once. Then set `CARROM_APPLE_TEAM_ID`, `CARROM_APPLE_KEY_ID` and
+     `CARROM_APPLE_PRIVATE_KEY` (the `.p8`'s contents). Never commit the key.
 6. **App Store Connect record**: New App, iOS, name "Carrom Guys" (if it is
    taken, pick the store name; the home-screen name stays "Carrom Guys"),
    primary language English, bundle ID above, SKU `carromguys`. Category Games
@@ -96,6 +111,10 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
    data and advertising data (no analytics or ads on iOS), location, contacts,
    contact info, purchases (coins are earned in play, not bought). If iOS
    gains telemetry or ads, update the label and `IosBuild.CollectedData` together.
+
+   Sign in with Apple adds nothing to this list: the app asks Apple for no
+   scopes, so neither the name nor the email is ever requested, and the Apple
+   ID's identifier the server keeps is the account's User ID, already declared.
 10. **Privacy policy and support URLs.** The site's privacy policy and terms
     name only Google Play and Android, and `room.html` says to open the link on
     an Android phone. Before submitting, add the App Store, the microphone (room
@@ -189,6 +208,16 @@ Only a device shows these; do them on the first TestFlight build:
   the Dynamic Island, and an aim drag starting at the screen's bottom edge.
 - The server log shows `platform=ios&build=<the build number>`.
 - Report player reaches the admin dashboard; Block hides the name at once.
+- Sign in with Apple (needs the server's `CARROM_APPLE_AUDIENCES`): Apple's
+  sheet shows with no name or email requested; closing it says nothing; a new
+  Apple ID answers the age gate once; deleting the app and installing it again,
+  then Sign in with Apple, brings the same account back. A sheet that fails at
+  once (error 1000) means the build lacks the Sign in with Apple entitlement or
+  the App ID lacks the capability.
+- A link code both ways with an Android phone: Account > Link another device
+  shows a code with a countdown; the other phone's Account > I have a link code
+  signs it in, names what it leaves behind when that has progress, and the
+  first phone then says the account is on the other phone too.
 
 ## Server work this needs
 
@@ -212,14 +241,15 @@ next, in order:
    API and its notifications) before `iap` may open on iOS; and a per-platform
    switch, written `false` for iOS in the config document before any client
    that reads it ships (unknown flags count as on).
-4. **Sign in with Apple** (the `apple` provider with an OIDC verifier for
-   `in.vickyapp.carromguys`; Apple requires token revocation on account
-   deletion) and the cross-device link code.
+4. **Sign in with Apple, link codes, and the deletion rules that come with
+   them** (Apple's tokens revoked on deletion; a linked phone never undoes a
+   deletion). The contract is `docs/api.md` (Accounts) and
+   `docs/adr/0008-account-linking.md`.
 5. **Push for iOS** (APNs through FCM or direct); the server sends FCM only.
 
 ## Later on iOS
 
-Sign in with Apple and the link code; StoreKit coin packs; AdMob on iOS (App
+StoreKit coin packs; AdMob on iOS (App
 Tracking Transparency, `GADApplicationIdentifier`, SKAdNetwork IDs; never for
 under-18 accounts without consent); Firebase on iOS (Remote Config, so
 `voice_ios` and the rest reach iPhones, plus Crashlytics); push; Universal Links

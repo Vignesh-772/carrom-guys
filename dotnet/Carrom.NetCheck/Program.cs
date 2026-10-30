@@ -46,6 +46,7 @@ static class Program
         var a = await Http.Guest("NetCheckA");
         var b = await Http.Guest("NetCheckB");
         await Rest.Run(a, b, Check);
+        await Accounts.Run(Check);
         // On one thread, as in Unity: the progression service is main-thread only.
         MainThread.Run(() => Progress.Run(Check));
         MainThread.Run(() => Service.Run(Check));

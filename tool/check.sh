@@ -2,9 +2,10 @@
 # Everything that can be verified without a Unity licence, in one command:
 # the Rust core (and its corpus), the frozen rules-1 core the server keeps for
 # older apps, the C# twin against the corpus, the game's engine-free rules,
-# the telemetry rules, a compile of every Unity runtime script against the
-# editor's engine DLLs (as the editor, an Android player and the iOS target
-# see them), and the iOS native plugin.
+# the telemetry rules, the account rules' EditMode tests over Unity
+# stand-ins, a compile of every Unity runtime script against the editor's
+# engine DLLs (as the editor, an Android player and the iOS target see
+# them), and the iOS native plugin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -24,6 +25,9 @@ echo "== Carrom.Game's engine-free rules: the striker's gesture, the aim guide, 
 
 echo "== Telemetry (C#): Firebase's limits, consent, one report per failure, scrubbing"
 "$DOTNET" test dotnet/Carrom.Telemetry.Tests -c Release -v q --nologo
+
+echo "== the account rules: Play Games, Sign in with Apple, link codes, deletion (EditMode tests over Unity stand-ins)"
+"$DOTNET" test dotnet/Carrom.Account.Tests -c Release -v q --nologo
 
 echo "== Unity runtime and editor scripts compile against the engine"
 "$DOTNET" build dotnet/Carrom.UnityEditorCompile -v q --nologo
