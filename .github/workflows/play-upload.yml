@@ -1,8 +1,10 @@
 name: play-upload
 
-# Puts the .aab attached to a "play-*" GitHub release into Google Play, on no
-# track (tool/play_upload.py). Choosing who gets it stays a decision made in
-# Play Console: add it from the library to a release there.
+# Puts the .aab attached to a "play-*" GitHub release into Google Play
+# (tool/play_upload.py). By default it goes on no track, and choosing who gets
+# it stays a decision made in Play Console. A release whose notes have a line
+# "track: internal" is also rolled out to internal testing; any other track
+# named there gets a draft release, which a person rolls out in the Console.
 #
 # The bundle is built locally (tool/unity.sh aab CODE NAME, signed with the
 # upload key) because CI has no Unity licence. Publish the release only after
@@ -21,6 +23,9 @@ on:
       tag:
         description: "release tag whose .aab to upload (play-...)"
         required: true
+      track:
+        description: "track to release it on (internal is rolled out; others are drafts); empty for none"
+        required: false
 
 permissions:
   contents: read
@@ -36,11 +41,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: gh release download "$TAG" --pattern '*.aab' --dir build
-      - name: Upload to Play, on no track
+      - name: Upload to Play
         env:
           PLAY_SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          INPUT_TRACK: ${{ inputs.track }}
+          PLAY_RELEASE_NAME: ${{ github.event.release.name }}
         run: |
+          track="$INPUT_TRACK"
+          if [ -z "$track" ]; then
+            track="$(gh release view "$TAG" --json body -q .body | sed -n 's/^track: *\([a-z0-9_-]*\).*/\1/p' | head -n 1)"
+          fi
           umask 077
           printf '%s' "$PLAY_SA" > "$RUNNER_TEMP/play.json"
-          python3 tool/play_upload.py "$RUNNER_TEMP/play.json" in.vickyapp.carromguys build/*.aab
+          python3 tool/play_upload.py "$RUNNER_TEMP/play.json" in.vickyapp.carromguys build/*.aab "$track"
           rm -f "$RUNNER_TEMP/play.json"

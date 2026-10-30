@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Uploads a bundle to Play without putting it on a track.
+"""Uploads a bundle to Play without putting it on a track, or onto one track.
 
-    tool/play_upload.py <service-account.json> <package> <bundle.aab>
+    tool/play_upload.py <service-account.json> <package> <bundle.aab> [track]
 
 An edit is a staging area, and a track assignment is a separate operation
 inside it. Commit an edit that only uploaded a bundle and the artifact is in
@@ -12,6 +12,11 @@ That is a different thing from a draft release, which is a release on a track
 that has not been rolled out. This leaves the track untouched entirely, which is
 what you want when the point is to get the artifact reviewed and keep the
 decision about who sees it for later.
+
+Given a track, the same edit also makes a release of the bundle there. On
+"internal" the release is rolled out (internal testers are the owner's own
+list, and that is what the track is for); on any other track it stays a
+draft, so whether players get it is still decided by a person in the Console.
 
 Prints the version code it uploaded, because that is the number every later
 operation on this artifact needs.
@@ -30,6 +35,7 @@ UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/app
 
 def main() -> int:
     sa_path, package, aab_path = sys.argv[1], sys.argv[2], sys.argv[3]
+    track = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else None
 
     if not os.path.exists(aab_path):
         print(f"no bundle at {aab_path}", file=sys.stderr)
@@ -39,7 +45,7 @@ def main() -> int:
     token = access_token(sa)
     print(f"authenticated as {sa['client_email']}")
 
-    def call(method, url, body=None, stream=None, length=None):
+    def call(method, url, body=None, stream=None, length=None, refused=None):
         headers = {"Authorization": f"Bearer {token}"}
         data = None
         if stream is not None:
@@ -56,6 +62,8 @@ def main() -> int:
                 return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as e:
             detail = e.read().decode(errors="replace")
+            if refused and refused in detail:
+                return None
             print(f"\nHTTP {e.code} on {method} {url}\n{detail}", file=sys.stderr)
             raise SystemExit(1)
 
@@ -76,17 +84,27 @@ def main() -> int:
     version_code = bundle["versionCode"]
     print(f"uploaded versionCode {version_code} (sha256 {bundle.get('sha256')})")
 
-    # No tracks.update between the upload and the commit. That omission is the
-    # whole point of this script.
+    # Without a track, no tracks.update between the upload and the commit:
+    # the bundle is in Play and nobody has been sent it.
+    where = "on no track"
+    if track:
+        status = "completed" if track == "internal" else "draft"
+        release = {"versionCodes": [str(version_code)], "status": status}
+        if name := os.environ.get("PLAY_RELEASE_NAME"):
+            release["name"] = name
+        url = f"{BASE}/{package}/edits/{edit_id}/tracks/{track}"
+        # An app that has never been published takes only draft releases.
+        if call("PUT", url, body={"track": track, "releases": [release]}, refused="draft app") is None:
+            status = release["status"] = "draft"
+            call("PUT", url, body={"track": track, "releases": [release]})
+            print("Play takes only draft releases until the app's first one is rolled out in the Console")
+        where = f"on '{track}' ({'rolled out' if status == 'completed' else 'a draft release'})"
     call("POST", f"{BASE}/{package}/edits/{edit_id}:commit")
-    print(f"committed — versionCode {version_code} is in Play, on no track")
+    print(f"committed — versionCode {version_code} is in Play, {where}")
 
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as fh:
-            fh.write(
-                f"Uploaded **versionCode {version_code}** to `{package}`, "
-                "not assigned to any track.\n"
-            )
+            fh.write(f"Uploaded **versionCode {version_code}** to `{package}`, {where}.\n")
     return 0
 
 
