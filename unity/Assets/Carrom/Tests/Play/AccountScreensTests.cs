@@ -11,7 +11,6 @@ using Carrom.Game.Net;
 using Carrom.Game.UI;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
@@ -39,7 +38,7 @@ namespace Carrom.Play.Tests
         /// <summary>Shows <paramref name="body"/> in a popup on the real app, the way the game shows it.</summary>
         static (App app, VisualElement box) Popup(VisualElement body, string title = "LINK A DEVICE")
         {
-            var app = Object.FindAnyObjectByType<App>();
+            var app = App.Instance;
             var box = PopupPanel.Build(title, out var content, "blue", 900);
             content.Add(body);
             PopupPanel.Open(box);
@@ -49,8 +48,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator ALiveCodeShowsInTwoGroupsWithItsCountdownCopyShareAndCancel()
         {
-            SceneManager.LoadScene("Main");
-            yield return Frames(5);
+            yield return TestBoot.Main();
             int copied = 0, shared = 0, cancelled = 0;
             var (app, box) = Popup(AccountScreens.CodeView(LinkCodeShow.Phase.Live, "7KQ2MX", 582.4, null,
                 copy: () => copied++, share: () => shared++, cancel: () => cancelled++));
@@ -69,8 +67,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator AUsedCodeSaysSoAndAnEndedOneOffersANewCode()
         {
-            SceneManager.LoadScene("Main");
-            yield return Frames(5);
+            yield return TestBoot.Main();
             var (app, used) = Popup(AccountScreens.CodeView(LinkCodeShow.Phase.Used, null, 0, "Your account is on your other phone too."));
             yield return Frames(3);
             Assert.That(used.Q<Label>("link-code-message").text, Is.EqualTo("Your account is on your other phone too."));
@@ -90,8 +87,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator TheConfirmationNamesWhatStaysBehindAndAsksWithItsOwnButton()
         {
-            SceneManager.LoadScene("Main");
-            yield return Frames(5);
+            yield return TestBoot.Main();
             var code = new LinkAccount { Name = "Vicky", Level = 12, Coins = 3400 };
             var mine = new LinkAccount { Name = "Arjun", Level = 4, Coins = 1200, Identities = new System.Collections.Generic.List<string> { "device", "play_games" } };
             bool yes = false;
@@ -117,8 +113,7 @@ namespace Carrom.Play.Tests
         [UnityTest]
         public IEnumerator TheAppleButtonCarriesApplesLogoAndWordsWhiteOnBlack()
         {
-            SceneManager.LoadScene("Main");
-            yield return Frames(5);
+            yield return TestBoot.Main();
             int pressed = 0;
             var button = AppleButton.Build(() => pressed++, 130);
             var (app, box) = Popup(button, "ACCOUNT");
