@@ -12,11 +12,11 @@
 // shoulder that makes a coin read as a glossy puck. Straight overhead it put
 // a white blob on the middle of every striker, over its printed design.
 //
-// Two rail lights, one from the top of the screen and one from the left,
-// light the pocket rims' turned bead so it reads as a ring at any size. The
-// rails themselves are painted now (ProceduralTextures.Rail): lit, a 26 px
-// rail mirrored these lights as a chrome-white stripe. They are warm and
-// low, so the bead glints like lacquer, never like chrome.
+// The pocket rims' turned bead is painted (ProceduralTextures.PocketBead),
+// as the rails are: it used to be lit by two rail lights of its own, and in
+// URP every extra directional light sits in every lit pixel's light loop, so
+// a 3 px ring cost the whole board two light evaluations a pixel. Low turns
+// the fill and the glint off too, and lights the table with the key alone.
 //
 // The key light turns with the view: in pass-and-play the camera snaps to
 // the next player's side, and shadows that suddenly fell the other way
@@ -34,7 +34,7 @@ namespace Carrom.Game.Art
         const float KeyBearing = 140f;
         public const string Environment = "Carrom/Art/Env/wooden_lounge_1k";
 
-        static Light _key, _fill, _glint, _railTop, _railLeft;
+        static Light _key, _fill, _glint;
         static float _viewYaw;
 
         /// <summary>The view's yaw in degrees (as CameraRig sets it): which way is up the screen.</summary>
@@ -51,11 +51,6 @@ namespace Carrom.Game.Art
 
         /// <summary>Rendering layer of the coins and the striker: the glint lights them.</summary>
         public const uint PieceLayer = 1u << 2;
-        /// <summary>Rendering layer of the pocket rims: the rail lights light them.</summary>
-        public const uint FrameLayer = 1u << 3;
-
-        /// <summary>How far from straight down the rail lights come in: each rail's crown mirrors them where it leans half that.</summary>
-        public const float RailLightTilt = 30f;
 
         /// <summary>
         /// The lights limited to some rendering layers, with their layers: the
@@ -63,8 +58,7 @@ namespace Carrom.Game.Art
         /// </summary>
         public static (Light light, uint layers)[] Layered => new[]
         {
-            (_key, 1u | PieceLayer | FrameLayer), (_fill, 1u | FrameLayer),
-            (_glint, PieceLayer), (_railTop, FrameLayer), (_railLeft, FrameLayer),
+            (_key, 1u | PieceLayer), (_fill, 1u), (_glint, PieceLayer),
         };
 
         /// <summary>Where shadows fall, in world XZ, for the current view (unit length).</summary>
@@ -77,7 +71,7 @@ namespace Carrom.Game.Art
             }
         }
 
-        public static void SetUp(Quality quality)
+        public static void SetUp(TierLook look)
         {
             _key = null;
             foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
@@ -89,7 +83,7 @@ namespace Carrom.Game.Art
             // shadows from the brighter-looking one.
             RenderSettings.sun = _key;
 
-            _key.renderingLayerMask = (int)(1u | PieceLayer | FrameLayer);
+            _key.renderingLayerMask = (int)(1u | PieceLayer);
 
             // The fill lifts the table's shadows but leaves the pieces alone: on their
             // glossy tops it laid a second glint at the lower right, which flattened
@@ -98,7 +92,7 @@ namespace Carrom.Game.Art
             _fill.type = LightType.Directional;
             _fill.color = new Color(0.86f, 0.9f, 1f);
             _fill.shadows = LightShadows.None;
-            _fill.renderingLayerMask = (int)(1u | FrameLayer);
+            _fill.renderingLayerMask = (int)1u;
 
             // From the key light's side, steeper: the pieces' highlights only.
             _glint = new GameObject("Glint").AddComponent<Light>();
@@ -107,8 +101,6 @@ namespace Carrom.Game.Art
             _glint.shadows = LightShadows.None;
             _glint.renderingLayerMask = (int)PieceLayer;
 
-            _railTop = RailLight("Rail light (top)");
-            _railLeft = RailLight("Rail light (left)");
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             var env = Resources.Load<Cubemap>(Environment);
@@ -117,31 +109,39 @@ namespace Carrom.Game.Art
                 RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
                 RenderSettings.customReflectionTexture = env;
             }
-            ApplyQuality(quality);
+            ApplyQuality(look);
             Aim();
         }
 
         /// <summary>
-        /// Low turns real-time shadows off (the pieces keep their contact
-        /// shadows). It also has no tonemapping to roll the highlights off and
-        /// pull the warm tones back, so its light is lower and a little whiter,
-        /// or the maple burns out to flat orange and the table glows.
+        /// Without real-time shadows the pieces keep their contact shadows.
+        /// Without post-processing there is no tonemapping to roll the
+        /// highlights off and pull the warm tones back, so the light is lower
+        /// and a little whiter, or the maple burns out to flat orange and the
+        /// table glows. Without the extra lights the key takes over the fill's
+        /// share of the board, so the surface keeps its brightness.
         /// </summary>
-        public static void ApplyQuality(Quality quality)
+        public static void ApplyQuality(TierLook look)
         {
-            bool low = quality == Quality.Low;
-            float k = low ? 0.74f : 1f;
+            bool plain = !look.Post;
+            float k = plain ? 0.74f : 1f;
             if (_key != null)
             {
-                _key.shadows = low ? LightShadows.None : LightShadows.Soft;
-                _key.intensity = 1.22f * k;
-                _key.color = low ? new Color(1f, 0.95f, 0.88f) : new Color(1f, 0.92f, 0.8f);
+                _key.shadows = look.RealShadows ? LightShadows.Soft : LightShadows.None;
+                // The fill reaches the flat board at sin 38°, the key at sin 55°: 0.15 of key is the fill's 0.2.
+                _key.intensity = (1.22f + (look.ExtraLights ? 0f : 0.15f)) * k;
+                _key.color = plain ? new Color(1f, 0.95f, 0.88f) : new Color(1f, 0.92f, 0.8f);
             }
-            if (_fill != null) _fill.intensity = 0.2f * k;
-            if (_glint != null) _glint.intensity = 0.55f * k;
-            // Seen as a glint on the rims' bead: low and warm, so it reads as lacquer.
-            if (_railTop != null) _railTop.intensity = 0.09f * (low ? 0.75f : 1f);
-            if (_railLeft != null) _railLeft.intensity = 0.08f * (low ? 0.75f : 1f);
+            if (_fill != null)
+            {
+                _fill.intensity = 0.2f * k;
+                _fill.enabled = look.ExtraLights;
+            }
+            if (_glint != null)
+            {
+                _glint.intensity = 0.55f * k;
+                _glint.enabled = look.ExtraLights;
+            }
             RenderSettings.ambientSkyColor = new Color(0.5f, 0.46f, 0.42f) * k;
             RenderSettings.ambientEquatorColor = new Color(0.4f, 0.33f, 0.27f) * k;
             RenderSettings.ambientGroundColor = new Color(0.16f, 0.12f, 0.09f) * k;
@@ -160,19 +160,6 @@ namespace Carrom.Game.Art
             if (_key != null) _key.transform.rotation = Quaternion.Euler(KeyElevation, KeyBearing + _viewYaw, 0f);
             if (_fill != null) _fill.transform.rotation = Quaternion.Euler(38f, KeyBearing + 180f + _viewYaw, 0f);
             if (_glint != null) _glint.transform.rotation = Quaternion.Euler(62f, KeyBearing + _viewYaw, 0f);
-            // From the top of the screen and from its left, square to the rails.
-            if (_railTop != null) _railTop.transform.rotation = Quaternion.Euler(90f - RailLightTilt, 180f + _viewYaw, 0f);
-            if (_railLeft != null) _railLeft.transform.rotation = Quaternion.Euler(90f - RailLightTilt, 90f + _viewYaw, 0f);
-        }
-
-        static Light RailLight(string name)
-        {
-            var l = new GameObject(name).AddComponent<Light>();
-            l.type = LightType.Directional;
-            l.color = new Color(1f, 0.78f, 0.52f);
-            l.shadows = LightShadows.None;
-            l.renderingLayerMask = (int)FrameLayer;
-            return l;
         }
     }
 }

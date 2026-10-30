@@ -40,6 +40,9 @@ namespace Carrom.Game.UI
             style.flexShrink = 1;
             pickingMode = PickingMode.Position;
             _content = new VisualElement { name = "drag-scroll-content", pickingMode = PickingMode.Ignore };
+            // Moved as one on the GPU, as ScrollView's content is: otherwise every step of a
+            // scroll re-transforms the whole page's vertices on the CPU.
+            _content.usageHints = UsageHints.GroupTransform;
             _content.style.position = Position.Absolute;
             _content.style.left = _content.style.right = _content.style.top = 0;
             _content.style.flexDirection = FlexDirection.Column;
@@ -195,6 +198,8 @@ namespace Carrom.Game.UI
 
         void Apply(float offset)
         {
+            // A coasting fling is motion: drawn at the full rate (FramePace).
+            if (offset != _offset) Play.FramePace.Poke();
             _offset = offset;
             _content.style.translate = new Translate(0, -offset);
         }
@@ -331,6 +336,7 @@ namespace Carrom.Game.UI
             style.flexShrink = 0;
             pickingMode = PickingMode.Position;
             _content = new VisualElement { name = "hscroll-content", pickingMode = PickingMode.Ignore };
+            _content.usageHints = UsageHints.GroupTransform;
             _content.style.flexDirection = FlexDirection.Row;
             _content.style.alignItems = Align.Stretch;
             _content.style.flexShrink = 0;
@@ -478,6 +484,7 @@ namespace Carrom.Game.UI
 
         void Apply(float offset)
         {
+            if (offset != _offset) Play.FramePace.Poke();
             _offset = offset;
             _content.style.translate = new Translate(-offset, 0);
         }
@@ -681,18 +688,36 @@ namespace Carrom.Game.UI
             return box;
         }
 
-        /// <summary>Push the box over a scrim; tapping the scrim closes it too when allowed.</summary>
-        public static Action Open(VisualElement box, bool tapOutsideCloses = true, Action onClose = null)
+        /// <summary>
+        /// Push the box over a scrim; tapping the scrim closes it too when allowed. <paramref name="onClose"/>
+        /// runs once however the popup goes, including when a screen change takes it or there is no
+        /// screen to show it on.
+        /// </summary>
+        /// <param name="screen">The popup's screen_view name, if it is one ("help", "age_gate").</param>
+        public static Action Open(VisualElement box, bool tapOutsideCloses = true, Action onClose = null, string screen = null)
         {
             var ui = App.Instance != null ? App.Instance.Ui : null;
-            if (ui == null) return () => { };
-            var close = ui.Push(box);
+            if (ui == null)
+            {
+                onClose?.Invoke();
+                return () => { };
+            }
+            var close = ui.Push(box, screen);
             Action closeAll = () =>
             {
                 close();
                 onClose?.Invoke();
             };
             box.userData = closeAll;
+            // Ui.Show takes every popup without its close. A flow awaiting this one's answer (the age
+            // gate, a Play Games prompt) would otherwise wait for good, holding the sign-in button's lock.
+            if (onClose != null)
+                box.RegisterCallback<DetachFromPanelEvent>(_ =>
+                {
+                    if (!ReferenceEquals(box.userData, closeAll)) return;
+                    box.userData = null;
+                    onClose();
+                });
             var scrim = box.parent;
             if (tapOutsideCloses && scrim != null)
                 scrim.RegisterCallback<ClickEvent>(e =>

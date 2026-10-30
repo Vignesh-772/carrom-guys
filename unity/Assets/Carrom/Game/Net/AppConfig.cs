@@ -141,6 +141,49 @@ namespace Carrom.Game.Net
         }
     }
 
+    /// <summary>Which rewarded ads the server pays for: app-config <c>ads</c>.</summary>
+    public sealed class AdRules
+    {
+        /// <summary>
+        /// The rewarded ad units whose AdMob callbacks the server credits, as the dashboard lists
+        /// them ("ca-app-pub-…/N" or just N). Empty: the server credits any unit.
+        /// </summary>
+        public List<string> RewardedAdUnits = new List<string>();
+
+        public static AdRules From(JToken t)
+        {
+            var d = new AdRules();
+            if (!(t is JObject o) || !(o["rewarded_ad_units"] is JArray units)) return d;
+            foreach (var u in units)
+                if (u.Type == JTokenType.String) d.RewardedAdUnits.Add((string)u);
+            return d;
+        }
+
+        /// <summary>
+        /// Whether the server credits an ad from this unit: the number after its last '/' is
+        /// listed, or nothing is (a blank entry lists nothing). The server's own rule
+        /// (carrom/config.rs, Ads::check), so the app never offers an ad whose reward the server
+        /// would turn away as unknown_ad_unit.
+        /// </summary>
+        public bool Credits(string unitId)
+        {
+            var ours = new List<string>();
+            foreach (var u in RewardedAdUnits)
+            {
+                string n = Number(u);
+                if (n.Length > 0) ours.Add(n);
+            }
+            if (ours.Count == 0) return true;
+            return unitId != null && ours.Contains(Number(unitId));
+        }
+
+        static string Number(string unit)
+        {
+            unit = (unit ?? "").Trim();
+            return unit.Substring(unit.LastIndexOf('/') + 1).Trim();
+        }
+    }
+
     /// <summary>GET /app-config, every section this build reads, each falling back to its default.</summary>
     public sealed class AppConfig
     {
@@ -150,8 +193,35 @@ namespace Carrom.Game.Net
         public string OnlineAimGuide = "short";
         public EconomyNumbers Economy = new EconomyNumbers();
         public RoomCardRules RoomCards = new RoomCardRules();
+        public AdRules Ads = new AdRules();
         /// <summary>The flags as served; read them through <see cref="Flag"/>.</summary>
         public Dictionary<string, bool> Flags = new Dictionary<string, bool>();
+        /// <summary>
+        /// The rules versions the server plays, ascending (docs/api.md, Rules versions). A server
+        /// from before versions sends none and plays only 1. Null until a server's document (or
+        /// the one cached from it) is known: then nothing is known to be unplayable.
+        /// </summary>
+        public IReadOnlyList<int> Rules;
+
+        /// <summary>
+        /// Whether the server replays a claim played on <paramref name="rules"/> on that version's
+        /// own core. True while no server has said: a claim queued before the first answer is
+        /// sent once the app knows, and with no answer at all nothing is sent anyway.
+        /// </summary>
+        public bool PlaysRules(int rules)
+        {
+            if (Rules == null) return true;
+            foreach (int r in Rules)
+                if (r == rules) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The sign-ins this server's /auth/exchange takes now ("apple", "device", "google",
+        /// "play_games"). Null when the document has none: a server older than Sign in with Apple
+        /// and link codes, which offers neither. Served, never stored; not a flag.
+        /// </summary>
+        public List<string> AuthProviders;
 
         /// <summary>The compiled-in document: what the app plays by until a server has answered.</summary>
         public static AppConfig Defaults => new AppConfig();
@@ -167,6 +237,15 @@ namespace Carrom.Game.Net
             Current = config ?? Defaults;
             Changed?.Invoke(Current);
         }
+
+        /// <summary>Whether this server's /auth/exchange takes the provider now.</summary>
+        public bool TakesProvider(string provider) => AuthProviders != null && AuthProviders.Contains(provider);
+
+        /// <summary>
+        /// Link codes may be offered: the server has them (it lists auth_providers, which only
+        /// servers with link codes do) and has not switched them off (flags.link_codes).
+        /// </summary>
+        public bool LinkCodes => AuthProviders != null && Flag("link_codes");
 
         /// <summary>
         /// Unknown flags count as on, the shared server's rule, except the two whose compiled
@@ -189,10 +268,34 @@ namespace Carrom.Game.Net
             if (o["online_aim_guide"]?.Type == JTokenType.String) c.OnlineAimGuide = (string)o["online_aim_guide"];
             c.Economy = EconomyNumbers.From(o["economy"]);
             c.RoomCards = RoomCardRules.From(o["room_cards"]);
+            c.Ads = AdRules.From(o["ads"]);
             if (o["flags"] is JObject flags)
                 foreach (var p in flags.Properties())
                     if (p.Value.Type == JTokenType.Boolean) c.Flags[p.Name] = (bool)p.Value;
+            c.Rules = RulesFrom(o["rules"]) ?? new[] { 1 };
+            if (o["auth_providers"] is JArray providers)
+            {
+                c.AuthProviders = new List<string>();
+                foreach (var p in providers)
+                    if (p.Type == JTokenType.String) c.AuthProviders.Add((string)p);
+            }
             return c;
+        }
+
+        /// <summary>A list of positive whole versions, ascending; anything else (or an empty list) is null.</summary>
+        static IReadOnlyList<int> RulesFrom(JToken t)
+        {
+            if (!(t is JArray a)) return null;
+            var list = new List<int>();
+            foreach (var v in a)
+            {
+                long? n = v.Type == JTokenType.Integer ? (long)v : (long?)null;
+                if (n == null || n < 1 || n > int.MaxValue) return null;
+                if (!list.Contains((int)n)) list.Add((int)n);
+            }
+            if (list.Count == 0) return null;
+            list.Sort();
+            return list;
         }
     }
 }

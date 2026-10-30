@@ -44,11 +44,11 @@ namespace Carrom.Game.UI
             switch (voice.State)
             {
                 case VoiceState.Live:
-                    _ = voice.SetMicrophone(!voice.Talking);
+                    voice.SetMicrophone(!voice.Talking).Forget("voice.mic");
                     break;
                 case VoiceState.Unavailable:
                     App.Instance?.Ui.Toast(voice.Reason);
-                    _ = voice.Retry();
+                    voice.Retry().Forget("voice.retry");
                     break;
                 case VoiceState.Joining:
                     App.Instance?.Ui.Toast("Connecting voice chat…");

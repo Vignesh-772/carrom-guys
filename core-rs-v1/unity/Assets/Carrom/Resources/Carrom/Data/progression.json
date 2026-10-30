@@ -1,0 +1,332 @@
+{
+  "version": 1,
+  "note": "Shared by the Unity client (Resources) and carrom-core (include_str!). The server grants from this table, never from client-sent amounts. Numbers follow docs/research/progression.md, scoped for v1.",
+  "xp": {
+    "curve": "xp_to_next(L) = 3*L*(L+40)/2 for L < cap_level, cap_xp from cap_level on",
+    "cap_level": 100,
+    "cap_xp": 21000,
+    "online_win": 100,
+    "online_loss": 40,
+    "online_min_shots": 3,
+    "own_piece": 5,
+    "queen_cover": 20,
+    "match_bonus_cap": 60,
+    "first_win_of_day": 100,
+    "computer_win": 30,
+    "computer_loss": 10,
+    "computer_daily_cap": 150,
+    "stage_first_clear": 60,
+    "stage_star": 20,
+    "mission": 40
+  },
+  "ranks": [
+    { "from": 1, "name": "Rookie" },
+    { "from": 3, "name": "Novice" },
+    { "from": 6, "name": "Club Player" },
+    { "from": 10, "name": "Striker" },
+    { "from": 15, "name": "Sharpshooter" },
+    { "from": 21, "name": "Expert" },
+    { "from": 28, "name": "Master" },
+    { "from": 36, "name": "Grandmaster" },
+    { "from": 45, "name": "Champion" },
+    { "from": 55, "name": "Maestro" },
+    { "from": 66, "name": "Legend" }
+  ],
+  "level_rewards": {
+    "coins_base": 50,
+    "coins_per_level": 10,
+    "coins_cap": 300,
+    "room_card_every": 5,
+    "items": {
+      "4": "striker.copper",
+      "8": "coins.sandalwood",
+      "10": "striker.ruby",
+      "15": "board.teak",
+      "20": "striker.sapphire",
+      "25": "coins.marble",
+      "30": "board.rosewood",
+      "40": "striker.gold",
+      "50": "board.ebony",
+      "75": "striker.diamond",
+      "100": "board.royal"
+    }
+  },
+  "daily": {
+    "reset": "00:00 UTC; the loop advances only when claimed and never resets",
+    "days": [
+      { "coins": 100, "room_cards": 1 },
+      { "coins": 120, "room_cards": 1 },
+      { "coins": 150, "room_cards": 1 },
+      { "coins": 180, "room_cards": 1 },
+      { "coins": 200, "room_cards": 1, "xp": 50 },
+      { "coins": 220, "room_cards": 1 },
+      { "coins": 300, "room_cards": 2, "xp": 100 }
+    ]
+  },
+  "free_chest": {
+    "cooldown_hours": 8,
+    "max_banked": 2,
+    "contents": { "coins": 50, "xp": 20 }
+  },
+  "missions": {
+    "per_day": 3,
+    "selection": "for UTC day number d (days since 1970-01-01), mission k in 0..per_day is pool[(d*7 + k*3) % len], skipping repeats by stepping +1",
+    "pool": [
+      { "id": "play_3", "text": "Play 3 games", "metric": "games", "target": 3, "coins": 40 },
+      { "id": "win_1", "text": "Win a game", "metric": "wins", "target": 1, "coins": 50 },
+      { "id": "pocket_12", "text": "Pocket 12 coins", "metric": "pieces", "target": 12, "coins": 40 },
+      { "id": "queen_1", "text": "Cover the queen", "metric": "queens", "target": 1, "coins": 60 },
+      { "id": "stars_3", "text": "Earn 3 Journey stars", "metric": "stars", "target": 3, "coins": 50 },
+      { "id": "win_online", "text": "Win an online game", "metric": "online_wins", "target": 1, "coins": 60 },
+      { "id": "clean_win", "text": "Win without a foul", "metric": "clean_wins", "target": 1, "coins": 60 },
+      { "id": "pocket_30", "text": "Pocket 30 coins", "metric": "pieces", "target": 30, "coins": 70 }
+    ]
+  },
+  "journey": {
+    "first_clear_coins": 30,
+    "checkpoints": {
+      "4": { "coins": 100, "xp": 50 },
+      "8": { "coins": 150, "room_cards": 1, "xp": 80 },
+      "12": { "coins": 300, "room_cards": 1, "xp": 150, "chapter_board": true }
+    },
+    "star_road": { "every": 15, "coins": 100 }
+  },
+  "items": {
+    "striker.copper": { "name": "Copper Striker", "kind": "striker" },
+    "striker.ruby": { "name": "Ruby Striker", "kind": "striker" },
+    "striker.sapphire": { "name": "Sapphire Striker", "kind": "striker" },
+    "striker.gold": { "name": "Gold Striker", "kind": "striker" },
+    "striker.diamond": { "name": "Diamond Striker", "kind": "striker" },
+    "coins.sandalwood": { "name": "Sandalwood Coins", "kind": "coin_set" },
+    "coins.marble": { "name": "Marble Coins", "kind": "coin_set" },
+    "board.teak": { "name": "Teak Board", "kind": "board" },
+    "board.rosewood": { "name": "Rosewood Board", "kind": "board" },
+    "board.ebony": { "name": "Ebony Board", "kind": "board" },
+    "board.royal": { "name": "Royal Board", "kind": "board" },
+    "board.chennai": { "name": "Chennai Classic", "kind": "board", "source": "career" },
+    "board.tamilnadu": { "name": "Tamil Nadu Teak", "kind": "board", "source": "career" },
+    "board.india": { "name": "National Ebony", "kind": "board", "source": "career" },
+    "striker.district": { "name": "District Champion Striker", "kind": "striker", "source": "career" },
+    "striker.state": { "name": "State Champion Striker", "kind": "striker", "source": "career" },
+    "striker.national": { "name": "National Champion Striker", "kind": "striker", "source": "career" },
+    "striker.champion": { "name": "Champion Striker", "kind": "striker", "source": "ranked" },
+    "board.mumbai": { "name": "Mumbai Chawl Board", "kind": "board", "source": "journey" },
+    "board.kolkata": { "name": "Kolkata Para Board", "kind": "board", "source": "journey" },
+    "board.goa": { "name": "Goa Shack Board", "kind": "board", "source": "journey" },
+    "board.jaipur": { "name": "Jaipur Haveli Board", "kind": "board", "source": "journey" },
+    "board.kerala": { "name": "Kerala Houseboat Board", "kind": "board", "source": "journey" }
+  },
+  "career": {
+    "note": "Career rewards live in career.json per tier (win_reward, title_reward, champion_reward). Each title and championship is granted once per id.",
+    "file": "career.json"
+  },
+  "ranked": {
+    "start_rating": 1000,
+    "system": "glicko2",
+    "divisions": [
+      { "id": "bronze", "name": "Bronze", "from": 0 },
+      { "id": "silver", "name": "Silver", "from": 1000 },
+      { "id": "gold", "name": "Gold", "from": 1300 },
+      { "id": "platinum", "name": "Platinum", "from": 1600 },
+      { "id": "diamond", "name": "Diamond", "from": 1900 },
+      { "id": "champion", "name": "Champion", "from": 2200 }
+    ],
+    "division_reward": {
+      "bronze": { "coins": 0 },
+      "silver": { "coins": 100 },
+      "gold": { "coins": 250 },
+      "platinum": { "coins": 500 },
+      "diamond": { "coins": 1000 },
+      "champion": { "coins": 2000, "items": ["striker.champion"] }
+    },
+    "placement_games": 5
+  },
+  "badges": [
+    {
+      "id": "street_king",
+      "name": "King of the Wharf",
+      "group": "career",
+      "text": "Beat Ice Kuppan",
+      "event": "career.street"
+    },
+    {
+      "id": "first_title",
+      "name": "First Silverware",
+      "group": "career",
+      "text": "Win your first tournament",
+      "event": "career.titles",
+      "target": 1
+    },
+    {
+      "id": "district_champion",
+      "name": "District Champion",
+      "group": "career",
+      "text": "Win the Chennai District Championship",
+      "event": "career.champion.district"
+    },
+    {
+      "id": "state_champion",
+      "name": "State Champion",
+      "group": "career",
+      "text": "Win the Tamil Nadu State Championship",
+      "event": "career.champion.state"
+    },
+    {
+      "id": "national_champion",
+      "name": "National Champion",
+      "group": "career",
+      "text": "Win the National Championship",
+      "event": "career.champion.national"
+    },
+    {
+      "id": "collector",
+      "name": "Trophy Collector",
+      "group": "career",
+      "text": "Win all 24 tournaments",
+      "event": "career.titles",
+      "target": 24
+    },
+    {
+      "id": "online_debut",
+      "name": "Debut",
+      "group": "online",
+      "text": "Finish your first online match",
+      "event": "online.games",
+      "target": 1
+    },
+    {
+      "id": "online_wins_10",
+      "name": "Contender",
+      "group": "online",
+      "text": "Win 10 online matches",
+      "event": "online.wins",
+      "target": 10
+    },
+    {
+      "id": "online_wins_100",
+      "name": "Veteran",
+      "group": "online",
+      "text": "Win 100 online matches",
+      "event": "online.wins",
+      "target": 100
+    },
+    {
+      "id": "win_streak_5",
+      "name": "On Fire",
+      "group": "online",
+      "text": "Win 5 online matches in a row",
+      "event": "online.streak",
+      "target": 5
+    },
+    {
+      "id": "division_silver",
+      "name": "Silver Division",
+      "group": "online",
+      "text": "Reach Silver",
+      "event": "ranked.division",
+      "target": "silver"
+    },
+    {
+      "id": "division_gold",
+      "name": "Gold Division",
+      "group": "online",
+      "text": "Reach Gold",
+      "event": "ranked.division",
+      "target": "gold"
+    },
+    {
+      "id": "division_platinum",
+      "name": "Platinum Division",
+      "group": "online",
+      "text": "Reach Platinum",
+      "event": "ranked.division",
+      "target": "platinum"
+    },
+    {
+      "id": "division_diamond",
+      "name": "Diamond Division",
+      "group": "online",
+      "text": "Reach Diamond",
+      "event": "ranked.division",
+      "target": "diamond"
+    },
+    {
+      "id": "division_champion",
+      "name": "Champion Division",
+      "group": "online",
+      "text": "Reach Champion",
+      "event": "ranked.division",
+      "target": "champion"
+    },
+    {
+      "id": "queen_hunter",
+      "name": "Queen Hunter",
+      "group": "skill",
+      "text": "Cover the queen 25 times",
+      "event": "queens",
+      "target": 25
+    },
+    {
+      "id": "sharpshooter",
+      "name": "Sharpshooter",
+      "group": "skill",
+      "text": "Pocket two of your coins with one strike",
+      "event": "multi_pot",
+      "target": 2
+    },
+    {
+      "id": "cushion_master",
+      "name": "Cushion Master",
+      "group": "skill",
+      "text": "Pocket a coin off a cushion 20 times",
+      "event": "cushion_pots",
+      "target": 20
+    },
+    {
+      "id": "clean_sweep",
+      "name": "Clean Sweep",
+      "group": "skill",
+      "text": "Win a board without your opponent pocketing a coin",
+      "event": "clean_sweep"
+    },
+    {
+      "id": "perfect_chapter",
+      "name": "Perfect Practice",
+      "group": "training",
+      "text": "Earn 3 stars on every drill in a chapter",
+      "event": "journey.perfect_chapter"
+    },
+    {
+      "id": "level_10",
+      "name": "Level 10",
+      "group": "level",
+      "text": "Reach level 10",
+      "event": "level",
+      "target": 10
+    },
+    {
+      "id": "level_25",
+      "name": "Level 25",
+      "group": "level",
+      "text": "Reach level 25",
+      "event": "level",
+      "target": 25
+    },
+    {
+      "id": "level_50",
+      "name": "Level 50",
+      "group": "level",
+      "text": "Reach level 50",
+      "event": "level",
+      "target": 50
+    },
+    {
+      "id": "level_100",
+      "name": "Level 100",
+      "group": "level",
+      "text": "Reach level 100",
+      "event": "level",
+      "target": 100
+    }
+  ]
+}

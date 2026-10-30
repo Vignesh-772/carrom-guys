@@ -5,6 +5,7 @@ using System;
 using Carrom.Core;
 using Carrom.Game.Play;
 using Carrom.Game.Services;
+using Carrom.Game.Services.Online;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -68,6 +69,9 @@ namespace Carrom.Game.UI
         /// be a whole screen that rebuilt the lobby behind it (and the lobby again on close),
         /// which re-rendered home every time the gear was tapped.
         /// </summary>
+        /// <summary>The settings row that turns telemetry off (PlatformRules.UsageSharing: not on iOS).</summary>
+        public const string ShareUsageLabel = "Share usage and crash data";
+
         public static VisualElement SettingsSheet(Action back, Action onQualityChanged, Action account = null)
         {
             var sheet = Ui.Sheet();
@@ -86,22 +90,38 @@ namespace Carrom.Game.UI
 
             sheet.Add(Section("GRAPHICS"));
             var levels = (Quality[])Enum.GetValues(typeof(Quality));
-            var names = Array.ConvertAll(levels, q => q.ToString());
+            // Auto says what it picked for this phone, so a player on Low knows why the table looks plainer.
+            var auto = DeviceTier.Resolve(Quality.Auto, QualityTier.Detected, QualityTier.Cap);
+            var names = Array.ConvertAll(levels, q => DeviceTier.Label(q, auto));
             sheet.Add(Ui.Segmented(names, Math.Max(0, Array.IndexOf(levels, Settings.Quality)), i =>
             {
                 Settings.Quality = levels[i];
                 onQualityChanged?.Invoke();
-            }, 120, 36));
+            }, 120, 32));
 
             sheet.Add(Section("HELP AND LEGAL"));
-            sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
+            if (PlatformRules.Teasers) sheet.Add(LinkRow("language", "Language", "English", () => App.Instance?.Ui.Toast("More languages are on the way")));
             sheet.Add(LinkRow("support_agent", "Help and support", null, () => { back(); HelpScreen.Show(); }));
             sheet.Add(LinkRow("flag", "Report a problem", null, () => { back(); HelpScreen.Report(); }));
+            // On unless the player turns it off (owner, 21 October 2026); off sends nothing at all.
+            // One row and no note: the sheet does not scroll, so every row costs height on a
+            // short phone; the privacy policy just below says what is sent.
+            if (PlatformRules.UsageSharing)
+                sheet.Add(Toggle("bar_chart", ShareUsageLabel, Settings.ShareUsage, v =>
+                {
+                    Settings.ShareUsage = v;
+                    TelemetryHooks.ApplyConsent();
+                }));
             sheet.Add(LinkRow("privacy_tip", "Privacy policy", null, () => Links.Open(ClientConfig.Current.PrivacyUrl)));
+            // Google's form for the consent given for ads, where the law asks for one (the privacy
+            // policy promises it here). Known once ads have asked Google this session or before.
+            if (RewardedAds.Shared.PrivacyOptionsRequired)
+                sheet.Add(LinkRow("shield", "Privacy choices", null, () => RewardedAds.Shared.ShowPrivacyOptions().Forget("settings.ad_privacy")));
             sheet.Add(LinkRow("gavel", "Terms of service", null, () => Links.Open(ClientConfig.Current.TermsUrl)));
 
             // The developers' server field: hidden from players, shown by seven taps on the
-            // version (or while an override is set, so nobody forgets they are on one).
+            // version (on iOS only in a development build: PlatformRules), or while an override
+            // is set, so nobody forgets they are on one.
             var dev = Ui.Column();
             dev.Add(Section("SERVER (DEVELOPERS)"));
             var server = new TextField { value = Settings.ServerOverride };
@@ -120,9 +140,19 @@ namespace Carrom.Game.UI
             }
             server.RegisterValueChangedCallback(e => Settings.ServerOverride = e.newValue.Trim());
             dev.Add(server);
-            var hint = Ui.Body("e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 28, Ui.Dim);
+            var hint = Ui.Body(PlatformRules.Ios
+                ? "e.g. http://192.168.1.20:8080, a laptop on the same Wi-Fi. Empty = production."
+                : "e.g. http://10.0.2.2:8080 from the Android emulator. Empty = production.", 28, Ui.Dim);
             hint.style.marginTop = 8;
             dev.Add(hint);
+            // A development build sends crash reports (keyed dev_build) but no analytics unless
+            // asked, so testers' taps stay out of the players' numbers.
+            if (Debug.isDebugBuild && PlatformRules.UsageSharing)
+                dev.Add(Toggle("bar_chart", "Analytics from this build", Settings.DevAnalytics, v =>
+                {
+                    Settings.DevAnalytics = v;
+                    TelemetryHooks.ApplyConsent();
+                }));
             dev.style.display = string.IsNullOrEmpty(Settings.ServerOverride) ? DisplayStyle.None : DisplayStyle.Flex;
             sheet.Add(dev);
 
@@ -147,7 +177,7 @@ namespace Carrom.Game.UI
             int taps = 0;
             version.RegisterCallback<ClickEvent>(_ =>
             {
-                if (++taps < 7) return;
+                if (++taps < 7 || !PlatformRules.DeveloperServer(Debug.isDebugBuild)) return;
                 dev.style.display = DisplayStyle.Flex;
             });
             sheet.Add(version);

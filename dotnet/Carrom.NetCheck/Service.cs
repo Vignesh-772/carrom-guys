@@ -141,7 +141,7 @@ static class Service
 
     // ---- a quick match against the server's sparring bot ----------------------------------------
 
-    static string Url(string token) => $"{Http.Ws}/ws?token={Uri.EscapeDataString(token)}&platform=android&build=1";
+    static string Url(string token) => $"{Http.Ws}/ws?token={Uri.EscapeDataString(token)}&platform=android&build=1&rules={Params.RulesVersion}";
 
     static async Task Sparring()
     {

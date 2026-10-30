@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A build with no AdMob app id: nothing of the ads SDK, so nothing reads an
+     APPLICATION_ID that is not there (build.gradle picks this file then). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

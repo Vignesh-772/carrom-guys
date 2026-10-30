@@ -52,7 +52,7 @@ namespace Carrom.Game.UI
             if (progress == null)
             {
                 body.Add(Ui.Body("Rewards need the progression service.", 32, Ui.Muted));
-                app.Ui.Show(view.Screen);
+                app.Ui.Show(view.Screen, "rewards");
                 return;
             }
             body.Add(Calendar(app, progress));
@@ -68,7 +68,7 @@ namespace Carrom.Game.UI
             view.Screen.RegisterCallback<AttachToPanelEvent>(_ => progress.Changed += changed);
             view.Screen.RegisterCallback<DetachFromPanelEvent>(_ => progress.Changed -= changed);
             if (keepOffset >= 0 && _shown != null) app.Ui.Replace(_shown, view.Screen);
-            else app.Ui.Show(view.Screen);
+            else app.Ui.Show(view.Screen, "rewards");
             _shown = view.Screen;
             if (keepOffset >= 0) view.Scroll.JumpWhenReady(keepOffset);
             else Page.Enter(view);
@@ -288,6 +288,7 @@ namespace Carrom.Game.UI
         /// <summary>A chest that wants opening: a quick wiggle, then a rest.</summary>
         static void Shake(VisualElement e)
         {
+            Tween.Loops(e);
             long start = (long)(Time.realtimeSinceStartupAsDouble * 1000);
             e.style.transformOrigin = new TransformOrigin(new Length(50, LengthUnit.Percent), new Length(85, LengthUnit.Percent));
             e.schedule.Execute(() =>

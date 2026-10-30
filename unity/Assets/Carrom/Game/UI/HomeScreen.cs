@@ -19,14 +19,17 @@ namespace Carrom.Game.UI
             public Action VsComputer, PassAndPlay, Online, Shop, Settings;
         }
 
-        /// <summary>The lobby wall: the generated backdrop, stretched over the whole panel.</summary>
+        /// <summary>
+        /// The lobby wall: the generated backdrop, stretched over the whole panel. Opaque
+        /// (an opaque picture on an opaque colour), so the table is not drawn behind it.
+        /// </summary>
         public static VisualElement Backdrop()
         {
             var b = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("backdrop"));
             b.style.position = Position.Absolute;
             b.style.left = b.style.right = b.style.top = b.style.bottom = 0;
             b.style.backgroundColor = Ui.Hex("#2a1508");
-            return b;
+            return UiRoot.MarkOpaque(b);
         }
 
         public static VisualElement Build(Actions act)
@@ -103,7 +106,8 @@ namespace Carrom.Game.UI
         /// <summary>Room kept free above the bottom bar: its raised tab and a 24 px gap.</summary>
         const float NavClearance = 72;
 
-        static VisualElement Logo(bool compact)
+        /// <summary>The brand: the striker, CARROM and the GUYS ribbon (also the loading view's).</summary>
+        public static VisualElement Logo(bool compact)
         {
             float k = compact ? 0.76f : 1f;
             var box = Ui.Column().NoPick();
@@ -251,12 +255,14 @@ namespace Carrom.Game.UI
             var grid = Ui.Column();
             var progress = Progress.Service;
             var career = CareerMode.Service;
-            var ranked = career?.Ranked;
+            // The career always has a standing (a starting rating), but ranked play is not open:
+            // where teasers are off (iOS) the tile says what can be played instead.
+            var ranked = PlatformRules.Teasers ? career?.Ranked : null;
 
             var row1 = Ui.Row();
             row1.style.alignItems = Align.Stretch;
             row1.Add(Tile("teal", "art_break", "VS COMPUTER", ComputerLadder(), act.VsComputer, tileH));
-            var online = Tile("blue", null, "ONLINE", ranked != null ? $"{ranked.DivisionName} · {ranked.Rating:N0}" : "Quick match & rooms", act.Online, tileH);
+            var online = Tile("blue", null, "ONLINE", ranked != null ? $"{ranked.DivisionName} · {ranked.Rating:N0}" : PlatformRules.Teasers ? "Quick match & rooms" : "Rooms with friends", act.Online, tileH);
             if (ranked != null)
             {
                 var shield = Widgets.DivisionBadge(ranked.Division, compact ? 104 : 128);

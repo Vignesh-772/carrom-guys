@@ -13,14 +13,16 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 - **Auth:** `Authorization: Bearer <access_token>`.
   - Access tokens are HS256 JWTs with `aud: "carrom"` and a 15-minute lifetime.
   - A token whose audience is another app is rejected with `401 wrong_app`.
-- **Errors:** always `{"error": "<code>", "message": "<human text>"}`.
+- **Errors:** always `{"error": "<code>", "message": "<human text>"}`, sometimes with more fields named where the code is.
 - **Version gating:** every request may carry `platform` and `build`, either as query parameters or as `x-client-platform` / `x-client-build` headers.
   - Below `min_supported_build`, REST returns `426 update_required` and the socket closes with code 4001.
   - The Android app's `build` is the installed APK's version code (what Play shows), read from the package manager at launch; the editor says 1.
+  - The iOS app's `build` is its CFBundleVersion (the build number App Store Connect shows), a whole number set by `tool/unity.sh ios BUILD`.
+- **Rules version:** every request may also carry `rules` (query) or `x-client-rules` (header), the version of the rules the app plays. Absent means 1. See [Rules versions](#rules-versions): it is what keeps apps already installed playing online.
 - **Money:** every mutation of coins or room cards is a ledger entry with a unique idempotency key. Replaying a request returns the first result and never applies it twice.
 
 ## Config
-`GET /app-config?platform=android&build=12` returns the following. It is cacheable, and the server sends an `ETag`.
+`GET /app-config?platform=android&build=12` returns the following. It is cacheable, and the server sends an `ETag`: the stored document's, with the rules versions it plays after it (`"<sha>-rules-1.2"`), so a phone holding the document from a server that played other versions fetches it again.
 ```json
 {
   "config_version": 3,
@@ -36,7 +38,9 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   "room_cards": {"refill_when_below": 1, "refill_to": 10, "refill_step": 10, "refill_minutes": 30,
                  "price_coins": 100, "max_per_purchase": 50, "welcome": 10},
   "matchmaking": {"bot_offer_after_seconds": 30},
-  "match": {"disconnect_grace_seconds": 60, "timeouts_to_forfeit": 3}
+  "match": {"disconnect_grace_seconds": 60, "timeouts_to_forfeit": 3},
+  "ads": {"rewarded_ad_units": []},
+  "rules": [1, 2]
 }
 ```
 - Unknown flags count as **on**, which is ChessMate's rule. So a new flag that must start off has to be written as `false` explicitly.
@@ -50,36 +54,338 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
   - `price_coins` is the shop price of one card (the catalog's `room_card_price_coins` reads it too), `max_per_purchase` the most one `/shop/buy` takes, and `welcome` the cards a new account starts with.
   - Help, the store's "coming soon" note and the out-of-cards messages are written from these numbers, never from copies in the app.
 - **`matchmaking`** and **`match`** are the server's own timings; the app does not read them yet.
+- **`ads.rewarded_ad_units`** lists the rewarded ad units (`ca-app-pub-…/N` or just `N`) whose SSV callbacks the server credits; empty credits any unit (and the server logs a warning on each callback). A callback from another unit answers `200 {credited: false, reason: "unknown_ad_unit"}` and leaves the ticket for one of ours. The list is public: `GET /app-config` serves the whole document, and the ids ship in the app anyway. A release build offers ads only from a unit this list lets through (`AdRules.Credits`, the server's own rule). Which unit the app loads is Remote Config's `admob_rewarded_unit_android` (`docs/ads-setup.md`).
+- **`rules`** (`[1, 2]`) lists the rules versions this server plays, ascending; see [Rules versions](#rules-versions). The server adds it when serving the document. It is not stored: `PUT /admin/config` ignores it.
+- **`auth_providers`** (`["apple", "device", "play_games"]`) lists the providers this server's `/auth/exchange` takes now, ascending: `device` always, and each of `play_games`, `apple` and `google` once its credentials are set. Like `rules`, the server adds it when serving, never stores it, and puts it in the `ETag`. The app offers Sign in with Apple only when `apple` is listed. A document without the field comes from a server older than Apple sign-in and link codes. The app then offers neither, and Play Games keeps its own fallback (`unknown_provider`).
+- **`flags.link_codes`** switches link codes off (Accounts, below). Every `/auth/link-code` route then answers `403 feature_disabled`, and the app hides both entries. Unknown flags count as on, so link codes start on with no write to the document. That is also why the app looks for `auth_providers`, not this flag, to know the server has link codes at all.
+
+## Rules versions
+A **rules version** names how a shot plays: the physics and its constants, the three rule sets, the opening layout and the Journey stages. It is `RULES_VERSION` in `core-rs/src/params.rs` and `Params.RulesVersion` on the phone, and the conformance corpus pins it. Two cores agree on a shot only if they carry the same number. It is neither the API's `/v1` nor the build number.
+
+- **1** is every build released before versions existed, as it has played since the 6 October piece change (b5e36fd): `core-rs-v1` is that core. Those apps send no version, and **absent means 1** everywhere in this document.
+  - **Builds from before the piece change are not rules 1.** Android builds 1–5 ([ADR 0006](adr/0006-rules-versions-frozen-cores.md)) also send no version, but they play an older core that no server keeps, so they stay out of step online exactly as they are today. Rules versions do not reach them: only the build floor (`min_supported_build` 6, an update prompt) or a frozen core of their own, chosen by `build`, would, and choosing between those is the owner's call.
+- **2** is the release that brings three-player Freestyle, contacts resolved at the moment of touch, and bigger pieces (40 mm coins, a 51.1 mm striker, pockets that capture at 27.78 mm and a 40.22 mm opening pitch, from 36, 46, 25 and 36.2 mm; the board is unchanged), so a shot on rules 2 plays differently from the same shot on 1.
+- **The phone plays only its own version.** The **server plays every version still in players' hands, each on its own core**: `carrom-core` for the newest, and frozen copies for older ones (`carrom-core-v1`, `core-rs-v1/core-rs` in this repository). Every match, quick-match queue, room and Journey claim belongs to exactly one version and is decided by that version's core. Players on different versions never share a game.
+- **Deploy order:** the server ships before any app on a new version. An app that meets a server without its version holds its Journey claims and does not animate that server's matches from its own core (below), rather than play apart from it.
+
+### Where the version travels
+
+| Where | How | What reads it |
+|---|---|---|
+| Socket | `GET /ws?token=…&platform=android&build=12&rules=2` | The connection's version, for everything it does: queues, rooms, matches. |
+| REST | `x-client-rules: 2` header, or `rules=2` in the query, beside `platform` and `build` | `POST /rooms` (the room takes it) and `POST /rooms/join` (must match the room's). Other routes ignore it. Something that is not a whole number answers `400 bad_rules` on those two. |
+| Journey claim | `"rules": 2` in the body of `POST /journey/verify` | The version the stage was **played** on, stamped when the win was queued, never the app's current one: a claim queued before an app update keeps its version. The header is not read on this route. |
+
+### What the server does with it
+- **The socket:** a `rules` that is not a whole number fails the handshake with HTTP 400, as a bad `build` does. A version the server does not play is upgraded and then closed with **`4006`** (`close_code::RULES_UNSUPPORTED`). The close reason is `{"required": R, "yours": Y}` (JSON, under 123 bytes), where `R` is the server's newest version when `Y` is above it, and otherwise the oldest version it plays above `Y`, so `Y < R` always means update. It is not 4001, because the build may be current and the server the one behind. A build below `min_supported_build` gets 4001 first, whatever its version.
+- **Quick match:** queues are kept per mode, players and version. There is no three-player queue yet.
+- **Rooms:** a room takes the version of the `POST /rooms` that created it. Joining with another version answers `409 rules_mismatch`, with `required` set to the room's version.
+- **Matches** run on their version's core, and `match_found` and `state_resume` say which (`rules`).
+- **Journey claims** replay on the claim's version, against that version's own stages, so a v1 win is checked on v1's layouts and physics. The answer carries `rules`: the version whose core replayed it.
+  - **The star count is that replay's** (`Won {stars}`), from that version's own `stars` thresholds, which were measured on its physics; never re-scored against the live stage's.
+  - **What the stars pay comes from the live tables:** the stage is looked up there by id for the `stage:{id}:star{n}` grants and any Star Road step. A stage id the live tables do not have answers `404 no_such_stage`, and so does one the claim's version does not have.
+- **An app updated in the middle of things:**
+  - **In a match:** a socket whose version differs from its live match's gets no `state_resume`. It gets `error{code:"rules_mismatch"}`, and the seat stays away from that match (the disconnect grace, then a forfeit), because the new app cannot play the old match's shots. Its shots, resignation and state requests for that match are ignored.
+  - **In a room:** a member whose socket's version differs from the room's is taken out of the room, as `DELETE /rooms/{id}` would, and told `error{code:"rules_mismatch"}`. This happens when they connect (even while playing a match elsewhere), on any room change, and when a room game they played in ends. A host's `room_start` with such a member present is refused before the card is charged.
+- **`GET /health` and `GET /app-config`** carry `"rules": [1, 2]`, so anyone can see what production plays.
+- **Message shapes do not depend on the version.** In rules 1 and 2 a match's `state`, `outcome`, `shot` and `hash` have the same JSON shapes, so the server writes every message with `carrom-core`'s wire types and carries a rules-1 core's values across through their JSON. Only what the numbers mean differs.
+
+### The `rules_mismatch` error
+```json
+{"error": "rules_mismatch", "message": "This room is on a newer version of Carrom Guys. Update the app to join it.", "required": 2, "yours": 1}
+```
+- **Status** `409`, on `POST /rooms/join` (another version's room), `POST /rooms` and `POST /journey/verify` (a version this server does not play).
+- **`required`** is the version the request needed: the room's, or for a version the server does not play, the same `R` as the 4006 close reason (its newest when `yours` is above it, otherwise the oldest it plays above `yours`). **`yours`** is the version the server read, 1 when absent.
+- **What the app does:**
+  - `yours < required`: this app is behind. Ask the player to update.
+  - `yours > required`, room: the host's app is behind ("Ask the host to update Carrom Guys").
+  - `yours > required`, otherwise: the server is behind. Say online play is being updated, try again later, and keep any Journey claim queued.
+  - A Journey claim with `yours < required` was played on a version the server no longer plays, so it can never be verified. Drop it and tell the player.
+- **`message`** must read right on its own: builds from before versions show it as it comes, without the numbers. The server's are:
+  - joining a newer room: "This room is on a newer version of Carrom Guys. Update the app to join it."
+  - joining an older room: "This room is on an older version of Carrom Guys. Ask the host to update the app."
+  - a version the server no longer plays: "This version of Carrom Guys is no longer played online. Update the app to play."
+  - a version newer than the server: "Online play is being updated. Try again in a little while."
+- **On the socket** the same code arrives as `error{code:"rules_mismatch", message}`, without fields, so the numbers are in the message, which is written to be shown as it comes:
+  - taken out of a room: "This room is on another version of Carrom Guys (rules R; your app plays Y), so you have left it. Everyone in a room needs the same version."
+  - a start refused: "{name} is on another version of Carrom Guys (rules Y; this room plays R). Everyone in a room needs the same version."
+  - a match in progress: "Your game in progress is on another version of Carrom Guys, so this app cannot play it. It ends for you when the time to come back runs out."
+- **What the player sees** (rules-2 app): a room refusal names both versions ("This room is on version 1 of the game rules; you have 2. Ask the host to update the app." or "...Update the app to join."). Wherever this app is the one behind (4001, any `426`, 4006 or `409 rules_mismatch` with `yours < required`) it shows an update screen with a store button: the Play listing on Android, the App Store page from Remote Config's `app_store_url` on iOS (no button while that is empty). A server behind the app says "Online play is being updated. Try again in a little while." and sends no one to the store.
+
+### What the app does with the version
+- **Sends** `Params.RulesVersion` as `rules` on the socket, `x-client-rules` on REST, and in the body of every Journey claim, stamped when the claim was queued.
+- **Checks** the `rules` of `match_found` and `state_resume` against its own. A different number (absent counts as 1) means the server was deployed out of order: show each shot's resulting state as the server sends it rather than animating it from this phone's core, and report it.
+- **Reads** `rules` from `/app-config` (absent counts as `[1]`). While its own version is not listed, it holds its Journey claims: a server from before versions would replay them on rules 1 and refuse them as `not_won`, and the stars would be lost. Online play needs no such check: a server that knows versions closes the socket with 4006, and one that does not sends `match_found` without `rules`.
+  - The app holds each claim by the version stamped on it, and sends the reports queued after a held claim. Before any `/app-config` has been fetched or cached it holds nothing (with no server there is nothing to send to), and a new document that lists a held claim's version sends it.
 
 ## Accounts
-- `POST /auth/exchange` takes `{provider: "device"|"google"|"play_games", token, age_bracket?: "under_13"|"under_18"|"adult", display_name?, device_fingerprint?}`.
+A player has one account, on the server. A phone reaches it through **identities**, each a `(provider, subject)` that belongs to one account at most:
+- `device`: the phone's own random id. Every guest has one.
+- `play_games`: Android's Play Games player.
+- `apple`: Sign in with Apple on the iPhone.
+- `google`: recorded from Play Games for a later cross-platform Google sign-in. Nothing signs in with it yet.
+
+Several phones, on either platform, may hold one account. **Two accounts are never merged.** A link code carries an account to another phone. Why: [ADR 0008](adr/0008-account-linking.md).
+
+### Signing in
+- `POST /auth/exchange` takes `{provider: "device"|"google"|"play_games"|"apple", token, nonce?, authorization_code?, age_bracket?: "under_13"|"under_18"|"adult", display_name?, device_fingerprint?, restore?}`.
   - `device_fingerprint` is a salted SHA-256 (64 hex characters) of the phone's device identifier, for device binding. The welcome reward is paid once per phone, and the admin page shows accounts that share a phone. An invalid one is ignored.
-  - It returns `{access_token, refresh_token, user}`.
-  - The first sign-in with no age bracket answers `400 age_bracket_required`.
-- `POST /auth/refresh` takes `{refresh_token}` and returns the same shape. Refresh tokens rotate, and reusing an old one revokes the whole session chain.
-- `POST /auth/link` (Bearer) takes `{provider: "google"|"play_games", token}` and returns `{user}`. It attaches the identity to the signed-in (usually guest) account.
+  - `nonce` and `authorization_code` are for `apple` only ([Sign in with Apple](#sign-in-with-apple)).
+  - `restore` decides whether an account waiting to be deleted is brought back ([Deleting an account](#deleting-an-account)).
+  - It returns `{access_token, refresh_token, expires_in, user}`.
+  - The first sign-in of an identity with no age bracket answers `400 age_bracket_required`.
+  - `400 unknown_provider` means this server has no verifier for that provider. `auth_providers` in Config lists the ones it has.
+  - `410 account_deleted` means the account is waiting to be deleted and `restore` was not true.
+- `POST /auth/refresh` takes `{refresh_token}` and returns the same shape. Refresh tokens rotate. Reusing an old one revokes every session the account has, on every phone; each phone then comes back through its own identity.
+- `POST /auth/link` (Bearer) takes `{provider: "google"|"play_games"|"apple", token, nonce?, authorization_code?}` and returns `{user}`. It attaches the identity to the signed-in account.
+  - It never moves an identity. When another account holds it, the answer is `409 identity_taken`, and the app offers to switch: `/auth/exchange` with that identity.
+  - Its other errors: `401 bad_identity_token` (the provider refused the token), `501 provider_not_configured` (no verifier here) and `503 provider_unavailable`.
 
 ### Google Play Games
-- **The token** for `play_games` is a one-time **server auth code** from Play Games Services v2: `GamesSignInClient.requestServerSideAccess(WEB_CLIENT_ID, false)`, where `WEB_CLIENT_ID` is the web OAuth client of the `carrom-guys` project (`382383627088-53mjtm70mq4g7pnhtc4b5uj98t0b9ai2.apps.googleusercontent.com`).
+- **The token** for `play_games` is a one-time **server auth code** from Play Games Services v2: `GamesSignInClient.requestServerSideAccess(WEB_CLIENT_ID, forceRefresh, scopes)`. `WEB_CLIENT_ID` is the web OAuth client of the `carrom-guys` project (`382383627088-53mjtm70mq4g7pnhtc4b5uj98t0b9ai2.apps.googleusercontent.com`).
   - A code is single-use: every request that carries one needs a fresh code, including a retry.
+  - **Scopes:** `[AuthScope.OPEN_ID]` for a code the player asked for: a button, a switch or a link code. The launch's own requests use the two-argument call. The reason is that Google shows a one-time consent screen for an added scope, and launch must never show one. play-services-games-v2 22.1.0 has the three-argument call; it answers an `AuthResponse`, whose `getAuthCode()` is the token. When the three-argument call fails in any way but a cancel, the app asks once more with the two-argument call: a Google identity is never worth a failed sign-in. A player who declines the consent screen still gets a code, without `OPEN_ID`.
 - **The server** trades the code at `https://oauth2.googleapis.com/token` (`grant_type=authorization_code`, empty `redirect_uri`) with `CARROM_PLAY_GAMES_CLIENT_ID` / `CARROM_PLAY_GAMES_CLIENT_SECRET`, then reads `GET https://games.googleapis.com/games/v1/players/me`. The identity is provider `play_games`, subject `playerId`.
 - **`/auth/exchange`** behaves as for `device` and `google`: it creates the account on first sight, which needs `age_bracket`. A new account with no `display_name` is named after the Play Games display name.
-- **Errors:**
-  - `409 identity_taken` (link): that Play Games player already has another Carrom account. Nothing is moved; the app offers to switch, which is `/auth/exchange` with a fresh code.
-  - `400 bad_identity_token` (or `401 bad_identity`, the existing exchange code): Google refused the code.
-  - `503 provider_not_configured`: the server has no Play Games client secret. An older server answers `400 unknown_provider` on exchange and `501 provider_not_configured` on link; the app treats both as "not switched on" and stays a guest.
-- **What the app does** (`Game/Net/PlayGamesAccount.cs`):
-  - At launch, when Play Games has signed the player in by itself: a phone with no session and no guest of its own signs in with Play Games, which brings an account back after a reinstall. A new player is asked their age first, as always: the age gate's sign-in then goes through Play Games with a fresh code.
-  - A guest not yet linked is linked. On `identity_taken` the player is asked whether to switch; declining keeps the guest, and later launches stop asking.
-  - The account popup and the profile have "Sign in with Play Games" for an account not linked yet.
-  - After an account deletion nothing signs back in until the player does, since signing in cancels the deletion.
+- **The Google identity.** When the player granted `OPEN_ID`, Google's token answer also carries an `id_token`.
+  - **Checks:** the server checks its `iss` (`https://accounts.google.com` or `accounts.google.com`), `aud` (the web client id) and `exp`. It came straight from Google over TLS on a request this server authenticated, which OpenID Connect accepts in place of a signature check.
+  - **Recording:** it records provider `google`, subject `sub`, on the account this request signed in to, linked to or redeemed into, when no account holds it yet. In a redeem, only when the Play Games player itself is on that account now: a player left on another account keeps its Google identity for its own next sign-in, so one person is never split across two accounts. When another account holds it, the server leaves it there and logs the clash.
+  - It never fails the request and changes no answer. A sign-in that stops at the age gate keeps it for the retry, together with the player.
+- **Errors** (as the server sends them). The server reads Google's own `error` field, not its HTTP status: only `invalid_grant` is the player's code; a refused client (`invalid_client`, `unauthorized_client`, `invalid_request`, `redirect_uri_mismatch`, any 401 or 403, a `players/me` refusal) is the server's own setup, and a timeout, 5xx, 429 or unreadable answer is Google failing. `message` is a fixed sentence, never Google's reply; the app maps the code to its own words anyway.
+
+  | Endpoint | Status and code | Meaning | What the app does |
+  |---|---|---|---|
+  | exchange | `401 bad_identity` | Google refused the code (`invalid_grant`): ask Play Games for a fresh one | Retries once with a fresh code; then "Play Games couldn't confirm your account" (a sign-in with no account of its own falls back to a guest) |
+  | link | `401 bad_identity_token` | the same, on link | the same |
+  | link | `409 identity_taken` | that Play Games player already has another Carrom account | Nothing is moved; offers to switch, which is `/auth/exchange` with a fresh code. Never retried |
+  | exchange | `400 unknown_provider` | the server has no Play Games client id or secret, or is too old to know `play_games` | "Not switched on yet"; stays a guest and stops offering Play Games for the process |
+  | link | `501 provider_not_configured` | the same, on link | the same |
+  | both | `503 provider_unavailable` | the server could not finish with Google: Google refused this server's client, or is down | "Play Games isn't answering right now"; never blames the player, not retried at once. A phone with no account of its own makes no guest (below) |
+  | exchange | `400 age_bracket_required` | a new Play Games player | The age gate, then the same exchange with a fresh code |
+  | exchange | `410 account_deleted` | the account is waiting to be deleted | [Deleting an account](#deleting-an-account) |
+- **What the app does** (`Game/Net/PlayGamesAccount.cs`, `Game/Net/Session.cs`):
+  - **At launch,** when Play Games has signed the player in by itself, a phone with no session and no guest of its own signs in with Play Games. That brings an account back after a reinstall. A new player is asked their age first, as always; the age gate's sign-in then goes through Play Games with a fresh code.
+  - **A guest not yet linked** is linked. On `identity_taken` the player is asked whether to switch. Declining keeps the guest, and later launches stop asking.
+  - **"Sign in with Play Games"** is on the account popup and the profile, for an account not linked yet.
+    - It signs in to Play Games first, then to the game, so a phone with no session goes straight to the account Play Games holds.
+    - One sign-in runs at a time. The profile's button is locked and reads "Signing in…" meanwhile.
+  - **The device id** is kept only once the server has made its guest. If Play Games or the server cannot be reached while a phone with no account of its own signs in, nothing is made: the sign-in stops with the app's own `play_games_unreachable`. Going online then asks "Couldn't reach Play Games", with Try again and Play as guest.
+  - **Logging:** every step is logged with a `[signin]` prefix and reported to `SignInLog.Reported` (`docs/signin-checklist.md`).
+  - **After an account deletion** nothing signs back in until the player does ([Deleting an account](#deleting-an-account)).
   - None of it blocks offline play.
-- `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}}`.
+
+### Sign in with Apple
+iPhone only. Available when `auth_providers` lists `apple`, which needs `CARROM_APPLE_AUDIENCES` on the server.
+- **The token** is the identity token (a JWT) from `ASAuthorizationAppleIDProvider`.
+  - The request asks for **no scopes**: no name, no email.
+  - Its `nonce` is the lowercase hex SHA-256 of a raw nonce. The raw nonce is 32 random bytes, base64url, made fresh for each request to Apple.
+  - The body's `nonce` is the raw nonce. `authorization_code` is the credential's `authorizationCode` as UTF-8 text; send it whenever there is one.
+- **The server** verifies the token against Apple's keys (`https://appleid.apple.com/auth/keys`):
+  - **Key refresh:** hourly. Also, a token that names a key the server does not hold makes it refetch the keys, at most once a minute.
+  - **The checks:** RS256; `iss` is `https://appleid.apple.com`; `aud` is one of `CARROM_APPLE_AUDIENCES` (comma-separated, the bundle id `in.vickyapp.carromguys`); `exp`, with 30 s of leeway; and the token's `nonce` claim equals the lowercase hex SHA-256 of the body's `nonce`. A missing nonce fails.
+  - **The identity** is provider `apple`, subject `sub` (stable for one Apple ID across our team's apps).
+- **A nonce is spent only by a request that succeeds,** one that issued a session or attached the identity. The server remembers spent nonces for the token's life.
+  - `age_bracket_required` and `identity_taken` leave the nonce unspent. So the age gate's retry and the switch to the other account send the same token and nonce, within the token's 10 minutes.
+  - Anything later needs a new request to Apple.
+- **A new account** follows the same rules as for the other providers. The name is `display_name` (the player's chosen name) or a generated one, never Apple's.
+- **`authorization_code`** is what makes revocation possible ([Deleting an account](#deleting-an-account)).
+  - When the server has the Apple key (`CARROM_APPLE_TEAM_ID`, `CARROM_APPLE_KEY_ID`, `CARROM_APPLE_PRIVATE_KEY`), it trades the code at `https://appleid.apple.com/auth/token`. The client id is the token's `aud`; the client secret is an ES256 JWT signed with that key, with `iss` the team, `sub` the client id and `aud` `https://appleid.apple.com`.
+  - It keeps Apple's refresh token for that `(account, sub)`, replacing any earlier one. It never logs the token or sends it to the app.
+  - A failed trade is logged and does not fail the sign-in. Without the key, nothing is traded.
+- **Errors:**
+
+  | Endpoint | Status and code | Meaning | What the app does |
+  |---|---|---|---|
+  | exchange | `401 bad_identity` | the token failed a check (signature, issuer, audience, expiry, nonce), or its nonce is spent | "Couldn't sign in with Apple. Try again." That token is never sent again; trying again asks Apple with a new nonce |
+  | link | `401 bad_identity_token` | the same, on link | the same |
+  | link | `409 identity_taken` | that Apple ID already has another Carrom account | Nothing is moved. Offers to switch: `/auth/exchange` with the same token and nonce |
+  | exchange | `400 unknown_provider` | no `CARROM_APPLE_AUDIENCES` here | Hides the button for the process (`auth_providers` should have hidden it already) |
+  | link | `501 provider_not_configured` | the same, on link | the same |
+  | both | `503 provider_unavailable` | the server holds none of Apple's keys (it could not fetch them) | "Sign in with Apple isn't answering right now. Try again in a minute." |
+  | exchange | `400 age_bracket_required` | a new Apple ID | The age gate, then the same exchange with the same token and nonce |
+  | exchange | `410 account_deleted` | the account is waiting to be deleted | [Deleting an account](#deleting-an-account) |
+- **What the app does** (iOS only; `Game/Net/AppleAccount.cs`, `Game/Services/AppleSignIn.cs`):
+  - **The plugin:** a native call in `Plugins/iOS/CarromNative.mm` runs the request (`ASAuthorizationAppleIDProvider`, no scopes, the hashed nonce); the C# side polls its answer once a frame. The Xcode post-process (`Editor/IosBuild.cs`) adds the Sign in with Apple capability (entitlement `com.apple.developer.applesignin` = `["Default"]`, in `CarromGuys.entitlements` when Unity's project names none) and links `AuthenticationServices` into UnityFramework.
+  - **The button** follows Apple's Human Interface Guidelines for a custom button: Apple's logo and "Sign in with Apple", white on black (`Game/UI/AppleButton.cs`). The logo is painted from its outline, like the rest of the game's art.
+  - **The paths** are Play Games's:
+    - A phone with no session exchanges (the age gate if new).
+    - A signed-in account not yet holding `apple` links.
+    - On `identity_taken` the app offers to switch.
+  - **Before any guest is made:** a new install's first sign-in asks "Played before?" with Sign in with Apple, "I have a link code" and "I'm new here" before the age gate makes a guest (Android shows the same without Apple).
+  - **No silent sign-in:** Apple has none, and its sheet always shows. The refresh token and device id keep a phone signed in; Apple is for a reinstall or a new iPhone.
+  - **Cancelling** Apple's sheet (`ASAuthorizationError` 1001) says nothing.
+  - **Words:** no text on iOS names Play Games, Google or Android, even when the account holds those identities.
+
+### Link codes
+A signed-in phone shows a code, and another phone, Android or iPhone, types it to sign in to the same account. All of these routes answer `403 feature_disabled` while `flags.link_codes` is off. The app offers link codes only when `/app-config` carries `auth_providers`, which servers without link codes lack.
+
+**The code.** It is 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ`, the alphabet of public ids and room codes (31 characters, with no 0, O, 1, I or L).
+- It works once and lasts 10 minutes. An account has one live code at most.
+- It is shown as two groups of three (`7KQ 2MX`). The server reads it after removing spaces and hyphens and upper-casing.
+
+**On the phone that has the account:**
+- `POST /auth/link-code` (Bearer, empty body) returns `201 {code, expires_at, expires_in}`.
+  - `expires_in` is 600 (seconds). The app counts down from it, so a phone whose clock is wrong still shows the right time.
+  - Any account may make one, guest or not, of any age.
+  - Making one cancels the account's earlier live code.
+  - The code appears in this answer only.
+  - **Errors:**
+    - `401`, as for every Bearer route (an account waiting to be deleted gets `401 no_such_user`).
+    - `429 too_many_link_codes {retry_after}`: more than 5 codes in an hour.
+    - `503 link_codes_busy`: no free code could be drawn. Try again.
+- `GET /auth/link-code` (Bearer) returns the newest code this account made in the last hour, as one of:
+  - `{status: "none"}`
+  - `{status: "live", expires_at}`
+  - `{status: "used", used_at, platform}`, where `platform` is the redeeming phone's `android` or `ios`, or null
+  - `{status: "expired", expires_at}`
+  - `{status: "cancelled"}`
+  - `{status: "locked"}` (five wrong tries; see Limits)
+
+  The app polls it every 5 s while the code is on screen.
+- `DELETE /auth/link-code` (Bearer) cancels the live code and answers `204`, also when there is none.
+
+**On the other phone.** Neither route needs a Bearer. A phone that has an account sends its own Bearer, so the server can say what it would leave behind. `device_fingerprint` is as for `/auth/exchange`.
+- `POST /auth/link-code/check {code, device_fingerprint?}` spends nothing and answers `200`:
+  ```json
+  {
+    "account": {"public_id": "Q7M2KX", "name": "Vicky", "avatar": "avatar_07", "level": 12, "coins": 3400,
+                "has_progress": true, "identities": ["device", "play_games"]},
+    "expires_at": "2026-10-22T10:10:00Z",
+    "current": null,
+    "same_account": false,
+    "leave_behind_required": false
+  }
+  ```
+  - `account` is the code's account.
+  - `current` is the Bearer's account in the same shape, or null without a Bearer.
+  - `same_account` means this phone is already signed in to the code's account.
+  - `leave_behind_required` means `current` is another account that has progress, so the redeem must name it.
+  - **The shape of an account:**
+    - `avatar` is null when none was chosen.
+    - `level` comes from the account's XP (1 for a new player).
+    - `has_progress` and `identities` are as on `/me`.
+- `POST /auth/link-code/redeem` signs this phone in to the code's account:
+  ```json
+  {
+    "code": "7KQ2MX",
+    "device": "<a fresh 32-character device id>",
+    "device_fingerprint": "<64 hex characters>",
+    "identity": {"provider": "play_games", "token": "<a fresh server auth code>"},
+    "leave_behind": "AB12CD"
+  }
+  ```
+  - `identity` is optional. For Apple it is `{"provider": "apple", "token", "nonce", "authorization_code"}`.
+  - `leave_behind` is the public id of the Bearer's account. It is required when `check` said `leave_behind_required`.
+  - It answers `200 {access_token, refresh_token, expires_in, user, attached, not_attached}`.
+    - `attached` lists the providers this request's identities now give the account, counting any it already held, for example `["device", "google", "play_games"]`.
+    - `not_attached` is a list of `{provider, reason}`. The reason is the code the provider's own link would have answered: `identity_taken`, `bad_identity_token`, `provider_unavailable` or `provider_not_configured`. A malformed device id gives `bad_device` (a device id is 16 to 128 letters, digits, `-` or `_`).
+  - **What is attached:**
+    - **The device id:** attached when no account holds it; the app always sends a fresh one. When another account holds it, the server leaves it there and `not_attached` lists `{provider: "device", reason: "identity_taken"}`. A device id goes only in `device`: offered as `identity` it answers `provider_not_configured`, so it cannot skip the fresh-id rule.
+    - **The identity:** verified as `/auth/link` verifies it.
+      - When no account holds it, it is attached.
+      - When this account holds it already, nothing changes.
+      - When another account with **no progress** holds it, it is moved here and logged on both accounts. Only a redeem ever moves an identity.
+      - When another account that has progress holds it, it stays there (`identity_taken`).
+      - A failed verification goes in `not_attached` and never fails the redeem.
+    - **The Google identity** from a Play Games code is recorded as in Play Games above, never moved, and only when the Play Games player was attached (or already here).
+  - **The order:** the code is checked, then the identity verified, then one transaction spends the code (if it is still live), attaches the identities and issues the session. The session the phone had stays valid on the server; the app forgets it.
+
+**Errors** on `check` and `redeem`:
+
+| Status and code | When | Counts as a wrong try |
+|---|---|---|
+| `400 bad_link_code_format` | not 6 characters of the alphabet | no |
+| `404 bad_link_code` | no live code matches. Wrong, expired, used, cancelled and locked codes all read alike | yes |
+| `409 same_account` (redeem) | the Bearer is the code's account; the code stays live (`check` says it in `same_account`) | no |
+| `409 leave_behind_required` (redeem) | the Bearer's account has progress and `leave_behind` does not name it. It carries `current`; the code stays live | no |
+| `429 too_many_attempts {retry_after}` | a wrong-try limit, below | — |
+| `401` | a Bearer that is expired or bad: refresh and send again, or send none | — |
+
+**Limits:**
+- **Per code:** the first three characters find a code and the last three prove it. A wrong code whose first three characters belong to a live code counts against that code. Its fifth such try locks it (`status: "locked"`), and its phone says to make a new one.
+- **Per caller:** 5 wrong tries in 15 minutes per `device_fingerprint` and per signed-in account. 20 an hour per address: the last `X-Forwarded-For` entry, which Caddy adds, or else the socket's peer.
+- **Server-wide:** 300 wrong tries an hour. Past that, every `check` and `redeem` gets `429` for the rest of the hour, and the server logs an error.
+- **Where the counts live:** the caller and server-wide counts may be kept in memory (one process; a restart clears them). A code's own count is stored with the code.
+- **Guesses sent at once** are held to the same limits: a guess is counted when the server lets it through, before it is judged, and handed back if it is right. A code is judged while its row is held, so once its fifth wrong try locks it, no guess waiting behind that one gets in.
+- **What that bounds:** the alphabet gives 31^6 ≈ 8.9 × 10^8 codes. At most 300 guesses an hour reach the codes, so with L codes live the chance that any guess in an hour signs in is at most 300·L / 8.9 × 10^8 ≈ 3.4 × 10^-7 · L: for one code over its ten minutes, which can straddle two of the server's hours (600 guesses), about one in 1.5 million; for an attacker who keeps the server at its limit all year with ten codes always live, about 3%, while the server logs an error every hour.
+
+**Storage and the log:**
+- **The code** is never stored. The server keeps an HMAC-SHA-256 of its first three characters and of all six, keyed from `JWT_SECRET_CARROM` (rotating that secret voids live codes).
+- **Each code's record** keeps its account, expiry and wrong tries, and how it ended: used (when, and the redeeming platform), cancelled or locked.
+- **The server log** gets one line for each create, cancel, lock, redeem, identity attached or moved, and wrong try. A line carries account ids and never a code, token, nonce or whole fingerprint.
+- **`account_events`:** creates, cancels, locks, redeems and identity links and moves are also written to this table, newest first. The admin `users/{id}` answer carries the account's events as `account_events: [{kind, provider?, other_public_id?, platform?, at}]`.
+  - The kinds: `link_code_created`, `link_code_cancelled`, `link_code_locked`, `link_code_redeemed` (on the account joined; other is the account left), `left_behind` (on the account left), `identity_linked`, `identity_moved_in` and `identity_moved_out`.
+  - These rows are erased with the account.
+
+**What the app does** (`Game/Net/AccountLink.cs`, `Game/UI/AccountScreens.cs`):
+- **"Link another device"** is in the Account popup, for any signed-in account.
+  - It makes a code and shows it with a countdown and "Cancel code".
+  - Closing the popup cancels a code that has not been used.
+  - When the code is used, it says "Your account is on your other phone too."
+  - When the code is locked or expired, it offers a new one.
+- **"I have a link code"** is in the Account popup. A new install's first sign-in offers it too, so nobody makes a guest just to type a code.
+  - The field takes only the alphabet's characters, upper-cased.
+  - A phone that has an account signs in to it first (it never makes one for this) and sends its Bearer.
+- **Asking before switching:** `check` first, then "Sign in as {name}, level {level}?".
+  - With `leave_behind_required`, the app names what stays behind: "{name}, level {level}, {coins} coins, will no longer be on this phone." It adds how to get that account back: "with Play Games" on Android or "with Sign in with Apple" on iOS when the account holds that identity, otherwise "It can't be recovered." A separate "Leave it and switch" button confirms.
+  - With `same_account`: "This phone is already signed in as {name}."
+- **The redeem** sends a fresh device id.
+  - **Android** also sends a fresh Play Games code (with `OPEN_ID`) when Play Games is signed in.
+  - **iOS** sends Apple's token only when this flow already holds a fresh one; it never shows Apple's sheet just for the redeem. After switching, the iPhone offers Sign in with Apple, which is `/auth/link`, so a reinstall keeps the account.
+- **After the redeem:**
+  - **The session:** the phone keeps the new session.
+  - **The device id:** it keeps the new device id only when `attached` lists `device`; otherwise it keeps none. It never keeps the old device id: a failed refresh would silently sign it back in to the account it left.
+  - **Play Games:** marked linked when attached. When `not_attached` lists `play_games` or `apple` as `identity_taken`, the app remembers that the player declined, so launches do not offer to switch.
+  - **The message:** "Signed in as {name}".
+- **Error messages:**
+  - `404`: "That code didn't work. Check it, or make a new one on your other phone: codes last 10 minutes."
+  - `429`: "Too many tries. Try again in {n} minutes."
+  - The server's `message` is never shown.
+- **Two phones on one account** can't both be online: the newer socket replaces the older (`4005`).
+- **Analytics:** every step is one `[account]` log line and one `AccountLog.Reported` event: `link_code_shown`, `link_code_redeemed` (`left_behind`, `identity`, `attached`), `link_code_failed` (`step`, `reason`, `status`) and `apple_sign_in` (`step`, `outcome`, `code`). None carries a code, token, nonce or device id.
+
+### The account
+- `GET /me` returns `{user, wallet: {coins, room_cards}, inventory: ["striker.classic", ...], equipped: {striker, board, coins}, avatar, identities, has_progress}`.
   - `user` is `{id, public_id, name, age_bracket, guest}`.
-- `DELETE /me` returns `204`. The account is deleted after a 24-hour grace period, and signing in again within that window cancels the deletion.
+    - `guest` is true for an account made by a device id, and stays true after linking.
+    - How an account can be reached again is in `identities`.
+  - `identities` is the distinct providers the account holds, ascending, for example `["apple", "device"]`.
+  - `has_progress` is true when the account has any of the following:
+    - XP;
+    - a Journey star, a career win, a badge, an online match result or a reported game;
+    - a ledger entry other than the welcome grant and free refills (`welcome`, `refill`): a daily claim, a purchase, a win or a room start all count;
+    - an item it did not start with;
+    - a friend.
+
+    A new account that has only been named or given an avatar has none.
 - `PATCH /me` takes `{display_name?, avatar?}` and returns `{user}`, with the avatar included.
   - Avatars are `avatar_01` to `avatar_24`.
   - Errors: `400 bad_name` (its message gives the reason), `403 name_locked` (an under-13 account keeps the name the game gave it), `400 bad_avatar`.
+
+### Deleting an account
+- `DELETE /me` returns `204`. The account is erased after a 24-hour grace period.
+  - **At once:**
+    - every phone's session ends (refresh tokens are deleted, and Bearer routes stop seeing the account);
+    - its live link code is cancelled;
+    - Apple's tokens for it are revoked (below).
+  - **After 24 hours** the hourly sweep erases the account and everything on it: identities, link codes, account events and Apple tokens.
+- **Bringing it back:** within the 24 hours, `/auth/exchange` with `restore: true` cancels the deletion and signs in.
+  - **Without it,** an exchange that finds the account waiting answers `410 account_deleted {erase_at, public_id, name}` and issues nothing.
+  - **An absent `restore`** means false for `device` and true for every other provider, which is what builds from before the field expect.
+  - **The app** sends `true` only after the player's "Keep my account" answer. A linked phone's launch must never undo a deletion made on another phone, and neither may a "Switch profiles?" prompt, which says nothing of a deletion.
+  - A link code never restores an account: deleting one cancels its code, and an account waiting to be deleted cannot make one.
+- **Apple:** with Sign in with Apple, Apple requires the app's tokens to be revoked when the account is deleted.
+  - When the server has the Apple key, `DELETE /me` revokes every Apple refresh token it keeps for the account (`POST https://appleid.apple.com/auth/revoke`, `token_type_hint=refresh_token`, with the client secret as above).
+  - A failed revoke is logged and retried by the hourly sweep. Before erasing an account, the sweep revokes whatever is still kept, which also covers deletions an admin completes.
+  - Without the key, nothing can be revoked, and the server warns at boot.
+- **What the app does** (`Session.EnsureSignedIn`'s `restore`, `OnlineScreens.SignIn`, `AccountScreens.AskKeepDeleted`):
+  - **Every exchange** sends `restore` explicitly: `false`, except the retry after "Keep my account". A launch never restores, and nor does a switch (Play Games or Apple): one that finds its profile being deleted asks "Keep your account?" too.
+  - **The confirmation** for Account > Delete says what is erased (coins, room cards, items, progress and friends) and that the account leaves every phone it is on.
+  - **The deleting phone** forgets its session and device id, and signs in again only when the player does.
+  - **Another phone** that gets `410` asks "This account is being deleted. Keep it?"
+    - **"Keep my account"** exchanges again with `restore: true`.
+    - **"Let it go"** forgets the session and device id and remembers the account until `erase_at`. A later `410` for that account then signs in as a new player rather than asking again.
+    - **After a switch,** "Let it go" stays on the profile the phone is playing and forgets nothing; a launch then stops offering that switch.
 
 ## Friends and the inbox
 - `GET /friends` returns:
@@ -102,6 +408,7 @@ The same server serves ChessMate under `/chess/v1`. For builds already in the st
 ## Support
 - `POST /support/reports {category, message, app_version?, device?, log?}` returns `201 {id}`.
   - `category` is `bug`, `account`, `player` or `other`.
+  - `player` is the in-app "Report player" (a room member's or a friend's card). Its `message` starts with `Player report: <reason>` (`name`, `voice`, `cheating` or `other`), then the reported player's name and public id, the room code when there is one, and the platform and build; the player's own words follow.
   - `message` is up to 2000 characters.
   - `log` is the game's recent log; the server keeps the newest 16 KB.
   - Limit: 10 reports a day (`429 too_many_reports`).
@@ -115,7 +422,7 @@ The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admi
 - **Read endpoints:**
   - `overview`
   - `users?q=`
-  - `users/{id}`: progress, wallet, ledger, reports and `shares_device_with`
+  - `users/{id}`: progress, wallet, ledger, reports, `shares_device_with` and `account_events` (link codes and identity changes, [Link codes](#link-codes))
   - `rooms`
   - `matches` (live)
   - `reports?status=`
@@ -140,11 +447,14 @@ The dashboard is a static page on Firebase Hosting, at `https://carrom-guys-admi
   - The server checks the token with the Play Developer API, grants what was bought exactly once per `order_id`, then consumes the purchase.
   - Local and dev builds use the `fake` store (`STORE_MODE=fake`): tokens starting with `test-` verify without calling Google.
 - `POST /ads/ticket` takes `{reward: "coins"|"room_card"}` and returns `{ticket, expires_at}`. It answers `429 ad_cap_reached` once the daily cap is hit.
+  - A ticket can be redeemed until its `expires_at` (1 hour), and not after. Until then it counts against `ad_daily_cap`, whatever day it was issued: the cap counts today's credits plus every unexpired ticket.
   - The client passes `ticket` to AdMob as the server-side-verification (SSV) `custom_data`.
 - `GET /ads/ssv` is AdMob's server-to-server callback.
-  - The server verifies the ECDSA signature against Google's published keys, then credits the ticket's reward exactly once per `transaction_id`.
+  - The server verifies the ECDSA signature against Google's published keys, as Tink's `RewardedAdsVerifier` does: over the query decoded (`%XX` only), so reward item names may contain spaces. A key id it does not hold makes it fetch the keys again, at most once a minute. It then credits the ticket's reward exactly once per `transaction_id`, and only for units in `ads.rewarded_ad_units` (Config).
+  - It answers `200 {credited, reason}`, with `reason` one of `no_ticket`, `unknown_ad_unit`, `duplicate`, `unknown_ticket` or `expired` when nothing was credited, or `403 bad_signature`.
   - Local runs set `ADS_SSV_MODE=insecure-dev` to skip the signature check.
-  - The client learns about the credit through a `wallet_update` message on the socket, or by polling `GET /wallet`.
+  - The client learns about the credit through a `wallet_update` message on the socket, or by polling `GET /wallet`. After a watched ad it reads the wallet 1, 3, 6, 11 and 19 seconds later (`RewardArrival`); the shop has no socket open. The SDK's own "rewarded" callback credits nothing.
+  - The client takes a ticket only once an ad has loaded, so a no-fill costs nothing against the cap, and keeps the ticket of an ad closed early for the next try at that reward while it has more than 5 minutes to live.
 
 ## Progression, Journey, career and ranked
 
@@ -183,10 +493,11 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
   - It answers `409 already_claimed`.
 - `POST /chest/free/open` opens one banked chest. It answers `409 nothing_banked`.
 - `POST /missions/claim {id}` answers `404 no_such_mission` (not one of today's), `409 not_complete` or `409 already_claimed`.
-- `POST /journey/verify {stage_id, shots: [{place, dir_x, dir_y, power}]}`:
-  - The server replays the shots with `carrom-core` on a fresh stage and grants each star tier not yet held (`stage:{id}:star{n}`), plus any Star Road step.
-  - It answers `{stars, ...}`.
-  - Errors: `404 no_such_stage`, `422 not_won {reason}`, `422 bad_shot {index, reason}`.
+- `POST /journey/verify {stage_id, shots: [{place, dir_x, dir_y, power}], rules?}`:
+  - `rules` is the rules version the stage was played on, stamped by the app when it queued the win (absent means 1: claims queued by builds before versions). See [Rules versions](#rules-versions).
+  - The server replays the shots with that version's core on a fresh stage of that version and grants each star tier not yet held (`stage:{id}:star{n}`), plus any Star Road step.
+  - It answers `{stars, rules, ...}`: `rules` is the version whose core replayed the claim (the claim's own).
+  - Errors: `404 no_such_stage`, `422 not_won {reason}`, `422 bad_shot {index, reason}`, `409 rules_mismatch {required, yours}` for a version the server does not play.
   - Stage order is not enforced; any stage may be verified.
 - `POST /journey/checkpoint {stage_id}` requires the stage to be cleared (1+ star) and grants once (`checkpoint:{id}`).
   - Errors: `404 not_a_checkpoint`, `409 not_cleared`, `409 already_claimed`.
@@ -200,10 +511,13 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
   - It is idempotent on `local_id`; a repeat of an already-won event answers `200` with no grants.
   - It answers `409 locked {needs}` when the event is not open, where `needs` is e.g. `"5 district titles"`.
   - Career matches against the computer cannot be replayed (the computer runs on the phone), so this is trust-based but bounded by the unlock order and one grant per event.
-- **Online matches** (quick match and rooms) settle on the server:
+- **Online matches** settle on the server, and only quick match pays:
   - XP by `game_xp`, the counters, missions and the online badges.
-  - **Quick match is ranked:** Glicko-2 from 1000 (reusing the chess rating code), with the division and its one-time `division_reward` and badge on promotion. Private rooms are unrated.
+  - **Quick match is ranked:** Glicko-2 from 1000 (reusing the chess rating code), with the division and its one-time `division_reward` and badge on promotion.
   - `game_over` gains `rating: {before, after, division}` for ranked games, and `grants: [Grant]`.
+  - **Friendly rooms earn and count nothing** (owner, 21 October 2026), and tournament rooms will settle the same way: no win coins, XP, levels, counters, missions, badges, first-win bonus, streak or rating. Their `game_over` has `rewards: null`, no `rating` and `grants: []`, and no `wallet_update` follows. The match's `match_results` rows are written empty, so a late `game_over` or a second settlement finds nothing to pay. The match is recorded, and the room's scoreboard is its only tally. What a match pays is its kind (`match_found.kind`), never whether it has a room; a tournament match will settle as a friendly does. Nothing granted by rooms before this was taken back.
+  - **The app** never reports an online game to `/games/report` (the server refuses `kind: "online"` anyway). A friendly's result says it was a friendly match and shows no rewards, XP bar or level-up, even if an older server still sends grants.
+- **Freestyle without someone:** a seat that has left the game (resigned, timed out three times in a row, or away past the grace) never wins, though its points stay on the board's score. When the board ends a Freestyle game (a cleared board, or someone reaching the target), the winners are the best scores among the seats still in, ties sharing. (When a rules winner is still in this is the same answer; it differs only when the leader has gone, which used to end the game with no winner.) This holds for 3 and 4 players alike.
 - **Quits and void games:** a player who leaves before their 3rd strike has quit. They earn and count nothing, their streak ends, and in quick match the loss is rated. A game ended by a forfeit in which every loser quit is void: its winners get no win coins (`rewards.coins` is 0), XP, counters, missions, badges or rating. Pass and play is recorded and earns and counts nothing.
 - **Report limits:** `cushion_pots` ≤ `pieces`, `multi_pots` ≤ `pieces / 2`, and `clean_sweep` counts only in a win. An optional `fouled` says the player fouled; without it, a win does not count as clean.
 - **Divisions:** each division's reward and badge are paid once, the first time a ranked game ends at or above it. A new player is shown as Silver; Silver's reward and badge come with their first ranked game that ends at 1000 or more.
@@ -215,26 +529,45 @@ Rules and numbers come from the shared tables (`progression.json`, `career.json`
 - **Badges** are granted wherever their event is seen, once each (`badge:{id}`). Grants are idempotent through the ledger, so a retried request never pays twice.
 
 ## Private rooms
-Friendly rooms, per the owner's rules of 3 October 2026:
+Friendly rooms, per the owner's rules of 3 October 2026 (and of 21 October: a room's matches are just friendly, see [Online matches](#endpoints)):
 
-- **Opening a room is free.** `POST /rooms {seats: 2|4, mode}` returns `{room_id, code, expires_at}`.
-- **Each match uses one of the host's room cards** when it starts, under the ledger key `room:{id}:game:{n}`. A retried start never pays twice. With no card, the socket answers `error{code:"no_room_cards"}`.
-- `POST /rooms/join {code}` takes a seat. It answers `409 room_full`.
+- **A room's matches earn and count nothing:** no coins, XP, levels, missions, badges or rating. The room's scoreboard keeps the tally.
+- **Opening a room is free** (since 3 October 2026: creating one with no card is no error). `POST /rooms {seats: 2|3|4, mode}` returns `{room_id, code, expires_at}`.
+  - `expires_at` is only the first expiry. Every game that starts or ends in the room pushes it `rooms.idle_minutes` (120) on, never earlier, and a room with a game in play never expires.
+  - Seats and mode must be playable together (`GameConfig::is_supported`): 2 or 4 seats in any mode, 3 in Freestyle only, because Classic and Disc Pool are white against black and 3 would be two against one. Otherwise `400 bad_seats` ("a room has 2 or 4 seats, or 3 for Freestyle").
+  - The room takes the caller's rules version (`x-client-rules`; absent means 1), and only members on that version may join it. A version the server does not play answers `409 rules_mismatch`. Rules 1 has no three-player game, so a rules-1 room has 2 or 4 seats.
+- **Each match uses one of the host's room cards** when it starts, under the ledger key `room:{id}:match:{match_id}` (the server mints the match id before charging, so a restart can never replay a key already paid). With no card, the socket answers `error{code:"no_room_cards"}`. Every reason not to start (below) is checked before the card is charged, so `room_not_full`, `bad_players`, `rules_mismatch` and `already_playing` arrive as socket errors with no card taken; a start refused after its charge and then retried pays once. If the server restarts between charging and dealing, that card is lost.
+- `POST /rooms/join {code}` takes a seat. It answers `409 room_full`, or `409 rules_mismatch {required, yours}` when the caller's rules version is not the room's.
+- **Starting a game** is `room_start {room_id, mode?}` on the socket, from the host:
+  - The members present play in seat order, in `mode` when it is given and in the room's mode when not. `mode` is for this game only; the room keeps its own.
+  - A game starts when every seat is filled, or when 3 of a 4-seat room's seats are. Three play Freestyle, sitting bottom, right and top. The app starting 3 of 4 sends `mode: "freestyle"` after asking the host, so a Classic room never becomes Freestyle unasked; a Freestyle room may start with 3 without it.
+  - Refusals: `error{code:"room_not_full"}` (too few present, or 3 of 4 in a rules-1 room), `error{code:"bad_players"}` (3 present and a mode other than Freestyle: "3 players play Freestyle: start as Freestyle, or wait for a fourth"), `error{code:"rules_mismatch"}` (a member's app is on another version), `error{code:"already_playing"}`.
+  - The match is `kind: "friendly"`.
 - `POST /rooms/{id}/host {public_id}`: the host hands the room to a member. It answers `204`, `403 not_host` (the caller is not the host, or the target is not in the room) or `404 no_such_player`.
 - `POST /rooms/{id}/voice` returns `{url, token, room}`: a 10-minute LiveKit token for a member of that open room, microphone only, with the member's `public_id` as identity (so the app knows whose portrait to ring). It answers `404 no_such_room` to anyone not in the room, `403 voice_not_permitted` to under-13 accounts, `403 feature_disabled` with the `voice` flag off and `503 voice_not_configured` on a server without LiveKit. The app joins on the room screen and keeps the call through the room's matches, listening only; the mic is the player's to turn on.
 - `DELETE /rooms/{id}` leaves the room. The room stays open while anyone is in it: a host who leaves hands it to the next member in seat order, and the last one out closes it. Leaving during a match gives `409 already_playing`.
+- **A room closes** when its last member leaves, a moderator closes it, or it expires. Members still in the lobby get `error{code:"room_closed"}` with a message naming the reason ("this room expired after N minutes without a game", "a moderator closed this room", "everyone left this room"). Key on the code; the message is for showing.
 - **The room scoreboard:** `room_update` carries `scoreboard: [{public_id, name, wins, games}]` across the room's matches, absent before the first match.
 - **Tournament rooms** are "Coming soon" in the app.
 
 ## Realtime
-`GET /ws?token=<access>&platform=android&build=12` opens the WebSocket. Messages follow `core-rs/src/wire.rs`.
+`GET /ws?token=<access>&platform=android&build=12&rules=2` opens the WebSocket. Messages follow `core-rs/src/wire.rs`. `rules` is the app's rules version (absent means 1); see [Rules versions](#rules-versions).
 - **Keepalive:** the client sends `ping` every 15 s. The server closes a socket that has been silent for 45 s.
 - **Duplicate connections:** a second socket for the same account closes the first with code `4005 replaced`.
-- **Reconnecting:** a reconnect within the grace period gets `state_resume` before anything else.
+- **Reconnecting:** a reconnect within the grace period gets `state_resume` before anything else, unless the app has changed rules version since (then `error{code:"rules_mismatch"}`, and the seat stays away).
+- **Close codes:** `4001` the build is below `min_supported_build` (update); `4002` the session expired (sign in again); `4003` the account is restricted; `4004` attestation failed; `4005` replaced by a newer socket; `4006` the server does not play this rules version, reason `{"required": R, "yours": Y}` (update when `Y < R`, try again later when `Y > R`). A socket that fails both the build floor and the rules version gets 4001.
+- **Quick match:** `queue_join {mode, players}` takes 2 or 4 players in any mode; there is no three-player queue yet, so 3 answers `error{code:"bad_players"}` ("quick match is for 2 or 4 players; 3 can play Freestyle in a room"). Queues are kept per mode, players and rules version, first come first seated. The match is `kind: "quick"`.
+- **`match_found` and `state_resume`** carry:
+  - `kind`: `"quick"` (the queue), `"friendly"` (a room) or `"tournament"` (reserved: no tournament rooms run yet). Absent from older servers, where a `room_code` means friendly. A kind the app does not know reads as absent.
+  - `rules`: the rules version the server plays the match on. Absent from servers before versions, which play 1. Servers from now on always send both.
+- **Three players:** `players` has 3 entries and the state's `config.players` is 3. The left side (seat 3) stays empty; `scores` and `dues` keep four slots, the fourth always 0.
 
 ## Differences in the implementation
 
 Verified against the server on `feat/multi-app-platform` by the client's live check.
+
+**Accounts**
+- Until the server's account-linking work deploys: no `/auth/link-code` routes, no `apple` provider, no `auth_providers` in Config, no `identities` or `has_progress` on `/me`, and no `restore`. Every sign-in brings back an account waiting to be deleted, as before.
 
 **Sessions**
 - Session answers also carry `expires_in`.
@@ -242,9 +575,8 @@ Verified against the server on `feat/multi-app-platform` by the client's live ch
 - Reusing a refresh token gives `401 refresh_token_reused`.
 
 **Rooms**
-- Creating a room with no room card gives `402 no_room_cards`.
-- A room needs 2 or 4 seats, and every seat must be filled before the host can start.
-- Deleting a room during a match gives `409 already_playing`. When a host deletes a room, its members get `error{code:"room_closed"}`.
+- Before rules versions, a room needed 2 or 4 seats, and every seat had to be filled before the host could start. The rules-2 server adds 3-seat Freestyle rooms and 3-of-4 starts ([Private rooms](#private-rooms)).
+- Deleting a room during a match gives `409 already_playing`. A room that closes (last member out, a moderator, expiry) tells the members still in its lobby `error{code:"room_closed"}`, with a message naming which.
 - Codes are 5 characters and not case-sensitive.
 
 **Other REST behaviour**
@@ -256,12 +588,12 @@ Verified against the server on `feat/multi-app-platform` by the client's live ch
   - `purchase_mismatch`
   - `store_unavailable`
   - `409 order_owned_by_other`
-- `ads/ssv` answers `200 {credited, reason}`, or `403 bad_signature`.
+- `ads/ssv` answers `200 {credited, reason}`, or `403 bad_signature` (see Economy).
 - The daily reward resets at midnight UTC.
 
 **The socket**
 - A bad token is upgraded and then closed with 4002. An outdated build is upgraded and then closed with 4001: the REST gate does not apply to `/ws`.
 - A silent socket is closed with 1001, and a flooding one with 1008.
-- Socket errors can also be `not_host`, `room_not_full`, `bad_players`, `not_playing` or `internal`.
+- Socket errors can also be `not_host`, `room_not_full`, `bad_players`, `not_playing`, `room_closed` or `internal`, and from the rules-2 server `rules_mismatch`.
 - A rejected shot gives `turn_over`, `not_yet`, `forfeited` or `not_your_turn`, or one of the rule codes.
 - A player who is disconnected when their match ends receives the `game_over` when they reconnect, if they come back within the disconnect grace period. Without that, the client gives up after 8 s and ends the match as `lost_connection`.

@@ -9,6 +9,14 @@
 //
 // The microphone is only open while the player has it on: off unpublishes the
 // track and stops recording, so the phone's mic indicator goes out too.
+//
+// iOS, where LiveKit documents known problems with platform audio: the
+// microphone permission is asked here before platform audio starts recording
+// (LiveKit asks only on Android, and a refused iOS mic records silence without
+// an error); after a call the game's own audio is put back
+// (IosNative.AfterCall), since disposing platform audio stops Unity's output
+// there; and a trip to the background rejoins the call (IosLifecycle). Info.plist's microphone purpose string and
+// the -ObjC link flag LiveKit's library needs come from Editor/IosBuild.cs.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -37,13 +45,30 @@ namespace Carrom.Voice
 
         public async Awaitable<string> Connect(string url, string token)
         {
+            if (PlatformRules.RunningOnIos)
+            {
+                // Platform audio starts recording as it is created. Asked first, the player
+                // answers iOS's microphone alert before WebRTC opens the mic, not while it does;
+                // a no still joins, listening (SetMicrophone then points to Settings).
+                await IosNative.MayRecord();
+                if (_closed) return "closed";
+            }
+            IosNative.BeforeCall();
             try
             {
                 _audio = new PlatformAudio();
             }
             catch (Exception e)
             {
+                IosNative.AfterCall();
                 return "platform audio: " + e.Message;
+            }
+            // Listening only until the player turns the mic on, so joining a room does not
+            // keep iOS's microphone indicator lit.
+            if (PlatformRules.RunningOnIos)
+            {
+                try { _audio.StopRecording(); }
+                catch (Exception) { /* not recording */ }
             }
             _inCall = CallAudio.Enter();
             var room = new Room();
@@ -89,7 +114,9 @@ namespace Carrom.Voice
             }
             if (_track != null) return null;
 
-            // On Android this asks for RECORD_AUDIO and waits for the answer.
+            // iOS: ask here (LiveKit does not). Android: StartRecording asks for RECORD_AUDIO.
+            if (!await IosNative.MayRecord()) return RoomVoice.MicrophoneDenied;
+            if (_closed || _audio == null) return "not connected";
             string refused = await Drive(_audio.StartRecording());
             if (refused != null) return refused;
             if (_closed) return "not connected";
@@ -176,8 +203,12 @@ namespace Carrom.Voice
                 room.TrackSubscribed -= OnSubscribed;
                 room.DisconnectedWithReason -= OnDisconnected;
             }
-            _audio?.Dispose();
-            _audio = null;
+            if (_audio != null)
+            {
+                _audio.Dispose();
+                _audio = null;
+                IosNative.AfterCall();
+            }
             if (_inCall) CallAudio.Leave();
             _inCall = false;
         }

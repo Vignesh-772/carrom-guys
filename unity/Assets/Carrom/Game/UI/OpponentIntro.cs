@@ -169,10 +169,15 @@ namespace Carrom.Game.UI
             buttons.Add(go);
             panel.Add(buttons);
 
-            close = PopupPanel.Open(box, tapOutsideCloses: false);
+            close = PopupPanel.Open(box, tapOutsideCloses: false, screen: "opponent_intro");
             // A character's card fills the screen: an opaque backdrop with the style's light
             // behind the face, so nothing on the page beneath doubles the headings.
-            if (box.parent != null) box.parent.style.backgroundColor = Ui.Hex("#0b0503");
+            if (box.parent != null)
+            {
+                box.parent.style.backgroundColor = Ui.Hex("#0b0503");
+                // Once it has faded in, the table under it is not drawn.
+                UiRoot.MarkOpaque(box.parent);
+            }
             var light = Widgets.Glow(1500, WithAlpha(PlayStyles.Colour(c.Style), 0.32f));
             light.style.position = Position.Absolute;
             light.style.left = 500 - 750;

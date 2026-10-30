@@ -11,6 +11,7 @@ using Carrom.Game;
 using Carrom.Game.Art;
 using Carrom.Game.Effects;
 using Carrom.Game.Play;
+using Carrom.Game.Services;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -191,8 +192,10 @@ namespace Carrom.Play.Tests
             foreach (var theme in BoardThemes.All)
             {
                 var px = ProceduralTextures.BoardSurface(size, theme, null);
+                // The centre is drawn at the 6 October sizes, grown with the opening.
+                float k = ProceduralTextures.CentreScale;
                 // Bare wood: the band between the design (72 mm) and the inner circle (80.5 mm).
-                var wood = Median(px, size, 74f, 78.5f);
+                var wood = Median(px, size, 74f * k, 78.5f * k);
                 int tinted = 0, solid = 0, total = 0, centre = 0, queenLike = 0;
                 for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -200,12 +203,12 @@ namespace Carrom.Play.Tests
                     float mx = ((x + 0.5f) / size - 0.5f) * 740f, my = ((y + 0.5f) / size - 0.5f) * 740f;
                     float r = Mathf.Sqrt(mx * mx + my * my);
                     var c = px.Data[y * size + x];
-                    if (r < 10f)
+                    if (r < 10f * k)
                     {
                         centre++;
                         if (Near(c, queen)) queenLike++;
                     }
-                    if (r < 24f || r > 72f) continue;
+                    if (r < 24f * k || r > 72f * k) continue;
                     total++;
                     foreach (var accent in new[] { theme.Accent, theme.Accent2 })
                     {
@@ -363,10 +366,23 @@ namespace Carrom.Play.Tests
             var f = CameraRig.Fit(1080, 2400, CameraRig.FieldOfView, Span);
             float perMetre = f.BoardPixels / Span;
             float coin = 2f * BoardView.CoinRadius * perMetre, striker = 2f * BoardView.StrikerRadius * perMetre;
-            // 36 mm of a 779 mm board drawn 1048 px wide: 48.4 px. ICF's 31.8 mm drew 42.8 px, which the
-            // owner found too small to play (6 October 2026); the striker went from 41.3 to 46 mm.
-            Assert.That(coin, Is.GreaterThan(48f), $"a coin is {coin:F1} px across at 1080 wide");
-            Assert.That(striker, Is.GreaterThan(61.5f), $"the striker is {striker:F1} px across at 1080 wide");
+            // 40 mm of a 779 mm board drawn 1048 px wide: 53.8 px. ICF's 31.8 mm drew 42.8 px, which the
+            // owner found too small to play: 36 mm (48.4 px) on 6 October 2026, then 40 mm on 22 October,
+            // as the board already filled the width. The striker went from 41.3 to 46 to 51.1 mm.
+            Assert.That(coin, Is.GreaterThan(53.5f), $"a coin is {coin:F1} px across at 1080 wide");
+            Assert.That(striker, Is.GreaterThan(68.5f), $"the striker is {striker:F1} px across at 1080 wide");
+        }
+
+        [Test]
+        public void TheOpeningSitsInTheCentreCircleAtAnyCoinSize()
+        {
+            // The corner coins of the opening reach a little past the circle's line, as they did at the
+            // 6 October sizes (5.4 mm, under a third of a coin's radius). Grow the coins without the
+            // circle and the opening spills over the design printed for it.
+            float coin = (float)(Params.CoinRadius / (double)Fixed.UnitsPerMm);
+            float over = ProceduralTextures.OpeningRimMm - ProceduralTextures.CentreCircleMm;
+            Assert.That(over, Is.LessThan(coin / 3f),
+                $"the opening's corner coins reach {over:F1} mm past the {ProceduralTextures.CentreCircleMm:F1} mm centre circle");
         }
 
         [Test]
@@ -500,33 +516,54 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheRimLightsAreSquareToTheRailsAndTheGlintIsOffToTheSide()
+        public IEnumerator ThePocketRimsArePaintedSoNoExtraLightIsInEveryPixelsLoop()
         {
             App app = null;
             yield return BootApp(a => app = a);
-            int rails = 0;
+            var lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+            Assert.That(lights.Length, Is.LessThanOrEqualTo(3),
+                "the key, the fill and the glint: URP evaluates every extra directional light in every lit pixel, and two rail lights for a 3 px ring cost the whole board");
             foreach (var (light, layers) in Lighting.Layered)
             {
-                if (layers == Lighting.FrameLayer)
-                {
-                    rails++;
-                    var f = light.transform.forward;
-                    float tilt = Vector3.Angle(f, Vector3.down);
-                    Assert.That(tilt, Is.EqualTo(Lighting.RailLightTilt).Within(0.5f), $"{light.name} comes in {Lighting.RailLightTilt}° off vertical");
-                    Assert.That(Mathf.Min(Mathf.Abs(f.x), Mathf.Abs(f.z)), Is.LessThan(1e-3f),
-                        $"{light.name} is square to a pair of rails: from the diagonal, a rail rounded only across its width cannot mirror it");
-                }
-                if (layers == Lighting.PieceLayer)
-                {
-                    Assert.That(light.type, Is.EqualTo(LightType.Directional), "the glint is a far light from one side");
-                    Assert.That(Vector3.Angle(light.transform.forward, Vector3.down), Is.GreaterThan(20f),
-                        "the glint comes in from the side: from overhead it put a white blob on the middle of every striker's design");
-                }
+                if (layers != Lighting.PieceLayer) continue;
+                Assert.That(light.type, Is.EqualTo(LightType.Directional), "the glint is a far light from one side");
+                Assert.That(Vector3.Angle(light.transform.forward, Vector3.down), Is.GreaterThan(20f),
+                    "the glint comes in from the side: from overhead it put a white blob on the middle of every striker's design");
             }
-            Assert.That(rails, Is.EqualTo(2), "a rail light from the top and one from the left");
-            Assert.That(LayersOf(app.Board.transform, "PocketRim") & Lighting.FrameLayer, Is.Not.EqualTo(0u), "they light the pocket rims, so the bead reads at any size");
-            Assert.That(LayersOf(app.Board.transform, "Frame") & (Lighting.FrameLayer | Lighting.PieceLayer), Is.EqualTo(0u),
-                "the rails are painted, not lit by them: lit, a thin rail mirrored a light as a chrome-white stripe");
+            Assert.That(RendererOf(app.Board.transform, "PocketRim").sharedMaterial.shader.name, Does.Contain("Unlit"),
+                "the rims' bead is painted (ProceduralTextures.PocketBead), lit from the screen's upper left as the rail is");
+            Assert.That(LayersOf(app.Board.transform, "Frame") & Lighting.PieceLayer, Is.EqualTo(0u),
+                "the rails are painted, not lit: lit, a thin rail mirrored a light as a chrome-white stripe");
+            app.GoHome();
+        }
+
+        [UnityTest]
+        public IEnumerator LowDrawsWithTheKeyLightAloneAndNoHdrOrMsaaTarget()
+        {
+            var chosen = Settings.Quality;
+            App app = null;
+            yield return BootApp(a => app = a);
+            try
+            {
+                var seats = new[] { new SeatInfo { Name = "A", Kind = SeatKind.Local }, new SeatInfo { Name = "B", Kind = SeatKind.Local } };
+                app.StartSession(new LocalSession(new GameConfig(Mode.Freestyle, 2), seats));
+                Settings.Quality = Quality.Low;
+                for (int i = 0; i < 3; i++) yield return null;
+                Assert.That(QualityTier.Current, Is.EqualTo(Quality.Low), "a pick in Settings is the tier in force");
+                var cam = app.Rig.Camera;
+                Assert.That(cam.cullingMask, Is.Not.EqualTo(0), "a match is on: the table is drawn");
+                Assert.That(cam.allowHDR, Is.False, "Low has no HDR target: without one URP can draw straight to the screen");
+                Assert.That(cam.allowMSAA, Is.False, "Low has no MSAA");
+                int on = 0;
+                foreach (var (light, _) in Lighting.Layered)
+                    if (light != null && light.enabled) on++;
+                Assert.That(on, Is.EqualTo(1), "Low lights the table with the key light alone: no lit pixel loops over extra lights");
+            }
+            finally
+            {
+                Settings.Quality = chosen;
+            }
+            yield return null;
             app.GoHome();
         }
 
@@ -620,7 +657,8 @@ namespace Carrom.Play.Tests
                 }
             }
             // 0.3 s of rolling past the lift is plenty to see it: since top speed came down to
-            // 4.8 m/s (6 October 2026) the longest of these rolls on 0.72 s after the striker stops.
+            // 4.8 m/s (6 October 2026) the longest of these rolls on 0.72 s after the striker stops,
+            // and 0.75 s with touch-time contacts and 40 mm coins (22 October).
             Assume.That(after, Is.GreaterThan(ShotPlayer.LiftAfter + 0.3f), "one of the shots stops the striker while a coin rolls on");
             app.Board.ShowState(from);
             var player = new ShotPlayer(app.Board, null, app.Rig);
@@ -640,11 +678,18 @@ namespace Carrom.Play.Tests
 
         static IEnumerator BootApp(System.Action<App> got)
         {
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
             got(app);
+        }
+
+        static MeshRenderer RendererOf(Transform root, string name)
+        {
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.gameObject.name == name) return r;
+            Assert.Fail($"the table has a {name}");
+            return null;
         }
 
         static uint LayersOf(Transform root, string name)
@@ -667,7 +712,7 @@ namespace Carrom.Play.Tests
             Assert.That(LayersOf(app.Board.transform, "Surface") & Lighting.PieceLayer, Is.EqualTo(0u), "the surface does not: the glint is for the pieces' gloss");
             foreach (var (light, layers) in Lighting.Layered)
             {
-                Assert.That(light, Is.Not.Null, "the glint and the rim lights exist");
+                Assert.That(light, Is.Not.Null, "the key, the fill and the glint exist");
                 Assert.That((uint)light.renderingLayerMask, Is.EqualTo(layers), $"{light.name} lights only its own layers");
             }
             app.GoHome();

@@ -9,7 +9,9 @@
 // phone's screen. It is laid out in screen terms (up is up the screen), and
 // BoardView turns the quad it is drawn on with the view.
 //
-// Pure arithmetic: safe on any thread.
+// Pure arithmetic: safe on any thread, and painted on the painter's
+// (ArtCache): even this small texture was a beat of main-thread work at
+// launch on a slow phone.
 using System;
 using UnityEngine;
 
@@ -89,6 +91,58 @@ namespace Carrom.Game.Art
                 }
             }
             return data;
+        }
+
+        /// <summary>
+        /// <see cref="Paint"/> as the texture takes it: half floats (RGBAHalf) when
+        /// <paramref name="half"/>, else 8-bit sRGB texels (RGBA32), a ushort[] or a Color32[].
+        /// Pure managed code, for the painter's thread: Mathf's half and gamma conversions
+        /// are engine calls, and the painter may not make those.
+        /// </summary>
+        public static object PaintFor(BoardTheme theme, bool graded, bool half)
+        {
+            var data = Paint(theme, graded);
+            if (half)
+            {
+                var halves = new ushort[data.Length];
+                for (int i = 0; i < data.Length; i++) halves[i] = ToHalf(data[i]);
+                return halves;
+            }
+            var texels = new Color32[Width * Height];
+            for (int i = 0; i < texels.Length; i++)
+                texels[i] = Grade.Display(new Vector3(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]));
+            return texels;
+        }
+
+        /// <summary>
+        /// IEEE 754 half precision of <paramref name="f"/>, rounded to nearest even, as
+        /// Mathf.FloatToHalf gives it (which is an engine call). Any thread.
+        /// </summary>
+        public static ushort ToHalf(float f)
+        {
+            uint x = (uint)BitConverter.SingleToInt32Bits(f);
+            uint sign = (x >> 16) & 0x8000u;
+            int exp = (int)((x >> 23) & 0xFF);
+            uint mant = x & 0x7FFFFFu;
+            if (exp == 0xFF) return (ushort)(sign | 0x7C00u | (mant != 0 ? 0x200u | (mant >> 13) : 0u));
+            int e = exp - 127 + 15;
+            if (e >= 0x1F) return (ushort)(sign | 0x7C00u);
+            if (e <= 0)
+            {
+                // Subnormal half (or zero): shift the mantissa, with its hidden bit, into place.
+                if (e < -10) return (ushort)sign;
+                uint m = mant | 0x800000u;
+                int shift = 14 - e;
+                uint halfMant = m >> shift;
+                uint rest = m & ((1u << shift) - 1u), mid = 1u << (shift - 1);
+                if (rest > mid || (rest == mid && (halfMant & 1u) != 0)) halfMant++;
+                return (ushort)(sign | halfMant);
+            }
+            uint h = sign | ((uint)e << 10) | (mant >> 13);
+            uint low = mant & 0x1FFFu;
+            // Round to nearest even; a carry out of the mantissa steps the exponent, as it should.
+            if (low > 0x1000u || (low == 0x1000u && (h & 1u) != 0)) h++;
+            return (ushort)h;
         }
 
         /// <summary>A repeatable value in [0, 1) for texel (x, y).</summary>

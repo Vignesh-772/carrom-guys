@@ -23,7 +23,21 @@ namespace Carrom.Game.UI
             App.OpenProfile = Show;
         }
 
-        public static void Show(App app)
+        public static void Show(App app) => Draw(app, null);
+
+        /// <summary>
+        /// The profile drawn again in place of the screen holding <paramref name="inside"/>. Not
+        /// through Ui.Show, which clears the overlay: a Play Games sign-in says how it went in a
+        /// toast just before the redraw, and the toast must outlive it.
+        /// </summary>
+        public static void Redraw(App app, VisualElement inside)
+        {
+            var screen = inside;
+            while (screen != null && screen.parent != app.Ui.Overlay) screen = screen.parent;
+            Draw(app, screen);
+        }
+
+        static void Draw(App app, VisualElement replacing)
         {
             DevServices.Ensure();
             var progress = Progress.Service;
@@ -31,7 +45,8 @@ namespace Carrom.Game.UI
             var view = Page.Build("PROFILE", app.GoHome, BottomNav.Tab.Profile);
             var body = view.Body;
             body.Add(Hero(app, progress));
-            if (career?.Ranked != null) body.Add(RankedCard(career.Ranked));
+            // Online ranked is not open; where teasers are off (iOS) its card would promise it.
+            if (PlatformRules.Teasers && career?.Ranked != null) body.Add(RankedCard(career.Ranked));
             if (progress != null)
             {
                 body.Add(Page.Section("STATS", "bar_chart"));
@@ -48,7 +63,12 @@ namespace Carrom.Game.UI
             }
             body.Add(Page.Section("UNLOCKS", "palette"));
             body.Add(Unlocks(progress, career));
-            app.Ui.Show(view.Screen);
+            if (replacing != null)
+            {
+                app.Ui.Replace(replacing, view.Screen, "profile");
+                return;
+            }
+            app.Ui.Show(view.Screen, "profile");
             Page.Enter(view);
         }
 
@@ -101,19 +121,59 @@ namespace Carrom.Game.UI
             friends.style.marginLeft = 20;
             buttons.Add(friends);
             card.Add(buttons);
-            if (Net.PlayGamesAccount.Shared.Offer)
+            var account = Net.PlayGamesAccount.Shared;
+            if (account.Offer)
             {
                 // A guest's progress lives on this phone until Play Games carries it to the next one.
                 Button playGames = null;
                 playGames = Ui.KitButton("Sign in with Play Games", async () =>
                 {
-                    await OnlineScreens.SignInWithPlayGames(app);
-                    if (playGames.panel != null) Show(app);
+                    SigningIn(playGames);
+                    try
+                    {
+                        await OnlineScreens.SignInWithPlayGames(app);
+                    }
+                    finally
+                    {
+                        if (playGames.panel != null) Redraw(app, playGames);
+                    }
                 }, Ui.Look.Secondary, "sports_esports", 120, 38);
                 playGames.name = "profile-play-games";
                 playGames.style.marginTop = 20;
                 playGames.style.alignSelf = Align.FlexStart;
+                if (account.Busy)
+                {
+                    // A sign-in started from the account popup is still on its way: redraw when it ends.
+                    SigningIn(playGames);
+                    playGames.schedule.Execute(() =>
+                    {
+                        if (!account.Busy) Redraw(app, playGames);
+                    }).Every(500).Until(() => playGames.panel == null);
+                }
                 card.Add(playGames);
+            }
+            var apple = Net.AppleAccount.Shared;
+            if (apple.Offer)
+            {
+                // An iPhone's guest lives in this install until Apple carries it past a reinstall or to a new iPhone.
+                Button signIn = null;
+                signIn = AppleButton.Build(async () =>
+                {
+                    if (apple.Busy) return;
+                    signIn.SetEnabled(false);
+                    try
+                    {
+                        await AccountScreens.SignInWithApple();
+                    }
+                    finally
+                    {
+                        if (signIn.panel != null) Redraw(app, signIn);
+                    }
+                }, 120);
+                signIn.name = "profile-apple";
+                signIn.style.marginTop = 20;
+                signIn.style.alignSelf = Align.FlexStart;
+                card.Add(signIn);
             }
             if (level != null)
             {
@@ -136,6 +196,19 @@ namespace Carrom.Game.UI
                 card.Add(next);
             }
             return card;
+        }
+
+        /// <summary>
+        /// The Play Games button while its sign-in runs: locked, and saying so. Google's own
+        /// screens can take seconds to appear, and a second press would only start another.
+        /// </summary>
+        static void SigningIn(Button button)
+        {
+            button.SetEnabled(false);
+            button.style.opacity = 0.75f;
+            // The icon is a Label too; the words are the last one.
+            var words = button.Query<Label>().Last();
+            if (words != null) words.text = "SIGNING IN…";
         }
 
         static VisualElement RankedCard(RankedInfo ranked)

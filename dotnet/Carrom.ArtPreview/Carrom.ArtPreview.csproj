@@ -23,7 +23,7 @@
     <UnityManaged>$(UnityEditorDir)/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine</UnityManaged>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Table.cs" />
+    <Compile Include="Program.cs;Table.cs;Icon.cs" />
     <Compile Include="../../unity/Assets/Carrom/Core/Fixed.cs;../../unity/Assets/Carrom/Core/Params.cs;../../unity/Assets/Carrom/Core/Layout.cs;../../unity/Assets/Carrom/Core/Physics.cs;../../unity/Assets/Carrom/Core/Rules.cs" />
     <Compile Include="../../unity/Assets/Carrom/Game/Art/Noise.cs;../../unity/Assets/Carrom/Game/Art/Pixels.cs;../../unity/Assets/Carrom/Game/Art/ProceduralTextures.cs;../../unity/Assets/Carrom/Game/Art/ProceduralTextures.Frame.cs;../../unity/Assets/Carrom/Game/Art/Grade.cs;../../unity/Assets/Carrom/Game/Art/FrameShape.cs;../../unity/Assets/Carrom/Game/Art/Arena.cs;../../unity/Assets/Carrom/Game/Art/Skins.cs;../../unity/Assets/Carrom/Game/Art/BoardThemes.cs" />
   </ItemGroup>

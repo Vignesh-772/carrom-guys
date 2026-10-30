@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The engine-free rules inside Carrom.Game (the striker's gesture, the aim
+    guide's prediction, the turn rules) and their EditMode tests, run with no
+    Unity install. The same .cs files Unity compiles, at Unity's C# version.
+    A file listed here must not use UnityEngine: that is what keeps its rules
+    testable without a device.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup><Repo>$(MSBuildThisFileDirectory)../../unity/Assets/Carrom</Repo></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Repo)/Core/**/*.cs" />
+    <Compile Include="$(Repo)/Game/Play/IMatchSession.cs;$(Repo)/Game/Play/AimGesture.cs;$(Repo)/Game/Play/AimGuide.cs;$(Repo)/Game/Play/TurnRules.cs" />
+    <Compile Include="$(Repo)/Tests/Progress/AimGestureTests.cs;$(Repo)/Tests/Progress/AimSteeringTests.cs;$(Repo)/Tests/Progress/AimGuideTests.cs;$(Repo)/Tests/Progress/TurnRulesTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

@@ -4,6 +4,7 @@ __pycache__/
 
 # Rust
 core-rs/target/
+core-rs-v1/core-rs/target/
 
 # .NET
 dotnet/**/bin/
@@ -18,6 +19,8 @@ unity/[Bb]uilds/
 unity/[Ll]ogs/
 unity/[Uu]ser[Ss]ettings/
 unity/[Mm]emoryCaptures/
+# The Android build's native (CMake) staging, written beside the project
+unity/.utmp/
 unity/*.csproj
 unity/*.sln
 unity/*.slnx

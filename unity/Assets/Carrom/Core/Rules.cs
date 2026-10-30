@@ -20,6 +20,7 @@ namespace Carrom.Core
     public struct GameConfig
     {
         public Mode Mode;
+        /// <summary>2 or 4, or 3 in Freestyle: see <see cref="IsSupported"/>.</summary>
         public int Players;
         public int TargetPoints;
 
@@ -29,6 +30,14 @@ namespace Carrom.Core
             Players = players;
             TargetPoints = 160;
         }
+
+        /// <summary>
+        /// Whether this many players can play this mode. Classic and Disc Pool are
+        /// white against black with partners opposite (TeamOf is player % 2), so 3
+        /// would be two against one: they take 2 or 4. Freestyle takes 3 as well.
+        /// The one rule every count check uses, as in core-rs.
+        /// </summary>
+        public bool IsSupported => Players == 2 || Players == 4 || (Players == 3 && Mode == Mode.Freestyle);
     }
 
     public enum QueenState
@@ -141,8 +150,8 @@ namespace Carrom.Core
 
         public GameState(GameConfig config)
         {
-            if (config.Players != 2 && config.Players != 4)
-                throw new ArgumentException("carrom is played by 2 or 4", nameof(config));
+            if (!config.IsSupported)
+                throw new ArgumentException("carrom is played by 2 or 4, or by 3 in Freestyle", nameof(config));
             Config = config;
             var open = Layout.Opening();
             for (int id = 1; id < Layout.BodyCount; id++)
@@ -163,7 +172,9 @@ namespace Carrom.Core
             Status = Status.Clone(),
         };
 
+        /// <summary>2 sit opposite; 3 and 4 go round from the bottom, so with 3 the left side is empty.</summary>
         public int SeatOf(int player) => Config.Players == 2 ? player * 2 : player;
+        /// <summary>Classic and Disc Pool only, which are never played by 3.</summary>
         public int TeamOf(int player) => player % 2;
         public int NextPlayer() => (Turn + 1) % Config.Players;
 

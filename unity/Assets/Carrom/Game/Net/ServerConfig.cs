@@ -4,8 +4,11 @@
 // wrong Platform compares it against the other store's floor.
 //
 // Build is read from the installed package, not compiled in: Play builds get
-// their version code at build time (tool/unity.sh aab CODE), so a constant
-// would say 1 for every release and the server could never gate one.
+// their version code at build time (tool/unity.sh aab CODE) and App Store
+// builds their CFBundleVersion (tool/unity.sh ios BUILD), so a constant would
+// say 1 for every release and the server could never gate one. On iOS it is
+// read through Plugins/iOS/CarromNative.mm: Application.version is the
+// marketing version (CFBundleShortVersionString), not the build.
 using System;
 using Carrom.Game.Services;
 using UnityEngine;
@@ -29,16 +32,35 @@ namespace Carrom.Game.Net
         /// <summary>
         /// This build's number, compared against the server's <c>min_supported_build</c>:
         /// on Android the installed APK's versionCode (what Play shows as the version
-        /// code), read once and kept; elsewhere <see cref="BuildNumber"/>.
+        /// code), on iOS the app's CFBundleVersion, read once and kept; elsewhere
+        /// <see cref="BuildNumber"/>.
         /// </summary>
         public static int Build
         {
             get
             {
-                if (_build == 0) _build = BuildFromVersionCode(ReadVersionCode());
+                if (_build == 0) _build = ReadBuild();
                 return _build;
             }
         }
+
+        static int ReadBuild()
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            return BuildFromBundleVersion(IosNative.BundleVersion());
+#else
+            return BuildFromVersionCode(ReadVersionCode());
+#endif
+        }
+
+        /// <summary>
+        /// The build number for an iOS CFBundleVersion: the plain positive integer the build
+        /// script writes. Anything else ("1.0.3", empty, unreadable) reads as <see cref="BuildNumber"/>.
+        /// </summary>
+        public static int BuildFromBundleVersion(string bundleVersion) =>
+            int.TryParse(bundleVersion?.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n >= 1
+                ? n
+                : BuildNumber;
 
         // Read on the main thread before anything asks: JNI needs an attached thread,
         // and the socket builds its URL wherever its loop runs.
@@ -73,6 +95,8 @@ namespace Carrom.Game.Net
             catch (Exception e)
             {
                 Debug.LogWarning($"[carrom] could not read the version code, saying build {BuildNumber}: {e.Message}");
+                // The server's update gate reads this number; a wrong one lets an old build in.
+                Crash.Report(e, "server_config.version_code");
             }
 #endif
             return 0;
@@ -125,10 +149,14 @@ namespace Carrom.Game.Net
         /// <summary>The socket root: the API root with ws:// or wss://.</summary>
         public static string WsRoot => ToWs(ApiRoot);
 
-        /// <summary>The full socket URL for an access token.</summary>
+        /// <summary>
+        /// The full socket URL for an access token. It names the rules version too: everything
+        /// the connection does (queues, rooms, matches) is played on that version's core, and a
+        /// server that does not play it closes with 4006 (docs/api.md, Rules versions).
+        /// </summary>
         public static string SocketUrl(string accessToken) =>
             $"{WsRoot}/ws?token={Uri.EscapeDataString(accessToken ?? "")}" +
-            $"&platform={Uri.EscapeDataString(Platform)}&build={Build}";
+            $"&platform={Uri.EscapeDataString(Platform)}&build={Build}&rules={RulesVersions.Mine}";
 
         public static string ToWs(string httpUrl)
         {

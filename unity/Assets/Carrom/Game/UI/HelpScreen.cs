@@ -11,22 +11,46 @@ namespace Carrom.Game.UI
 {
     public static class HelpScreen
     {
+        /// <summary>What a friendly room pays, which is nothing (docs/api.md, Online matches).</summary>
+        public const string FriendlyRoomsAnswer =
+            "No. Rooms are friendly matches, just for fun: no XP, coins, missions or rating. The room keeps its own scoreboard.";
+
         /// <summary>
         /// The answers, built when Help opens: the room-card numbers come from the server's
         /// config (or its defaults offline), so Help never describes a rule the server
         /// stopped playing.
         /// </summary>
-        public static (string q, string a)[] Faq(AppConfig config)
+        public static (string q, string a)[] Faq(AppConfig config) =>
+            Faq(config, PlayGames.Shared.Available, AppleSignIn.Shared.Available && config.TakesProvider(Session.AppleProvider));
+
+        /// <summary>The answers, naming Play Games only where this phone has it (never on an iPhone).</summary>
+        public static (string q, string a)[] Faq(AppConfig config, bool playGamesHere) => Faq(config, playGamesHere, appleHere: false);
+
+        /// <summary>
+        /// The answers, naming Play Games only where this phone has it (never on an iPhone) and Apple
+        /// only where this phone can sign in with it; link codes only where the server has them.
+        /// </summary>
+        public static (string q, string a)[] Faq(AppConfig config, bool playGamesHere, bool appleHere)
         {
             var cards = config.RoomCards;
             string howToGet = (cards.WelcomeSentence() + " " + cards.RefillSentence()).Trim();
-            return new[]
+            string keep = playGamesHere
+                ? "Progress is saved on our server. Sign in with Play Games to keep it when you change phones."
+                : appleHere
+                    ? "Progress is saved on our server. Sign in with Apple to keep it when you change iPhones or reinstall."
+                    : "Progress is saved on our server, for the account on this phone. Keep the game installed to keep it.";
+            var faq = new System.Collections.Generic.List<(string, string)>
             {
                 ("How do I get room cards?", howToGet),
                 ("Rooms are free?", "Opening a room with friends is free. A match uses one room card when it starts."),
-                ("Will I lose my progress?", "Progress is saved on our server. Sign in with Play Games to keep it when you change phones."),
-                ("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."),
+                ("Will I lose my progress?", keep),
             };
+            if (config.LinkCodes)
+                faq.Add(("Can I play on another phone too?",
+                    "Yes. On the phone you play on, open Settings, then Account, then Link another device. Type the code it shows on the other phone, under I have a link code."));
+            faq.Add(("Can I play offline?", "Yes: the career, training and games against the computer all work offline and sync later."));
+            faq.Add(("Do room games earn XP?", FriendlyRoomsAnswer));
+            return faq.ToArray();
         }
 
         public static void Show()
@@ -47,7 +71,7 @@ namespace Carrom.Game.UI
             var report = Ui.KitButton("REPORT A PROBLEM", () => { close?.Invoke(); Report(); }, Ui.Look.Primary, "flag", 150, 50);
             report.style.marginTop = 40;
             content.Add(report);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "help");
         }
 
         static readonly string[] Categories = { "bug", "account", "player", "other" };
@@ -97,11 +121,11 @@ namespace Carrom.Game.UI
                     return;
                 }
                 close?.Invoke();
-                _ = Send(Categories[category], message, attach ? LogTail.Text() : null);
+                Send(Categories[category], message, attach ? LogTail.Text() : null).Forget("help.send");
             }, Ui.Look.Primary, "arrow_forward", 150, 50);
             send.style.marginTop = 34;
             content.Add(send);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "report_problem");
         }
 
         static async Awaitable Send(string category, string message, string log)
@@ -118,11 +142,21 @@ namespace Carrom.Game.UI
             {
                 await Session.Shared.Authed("POST", "/support/reports", body);
                 App.Instance?.Ui.Toast("Thanks! We got your report");
+                Reported(category, log, "sent");
             }
             catch (ApiException e)
             {
                 App.Instance?.Ui.Toast(e.Code == "too_many_reports" ? "We already have your reports from today" : "Couldn't send it. Check your connection");
+                Reported(category, log, e.Code);
             }
+        }
+
+        // The report's own words stay on the server; analytics only counts them, and the
+        // breadcrumb ties this phone's next crash report to the complaint.
+        static void Reported(string category, string log, string result)
+        {
+            Analytics.Event(EventNames.ReportProblem, ("category", category), ("with_log", log != null), ("result", result));
+            Crash.Log($"report a problem ({category}): {result}");
         }
     }
 }

@@ -6,6 +6,7 @@ using System;
 using System.IO;
 using System.Net.WebSockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Carrom.Core;
@@ -59,6 +60,9 @@ namespace Carrom.Game.Net
                         case CloseCode.Replaced:
                             End(Kind.Replaced);
                             return;
+                        case CloseCode.RulesUnsupported:
+                            End(Kind.RulesUnsupported);
+                            return;
                         case CloseCode.SessionExpired:
                             // A fresh token that is refused again means the problem is
                             // not the token's age (wrong server, deleted account).
@@ -91,6 +95,8 @@ namespace Carrom.Game.Net
             catch (Exception e)
             {
                 NetLog.Warn("socket supervisor stopped: " + e);
+                // Online play is over for this lobby until it is opened again (unless it was closed on purpose).
+                if (!(e is OperationCanceledException && stop.IsCancellationRequested)) Crash.Report(e, "socket.supervisor");
             }
         }
 
@@ -202,6 +208,8 @@ namespace Carrom.Game.Net
                 {
                     int code = (int)(result.CloseStatus ?? 0);
                     NetLog.Info($"socket closed by server: {code} {result.CloseStatusDescription}");
+                    // 4006 names the versions in its reason; kept before End() raises it.
+                    _closeReason = result.CloseStatusDescription;
                     try
                     {
                         using var bye = new CancellationTokenSource(TimeSpan.FromSeconds(1));
@@ -232,10 +240,15 @@ namespace Carrom.Game.Net
                     }
                     catch (Exception e)
                     {
-                        NetLog.Warn($"unreadable frame ({e.Message}): {text}");
+                        // The warning reaches crash breadcrumbs, and a frame can carry players' names:
+                        // the text itself is for the editor's log only.
+                        NetLog.Warn($"unreadable {FrameType(text)} frame of {text.Length} chars: {e.Message}");
+                        NetLog.Info("unreadable frame: " + text);
+                        Crash.Failure("WireParse", $"{e.GetType().Name} reading a {FrameType(text)} frame of {text.Length} chars",
+                            "socket.read", ("error", TelemetryScrub.Text(e.Message, 200)));
                     }
                     // Unknown types parse to null; pongs only matter to Touch().
-                    if (msg != null && !(msg is ServerMsg.Pong)) _inbox.Enqueue(new Item(Kind.Message, msg));
+                    if (msg != null && !(msg is ServerMsg.Pong)) _inbox.Enqueue(new Item(Kind.Message, msg, 0, NowMs));
                 }
                 frame.SetLength(0);
             }
@@ -268,13 +281,15 @@ namespace Carrom.Game.Net
         async Task PingLoop(ClientWebSocket ws, CancellationToken ct)
         {
             var sincePing = TimeSpan.Zero;
-            var step = TimeSpan.FromSeconds(5);
+            // Fine enough for the in-match check; a one-second wake-up costs nothing.
+            var step = TimeSpan.FromSeconds(1);
             try
             {
                 while (!ct.IsCancellationRequested)
                 {
                     await Task.Delay(step, ct).ConfigureAwait(false);
-                    if (SilentSeconds() > SilenceSeconds)
+                    bool inMatch = InMatch;
+                    if (SilentTooLong(SilentSeconds(), inMatch))
                     {
                         // A phone that changed networks can leave a socket open on
                         // a path that no longer exists; nothing would ever wake it.
@@ -283,7 +298,7 @@ namespace Carrom.Game.Net
                         return;
                     }
                     sincePing += step;
-                    if (sincePing.TotalSeconds >= PingSeconds)
+                    if (sincePing.TotalSeconds >= PingEvery(inMatch))
                     {
                         sincePing = TimeSpan.Zero;
                         Send(new ClientMsg.Ping());
@@ -302,5 +317,14 @@ namespace Carrom.Game.Net
         void Touch() => Interlocked.Exchange(ref _lastFrameTicks, DateTime.UtcNow.Ticks);
 
         double SilentSeconds() => (DateTime.UtcNow.Ticks - Interlocked.Read(ref _lastFrameTicks)) / (double)TimeSpan.TicksPerSecond;
+
+        static readonly Regex TypeField = new Regex("\"t\"\\s*:\\s*\"([a-z0-9_]{1,40})\"", RegexOptions.CultureInvariant);
+
+        /// <summary>The message type a frame names in its "t" ("shot_result"), or "untyped".</summary>
+        static string FrameType(string text)
+        {
+            var m = text == null ? null : TypeField.Match(text);
+            return m != null && m.Success ? m.Groups[1].Value : "untyped";
+        }
     }
 }

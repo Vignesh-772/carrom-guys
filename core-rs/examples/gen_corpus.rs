@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 use carrom_core::fixed::V2;
 use carrom_core::layout::{BODY_COUNT, striker_position, world_to_seat};
-use carrom_core::params::PARAMS;
+use carrom_core::params::{PARAMS, RULES_VERSION};
 use carrom_core::rules::DIR_LIMIT;
 use carrom_core::{GameConfig, GameState, Mode, ShotInput, Status, apply_shot, state_hash};
 use serde_json::{Value, json};
@@ -85,18 +85,20 @@ fn seeded_shot(state: &GameState, rng: &mut Lcg) -> ShotInput {
 }
 
 /// Authored multi-shot cases cannot know where earlier shots leave the coins,
-/// so a placement that lands on a coin slides toward the centre until legal.
-/// The corpus records the shot actually played.
+/// so a placement that lands on a coin slides toward the centre until legal,
+/// and on past it when a coin sits there (from the centre itself, to the
+/// right). The corpus records the shot actually played.
 fn legalize(state: &GameState, mut shot: ShotInput) -> ShotInput {
-    let step = PARAMS.pitch / 4;
+    let step = if shot.place > 0 {
+        -PARAMS.pitch / 4
+    } else {
+        PARAMS.pitch / 4
+    };
     for _ in 0..64 {
         if state.check_placement(shot.place).is_ok() {
             return shot;
         }
-        shot.place -= shot.place.signum() * step;
-        if shot.place == 0 {
-            shot.place = step;
-        }
+        shot.place += step;
     }
     shot
 }
@@ -163,6 +165,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let doc = json!({
         "generated_by": "cd core-rs && cargo run --example gen_corpus",
         "authority": "carrom-core (Rust). The C# twin must match every hash and every outcome exactly.",
+        "rules_version": RULES_VERSION,
         "params": PARAMS,
         "opening_hash": state_hash(&opening),
         "opening_state": opening,

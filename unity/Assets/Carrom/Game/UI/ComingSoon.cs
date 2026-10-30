@@ -15,7 +15,9 @@ namespace Carrom.Game.UI
             var ui = App.Instance != null ? App.Instance.Ui : null;
             if (ui == null) return;
             Action close = null;
-            close = ui.Push(Build(what, line, icon, () => close?.Invoke()));
+            close = ui.Push(Build(what, line, icon, () => close?.Invoke()), "coming_soon");
+            // Each tap is a vote for the feature: the demand count for what to open next.
+            Analytics.Event(EventNames.ComingSoonView, ("feature", GameEvents.Slug(what)));
         }
 
         public static VisualElement Build(string what, string line, string icon, Action dismiss)

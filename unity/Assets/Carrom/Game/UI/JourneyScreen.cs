@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Carrom.Game.Progression;
+using Carrom.Game.Services;
 using Carrom.Game.UI.Dev;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -100,7 +101,7 @@ namespace Carrom.Game.UI
             if (progress == null || progress.Chapters.Count == 0)
             {
                 body.Add(Empty());
-                app.Ui.Show(view.Screen);
+                app.Ui.Show(view.Screen, "journey");
                 Page.Enter(view);
                 return;
             }
@@ -121,7 +122,7 @@ namespace Carrom.Game.UI
             view.Screen.RegisterCallback<DetachFromPanelEvent>(_ => progress.Changed -= changed);
 
             if (keepOffset >= 0 && _shown != null) app.Ui.Replace(_shown, view.Screen);
-            else app.Ui.Show(view.Screen);
+            else app.Ui.Show(view.Screen, "journey");
             _shown = view.Screen;
             if (keepOffset >= 0) view.Scroll.JumpWhenReady(keepOffset);
             else
@@ -138,7 +139,7 @@ namespace Carrom.Game.UI
             card.style.paddingTop = card.style.paddingBottom = 60;
             card.style.alignItems = Align.Center;
             card.Add(Kit.ImageWidth("art_target", 260));
-            card.Add(Ui.Title("Drills are on their way", 54, Ui.Ink));
+            card.Add(Ui.Title(PlatformRules.Teasers ? "Drills are on their way" : "Training isn't ready", 54, Ui.Ink));
             // The mentor's name is story data the owner edits, so it is read, never written here.
             var coach = CareerMode.Service?.Character("mentor")?.Name ?? "Your coach";
             card.Add(Ui.Body($"{coach} is still chalking the board.", 30, Ui.Muted));
@@ -402,6 +403,7 @@ namespace Carrom.Game.UI
 
         static void Bob(VisualElement e)
         {
+            Tween.Loops(e);
             long start = (long)(Time.realtimeSinceStartupAsDouble * 1000);
             e.schedule.Execute(() =>
             {
@@ -599,12 +601,12 @@ namespace Carrom.Game.UI
             {
                 close?.Invoke();
                 if (App.StartStage != null) App.StartStage(app, stage.Id);
-                else app.Ui.Toast("Drills are coming soon");
+                else app.Ui.Toast(PlatformRules.Teasers ? "Drills are coming soon" : "Training isn't available right now");
             }, Ui.Look.Primary, "play_arrow", 160, 58);
             play.style.marginTop = 36;
             content.Add(play);
             Tween.Pulse(play, 0.03f, 1300);
-            close = PopupPanel.Open(box);
+            close = PopupPanel.Open(box, screen: "stage_intro");
         }
     }
 

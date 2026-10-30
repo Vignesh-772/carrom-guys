@@ -390,7 +390,17 @@ namespace Carrom.Game.UI
         }
 
         /// <summary>A segmented control on a sunk track; pick is called with the new index.</summary>
-        public static VisualElement Segmented(string[] options, int selected, Action<int> pick, float height = 120, float fontSize = 40)
+        public static VisualElement Segmented(string[] options, int selected, Action<int> pick, float height = 120, float fontSize = 40) =>
+            Segmented(options, selected, pick, out _, out _, height, fontSize);
+
+        /// <summary>
+        /// The same control, which code can also move: <paramref name="select"/> marks a segment
+        /// without calling pick, for a choice another picker has just changed, and
+        /// <paramref name="dim"/> greys one out that another choice rules out. A dimmed segment
+        /// still takes a tap, so picking it can change that other choice.
+        /// </summary>
+        public static VisualElement Segmented(string[] options, int selected, Action<int> pick, out Action<int> select, out Action<int, bool> dim,
+            float height = 120, float fontSize = 40)
         {
             height = Mathf.Max(height, MinTouch);
             var track = Row();
@@ -400,13 +410,16 @@ namespace Carrom.Game.UI
             track.Pad(8, 8);
             var skins = new VisualElement[options.Length];
             var labels = new Label[options.Length];
+            var dimmed = new bool[options.Length];
+            int current = selected;
             void Mark(int index)
             {
+                current = index;
                 for (int i = 0; i < options.Length; i++)
                 {
                     bool on = i == index;
                     skins[i].style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-                    labels[i].style.color = on ? Brown : Muted;
+                    labels[i].style.color = on ? Brown : dimmed[i] ? Dim : Muted;
                     labels[i].style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = on ? Hex("#ffffff", 0.5f) : new Color(0, 0, 0, 0) };
                     // The same lift for every segment: the selected pill's face sits above its lip,
                     // and unselected labels share that baseline instead of the track's centre.
@@ -436,6 +449,13 @@ namespace Carrom.Game.UI
                 track.Add(seg);
             }
             Mark(selected);
+            select = Mark;
+            dim = (index, off) =>
+            {
+                if (index < 0 || index >= options.Length || dimmed[index] == off) return;
+                dimmed[index] = off;
+                Mark(current);
+            };
             return track;
         }
 
@@ -534,12 +554,17 @@ namespace Carrom.Game.UI
                 e.StopPropagation();
             });
             track.RegisterCallback<PointerMoveEvent>(e => { if (dragging) Report(e.localPosition); });
-            track.RegisterCallback<PointerUpEvent>(e =>
+            void Let(int pointerId)
             {
+                if (!dragging) return;
                 dragging = false;
-                track.ReleasePointer(e.pointerId);
+                track.ReleasePointer(pointerId);
                 Tween.Scale(thumb, 1.1f, 1f, 160, Ease.OutBack);
-            });
+            }
+            track.RegisterCallback<PointerUpEvent>(e => Let(e.pointerId));
+            // A touch the OS takes back (the shade, a call) ends with a cancel, not a lift: left
+            // dragging, the next finger to cross the track moved the striker on its own.
+            track.RegisterCallback<PointerCancelEvent>(e => Let(e.pointerId));
             return track;
         }
     }

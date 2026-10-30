@@ -26,12 +26,14 @@ namespace Carrom.Game.Services
             if (!string.IsNullOrEmpty(raw)) ClientConfig.Adopt(ClientConfig.FromJson(raw));
         }
 
-        // Once per process, not per scene load: tests load the scene over and over.
+        // Once per process, not per scene load: tests load the scene over and over. After the
+        // first frame: starting the SDK is JNI work on this thread, and the cached settings
+        // adopted above are all the first frames need.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void FetchAtStart()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            AndroidRemoteConfig.Start(Adopt);
+            AfterFirstFrame.Run("Remote Config", () => AndroidRemoteConfig.Start(Adopt));
 #endif
         }
 
@@ -64,6 +66,8 @@ namespace Carrom.Game.Services
                 catch (Exception e)
                 {
                     Debug.LogWarning("[carrom] Remote Config bridge missing: " + e.Message);
+                    // What an R8-stripped Java class looks like from here (it happened to voice once).
+                    Crash.Report(e, "bridge.remote_config");
                 }
             }
 

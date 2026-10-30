@@ -106,7 +106,9 @@ static class Shapes
     {
         var problems = new List<string>();
         Need(problems, c, "app_config", ("config_version", Int), ("flags", Obj), ("turn_seconds", Int), ("online_aim_guide", Str),
-            ("economy", Obj), ("room_cards", Obj));
+            ("economy", Obj), ("room_cards", Obj), ("ads", Obj), ("rules", Arr));
+        Need(problems, c?["ads"], "app_config.ads", ("rewarded_ad_units", Arr));
+        Strings(problems, (c?["ads"] as JObject)?["rewarded_ad_units"], "app_config.ads.rewarded_ad_units");
         Need(problems, c?["economy"], "app_config.economy", ("daily_coins", Int), ("daily_room_cards", Int), ("win_coins", Int),
             ("win_coins_daily_cap", Int), ("ad_coins", Int), ("ad_room_cards", Int), ("ad_daily_cap", Int));
         Need(problems, c?["room_cards"], "app_config.room_cards", ("refill_when_below", Int), ("refill_to", Int), ("refill_step", Int),
@@ -114,7 +116,37 @@ static class Shapes
         if (c?["flags"] is JObject flags)
             foreach (var f in flags.Properties())
                 if (!Is(f.Value, Bool)) problems.Add($"app_config.flags.{f.Name}: {Describe(f.Value)}, the client reads boolean");
+        // The rules versions the server plays: without this one listed, the app holds its Journey claims.
+        RulesList(problems, c?["rules"], "app_config.rules");
+        // Absent from servers older than link codes; when present, a list of strings.
+        if (c?["auth_providers"] != null)
+        {
+            if (!Is(c["auth_providers"], Arr)) problems.Add($"app_config.auth_providers: {Describe(c["auth_providers"])}, the client reads array");
+            else Strings(problems, c["auth_providers"], "app_config.auth_providers");
+        }
         return problems;
+    }
+
+    /// <summary>GET /health: what production plays, for anyone to see (api.md, Rules versions).</summary>
+    public static List<string> Health(JToken h)
+    {
+        var problems = new List<string>();
+        Need(problems, h, "health", ("status", Str), ("rules", Arr));
+        RulesList(problems, h?["rules"], "health.rules");
+        return problems;
+    }
+
+    /// <summary>POST /journey/verify's extras: the stars, and the version whose core replayed the claim.</summary>
+    public static readonly (string Key, string Type)[] Verified = { ("stars", Int), ("rules", Int) };
+
+    /// <summary>A list of rules versions: whole numbers, this app's among them.</summary>
+    static void RulesList(List<string> problems, JToken t, string where)
+    {
+        if (!(t is JArray rules)) return;
+        for (int i = 0; i < rules.Count; i++)
+            if (!Is(rules[i], Int)) problems.Add($"{where}[{i}]: {Describe(rules[i])}, the client reads integer");
+        if (!rules.Any(r => r.Type == JTokenType.Integer && (long)r == Params.RulesVersion))
+            problems.Add($"{where}: {rules.ToString(Newtonsoft.Json.Formatting.None)} does not list this app's version {Params.RulesVersion}");
     }
 
     /// <summary>Fields of a Progress the client does not read: worth knowing, not a failure.</summary>

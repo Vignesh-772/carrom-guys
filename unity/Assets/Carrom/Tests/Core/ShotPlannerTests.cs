@@ -119,6 +119,35 @@ namespace Carrom.Core.Tests
                     $"{mode}: two computers ({first ?? "null"}, {second}) should finish within 600 shots (took {shots})");
             }
         }
+
+        [Test]
+        public void ThreeComputersFinishAFreestyleGameAndEverySeatPlaysLegally()
+        {
+            // Against the computer, three-player Freestyle puts computers on the
+            // right and top seats: each must plan from its own baseline.
+            string[] styles = { "steady", "aggressive", "defensive" };
+            var shotsBy = new int[4];
+            for (int game = 0; game < 3; game++)
+            {
+                var state = new GameState(new GameConfig(Mode.Freestyle, 3));
+                int shots = 0;
+                while (!state.Status.Over && shots < 600)
+                {
+                    int p = state.Turn;
+                    var shot = ShotPlanner.Plan(state, 2 + 3 * ((p + game) % 3), seed: game * 1000 + shots, styles[p]);
+                    Assert.That(state.Validate(shot), Is.Null,
+                        $"game {game} shot {shots}: the computer in seat {state.SeatOf(p)} planned an illegal shot");
+                    Rules.ApplyShot(state, shot);
+                    shotsBy[state.SeatOf(p)]++;
+                    shots++;
+                }
+                Assert.That(state.Status.Over, Is.True, $"game {game}: three computers should finish within 600 shots (took {shots})");
+                Assert.That(state.Status.Winners.All(w => w < 3), Is.True, $"game {game}: only one of the three players can win");
+            }
+            Assert.That(shotsBy.Take(3).All(n => n > 0), Is.True,
+                $"bottom, right and top should all shoot; shots by seat {string.Join(",", shotsBy)}");
+            Assert.That(shotsBy[3], Is.Zero, "nobody plays from the empty left side");
+        }
     }
 
     /// <summary>Mid-game positions from seeded computer games, shared by the planner tests.</summary>

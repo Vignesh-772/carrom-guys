@@ -4,6 +4,7 @@
 // quiet: the app plays on by what it last knew, else by the compiled defaults,
 // and offline play never waits on any of this.
 using System;
+using Carrom.Game.Services;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -21,9 +22,17 @@ namespace Carrom.Game.Net
         /// <summary>True once this process has a document from the server (not only the cache or the defaults).</summary>
         public static bool Served => _fetchedAt != default;
 
+        /// <summary>
+        /// Adopts the last served document. ProgressionBoot calls it first too: Unity runs
+        /// BeforeSceneLoad methods in no set order, and the progression's first flush must know
+        /// the rules versions the server plays, or it sends a held Journey claim to a server that
+        /// would replay it on another version's physics and refuse it. Reading it twice adopts
+        /// the same document twice; a served one is never replaced by the cache.
+        /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void LoadCache()
+        public static void LoadCache()
         {
+            if (Served) return;
             string raw = PlayerPrefs.GetString(CacheKey, "");
             if (string.IsNullOrEmpty(raw)) return;
             try
@@ -36,14 +45,15 @@ namespace Carrom.Game.Net
             }
         }
 
-        // Once per process, not per scene load: tests load the scene over and over.
+        // Once per process, not per scene load: tests load the scene over and over. After the
+        // first frame: nothing on it needs the answer (the cache was adopted before the scene).
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void FetchAtStart() => _ = Refresh();
+        static void FetchAtStart() => AfterFirstFrame.Run("app config", () => Refresh().Forget("app_config.start"));
 
         /// <summary>Asks again when the last answer is more than half an hour old (or never came).</summary>
         public static void RefreshIfStale()
         {
-            if (DateTime.UtcNow - _fetchedAt > MaxAge) _ = Refresh();
+            if (DateTime.UtcNow - _fetchedAt > MaxAge) Refresh().Forget("app_config.refresh");
         }
 
         public static async Awaitable Refresh()

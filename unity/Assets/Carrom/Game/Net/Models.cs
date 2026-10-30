@@ -84,6 +84,13 @@ namespace Carrom.Game.Net
         public Wallet Wallet;
         public List<string> Inventory;
         public Equipped Equipped;
+        /// <summary>
+        /// The sign-ins the account holds ("apple", "device", "google", "play_games"); null from a
+        /// server older than link codes, which does not say.
+        /// </summary>
+        public List<string> Identities;
+        /// <summary>Whether the account has anything a player would miss (docs/api.md, The account); null when the server does not say.</summary>
+        public bool? HasProgress;
 
         public static MeInfo From(JToken t) => new MeInfo
         {
@@ -91,6 +98,130 @@ namespace Carrom.Game.Net
             Wallet = Wallet.From(t?["wallet"]),
             Inventory = Models.Strings(t?["inventory"]),
             Equipped = Equipped.From(t?["equipped"]),
+            Identities = t?["identities"] is JArray ? Models.Strings(t["identities"]) : null,
+            HasProgress = t?["has_progress"]?.Type == JTokenType.Boolean ? (bool)t["has_progress"] : (bool?)null,
+        };
+    }
+
+    /// <summary>An account as a link code's check describes it: the code's, or the one this phone holds.</summary>
+    public sealed class LinkAccount
+    {
+        public string PublicId;
+        public string Name;
+        /// <summary>Null when none was chosen.</summary>
+        public string Avatar;
+        public int Level = 1;
+        public long Coins;
+        public bool HasProgress;
+        public List<string> Identities = new List<string>();
+
+        public static LinkAccount From(JToken t) => t == null || t.Type != JTokenType.Object ? null : new LinkAccount
+        {
+            PublicId = (string)t["public_id"],
+            Name = (string)t["name"],
+            Avatar = t["avatar"]?.Type == JTokenType.String ? (string)t["avatar"] : null,
+            Level = (int)Math.Max(1, Math.Min(int.MaxValue, RoomCardRules.Num(t["level"]) ?? 1)),
+            Coins = RoomCardRules.Num(t["coins"]) ?? 0,
+            HasProgress = t["has_progress"]?.Type == JTokenType.Boolean && (bool)t["has_progress"],
+            Identities = Models.Strings(t["identities"]),
+        };
+
+        public bool Holds(string provider) => Identities.Contains(provider);
+    }
+
+    /// <summary>POST /auth/link-code: the code, shown on this phone only.</summary>
+    public sealed class LinkCodeIssued
+    {
+        public string Code;
+        public DateTime ExpiresAt;
+        /// <summary>Seconds the code lives from the answer. The countdown runs from this, not from the phone's clock.</summary>
+        public long ExpiresIn = LinkCode.LifetimeSeconds;
+
+        public static LinkCodeIssued From(JToken t) => new LinkCodeIssued
+        {
+            Code = (string)t?["code"],
+            ExpiresAt = Models.Time(t?["expires_at"]),
+            ExpiresIn = RoomCardRules.Num(t?["expires_in"]) ?? LinkCode.LifetimeSeconds,
+        };
+    }
+
+    /// <summary>GET /auth/link-code: how the newest code this account made is doing.</summary>
+    public sealed class LinkCodeState
+    {
+        public const string None = "none", Live = "live", Used = "used", Expired = "expired", Cancelled = "cancelled", Locked = "locked";
+
+        public string Status = None;
+        public DateTime? ExpiresAt;
+        public DateTime? UsedAt;
+        /// <summary>The redeeming phone's "android" or "ios", or null.</summary>
+        public string Platform;
+
+        public static LinkCodeState From(JToken t) => new LinkCodeState
+        {
+            Status = (string)t?["status"] ?? None,
+            ExpiresAt = Models.OptionalTime(t?["expires_at"]),
+            UsedAt = Models.OptionalTime(t?["used_at"]),
+            Platform = t?["platform"]?.Type == JTokenType.String ? (string)t["platform"] : null,
+        };
+    }
+
+    /// <summary>POST /auth/link-code/check: whose the code is, and what this phone would leave behind.</summary>
+    public sealed class LinkCodeCheck
+    {
+        /// <summary>The code's account.</summary>
+        public LinkAccount Account;
+        public DateTime? ExpiresAt;
+        /// <summary>The account this phone holds (the Bearer's), or null when it sent none.</summary>
+        public LinkAccount Current;
+        public bool SameAccount;
+        /// <summary>Current is another account with progress: the redeem must name it in leave_behind.</summary>
+        public bool LeaveBehindRequired;
+
+        public static LinkCodeCheck From(JToken t) => new LinkCodeCheck
+        {
+            Account = LinkAccount.From(t?["account"]),
+            ExpiresAt = Models.OptionalTime(t?["expires_at"]),
+            Current = LinkAccount.From(t?["current"]),
+            SameAccount = t?["same_account"]?.Type == JTokenType.Boolean && (bool)t["same_account"],
+            LeaveBehindRequired = t?["leave_behind_required"]?.Type == JTokenType.Boolean && (bool)t["leave_behind_required"],
+        };
+    }
+
+    /// <summary>What a redeem attached to the account, besides the session it issued.</summary>
+    public sealed class LinkRedeemed
+    {
+        /// <summary>The providers this request's identities now give the account, counting any it held already.</summary>
+        public List<string> Attached = new List<string>();
+        /// <summary>Each identity that was not attached, with the code its own link would have answered.</summary>
+        public List<(string Provider, string Reason)> NotAttached = new List<(string, string)>();
+
+        public static LinkRedeemed From(JToken t)
+        {
+            var r = new LinkRedeemed { Attached = Models.Strings(t?["attached"]) };
+            if (t?["not_attached"] is JArray missing)
+                foreach (var m in missing)
+                    if (m is JObject o && o["provider"]?.Type == JTokenType.String)
+                        r.NotAttached.Add(((string)o["provider"], o["reason"]?.Type == JTokenType.String ? (string)o["reason"] : null));
+            return r;
+        }
+
+        /// <summary>The provider's identity stayed with another account (identity_taken).</summary>
+        public bool TakenElsewhere(string provider) => NotAttached.Any(n => n.Provider == provider && n.Reason == ErrorCodes.IdentityTaken);
+    }
+
+    /// <summary>A 410 account_deleted: the account a sign-in found waiting to be deleted.</summary>
+    public sealed class DeletedAccount
+    {
+        public string PublicId;
+        public string Name;
+        /// <summary>When the hourly sweep erases it; default when the server did not say.</summary>
+        public DateTime EraseAt;
+
+        public static DeletedAccount From(ApiException e) => e == null || e.Code != ErrorCodes.AccountDeleted ? null : new DeletedAccount
+        {
+            PublicId = e.Body?["public_id"]?.Type == JTokenType.String ? (string)e.Body["public_id"] : null,
+            Name = e.Body?["name"]?.Type == JTokenType.String ? (string)e.Body["name"] : null,
+            EraseAt = Models.Time(e.Body?["erase_at"]),
         };
     }
 

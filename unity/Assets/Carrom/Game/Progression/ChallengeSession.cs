@@ -77,14 +77,14 @@ namespace Carrom.Game.Progression
             app.StartSession(new ChallengeSession(stage), () => Start(app, stageId));
         }
 
-        public void SubmitShot(ShotInput shot)
+        public bool SubmitShot(ShotInput shot)
         {
-            if (_over || _state.Status.IsOver) return;
+            if (_over || _state.Status.IsOver) return false;
             var error = _state.Validate(shot);
             if (error.HasValue)
             {
                 Notice?.Invoke(Net.Friendly.ShotRejected(error.Value.Code()));
-                return;
+                return false;
             }
             var before = State.Clone();
             var outcome = Carrom.Core.Challenge.ApplyShot(_state, shot);
@@ -111,6 +111,7 @@ namespace Carrom.Game.Progression
             });
             if (_state.Status.IsOver) Finish();
             else TurnStarted?.Invoke(ChallengeState.Seat, -1);
+            return true;
         }
 
         void Finish()

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the app's manifest when the build carries an AdMob app id
+     (build.gradle; manifest-without-ads.xml otherwise). The Google Mobile Ads
+     SDK reads APPLICATION_ID at process start and crashes the app without it;
+     its value is a Gradle placeholder filled in from the build's own id, never
+     typed here. DELAY_APP_MEASUREMENT_INIT keeps the SDK from measuring anything
+     before the first ad request, which comes after Google's consent form.
+     The SDK's own manifest adds INTERNET, ACCESS_NETWORK_STATE and AD_ID. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+        <meta-data
+            android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true" />
+    </application>
+</manifest>

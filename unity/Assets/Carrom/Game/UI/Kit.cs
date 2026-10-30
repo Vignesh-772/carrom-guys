@@ -44,6 +44,18 @@ namespace Carrom.Game.UI
             return t;
         }
 
+        /// <summary>
+        /// Let a large picture go once the only screen that shows it has closed (a story scene,
+        /// 1200×2600); the next <see cref="Sprite"/> loads it again. Never for the kit's frames
+        /// and icons, which every screen shares.
+        /// </summary>
+        public static void Release(string name)
+        {
+            if (!Textures.TryGetValue(name, out var t)) return;
+            Textures.Remove(name);
+            if (t != null) Resources.UnloadAsset(t);
+        }
+
         /// <summary>Every sprite kit.json describes.</summary>
         public static IEnumerable<string> Names
         {

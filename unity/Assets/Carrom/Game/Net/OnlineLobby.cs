@@ -28,6 +28,8 @@ namespace Carrom.Game.Net
         public string RoomCode { get; private set; }
         public bool IsHost { get; private set; }
         public bool IsQueued { get; private set; }
+        /// <summary>The socket stopped for a reason it has already given (an update, a refused version, a sign-out).</summary>
+        public bool StoppedWithReason { get; private set; }
         public bool InRoom => RoomId != null;
 
         public event Action<ServerMsg.RoomUpdate> RoomUpdated;
@@ -40,10 +42,21 @@ namespace Carrom.Game.Net
         public event Action RoomClosed;
         /// <summary>This player is no longer in a room, however that came about (left, closed, or online play ended).</summary>
         public event Action RoomLeft;
+        /// <summary>4001 or HTTP 426: this build is below the floor. Without a listener, it is said through Error.</summary>
         public event Action UpdateRequired;
         public event Action Replaced;
         public event Action SessionExpired;
         public event Action Restricted;
+        /// <summary>
+        /// 4006: the server does not play this app's rules version (null: the close named no
+        /// versions). Without a listener, it is said through Error.
+        /// </summary>
+        public event Action<RulesRefusal?> RulesUnsupported;
+        /// <summary>
+        /// A room on another rules version than this app, or a server that does not play it
+        /// (409 rules_mismatch), with the words for it. Without a listener, they go to Error.
+        /// </summary>
+        public event Action<RulesRefusal, string> RulesMismatch;
 
         Mode _queuedMode;
         int _queuedPlayers;
@@ -58,10 +71,24 @@ namespace Carrom.Game.Net
             _economy = economy;
             Socket = new MatchSocket(SocketUrl, RefreshForSocket);
             Socket.Connected += OnConnected;
-            Socket.UpdateRequired += () => Stopped(UpdateRequired, ErrorCodes.UpdateRequired);
+            // The update screen says it all; a toast under it would only repeat it.
+            Socket.UpdateRequired += () =>
+            {
+                IsQueued = false;
+                StoppedWithReason = true;
+                if (UpdateRequired != null) UpdateRequired();
+                else Error?.Invoke(Friendly.Error(ErrorCodes.UpdateRequired));
+            };
             Socket.SessionExpired += () => Stopped(SessionExpired, ErrorCodes.SignedOut);
             Socket.Restricted += () => Stopped(Restricted, "restricted");
             Socket.Replaced += () => Stopped(Replaced, "replaced");
+            Socket.RulesUnsupported += r =>
+            {
+                IsQueued = false;
+                StoppedWithReason = true;
+                if (RulesUnsupported != null) RulesUnsupported(r);
+                else Error?.Invoke(r?.AppBehind == false ? RulesVersions.ServerBehind : Friendly.Error(ErrorCodes.UpdateRequired));
+            };
         }
 
         /// <summary>Opens the socket and waits (up to the timeout) for it to connect.</summary>
@@ -76,11 +103,18 @@ namespace Carrom.Game.Net
                 Fail(e);
                 return false;
             }
+            StoppedWithReason = false;
             Socket.Start();
             var waited = Stopwatch.StartNew();
             while (!Socket.IsConnected)
             {
-                if (!Socket.IsRunning) return false; // stopped for a reason already reported
+                if (!Socket.IsRunning)
+                {
+                    // Stopped for a reason (an update, a refused version): raise it now, so the
+                    // caller's screen knows why before it moves on.
+                    Tick(0);
+                    return false;
+                }
                 if (waited.Elapsed.TotalSeconds > timeoutSeconds)
                 {
                     Error?.Invoke(Friendly.Error(ErrorCodes.Network));
@@ -91,7 +125,22 @@ namespace Carrom.Game.Net
             return true;
         }
 
-        /// <summary>Joins the quick-match queue for a mode and player count (2 or 4).</summary>
+        /// <summary>
+        /// The mode a start asks for: Freestyle when 3 of a 4-seat room's seats are taken, the
+        /// only game 3 can play; otherwise none, so the room plays its own. The host's START
+        /// says so before it is pressed (docs/api.md: a Classic room never turns Freestyle
+        /// unasked), and a room this phone did not make has no mode it could check first.
+        /// </summary>
+        public static Mode? StartMode(ServerMsg.RoomUpdate room)
+        {
+            if (room?.Seats == null) return null;
+            int present = 0;
+            foreach (var seat in room.Seats)
+                if (seat.Player != null) present++;
+            return room.Seats.Count == 4 && present == 3 ? Mode.Freestyle : (Mode?)null;
+        }
+
+        /// <summary>Joins the quick-match queue for a mode and player count (2 or 4, or 3 in Freestyle).</summary>
         public async Awaitable<bool> QuickMatch(Mode mode, int players)
         {
             if (!await Connect()) return false;
@@ -107,8 +156,10 @@ namespace Carrom.Game.Net
         {
             if (IsQueued) Socket.Send(new ClientMsg.QueueLeave());
             IsQueued = false;
-            if (InRoom) _ = LeaveRoom();
+            if (InRoom) LeaveRoom().Forget("room.leave");
         }
+
+        public const string ThreeSeatsNotOpen = "Rooms for 3 aren't open yet. Make a room for 2 or 4.";
 
         /// <summary>Creates a private room and returns its code (null on failure). Needs a room card.</summary>
         public async Awaitable<string> CreateRoom(int seats, Mode mode)
@@ -122,6 +173,19 @@ namespace Carrom.Game.Net
                 RoomCode = room.Code;
                 IsHost = true;
                 return room.Code;
+            }
+            catch (ApiException e) when (RulesVersions.FromError(e) is RulesRefusal r)
+            {
+                // A version this server does not play: the app is behind it, or it behind the app.
+                Mismatch(r, r.AppBehind ? RulesVersions.UpdateLine(r) : RulesVersions.ServerBehind);
+                return null;
+            }
+            catch (ApiException e) when (e.Code == "bad_seats" && seats == 3 && mode == Mode.Freestyle)
+            {
+                // A playable room refused: a server from before three-player rooms.
+                NetLog.Info("lobby: " + e.Message);
+                Error?.Invoke(ThreeSeatsNotOpen);
+                return null;
             }
             catch (Exception e)
             {
@@ -143,6 +207,12 @@ namespace Carrom.Game.Net
                 IsHost = false;
                 return true;
             }
+            catch (ApiException e) when (RulesVersions.FromError(e) is RulesRefusal r)
+            {
+                // The room took its host's version: say which of the two apps has to update.
+                Mismatch(r, RulesVersions.RoomMessage(r));
+                return false;
+            }
             catch (Exception e)
             {
                 Fail(e);
@@ -150,7 +220,10 @@ namespace Carrom.Game.Net
             }
         }
 
-        /// <summary>The host starts the room's game (every seat must be filled). Refusals arrive as Error.</summary>
+        /// <summary>
+        /// The host starts the room's game: every seat filled, or 3 of a 4-seat room's, who play
+        /// Freestyle (see <see cref="StartMode"/>). Refusals arrive as Error.
+        /// </summary>
         public bool StartRoom()
         {
             if (!InRoom)
@@ -158,7 +231,7 @@ namespace Carrom.Game.Net
                 Error?.Invoke(Friendly.Error(ErrorCodes.NoSuchRoom));
                 return false;
             }
-            if (Socket.Send(new ClientMsg.RoomStart { RoomId = RoomId })) return true;
+            if (Socket.Send(new ClientMsg.RoomStart { RoomId = RoomId, Mode = StartMode(Room) })) return true;
             Error?.Invoke(Friendly.Error(ErrorCodes.Network));
             return false;
         }
@@ -239,6 +312,7 @@ namespace Carrom.Game.Net
         void Stopped(Action specific, string code)
         {
             IsQueued = false;
+            StoppedWithReason = true;
             specific?.Invoke();
             Error?.Invoke(code switch
             {
@@ -251,7 +325,14 @@ namespace Carrom.Game.Net
         void Fail(Exception e)
         {
             NetLog.Info("lobby: " + e.Message);
-            Error?.Invoke(Friendly.Error(e));
+            Error?.Invoke(Friendly.Error(e, "lobby"));
+        }
+
+        void Mismatch(RulesRefusal r, string text)
+        {
+            NetLog.Info($"lobby: rules mismatch ({r})");
+            if (RulesMismatch != null) RulesMismatch(r, text);
+            else Error?.Invoke(text);
         }
 
         async Task<string> SocketUrl()

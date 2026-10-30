@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The game's telemetry rules with no Unity install: the pure telemetry files
+    (no UnityEngine in them) and the tests Unity's runner also runs, compiled at
+    Unity's C# language version. What needs the engine (the hooks, the player
+    loop, the Android sink, .Forget) is tested in Unity only.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup><Telemetry>../../unity/Assets/Carrom/Game/Telemetry</Telemetry></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Telemetry)/Telemetry.cs;$(Telemetry)/TelemetrySink.cs;$(Telemetry)/Analytics.cs;$(Telemetry)/Crash.cs;$(Telemetry)/ManagedStack.cs;$(Telemetry)/TelemetryScrub.cs;$(Telemetry)/TelemetryBatch.cs;$(Telemetry)/EventNames.cs;$(Telemetry)/FrameTimes.cs" />
+    <!-- ClientConfig checks its AdMob unit with AdMobIds, which reads the server's unit list from AppConfig: all three are pure. -->
+    <Compile Include="../../unity/Assets/Carrom/Game/Services/ClientConfig.cs;../../unity/Assets/Carrom/Game/Services/Online/AdMobIds.cs;../../unity/Assets/Carrom/Game/Net/AppConfig.cs" />
+    <Compile Include="../../unity/Assets/Carrom/Tests/Telemetry/TelemetryTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

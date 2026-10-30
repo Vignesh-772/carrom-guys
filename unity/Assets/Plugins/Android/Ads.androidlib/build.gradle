@@ -1,0 +1,50 @@
+// AdMob rewarded ads and Google's consent form (UMP) for Carrom Guys, with no
+// Unity plugin: AdsBridge.java is the whole Android side, as PlayGames.androidlib
+// is for Play Games. Unity builds this folder as a library module from this file.
+//
+// The AdMob app id comes from the build, not from this folder: Editor/AdMobBuild.cs
+// writes it into the generated project's gradle.properties (Google's sample id in
+// development builds; in a release CARROM_ADMOB_APP_ID's, else the owner's). The SDK
+// reads that id from the manifest the moment the app starts and crashes the app
+// without one, so a build with no id leaves the SDK out altogether: no
+// dependency, no manifest entry, no bridge class. The game then finds no
+// AdsBridge and offers no ads.
+apply plugin: 'com.android.library'
+
+def admobAppId = (findProperty('carromAdmobAppId') ?: '').toString().trim()
+def withAds = !admobAppId.isEmpty()
+
+android {
+    namespace 'in.vickyapp.carromguys.ads'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        // Only JNI reaches AdsBridge, so R8 would strip it from a minified release.
+        consumerProguardFiles 'proguard-rules.pro'
+        manifestPlaceholders['admobAppId'] = admobAppId
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile withAds ? 'AndroidManifest.xml' : 'manifest-without-ads.xml'
+            java.srcDirs = withAds ? ['src'] : []
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    if (withAds) {
+        implementation 'com.google.android.gms:play-services-ads:25.5.0'
+        implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    }
+}

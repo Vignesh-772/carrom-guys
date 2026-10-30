@@ -16,7 +16,21 @@ namespace Carrom.Game.Progression
         static CareerService _career;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void InstallAtStart() => Install(ProgressApi.Shared, Application.persistentDataPath);
+        static void InstallAtStart()
+        {
+            // Install's first flush holds Journey claims by the rules versions the cached
+            // /app-config lists; Unity may run AppConfigLoader's own BeforeSceneLoad after this.
+            // A cache that cannot be read must not keep the progression from starting.
+            try
+            {
+                AppConfigLoader.LoadCache();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+            Install(ProgressApi.Shared, Application.persistentDataPath);
+        }
 
         /// <summary>
         /// Installs services that keep their files in <paramref name="directory"/> and
@@ -47,6 +61,8 @@ namespace Carrom.Game.Progression
             OnlineSession.Settled += OnSettled;
             Session.Shared.SignedIn += OnSignedIn;
             Session.Shared.AccountChanged += OnAccountChanged;
+            AppConfig.Changed += OnAppConfig;
+            _progress.Told += OnTold;
             _progress.Refresh();
         }
 
@@ -55,6 +71,8 @@ namespace Carrom.Game.Progression
             OnlineSession.Settled -= OnSettled;
             Session.Shared.SignedIn -= OnSignedIn;
             Session.Shared.AccountChanged -= OnAccountChanged;
+            AppConfig.Changed -= OnAppConfig;
+            if (_progress != null) _progress.Told -= OnTold;
             _career?.Dispose();
             _progress?.Dispose();
             _career = null;
@@ -62,6 +80,11 @@ namespace Carrom.Game.Progression
         }
 
         static void OnSettled(Carrom.Core.ServerMsg.GameOver g) => _progress?.OnGameOver(g);
+
+        // A server that now lists a held Journey claim's rules version can be sent it.
+        static void OnAppConfig(AppConfig config) => _progress?.OnServerConfig();
+
+        static void OnTold(string text) => App.Instance?.Ui.Toast(text, 5f);
 
         static void OnSignedIn(UserInfo user)
         {

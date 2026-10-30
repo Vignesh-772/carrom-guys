@@ -230,16 +230,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // all (the contact is under min_event_speed): it is not a cushion pot.
     let nudge: Stage = serde_json::from_str(
         r#"{"id":"x-3","name":"Nudge","brief":"Pot a coin off a cushion",
-            "pieces":[{"kind":"white","x":32729,"y":32729}],
+            "pieces":[{"kind":"white","x":32254,"y":32254}],
             "goal":{"type":"cushion_pot","count":1},"shots":3,"stars":[1,2,3]}"#,
     )?;
     nudge.check()?;
     // The same nudge as challenge.rs's slow-pot test.
     let slow = ShotInput {
-        place: 39_052_800,
-        dir_x: 174_740,
-        dir_y: 579_290,
-        power: 271,
+        place: 13_529_600,
+        dir_x: 281_640,
+        dir_y: 600_000,
+        power: 277,
     };
     let mut c = case(
         "synthetic x-3",

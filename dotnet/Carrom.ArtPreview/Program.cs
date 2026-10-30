@@ -19,6 +19,11 @@ static class Program
             Table.Run(root, outDir, args.Length > 1 ? args[1] : BoardThemes.Default);
             return;
         }
+        if (args.Length > 0 && args[0] == "icon")
+        {
+            Icon.Run(root, outDir);
+            return;
+        }
         int size = args.Length > 0 ? int.Parse(args[0]) : 1024;
         var theme = BoardThemes.Get(args.Length > 1 ? args[1] : BoardThemes.Default);
 
@@ -116,6 +121,23 @@ static class Png
         Encode(path, w, h, raw);
     }
 
+    /// <summary>An opaque image of any size from RGBA rows top-down, written without an alpha channel.</summary>
+    public static void WriteRgb(string path, int w, int h, byte[] rgba)
+    {
+        var raw = new byte[h * (w * 3 + 1)];
+        for (int row = 0; row < h; row++)
+        {
+            int dst = row * (w * 3 + 1);
+            raw[dst++] = 0;
+            for (int x = 0; x < w; x++)
+            {
+                int src = (row * w + x) * 4;
+                raw[dst++] = rgba[src]; raw[dst++] = rgba[src + 1]; raw[dst++] = rgba[src + 2];
+            }
+        }
+        Encode(path, w, h, raw, colourType: 2);
+    }
+
     public static void Write(string path, Pixels px)
     {
         int n = px.Size;
@@ -134,8 +156,9 @@ static class Png
         Encode(path, n, n, raw);
     }
 
-    static void Encode(string path, int w, int h, byte[] raw)
+    static void Encode(string path, int w, int h, byte[] raw, byte colourType = 6)
     {
+        Filter(raw, w * (colourType == 2 ? 3 : 4), colourType == 2 ? 3 : 4, h);
         byte[] idat;
         using (var ms = new MemoryStream())
         {
@@ -145,10 +168,57 @@ static class Png
         using var f = File.Create(path);
         f.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
         var ihdr = new byte[13];
-        BE(ihdr, 0, w); BE(ihdr, 4, h); ihdr[8] = 8; ihdr[9] = 6;
+        BE(ihdr, 0, w); BE(ihdr, 4, h); ihdr[8] = 8; ihdr[9] = colourType;
         Chunk(f, "IHDR", ihdr);
         Chunk(f, "IDAT", idat);
         Chunk(f, "IEND", Array.Empty<byte>());
+    }
+
+    /// <summary>
+    /// PNG's per-row filters, each row taking whichever leaves the smallest sum of
+    /// residuals (the usual heuristic): painted wood compresses to about half of unfiltered.
+    /// Rows arrive with filter byte 0 and unfiltered bytes, and are rewritten in place.
+    /// </summary>
+    static void Filter(byte[] raw, int stride, int bpp, int h)
+    {
+        var original = (byte[])raw.Clone();
+        var best = new byte[stride];
+        var trial = new byte[stride];
+        for (int row = 0; row < h; row++)
+        {
+            int at = row * (stride + 1) + 1, up = at - (stride + 1);
+            long bestSum = long.MaxValue;
+            byte bestType = 0;
+            for (byte type = 0; type <= 4; type++)
+            {
+                long sum = 0;
+                for (int i = 0; i < stride; i++)
+                {
+                    int x = original[at + i];
+                    int a = i >= bpp ? original[at + i - bpp] : 0;
+                    int b = row > 0 ? original[up + i] : 0;
+                    int c = i >= bpp && row > 0 ? original[up + i - bpp] : 0;
+                    int pred = type switch { 0 => 0, 1 => a, 2 => b, 3 => (a + b) / 2, _ => Paeth(a, b, c) };
+                    byte v = (byte)(x - pred);
+                    trial[i] = v;
+                    sum += v < 128 ? v : 256 - v;
+                }
+                if (sum < bestSum)
+                {
+                    bestSum = sum;
+                    bestType = type;
+                    Buffer.BlockCopy(trial, 0, best, 0, stride);
+                }
+            }
+            raw[at - 1] = bestType;
+            Buffer.BlockCopy(best, 0, raw, at, stride);
+        }
+    }
+
+    static int Paeth(int a, int b, int c)
+    {
+        int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
+        return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
     }
 
     static void BE(byte[] b, int o, int v) { b[o] = (byte)(v >> 24); b[o + 1] = (byte)(v >> 16); b[o + 2] = (byte)(v >> 8); b[o + 3] = (byte)v; }

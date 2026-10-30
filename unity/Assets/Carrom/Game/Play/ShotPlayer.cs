@@ -30,6 +30,15 @@ namespace Carrom.Game.Play
         const float HitSlowStrength = 0.7f;
         /// <summary>Contacts harder than this kick up a puff of powder.</summary>
         const float PuffStrength = 0.65f;
+        /// <summary>
+        /// The most playback one rendered frame may advance, in seconds. A hitch (100–300 ms on
+        /// an older phone) used to jump that much motion at once, so coins vanished into
+        /// pockets between two frames; now a hitch slows the shot down instead. A 30 fps phone's
+        /// frames (up to ~37 ms) still play in real time.
+        /// </summary>
+        public const float MaxFrameSeconds = 0.04f;
+        /// <summary>Coins faster than this (m/s) leave a streak: at 60 fps a hard-hit coin moves several of its widths a frame.</summary>
+        const float StreakSpeed = 2f;
         float _hold;
         bool _strikerHit;
         bool _isBreak;
@@ -59,6 +68,13 @@ namespace Carrom.Game.Play
         /// the pack while the others think read as a piece in play.
         /// </summary>
         public const float LiftAfter = 0.3f;
+
+        /// <summary>How long a recording plays at full speed, seconds, with the striker's lift at the end.</summary>
+        public static float Seconds(Recording rec) => rec.Frames.Count * StepsPerFrame / 1000f + LiftAfter + 0.5f;
+
+        /// <summary>Milliseconds of the recording one rendered frame of <paramref name="deltaSeconds"/> plays.</summary>
+        public static float PlaybackMs(float deltaSeconds, float speed, float rate) =>
+            Mathf.Min(Mathf.Max(0f, deltaSeconds), MaxFrameSeconds) * 1000f * speed * rate;
 
         /// <summary>Simulate <paramref name="shot"/> from <paramref name="before"/> (not modified) and record it.</summary>
         public static Recording Record(GameState before, ShotInput shot)
@@ -124,12 +140,13 @@ namespace Carrom.Game.Play
             while (true)
             {
                 float rate = 1f;
+                float dt = Mathf.Min(Time.deltaTime, MaxFrameSeconds);
                 if (_hold > 0)
                 {
-                    _hold -= Time.deltaTime;
+                    _hold -= dt;
                     rate = HitSlowRate;
                 }
-                t += Time.deltaTime * 1000f * speed * rate;
+                t += PlaybackMs(Time.deltaTime, speed, rate);
                 float exact = t / frameMs;
                 int i = Mathf.Min(total - 1, (int)exact);
                 float frac = i >= total - 1 ? 0 : exact - i;
@@ -156,11 +173,17 @@ namespace Carrom.Game.Play
                 }
 
                 var on = rec.OnBoard[i];
+                var fx = _board.Fx;
                 for (int id = 0; id < Layout.BodyCount; id++)
                 {
                     if (dropping.Contains(id)) continue;
                     if (!on[id]) continue;
-                    _board.PlaceWorld(id, Vector3.Lerp(a[id], b[id], frac));
+                    var at = Vector3.Lerp(a[id], b[id], frac);
+                    _board.PlaceWorld(id, at);
+                    // The striker has its own ribbon (Fx); a fast coin gets a streak back along its path.
+                    if (fx == null || id == Layout.Striker) continue;
+                    var velocity = (b[id] - a[id]) / (frameMs / 1000f);
+                    if (velocity.sqrMagnitude > StreakSpeed * StreakSpeed) fx.Streak(id, _board.transform.TransformPoint(at), _board.transform.TransformVector(velocity));
                 }
                 if (i >= total - 1) break;
                 yield return null;

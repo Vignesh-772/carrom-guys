@@ -123,6 +123,55 @@ namespace Carrom.Game.Art
             return px;
         }
 
+        /// <summary>
+        /// The colour a pocket rim shows before its paint arrives: the theme's brass, or
+        /// its turned wood a shade lighter than the hole so the black hole never runs into
+        /// a black rim.
+        /// </summary>
+        public static Color RimColour(BoardTheme theme) =>
+            theme.BrassRim ? (Color)theme.Rim : Color.Lerp(theme.Rim, theme.Bead, 0.4f);
+
+        /// <summary>
+        /// The turned ring round a pocket, painted for its mesh (ProceduralMeshes.PocketRim,
+        /// from FrameShape.RimShape: u round the hole from screen-right, counter-clockwise;
+        /// v across it, 0 at the outer edge, 1 down at the hole), lit from the upper left of the screen as the
+        /// rail and caps are. Every slope that faces the light is bright and the rest falls
+        /// away, so the 3 px ring reads as a ring; brass glints warm, lacquer barely.
+        /// It used to be lit by two extra directional lights, which every lit pixel of the
+        /// board paid for. The rim turns with the view, so its light stays upper left.
+        /// </summary>
+        public static Pixels PocketBead(int size, BoardTheme theme, bool graded)
+        {
+            var px = new Pixels(size);
+            var light = PaintLight(55f);
+            var half = (light + new Vector3(0f, 0f, 1f)).normalized;
+            var baseColour = Grade.Linear(RimColour(theme));
+            bool brass = theme.BrassRim;
+            // Brass mirrors the room in its own colour; lacquer gives back a little warm light.
+            var specColour = brass ? baseColour * 1.7f + new Vector3(0.08f, 0.07f, 0.05f) : Grade.Linear(new Color(1f, 0.86f, 0.66f)) * 0.35f;
+            float power = brass ? 24f : 40f;
+            var normals = FrameShape.RimNormals();
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                var profile = FrameShape.RimNormal(v, normals);
+                // Where it turns down into the hole the well's dark creeps up the lip.
+                float hole = 1f - 0.55f * Smooth(0.75f, 1f, v);
+                for (int x = 0; x < size; x++)
+                {
+                    float a = (x + 0.5f) / size * Mathf.PI * 2f;
+                    // In screen space (x right, y up, z toward the viewer): the slope leans
+                    // toward the hole's centre by its inward share.
+                    var normal = new Vector3(-Mathf.Cos(a) * profile.x, -Mathf.Sin(a) * profile.x, profile.y);
+                    float lambert = Mathf.Max(0f, Vector3.Dot(normal, light)) / light.z;
+                    float spec = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(normal, half)), power);
+                    var c = baseColour * ((0.3f + 0.7f * lambert) * hole) + specColour * (spec * hole);
+                    px.Data[y * size + x] = Grade.Texel(Grade.Display(c), graded);
+                }
+            }
+            return px;
+        }
+
         /// <summary>Signed distance to a rounded box (negative inside).</summary>
         static float RoundBox(Vector2 p, Vector2 centre, Vector2 halfSize, float radius)
         {

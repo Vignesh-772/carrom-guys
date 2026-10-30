@@ -52,8 +52,7 @@ namespace Carrom.Play.Tests
         IEnumerator Boot(System.Action<App> got)
         {
             Directory.CreateDirectory(OutDir);
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
 
@@ -180,9 +179,10 @@ namespace Carrom.Play.Tests
             var striker = BoardView.ToWorld(Layout.StrikerPosition(0, app.Match.Aim.Place));
             var target = BoardView.ToWorld(Layout.HexToBoard(1, 0));
             var dir = (target - striker).normalized;
-            app.Match.Aim.PointerDown(cam.WorldToScreenPoint(striker - dir * 0.06f));
-            // Pulled back about 60% of the way, so the power ring shows its gradient past yellow.
-            app.Match.Aim.PointerMove(cam.WorldToScreenPoint(striker - dir * 0.12f));
+            // Gripped on the striker and pulled back about 60% of the way (a pull is measured from
+            // where the finger lands), so the power ring shows its gradient past yellow.
+            app.Match.Aim.PointerDown(cam.WorldToScreenPoint(striker - dir * 0.01f));
+            app.Match.Aim.PointerMove(cam.WorldToScreenPoint(striker - dir * 0.19f));
             yield return Wait(0.5f);
             yield return Save("02-aiming.png");
             app.GoHome();

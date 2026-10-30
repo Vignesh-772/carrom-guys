@@ -5,13 +5,16 @@
 // can be rendered without a network.
 //
 // It opened for coins on 6 October 2026: coin packs show only with the
-// server's `iap` flag on, and the watch-an-ad offers only where a working ad
-// exists (today the stand-in, in development builds against a dev server;
-// production would refuse its reward).
+// server's `iap` flag on. The watch-an-ad offers show where an ad can pay out
+// (AdOffer.Shown): an AdMob build with a rewarded unit to load, and the
+// server's `rewarded_ads` flag on; a reward is the server's, after AdMob's
+// verified callback (ADR 0005). Neither shows on iOS (PlatformRules): no App
+// Store purchase or ad SDK is behind them there.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using Carrom.Game.Net;
+using Carrom.Game.Services;
 using Carrom.Game.Services.Online;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -20,12 +23,8 @@ namespace Carrom.Game.UI
 {
     public static class ShopScreen
     {
-        // Real AdMob / Unity IAP implementations replace these behind the same interfaces.
-        static readonly IRewardedAds Ads = new FakeRewardedAds();
+        // A real Play Billing implementation replaces this behind the same interface.
         static readonly IStore Store = new FakeStore();
-
-        /// <summary>Whether a watched ad can pay out here. The stand-in can only against a dev server, so only in development builds.</summary>
-        static bool AdsWork => Debug.isDebugBuild && Ads != null && AppConfig.Current.Flag("rewarded_ads");
 
         /// <summary>What the shop's buttons do (Render wires them to the economy).</summary>
         public sealed class Actions
@@ -47,6 +46,10 @@ namespace Carrom.Game.UI
             }
             await Render(app);
         }
+
+        /// <summary>A buy or equip button pressed (the server's answer comes after): what players reach for.</summary>
+        static void Intent(string kind, string itemId, bool owned) =>
+            Analytics.Event(EventNames.PurchaseIntent, ("kind", kind), ("item_id", itemId), ("action", owned ? "equip" : "buy"));
 
         /// <summary>A page with a turning striker while something loads.</summary>
         public static VisualElement Loading(string title, string text, Action back)
@@ -79,7 +82,7 @@ namespace Carrom.Game.UI
             }
             catch (Exception e)
             {
-                app.Ui.Toast(Friendly.Error(e));
+                app.Ui.Toast(Friendly.Error(e, "shop.load"));
                 app.GoHome();
                 return;
             }
@@ -92,9 +95,16 @@ namespace Carrom.Game.UI
                 }
                 catch (Exception e)
                 {
-                    app.Ui.Toast(Friendly.Error(e));
+                    app.Ui.Toast(Friendly.Error(e, "shop.action"));
                 }
                 await Render(app);
+            }
+
+            void WatchAd(string reward)
+            {
+                // A second tap while an ad loads, plays or is being credited does nothing.
+                if (RewardedAds.Shared.Busy) return;
+                Act(async () => { await AdOffer.Watch(app, reward, AdPlacements.Shop); });
             }
 
             var actions = new Actions
@@ -105,27 +115,37 @@ namespace Carrom.Game.UI
                     await Economy.Shared.ClaimDaily();
                     app.Ui.Toast("Daily reward collected!");
                 }),
-                AdCoins = () => Act(async () =>
+                AdCoins = () => WatchAd(AdRewards.Coins),
+                AdCard = () => WatchAd(AdRewards.RoomCard),
+                BuyCard = () => Act(async () =>
                 {
-                    if (!await Ads.Show(AdRewards.Coins)) app.Ui.Toast(Ads.LastError ?? "No ad right now");
+                    Intent("room_card", "room_card", owned: false);
+                    await Economy.Shared.BuyRoomCards(1, Guid.NewGuid().ToString("N"));
                 }),
-                AdCard = () => Act(async () =>
-                {
-                    if (!await Ads.Show(AdRewards.RoomCard)) app.Ui.Toast(Ads.LastError ?? "No ad right now");
-                }),
-                BuyCard = () => Act(async () => { await Economy.Shared.BuyRoomCards(1, Guid.NewGuid().ToString("N")); }),
                 BuyPack = product => Act(async () =>
                 {
+                    Intent("coin_pack", product.ProductId, owned: false);
                     var result = await Store.Buy(product.ProductId);
                     if (!result.Success && !result.Cancelled) app.Ui.Toast(result.Error ?? "Purchase failed");
                 }),
                 Item = (it, owned) => Act(async () =>
                 {
+                    Intent(it.Slot, it.Id, owned);
                     if (!owned) await Economy.Shared.BuyItem(it.Id, Guid.NewGuid().ToString("N"));
                     await Economy.Shared.Equip(it.Slot, it.Id);
                 }),
             };
-            app.Ui.Show(Build(me, catalog, actions, prices, showAds: AdsWork, showPacks: AppConfig.Current.Flag("iap")));
+            // AdOffer.Shown also asks PlatformRules.RewardedAds, so no offer shows on iOS.
+            bool showAds = AdOffer.Shown;
+            app.Ui.Show(Build(me, catalog, actions, prices, showAds: showAds,
+                showPacks: AppConfig.Current.Flag("iap") && PlatformRules.CoinPacks), "shop");
+            if (showAds)
+            {
+                AdFunnel.Report(AdFunnel.OfferShown, AdRewards.Coins, AdPlacements.Shop);
+                AdFunnel.Report(AdFunnel.OfferShown, AdRewards.RoomCard, AdPlacements.Shop);
+                // So WATCH plays at once; the shop is a menu, never a match.
+                RewardedAds.Shared.Preload();
+            }
         }
 
         /// <summary>

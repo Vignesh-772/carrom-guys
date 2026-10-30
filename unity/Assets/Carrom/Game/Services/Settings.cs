@@ -14,7 +14,14 @@ namespace Carrom.Game.Services
     public static class Settings
     {
         static bool Bool(string key, bool fallback) => PlayerPrefs.GetInt(key, fallback ? 1 : 0) == 1;
-        static void SetBool(string key, bool value) { PlayerPrefs.SetInt(key, value ? 1 : 0); PlayerPrefs.Save(); }
+
+        static void SetBool(string key, bool value)
+        {
+            bool changed = !PlayerPrefs.HasKey(key) || Bool(key, !value) != value;
+            PlayerPrefs.SetInt(key, value ? 1 : 0);
+            PlayerPrefs.Save();
+            if (changed) Analytics.Event(EventNames.SettingsChange, ("setting", key), ("value", value ? "on" : "off"));
+        }
 
         public static bool Sound { get => Bool("sound", true); set => SetBool("sound", value); }
         public static bool Haptics { get => Bool("haptics", true); set => SetBool("haptics", value); }
@@ -22,12 +29,31 @@ namespace Carrom.Game.Services
         public static bool AimGuide { get => Bool("aim_guide", true); set => SetBool("aim_guide", value); }
         /// <summary>The room-voice microphone. Off until the player turns it on, and remembered after.</summary>
         public static bool MicOn { get => Bool("mic_on", false); set => SetBool("mic_on", value); }
+        /// <summary>
+        /// Usage analytics and crash reports go to Firebase (owner, 21 October 2026: on unless
+        /// the player turns it off). Off sends nothing at all; TelemetryHooks.ApplyConsent
+        /// applies a change.
+        /// </summary>
+        public static bool ShareUsage { get => Bool("share_usage", true); set => SetBool("share_usage", value); }
+        /// <summary>A development build's analytics, off unless a developer turns them on (crash reports are sent either way).</summary>
+        public static bool DevAnalytics { get => Bool("dev_analytics", false); set => SetBool("dev_analytics", value); }
 
+        /// <summary>The graphics tier the player picked (Auto: QualityTier decides). QualityTier.Current is the one in force.</summary>
         public static Quality Quality
         {
             get => (Quality)PlayerPrefs.GetInt("quality", 0);
-            set { PlayerPrefs.SetInt("quality", (int)value); PlayerPrefs.Save(); }
+            set
+            {
+                if (value == Quality) return;
+                PlayerPrefs.SetInt("quality", (int)value);
+                PlayerPrefs.Save();
+                Analytics.Event(EventNames.SettingsChange, ("setting", "quality"), ("value", value));
+                QualityChanged?.Invoke();
+            }
         }
+
+        /// <summary>Raised when the player picks another graphics tier.</summary>
+        public static event System.Action QualityChanged;
 
         public static string PlayerName
         {

@@ -42,8 +42,7 @@ namespace Carrom.Play.Tests
             Directory.CreateDirectory(OutDir);
             string savedName = Settings.PlayerName;
             Settings.PlayerName = "Arjun";
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
 
@@ -190,8 +189,7 @@ namespace Carrom.Play.Tests
             Settings.PlayerName = "Arjun";
             var savedProgress = Progress.Service;
             var savedCareer = CareerMode.Service;
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             Assert.That(app, Is.Not.Null, "the game boots");
             _world = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
@@ -393,8 +391,7 @@ namespace Carrom.Play.Tests
             Settings.PlayerName = "Arjun";
             var savedProgress = Progress.Service;
             var savedCareer = CareerMode.Service;
-            SceneManager.LoadScene("Main");
-            for (int i = 0; i < 5; i++) yield return null;
+            yield return TestBoot.Main();
             var app = Object.FindAnyObjectByType<App>();
             _world = new RenderTexture(Width, 1920, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             _ui = new RenderTexture(Width, 1920, 0, RenderTextureFormat.ARGB32);
@@ -617,7 +614,7 @@ namespace Carrom.Play.Tests
             public GameState State => _inner.State;
             public SeatInfo[] Seats => _seats;
             public int Viewer => 0;
-            public void SubmitShot(ShotInput shot) => _inner.SubmitShot(shot);
+            public bool SubmitShot(ShotInput shot) => _inner.SubmitShot(shot);
             public void ReportAim(ShotInput aim) => _inner.ReportAim(aim);
             public void Resign() => _inner.Resign();
             public void Tick(float deltaSeconds) => _inner.Tick(deltaSeconds);

@@ -286,6 +286,8 @@ namespace Carrom.Game.UI
             root.name = "story";
             root.style.overflow = Overflow.Hidden;
             root.style.backgroundColor = Ui.Hex("#0c0502");
+            // A scene of its own over an opaque ground: the table is not drawn behind it.
+            UiRoot.MarkOpaque(root);
             _root = root;
 
             // The place, pushed in a little whenever the speaker changes.
@@ -440,6 +442,7 @@ namespace Carrom.Game.UI
             footer.Add(more);
             box.Add(footer);
             long bobStart = (long)(Now * 1000);
+            Tween.Loops(more);
             more.schedule.Execute(() =>
             {
                 float t = ((long)(Now * 1000) - bobStart) / 1000f;
@@ -501,6 +504,14 @@ namespace Carrom.Game.UI
                     root.RemoveFromHierarchy();
                     foreach (var h in hidden) h.style.visibility = StyleKeyword.Null;
                     _showing = false;
+                    // Only a beat shows the cast and the places: between beats they are memory
+                    // an old phone needs back. Kept while another beat is waiting to play.
+                    if (Waiting.Count == 0)
+                    {
+                        Portraits.ReleaseBusts();
+                        Kit.Release(Scene(beatId));
+                        Kit.Release("scene_front");
+                    }
                     onDone?.Invoke();
                     Next();
                 });
