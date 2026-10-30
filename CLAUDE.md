@@ -482,8 +482,10 @@ changing architecture; each ADR says what would make us reverse it.
   LiveKit's platform audio starts recording as it is created, so iOS asks
   before creating it; disposing it stops Unity's audio (`IosNative.AfterCall`
   restarts it) and a trip to the background breaks it (`IosLifecycle`
-  rejoins). LiveKit imports only its device library: a Simulator export swaps
-  in `ffi-ios-sim-arm64` (arm64 Simulator only).
+  rejoins). LiveKit imports only its device library, and Unity leaves even
+  that out of a Simulator export: the post-process links `ffi-ios-sim-arm64`
+  (arm64 Simulator only) into UnityFramework at order 998, before LiveKit's
+  link-order fix (999) puts it ahead of the engine.
 - **Blocking is on the phone** (`Blocklist`, by public id) until the server
   keeps one: a blocked player is unheard in voice, named "Blocked player" in
   rooms and matches, hidden from friends and the inbox, and unfriended on the

@@ -186,7 +186,8 @@ xcrun simctl launch booted in.vickyapp.carromguys
 ```
 
 The Simulator build is for Apple-silicon Macs (LiveKit ships an arm64
-Simulator library only, which the post-process swaps in). For a phone,
+Simulator library only, which the post-process links into UnityFramework:
+Unity leaves the phone's library out of a Simulator export). For a phone,
 `tool/unity.sh ios-dev` (with `CARROM_APPLE_TEAM_ID` set), then open
 `build/ios-dev/Unity-iPhone.xcodeproj` in Xcode and Run. A development build
 keeps the hidden server field (seven taps on the version in Settings); from a

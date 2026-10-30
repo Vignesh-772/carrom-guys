@@ -173,24 +173,47 @@ namespace Carrom.Editor
             capabilities.AddSignInWithApple();
             capabilities.WriteToFile();
             bool simulator = PlayerSettings.iOS.sdkVersion == iOSSdkVersion.SimulatorSDK;
-            if (simulator) UseSimulatorLiveKit(path);
             Debug.Log($"[carrom-build] Xcode project ready for {(simulator ? "the Simulator" : "the App Store")}: {path}");
         }
 
         /// <summary>
         /// LiveKit ships its iOS library twice, for phones and for the Simulator, but its package
         /// imports only the phone one, which the Simulator cannot link. A Simulator export gets
-        /// the other copy in its place.
+        /// the other copy in its place. Before LiveKit's link-order fix (999), so that puts this
+        /// library ahead of the engine's, as it does the phone's.
         /// </summary>
+        [PostProcessBuild(998)]
+        public static void OnPostProcessSimulator(BuildTarget target, string path)
+        {
+            if (target != BuildTarget.iOS || PlayerSettings.iOS.sdkVersion != iOSSdkVersion.SimulatorSDK) return;
+            UseSimulatorLiveKit(path);
+        }
+
         const string LiveKitSimulatorLibrary = "Packages/io.livekit.livekit-sdk/Runtime/Plugins/ffi-ios-sim-arm64/liblivekit_ffi.a";
+
+        /// <summary>Where a Simulator export keeps LiveKit's Simulator library, beside Unity's copies of the package's plugins.</summary>
+        const string SimulatorLibraryFolder = "Libraries/io.livekit.livekit-sdk/Runtime/Plugins/ffi-ios-sim-arm64";
 
         static void UseSimulatorLiveKit(string path)
         {
             string simulator = Path.GetFullPath(LiveKitSimulatorLibrary);
             if (!File.Exists(simulator)) throw new BuildFailedException($"LiveKit's Simulator library is not at {simulator}");
             var exported = Directory.GetFiles(path, Path.GetFileName(simulator), SearchOption.AllDirectories);
-            if (exported.Length == 0) throw new BuildFailedException("No liblivekit_ffi.a in the Xcode project to swap for the Simulator's");
             foreach (var library in exported) File.Copy(simulator, library, true);
+            if (exported.Length > 0) return;
+            // Unity 6000.3 leaves the phone's library out of a Simulator export altogether (the
+            // package's importer gives it the phone's CPU, ARM64), so the Simulator's is added
+            // to UnityFramework, which links the phone's in a phone export.
+            string file = SimulatorLibraryFolder + "/" + Path.GetFileName(simulator);
+            Directory.CreateDirectory(Path.Combine(path, SimulatorLibraryFolder));
+            File.Copy(simulator, Path.Combine(path, file), true);
+            string projectPath = PBXProject.GetPBXProjectPath(path);
+            var project = new PBXProject();
+            project.ReadFromFile(projectPath);
+            string framework = project.GetUnityFrameworkTargetGuid();
+            project.AddFileToBuild(framework, project.AddFile(file, file, PBXSourceTree.Source));
+            project.AddBuildProperty(framework, "LIBRARY_SEARCH_PATHS", "$(SRCROOT)/" + SimulatorLibraryFolder);
+            project.WriteToFile(projectPath);
         }
 
         static void EditInfoPlist(string file)
