@@ -6,7 +6,9 @@
 //  - coin packs only where a real store takes the money. The server verifies
 //    Google Play purchases only, and selling coins on iOS outside Apple's
 //    in-app purchase breaks guideline 3.1.1;
-//  - no watch-an-ad offers on iOS: there is no ad SDK there yet;
+//  - watch-an-ad offers on both, from iOS build 10 (owner, 30 October 2026):
+//    AdMob with Apple's tracking prompt on the iPhone (IosAdNetwork), each
+//    still behind its SDK, a unit to load and the server's rewarded_ads flag;
 //  - room voice on iOS follows ClientConfig's voice_ios, so it can be turned
 //    off without a build (the server's `voice` flag still decides for all);
 //  - no hidden developer settings in an App Store build: App Review refuses
@@ -18,7 +20,7 @@
 //  - tournament rooms on both stores alike, and only while they work: the
 //    entry shows when the server's `tournaments` flag is on and is hidden,
 //    never "Coming soon", when it is off (owner's item 14, 22 October 2026).
-// Owner's calls of October 2026, for the first App Store build.
+// Owner's calls of October 2026, for the first App Store builds.
 namespace Carrom.Game.Services
 {
     public static class PlatformRules
@@ -45,8 +47,11 @@ namespace Carrom.Game.Services
         /// <summary>Whether coin packs for money may show (the server's <c>iap</c> flag decides too).</summary>
         public static bool CoinPacks => !Ios;
 
-        /// <summary>Whether watch-an-ad offers may show (the server's <c>rewarded_ads</c> flag decides too).</summary>
-        public static bool RewardedAds => !Ios;
+        /// <summary>
+        /// Whether watch-an-ad offers may show (the ads SDK, a unit to load and the server's
+        /// <c>rewarded_ads</c> flag decide too): on both stores, the iPhone since build 10.
+        /// </summary>
+        public static bool RewardedAds => true;
 
         /// <summary>Whether this build offers room voice at all (the server still decides who may talk).</summary>
         public static bool Voice => !Ios || ClientConfig.Current.VoiceOnIos;

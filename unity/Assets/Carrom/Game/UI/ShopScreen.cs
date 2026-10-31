@@ -8,8 +8,8 @@
 // server's `iap` flag on. The watch-an-ad offers show where an ad can pay out
 // (AdOffer.Shown): an AdMob build with a rewarded unit to load, and the
 // server's `rewarded_ads` flag on; a reward is the server's, after AdMob's
-// verified callback (ADR 0005). Neither shows on iOS (PlatformRules): no App
-// Store purchase or ad SDK is behind them there.
+// verified callback (ADR 0005). Ads show on the iPhone too (from build 10);
+// coin packs do not (PlatformRules): no App Store purchase is behind them.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -135,7 +135,7 @@ namespace Carrom.Game.UI
                     await Economy.Shared.Equip(it.Slot, it.Id);
                 }),
             };
-            // AdOffer.Shown also asks PlatformRules.RewardedAds, so no offer shows on iOS.
+            // AdOffer.Shown also asks PlatformRules.RewardedAds, where a store's rule would close them.
             bool showAds = AdOffer.Shown;
             app.Ui.Show(Build(me, catalog, actions, prices, showAds: showAds,
                 showPacks: AppConfig.Current.Flag("iap") && PlatformRules.CoinPacks), "shop");

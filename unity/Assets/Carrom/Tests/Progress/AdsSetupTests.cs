@@ -1,8 +1,8 @@
 // The ads setup a release depends on. What they protect: a release never
 // carries Google's sample ids, and never gets the editor's fake ads; the
-// offers hide when there is no unit, no SDK, the server's flag is off, the
-// unit is not one whose rewards the server credits, or the phone is an
-// iPhone; the
+// offers hide when there is no unit, no SDK, the server's flag is off, or the
+// unit is not one whose rewards the server credits (an iPhone shows them on
+// the same terms since build 10; IosAdsTests has the iPhone's own rules); the
 // manifest carries the AdMob app id (the SDK crashes the app at launch
 // without one) and a build without an id leaves the SDK out; R8 keeps the
 // bridge that only JNI reaches; and the C# side calls the bridge by names
@@ -99,7 +99,10 @@ namespace Carrom.Progress.Tests
                         $"a development build on a {platform} phone shows Google's real test ads, not the editor's stand-in");
             }
             Assert.That(RewardedAds.NetworkFor(RuntimePlatform.Android, false), Is.InstanceOf<AndroidAdNetwork>());
-            Assert.That(RewardedAds.NetworkFor(RuntimePlatform.IPhonePlayer, false).Available, Is.False, "no iOS ads this release");
+            Assert.That(RewardedAds.NetworkFor(RuntimePlatform.IPhonePlayer, false), Is.InstanceOf<IosAdNetwork>(), "an iPhone player gets AdMob through CarromAds.mm");
+            Assert.That(RewardedAds.NetworkFor(RuntimePlatform.IPhonePlayer, false).Available, Is.False, "in the editor there is no plugin to reach, and asking says so");
+            Assert.That(RewardedAds.PlatformFor(RuntimePlatform.IPhonePlayer), Is.EqualTo(AdPlatform.Ios), "an iPhone loads the iOS app's unit");
+            Assert.That(RewardedAds.PlatformFor(RuntimePlatform.Android), Is.EqualTo(AdPlatform.Android));
             Assert.That(new AndroidAdNetwork().Available, Is.False, "off an Android player there is no AdMob to reach, and asking says so");
         }
 
@@ -125,13 +128,13 @@ namespace Carrom.Progress.Tests
             var off = AppConfig.From(JToken.Parse("{\"flags\":{\"rewarded_ads\":false}}"));
             Assert.That(AdOffer.ShouldShow(Ads(true, RealUnit), on), Is.True);
             Assert.That(AdOffer.ShouldShow(Ads(true, null), on), Is.False, "no rewarded unit for this build: nothing to load");
-            Assert.That(AdOffer.ShouldShow(Ads(false, RealUnit), on), Is.False, "a build without the ads SDK (no AdMob app id, or iOS)");
+            Assert.That(AdOffer.ShouldShow(Ads(false, RealUnit), on), Is.False, "a build without the ads SDK (no AdMob app id)");
             Assert.That(AdOffer.ShouldShow(Ads(true, RealUnit), off), Is.False, "the server's rewarded_ads flag closes the offers without a build");
             Assert.That(AdOffer.ShouldShow(null, on), Is.False);
         }
 
         [Test]
-        public void AnIphoneShowsNoAdOfferEvenWhereAnAdCouldPlay()
+        public void AnIphoneShowsTheAdOffersWhereAnAdCanPlayAsAndroidDoes()
         {
             var savedAds = RewardedAds.Shared;
             var savedConfig = AppConfig.Current;
@@ -143,8 +146,10 @@ namespace Carrom.Progress.Tests
                 PlatformRules.Ios = false;
                 Assert.That(AdOffer.Shown, Is.True, "on Android, ads that can play and the server's flag show the offers");
                 PlatformRules.Ios = true;
-                Assert.That(AdOffer.Shown, Is.False,
-                    "on iOS neither the shop nor the rooms lobby offers an ad, whatever the SDK could do (PlatformRules.RewardedAds, App Review)");
+                Assert.That(AdOffer.Shown, Is.True,
+                    "from iPhone build 10 the shop and the rooms lobby offer ads on the same terms (owner, 30 October 2026)");
+                AppConfig.Adopt(AppConfig.From(JToken.Parse("{\"flags\":{\"rewarded_ads\":false}}")));
+                Assert.That(AdOffer.Shown, Is.False, "and the server's rewarded_ads flag closes them there too");
             }
             finally
             {
