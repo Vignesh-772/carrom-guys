@@ -80,6 +80,9 @@ namespace Carrom.Game.Net
         /// <summary>The sign-ins the account holds, from the last /me; null until then, or from a server that does not say.</summary>
         public IReadOnlyList<string> Identities { get; private set; }
 
+        /// <summary>Tournament rooms this account has won, from the last /me; null until one has answered.</summary>
+        public int? TournamentTrophies { get; private set; }
+
         /// <summary>
         /// False after the account was deleted, until the player signs in again themselves:
         /// a launch that signed straight back in through Play Games would cancel the deletion.
@@ -724,6 +727,7 @@ namespace Carrom.Game.Net
         {
             var me = MeInfo.From(await Authed("GET", "/me"));
             if (me.User != null) User = me.User;
+            TournamentTrophies = me.TournamentTrophies;
             if (me.Identities != null)
             {
                 Identities = me.Identities;
@@ -779,7 +783,11 @@ namespace Carrom.Game.Net
             if (User?.Id != null) PlayerPrefs.SetString(_prefix + UserKey, User.Id);
             if (User?.Id != null && marks != null)
                 foreach (var key in marks) PlayerPrefs.SetString(_prefix + key, User.Id);
-            if (User?.Id != null && before != User.Id) Identities = null;
+            if (User?.Id != null && before != User.Id)
+            {
+                Identities = null;
+                TournamentTrophies = null;
+            }
             PlayerPrefs.DeleteKey(_prefix + QuietKey);
             PlayerPrefs.Save();
             SignedIn?.Invoke(User);
@@ -797,6 +805,7 @@ namespace Carrom.Game.Net
             AccessToken = null;
             User = null;
             Identities = null;
+            TournamentTrophies = null;
             _expiresAt = default;
             PlayerPrefs.DeleteKey(_prefix + RefreshKey);
             if (clearDevice)
