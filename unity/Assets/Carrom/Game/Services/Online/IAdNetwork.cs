@@ -1,8 +1,9 @@
 // The ad SDK's own side of a rewarded ad: the consent Google's UMP gathers,
 // and loading and showing one ad. AndroidAdNetwork is AdMob through
-// Ads.androidlib; FakeAdNetwork stands in for it in the editor; anywhere else
-// (iOS this release, a build with no AdMob app id) there is none, and no offer
-// is shown. RewardedAds is the rest: the ticket, the order, and the wait.
+// Ads.androidlib, IosAdNetwork AdMob through Plugins/iOS/CarromAds.mm (with
+// Apple's tracking prompt); FakeAdNetwork stands in for them in the editor;
+// anywhere else (a build with no AdMob app id) there is none, and no offer is
+// shown. RewardedAds is the rest: the ticket, the order, and the wait.
 using UnityEngine;
 
 namespace Carrom.Game.Services.Online
@@ -39,6 +40,18 @@ namespace Carrom.Game.Services.Online
         }
 
         public bool Ok => Status == AdNetworkStatus.Ok;
+
+        /// <summary>A native bridge's status word (AdsBridge.java, CarromAds.mm) as a status; a word this side does not know is a failure.</summary>
+        public static AdNetworkStatus StatusOf(string word) => word switch
+        {
+            "ok" => AdNetworkStatus.Ok,
+            "earned" => AdNetworkStatus.Earned,
+            "dismissed" => AdNetworkStatus.Dismissed,
+            "no_fill" => AdNetworkStatus.NoFill,
+            "not_ready" => AdNetworkStatus.NotReady,
+            "unavailable" => AdNetworkStatus.Unavailable,
+            _ => AdNetworkStatus.Failed,
+        };
 
         /// <summary>GatherConsent's answer: Google may be asked for an ad.</summary>
         public bool MayRequestAds => Status == AdNetworkStatus.Ok && Value == "true";
@@ -114,7 +127,7 @@ namespace Carrom.Game.Services.Online
         Awaitable<AdNetworkResult> Show(string userId, string customData);
     }
 
-    /// <summary>No ad SDK: iOS this release, and an Android build made without an AdMob app id.</summary>
+    /// <summary>No ad SDK: a platform with no AdMob bridge, and the editor outside development.</summary>
     public sealed class UnavailableAdNetwork : IAdNetwork
     {
         public bool Available => false;
