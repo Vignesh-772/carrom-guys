@@ -74,16 +74,7 @@ namespace Carrom.Game.Services.Online
         public Awaitable<AdNetworkResult> Show(string userId, string customData) => Call(ShowCall, 0, userId, customData);
 
         /// <summary>The bridge's status word as a status; a word this side does not know is a failure.</summary>
-        public static AdNetworkStatus ParseStatus(string status) => status switch
-        {
-            "ok" => AdNetworkStatus.Ok,
-            "earned" => AdNetworkStatus.Earned,
-            "dismissed" => AdNetworkStatus.Dismissed,
-            "no_fill" => AdNetworkStatus.NoFill,
-            "not_ready" => AdNetworkStatus.NotReady,
-            "unavailable" => AdNetworkStatus.Unavailable,
-            _ => AdNetworkStatus.Failed,
-        };
+        public static AdNetworkStatus ParseStatus(string status) => AdNetworkResult.StatusOf(status);
 
         static AndroidJavaObject Activity()
         {

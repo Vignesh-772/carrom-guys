@@ -14,8 +14,8 @@ namespace Carrom.Game.UI
     public static class AdOffer
     {
         /// <summary>
-        /// Whether the offers show: a store that allows them (PlatformRules: not iOS), ads that can
-        /// pay out on this phone, and the server's flag on.
+        /// Whether the offers show: a store that allows them (PlatformRules), ads that can pay out
+        /// on this phone, and the server's flag on.
         /// </summary>
         public static bool Shown => PlatformRules.RewardedAds && ShouldShow(RewardedAds.Shared, AppConfig.Current);
 
