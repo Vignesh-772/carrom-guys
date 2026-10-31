@@ -24,6 +24,12 @@ namespace Carrom.Game.Net
         /// <summary>When <see cref="Tournament"/> arrived (MatchSocket.NowMs): its gates' clocks count from then.</summary>
         public long TournamentReceivedAtMs { get; private set; } = -1;
 
+        /// <summary>
+        /// Every match's mode in this room, when this phone knows it: it made the room, or a
+        /// tournament has been played in it (room_update carries no mode). Null otherwise.
+        /// </summary>
+        public Mode? RoomMode { get; private set; }
+
         /// <summary>This player's public id, to find them in the bracket.</summary>
         public string MyPublicId => _session.User?.PublicId;
 
@@ -95,6 +101,7 @@ namespace Carrom.Game.Net
                 return null;
             }
             EnterRoom(room, host: true);
+            RoomMode = mode;
             return room.Code;
         }
 
@@ -105,6 +112,7 @@ namespace Carrom.Game.Net
             {
                 Tournament = null;
                 TournamentReceivedAtMs = -1;
+                RoomMode = null;
                 ForgetWatch();
             }
             RoomId = room.RoomId;
@@ -185,6 +193,7 @@ namespace Carrom.Game.Net
             if (RoomId != null && u.RoomId != null && u.RoomId != RoomId) return;
             Tournament = u.Tournament;
             TournamentReceivedAtMs = Socket.ReceivedAtMs >= 0 ? Socket.ReceivedAtMs : MatchSocket.NowMs;
+            RoomMode = Tournament.Mode;
             if (InRoom) RoomKind = Carrom.Core.RoomKind.Tournament;
             var live = ActiveSession;
             if (live != null && !live.IsOver && !live.IsDisposed) live.SetWatchers(TournamentBracket.WatchersOf(Tournament, live.MatchId));

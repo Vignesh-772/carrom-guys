@@ -86,7 +86,8 @@ namespace Carrom.Game.UI
             public string Code;
             /// <summary>The most it takes, 3 to 8.</summary>
             public int Seats = TournamentBracket.MaxPlayers;
-            public Mode Mode = Mode.Freestyle;
+            /// <summary>Every match's mode, when this phone knows it (it made the room, or a tournament has been played here); null draws none.</summary>
+            public Mode? Mode;
             public IReadOnlyList<Member> Members = new List<Member>();
             public bool IsHost;
             /// <summary>The last tournament played here, finished or stopped; null before the first.</summary>
@@ -211,6 +212,9 @@ namespace Carrom.Game.UI
             RoomVoice.Shared.Enter(lobby.RoomId).Forget("voice.enter");
             var t = lobby.Tournament;
             bool running = TournamentBracket.Running(t);
+            // The champion's moment stays until the player moves on: a room_update that follows
+            // the final must not swap it for the room.
+            if (inPlace && Up(app) && _shownKind == Kind.Champion && !running && t?.Id == _celebrated) return;
             Kind kind;
             if (running)
             {
@@ -226,12 +230,14 @@ namespace Carrom.Game.UI
                 RefreshTrophies(app, lobby, t);
             }
 
+            // The same page drawn again keeps still: no entrance, and the scroll where it was.
+            bool same = inPlace && Up(app) && kind == _shownKind;
             VisualElement screen;
             string name;
             switch (kind)
             {
                 case Kind.Bracket:
-                    screen = Bracket(BracketFor(app, lobby));
+                    screen = Bracket(BracketFor(app, lobby), entrance: !same);
                     name = BracketScreen;
                     break;
                 case Kind.Champion:
@@ -242,16 +248,20 @@ namespace Carrom.Game.UI
                         MyTrophies = Session.Shared.TournamentTrophies,
                         Bracket = () => Want(app, lobby, Kind.Bracket),
                         Room = () => Want(app, lobby, Kind.Room),
-                    });
+                    }, entrance: !same);
                     name = ChampionScreen;
                     break;
                 default:
-                    screen = Room(RoomFor(app, lobby));
+                    screen = Room(RoomFor(app, lobby), entrance: !same);
                     name = RoomScreen;
                     break;
             }
-            bool same = inPlace && Up(app) && kind == _shownKind;
-            if (same) app.Ui.Replace(_shown, screen);
+            if (same)
+            {
+                var scroll = _shown.Q<DragScroll>();
+                if (scroll != null && scroll.Offset > 0) screen.Q<DragScroll>()?.JumpWhenReady(scroll.Offset);
+                app.Ui.Replace(_shown, screen);
+            }
             else if (inPlace && Up(app))
             {
                 // Another page in the same place (the tournament started, or ended): seen as a new screen.
@@ -297,6 +307,7 @@ namespace Carrom.Game.UI
             {
                 Code = lobby.RoomCode,
                 Seats = room?.Seats?.Count > 0 ? room.Seats.Count : TournamentBracket.MaxPlayers,
+                Mode = lobby.RoomMode,
                 Members = members,
                 IsHost = lobby.IsHost,
                 Last = last != null && !TournamentBracket.Running(last) ? last : null,
@@ -560,7 +571,7 @@ namespace Carrom.Game.UI
         // ---- the room -------------------------------------------------------------------------------
 
         /// <summary>The tournament room before (and between) tournaments: the code, who is in, the host's START.</summary>
-        public static VisualElement Room(RoomView v)
+        public static VisualElement Room(RoomView v, bool entrance = true)
         {
             var view = Page.Build("TOURNAMENT ROOM", v.Leave);
             var body = view.Body;
@@ -610,9 +621,12 @@ namespace Carrom.Game.UI
             prize.style.marginTop = 18;
             prize.style.whiteSpace = WhiteSpace.Normal;
             card.Add(prize);
-            var mode = Widgets.Tag(GamePicker.ModeNames[Math.Max(0, Array.IndexOf(GamePicker.Modes, v.Mode))] + " · every match", new Color(0, 0, 0, 0.35f), Ui.Muted, 28);
-            mode.style.marginTop = 14;
-            if (v.Last == null) card.Add(mode);
+            if (v.Mode is Mode known)
+            {
+                var mode = Widgets.Tag(GamePicker.ModeNames[Math.Max(0, Array.IndexOf(GamePicker.Modes, known))] + " · every match", new Color(0, 0, 0, 0.35f), Ui.Muted, 28);
+                mode.style.marginTop = 14;
+                card.Add(mode);
+            }
             body.Add(card);
 
             if (v.Last != null)
@@ -670,7 +684,7 @@ namespace Carrom.Game.UI
                 dock.Add(go);
                 if (canStart) Tween.Pulse(go, 0.025f, 1300);
             }
-            Page.Enter(view);
+            if (entrance) Page.Enter(view);
             return view.Screen;
         }
 
@@ -771,7 +785,7 @@ namespace Carrom.Game.UI
         // ---- the bracket ----------------------------------------------------------------------------
 
         /// <summary>The knockout as the server last sent it: where this player stands, what is live, every round, and the standings.</summary>
-        public static VisualElement Bracket(BracketView v)
+        public static VisualElement Bracket(BracketView v, bool entrance = true)
         {
             var t = v.Tournament ?? new TournamentView();
             bool running = TournamentBracket.Running(t);
@@ -839,7 +853,7 @@ namespace Carrom.Game.UI
                 back.style.marginLeft = 22;
                 dock.Add(back);
             }
-            Page.Enter(view);
+            if (entrance) Page.Enter(view);
             return view.Screen;
         }
 
