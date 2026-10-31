@@ -23,9 +23,14 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
   5.1.1(v)), and the server revokes Apple's tokens when it has the Apple key
   (below).
 - **No money.** No coin packs (they need Apple's in-app purchase, which the
-  server cannot verify yet) and no ad offers (no ad SDK on iOS). The shop sells
-  skins and room cards for coins earned in play, which guideline 3.1.1 allows.
-- **No analytics, ads or Firebase on iOS.** Remote Config does not reach the
+  server cannot verify yet). The shop sells skins and room cards for coins
+  earned in play, which guideline 3.1.1 allows.
+- **Rewarded ads from build 10** (owner, 30 and 31 October 2026; build 9
+  shipped without them): WATCH in the shop and under "Play with friends"
+  plays an AdMob video for coins or a room card, credited by the server as on
+  Android. Adults are asked Apple's tracking question once; minors never are
+  (below, "iPhone ads").
+- **No analytics or Firebase on iOS.** Remote Config does not reach the
   iPhone app (it plays by the compiled defaults), and any telemetry stays a
   null sink there until Firebase's iOS SDK is in.
 - **Room voice ships**, with the microphone purpose string, the `-ObjC` flag and
@@ -46,6 +51,52 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
   `tool/unity.sh ios BUILD`, and the app sends it as `build`, so the server's
   `min_supported_build.ios` can force an update. Use the same rising counter as
   Android's version code (never reuse a number).
+
+## iPhone ads (from build 10)
+
+The same rewards and server flow as Android (`docs/ads-setup.md`, ADR 0005):
+`POST /ads/ticket`, the ad shown with AdMob's server-side verification
+(`user_id` the player's public id, `custom_data` the ticket), the server
+credits after AdMob's signed callback, and the app reads `/wallet` until the
+reward shows. The SDK's own "earned" credits nothing.
+
+- **No Unity plugin.** `Plugins/iOS/CarromAds.mm` is the native side
+  (consent, Apple's prompt, loading and showing), `IosAdNetwork` the C# side.
+  The Xcode post-process adds Google Mobile Ads 13.11.0 and Google's User
+  Messaging Platform 3.1.0 as Swift packages of UnityFramework, pinned
+  exactly; Xcode fetches them the first time it opens or builds the exported
+  project (`ios-upload` included), so that needs the network once.
+- **Ids.** A release carries the owner's iOS AdMob app id
+  (`ca-app-pub-9895139429144805~1222711540`) and loads the owner's iOS unit
+  (`…/3657303192`); a development build carries Google's iOS samples and shows
+  test ads. `CARROM_ADMOB_APP_ID_IOS=` (empty) builds the iPhone app without
+  the ads SDK, as build 9 was.
+- **Tracking** (owner: "try prompt; if they decline then go to
+  non-personalised ads"). An adult account's first WATCH asks Google's
+  consent (the form only in the EEA and UK), then shows Apple's App Tracking
+  Transparency prompt, once per install, before the first ad is requested.
+  Allowed: personalised ads (still subject to Google's consent in the EEA
+  and UK). Refused, restricted, or no answer: ads that are not personalised,
+  and the app never asks again. Accounts under 18, and any whose age is not
+  known, never see the prompt and always get the child or teen settings, not
+  personalised. The prompt's text (Info.plist `NSUserTrackingUsageDescription`,
+  `IosBuild.TrackingUsage`) says the reward is the same either way:
+
+  > Carrom Guys shows ads only when you choose to watch one for a reward. If
+  > you allow it, those ads can be based on your activity in other companies'
+  > apps and websites. If not, you get the same reward with ads that are not
+  > personalised.
+
+- **Info.plist** with ads also has `GADApplicationIdentifier`,
+  `GADDelayAppMeasurementInit` and Google's SKAdNetwork ids
+  (`Editor/SKAdNetworkItems.txt`, copied from Google's quick-start page on 31
+  October 2026). **The privacy manifest** adds the ads SDK's data (below, App
+  Privacy).
+- **Settings > Privacy choices** opens Google's form where Google says the
+  player must be able to change their consent (EEA, UK). The tracking answer
+  is changed in iOS Settings, as for any app.
+- **Remote off switch:** the server's `rewarded_ads` flag (it closes Android's
+  offers too). The iPhone app has no Remote Config yet.
 
 ## Owner checklist
 
@@ -96,9 +147,13 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
    screenshot shot.png`) or a device. Three to ten: home, a match in play, a
    friends' room, the Journey map, the shop.
 9. **App Privacy** (App Store Connect > App Privacy). It must match the privacy
-   manifest the build carries (`IosBuild.CollectedData`). Tracking: **No**.
-   Data collected, all **linked to the user**, **not used for tracking**,
-   purpose **App Functionality**:
+   manifest the build carries (`IosBuild.CollectedFor`). The answers change
+   with build 10's ads: change them on the day build 10 goes to review (the
+   label belongs to the app, not to a build, and must never claim less than
+   the live build collects).
+
+   **Build 9 (no ads).** Tracking: **No**. Data collected, all **linked to
+   the user**, **not used for tracking**, purpose **App Functionality**:
    - Identifiers: User ID (the account); Device ID (a hash of the vendor ID,
      sent at sign-in so the welcome reward is paid once per phone).
    - User Content: Gameplay Content (matches, progress, rooms); Other User
@@ -108,9 +163,35 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
    - Other Data: the age bracket from the age gate.
 
    Not collected: audio (room voice is relayed live and never stored), usage
-   data and advertising data (no analytics or ads on iOS), location, contacts,
-   contact info, purchases (coins are earned in play, not bought). If iOS
-   gains telemetry or ads, update the label and `IosBuild.CollectedData` together.
+   data and advertising data, location, contacts, contact info, purchases
+   (coins are earned in play, not bought).
+
+   **Build 10 and later (rewarded ads).** "Do you or your third-party
+   partners use data for tracking purposes?" **Yes**: the Device ID (the
+   advertising identifier, which iOS hands over only when an adult allowed
+   tracking). Everything of build 9 stays, and the ads SDK (Google's own
+   privacy manifest in 13.11.0, and Google's App Store data disclosure guide)
+   adds:
+
+   | Data type | Linked to the user | Used for tracking | Purposes |
+   |---|---|---|---|
+   | Identifiers: Device ID | Yes | **Yes** | App Functionality (the vendor-ID hash, as before), Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
+   | Usage Data: Advertising Data | Yes | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality (the server credits a watched ad from AdMob's callback) |
+   | Usage Data: Product Interaction | Yes | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
+   | Location: Coarse Location (from the IP address, by Google) | Yes | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
+   | Diagnostics: Performance Data | No | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
+   | Diagnostics: Crash Data | No | No | Analytics |
+   | Diagnostics: Other Diagnostic Data | Yes (the report log, as before) | No | App Functionality, Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
+
+   The User ID is also handed to Google with each ad (server-side
+   verification sends it back to the server); that is App Functionality,
+   already declared. Still not collected: audio, precise location, contacts,
+   contact info, purchases, browsing or search history. The manifest keeps
+   `NSPrivacyTracking` false and names no tracking domain (iOS would block
+   those domains for every player who refused, which stops their ads; Google's
+   SDK names none either); the Device ID's own entry says it tracks. If iOS
+   gains telemetry, or the ads SDK's version changes, update the label and
+   `IosBuild` together (`tool/check.sh` holds the manifest to the pinned SDK's).
 
    Sign in with Apple adds nothing to this list: the app asks Apple for no
    scopes, so neither the name nor the email is ever requested, and the Apple
@@ -118,8 +199,16 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
 10. **Privacy policy and support URLs.** The site's privacy policy and terms
     name only Google Play and Android, and `room.html` says to open the link on
     an Android phone. Before submitting, add the App Store, the microphone (room
-    voice) and "no ads or analytics on iOS" to the policy, and give a support
-    URL (the site's contact page or a mail link).
+    voice) and "no analytics on iOS" to the policy, and give a support URL (the
+    site's contact page or a mail link). Build 10 also needs the policy to say
+    that the iPhone app shows rewarded ads through Google AdMob, what Google
+    collects for them (the table above), that adults are asked Apple's tracking
+    question and get non-personalised ads unless they allow it, that under-18
+    accounts never get personalised ads and are never asked, and where to
+    change both answers (Settings > Privacy choices, iOS Settings > Privacy &
+    Security > Tracking). **App Store Connect's Marketing URL** must be
+    `https://carrom-guys.web.app`: AdMob reads `app-ads.txt` from the listing's
+    developer website (`docs/ads-setup.md`).
 11. **Export compliance.** The build says `ITSAppUsesNonExemptEncryption = NO`:
     it uses only the encryption built into iOS (HTTPS, WSS) and WebRTC's
     standard DTLS-SRTP for voice, which is exempt. Confirm that answer once; to
@@ -127,7 +216,10 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
 12. **Age rating.** Answer the questionnaire with user-generated content
     (display names) and voice chat with other players (in friends' rooms only;
     never for accounts under 13, which the server refuses), and no gambling:
-    stake tables stay off and coins are never wagered.
+    stake tables stay off and coins are never wagered. From build 10, where
+    the questionnaire asks about advertising, answer that the app shows ads
+    (rewarded videos, only when the player chooses one; rated G for under-13
+    accounts and T for 13 to 17).
 13. **EU.** If the app is offered in the EU, declare trader status (Digital
     Services Act) in App Store Connect, or leave the EU out.
 14. **Review notes** (App Review Information), for example:
@@ -141,7 +233,27 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
     > chat in rooms asks for the microphone when the room opens and stays off
     > until the player taps the mic. Account > Delete deletes the account.
 
+    From build 10 add:
+
+    > Shop > WATCH plays an optional video ad for coins (no purchase). An
+    > account whose age is 18 or over is asked Apple's tracking question once,
+    > just before its first ad; the reward is the same whatever the answer.
+    > Accounts under 18 are never asked and never get personalised ads.
+
     Attach a short screen recording of a two-phone room if you can.
+
+### For the iPhone's ads (build 10)
+
+15. **The server's dashboard:** add `3657303192` to `ads.rewarded_ad_units`
+    beside Android's `4634125324`. Until it is there, no iPhone offers an ad
+    (the app offers only units the server credits).
+16. **AdMob, Privacy & messaging:** publish the GDPR message for the iOS app
+    too, and create **no** "IDFA explainer" message (the app asks Apple's
+    question itself, to adults only; Google's would show it to minors too).
+    Once the app is live, link the AdMob iOS app to its App Store listing.
+17. **App Privacy, privacy policy, age rating, review notes:** as 9, 10, 12
+    and 14 above, on the day build 10 is submitted.
+18. **First iPhone test of build 10** ("First test on a real iPhone", below).
 
 ## Build and upload
 
@@ -215,6 +327,24 @@ Only a device shows these; do them on the first TestFlight build:
   then Sign in with Apple, brings the same account back. A sheet that fails at
   once (error 1000) means the build lacks the Sign in with Apple entitlement or
   the App ID lacks the capability.
+- Build 10's ads, on a development build first (Google's test ads), then on
+  the TestFlight release with the iPhone registered as an AdMob test device:
+  - An adult account's first WATCH: Google's form only in the EEA or UK (a
+    VPN shows it), then Apple's prompt with the purpose string above, then
+    "Finding an ad…". Allow and Ask App Not to Track both end in a played ad
+    and the coins. The prompt never comes again, after a relaunch either.
+  - Opening the shop as a new adult account shows no prompt (it waits for
+    WATCH).
+  - An under-13 or 13–17 account never sees Apple's prompt.
+  - Closing the ad early says to watch to the end and pays nothing; a
+    watched ad's coins arrive within seconds (the server log shows the SSV
+    callback with ad unit `3657303192`).
+  - The game's sounds and the table come back after the ad; the status bar
+    stays hidden.
+  - Settings > Privacy choices appears in the EEA or UK and opens Google's
+    form.
+  - An export made with `CARROM_ADMOB_APP_ID_IOS=` shows no WATCH and no
+    prompt.
 - A link code both ways with an Android phone: Account > Link another device
   shows a code with a countdown; the other phone's Account > I have a link code
   signs it in, names what it leaves behind when that has progress, and the
@@ -250,9 +380,7 @@ next, in order:
 
 ## Later on iOS
 
-StoreKit coin packs; AdMob on iOS (App
-Tracking Transparency, `GADApplicationIdentifier`, SKAdNetwork IDs; never for
-under-18 accounts without consent); Firebase on iOS (Remote Config, so
+StoreKit coin packs; Firebase on iOS (Remote Config, so
 `voice_ios` and the rest reach iPhones, plus Crashlytics); push; Universal Links
 for room invites; keeping the guest account in the Keychain so a reinstall
 keeps it; iPad.
