@@ -91,6 +91,8 @@ namespace Carrom.Game.Net
         public List<string> Identities;
         /// <summary>Whether the account has anything a player would miss (docs/api.md, The account); null when the server does not say.</summary>
         public bool? HasProgress;
+        /// <summary>Tournament rooms this player has won; 0 from servers before tournaments, which leave it out.</summary>
+        public int TournamentTrophies;
 
         public static MeInfo From(JToken t) => new MeInfo
         {
@@ -100,6 +102,7 @@ namespace Carrom.Game.Net
             Equipped = Equipped.From(t?["equipped"]),
             Identities = t?["identities"] is JArray ? Models.Strings(t["identities"]) : null,
             HasProgress = t?["has_progress"]?.Type == JTokenType.Boolean ? (bool)t["has_progress"] : (bool?)null,
+            TournamentTrophies = Models.Count(t?["tournament_trophies"]),
         };
     }
 
@@ -310,15 +313,22 @@ namespace Carrom.Game.Net
     /// <summary>POST /rooms and POST /rooms/join. ExpiresAt is only set on create.</summary>
     public sealed class RoomInfo
     {
+        public const string Friendly = "friendly", Tournament = "tournament";
+
         public string RoomId;
         public string Code;
         public DateTime ExpiresAt;
+        /// <summary>"friendly" or "tournament"; null from servers before tournament rooms, whose rooms are all friendly.</summary>
+        public string Kind;
+
+        public bool IsTournament => Kind == Tournament;
 
         public static RoomInfo From(JToken t) => new RoomInfo
         {
             RoomId = (string)t?["room_id"],
             Code = (string)t?["code"],
             ExpiresAt = Models.Time(t?["expires_at"]),
+            Kind = t?["kind"]?.Type == JTokenType.String ? (string)t["kind"] : null,
         };
     }
 
@@ -355,6 +365,13 @@ namespace Carrom.Game.Net
     {
         public static List<string> Strings(JToken t) =>
             t is JArray a ? a.Select(x => (string)x).Where(x => x != null).ToList() : new List<string>();
+
+        /// <summary>A count: a whole number from 0 up, and 0 for anything else (absent, null, negative, text).</summary>
+        public static int Count(JToken t)
+        {
+            long? n = RoomCardRules.Num(t);
+            return n == null || n < 0 ? 0 : (int)Math.Min(int.MaxValue, n.Value);
+        }
 
         /// <summary>Time, or null when the field is absent, null or of any other shape. Never throws.</summary>
         public static DateTime? OptionalTime(JToken t)
