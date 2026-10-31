@@ -387,7 +387,16 @@ namespace Carrom.Game.UI
                 {
                     // A tournament room's page is drawn again in place, and only while it is up: its
                     // members come and go, and a page jumping back over home or a result would not do.
-                    if (lobby.InTournamentRoom) TournamentScreens.Refresh(app, lobby);
+                    // The online lobby is the exception. A member lands there whenever the socket is
+                    // new (a launch, or coming back after leaving online play), before the server has
+                    // said which room they are in; left there, its buttons would open another room,
+                    // which withdraws them from the tournament. So it gives way to the room's page, as
+                    // it does for a friendly room's member.
+                    if (lobby.InTournamentRoom)
+                    {
+                        if (LobbyUp(app) && !app.Match.InMatch) TournamentScreens.Show(app, lobby);
+                        else TournamentScreens.Refresh(app, lobby);
+                    }
                     else if (lobby.InRoom && !app.Match.InMatch) ShowRoom(app, lobby);
                 };
                 lobby.TournamentUpdated += _ => TournamentScreens.Refresh(app, lobby);
@@ -448,12 +457,17 @@ namespace Carrom.Game.UI
         /// <summary>The online lobby, for screens of other rooms (a tournament's) to go back to.</summary>
         internal static void ShowLobbyOf(App app) => ShowLobby(app);
 
+        /// <summary>The online lobby page last shown: whether it is still the page up.</summary>
+        static VisualElement _lobbyPage;
+
+        static bool LobbyUp(App app) => _lobbyPage != null && _lobbyPage.parent == app.Ui.Overlay;
+
         static void ShowLobby(App app)
         {
             var lobby = _pump?.Lobby;
             if (lobby == null) return;
             DevServices.Ensure();
-            app.Ui.Show(Lobby(new LobbyView
+            app.Ui.Show(_lobbyPage = Lobby(new LobbyView
             {
                 PlayerName = Session.Shared.User?.Name ?? Settings.PlayerName,
                 Ranked = CareerMode.Service?.Ranked,
