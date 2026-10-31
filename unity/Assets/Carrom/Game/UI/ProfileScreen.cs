@@ -63,6 +63,8 @@ namespace Carrom.Game.UI
             }
             body.Add(Page.Section("UNLOCKS", "palette"));
             body.Add(Unlocks(progress, career));
+            // The trophy count is the server's (/me): asked for once a launch when not known yet.
+            if (Net.Session.Shared.IsSignedIn && Net.Session.Shared.TournamentTrophies == null) LoadTrophies(app, view.Screen).Forget("profile.trophies");
             if (replacing != null)
             {
                 app.Ui.Replace(replacing, view.Screen, "profile");
@@ -70,6 +72,37 @@ namespace Carrom.Game.UI
             }
             app.Ui.Show(view.Screen, "profile");
             Page.Enter(view);
+        }
+
+        static async Awaitable LoadTrophies(App app, VisualElement screen)
+        {
+            try
+            {
+                await Net.Session.Shared.Me();
+            }
+            catch (Exception e)
+            {
+                Debug.Log("[carrom] profile: /me " + e.Message);
+                return;
+            }
+            if (screen.panel != null && Net.Session.Shared.TournamentTrophies != null) Redraw(app, screen);
+        }
+
+        /// <summary>
+        /// The tournament rooms won, from the server: shown once there is one, or while
+        /// tournaments are open (a 0 then says what there is to win).
+        /// </summary>
+        public static VisualElement TrophyCount(int? trophies, bool tournamentsOpen)
+        {
+            if (!(trophies is int n) || (n <= 0 && !tournamentsOpen)) return null;
+            var row = Ui.Row().NoPick();
+            row.name = "profile-trophies";
+            row.style.marginTop = 14;
+            row.Add(Kit.ImageWidth("trophy_gold", 54));
+            var text = Ui.Body(n == 1 ? "1 tournament trophy" : $"{n} tournament trophies", 32, n > 0 ? Ui.Gold : Ui.Dim, semibold: true, align: TextAnchor.MiddleLeft);
+            text.style.marginLeft = 12;
+            row.Add(text);
+            return row;
         }
 
         // ---- who you are ------------------------------------------------------------------------
@@ -110,6 +143,8 @@ namespace Carrom.Game.UI
                 rank.Add(lv);
                 text.Add(rank);
             }
+            var cups = TrophyCount(Net.Session.Shared.TournamentTrophies, Net.AppConfig.Current.Tournaments);
+            if (cups != null) text.Add(cups);
             row.Add(text);
             card.Add(row);
             var buttons = Ui.Row();

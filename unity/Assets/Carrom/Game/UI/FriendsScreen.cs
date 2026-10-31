@@ -321,6 +321,18 @@ namespace Carrom.Game.UI
             var row = RowCard(FriendRowName);
             row.Add(OpensCard(Face(f.Name, f.Avatar, PresenceColour(f)), f.PublicId, f.Name, f.Avatar, v));
             row.Add(Text(f.Name, Ui.Body(PresenceText(f), 30, f.Online || f.Playing ? PresenceColour(f) : Ui.Dim, semibold: true, align: TextAnchor.MiddleLeft)));
+            if (f.TournamentTrophies > 0)
+            {
+                // Tournament rooms they have won (GET /friends).
+                var cups = Ui.Row().NoPick();
+                cups.name = "friend-trophies";
+                cups.style.marginLeft = 12;
+                cups.Add(Kit.ImageWidth("trophy_gold", 46));
+                var n = Ui.Title(f.TournamentTrophies.ToString(), 38, Ui.Gold);
+                n.style.marginLeft = 6;
+                cups.Add(n);
+                row.Add(cups);
+            }
             if (v.Remove != null)
             {
                 var remove = Ui.IconButton("close", () => v.Remove(f), "wood", 96);
