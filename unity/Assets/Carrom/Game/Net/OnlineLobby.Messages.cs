@@ -60,6 +60,7 @@ namespace Carrom.Game.Net
                     {
                         Tournament = null;
                         TournamentReceivedAtMs = -1;
+                        RoomMode = null;
                     }
                     Room = u;
                     RoomId = u.RoomId;

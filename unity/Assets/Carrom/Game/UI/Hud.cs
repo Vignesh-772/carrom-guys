@@ -196,22 +196,6 @@ namespace Carrom.Game.UI
                 plate.name = PlateName;
                 middle.Add(plate);
             }
-            // How many watch: the players of a tournament match see it, and so do its watchers.
-            if (session is IWatchedMatch watched && session.Seats.Length <= 2 && (spectator != null || (session as Net.OnlineSession)?.IsTournament == true))
-            {
-                _watched = watched;
-                var count = Ui.Row().NoPick().Bg(new Color(0, 0, 0, 0.45f)).Round(24);
-                count.name = WatchersName;
-                count.style.marginTop = 10;
-                count.Pad(4, 18);
-                count.Add(Ui.Icon("visibility", 30, Ui.Gold));
-                _watchers = Ui.Body("", 26, Ui.Gold, semibold: true);
-                _watchers.style.marginLeft = 8;
-                count.Add(_watchers);
-                middle.Add(count);
-                OnWatchers(watched.Watchers);
-                watched.WatchersChanged += OnWatchers;
-            }
             header.Add(middle);
             // The right of the header balances pause. In a room's match it holds the mic,
             // which draws nothing outside a room, so the gap stays either way. A watcher is in
@@ -323,6 +307,28 @@ namespace Carrom.Game.UI
 
         int Viewer() => _session.Viewer >= 0 ? _session.Viewer : 0;
 
+        /// <summary>
+        /// How many watch a tournament match: its players see it by what is left on the board,
+        /// its watchers in their bar under it. Never in the top band, which must keep its height
+        /// over the board on a short phone (framing contract).
+        /// </summary>
+        VisualElement WatcherChip(IWatchedMatch watched)
+        {
+            if (_watched != null) _watched.WatchersChanged -= OnWatchers;
+            _watched = watched;
+            var count = Ui.Row().NoPick().Bg(new Color(0, 0, 0, 0.45f)).Round(24);
+            count.name = WatchersName;
+            count.Pad(4, 18);
+            count.Add(Ui.Icon("visibility", 30, Ui.Gold));
+            _watchers = Ui.Body("", 26, Ui.Gold, semibold: true);
+            _watchers.style.marginLeft = 8;
+            _watchers.style.whiteSpace = WhiteSpace.NoWrap;
+            count.Add(_watchers);
+            OnWatchers(watched.Watchers);
+            watched.WatchersChanged += OnWatchers;
+            return count;
+        }
+
         /// <summary>The server's count (a watcher is in it): shown once anyone watches.</summary>
         void OnWatchers(int n)
         {
@@ -338,6 +344,12 @@ namespace Carrom.Game.UI
             bar.name = SpectatorBarName;
             bar.pickingMode = PickingMode.Ignore;
             bar.style.alignItems = Align.Center;
+            if (_session is IWatchedMatch watched)
+            {
+                var chip = WatcherChip(watched);
+                chip.style.marginRight = 20;
+                bar.Add(chip);
+            }
             var back = Ui.KitButton(BracketLabel, () => SpectatorBack?.Invoke(), Ui.Look.Cream, "route", 120, 40);
             back.style.flexGrow = 1;
             back.style.flexBasis = 0;
@@ -575,8 +587,19 @@ namespace Carrom.Game.UI
             box.style.alignItems = Align.Center;
             var caption = Ui.Body("ON THE BOARD", 24, Ui.Gold, semibold: true);
             caption.style.letterSpacing = 4;
-            caption.style.marginBottom = 14;
-            box.Add(caption);
+            var head = Ui.Row().NoPick();
+            head.style.marginBottom = 14;
+            head.style.alignItems = Align.Center;
+            head.style.justifyContent = Justify.Center;
+            head.Add(caption);
+            // The players of a tournament match see how many watch, beside what is left to pot.
+            if (_session is Net.OnlineSession online && online.IsTournament)
+            {
+                var chip = WatcherChip(online);
+                chip.style.marginLeft = 18;
+                head.Add(chip);
+            }
+            box.Add(head);
             var tray = Ui.Row().NoPick();
             tray.style.height = 92;
             tray.Pad(0, 30);

@@ -300,6 +300,7 @@ namespace Carrom.Game.Net
             Room = null;
             IsHost = false;
             RoomKind = null;
+            RoomMode = null;
             Tournament = null;
             TournamentReceivedAtMs = -1;
             // The server stops a watch when its watcher leaves the room (spectate_end left).
