@@ -711,6 +711,18 @@ Each socket gets the hub's messages in the order the hub produced them.
 | `no_room_cards` | The host has no card. Nothing starts. |
 | `cannot_spectate` | `spectate` for a match that is not a live match of the player's own tournament room, or while seated in a live match. |
 
+### What the app does
+(`Game/Net/OnlineLobby.Tournament.cs`, `Game/Net/SpectatorSession.cs`, `Game/Net/TournamentBracket.cs`, `Game/UI/TournamentScreens.cs`)
+- **The entry:** the online lobby's "Tournament room" shows only while `AppConfig.Tournaments` (the served flag; absent is off), on Android and iOS alike (`PlatformRules.TournamentEntry`). Off, it is not drawn at all: no "Coming soon".
+- **Creating:** mode (Freestyle first) and the most players (3 to 8, 8 first). An answer without `kind: "tournament"`, or `400 bad_seats` / `bad_kind` / `403 feature_disabled`, says "Tournaments aren't open yet"; a friendly room made by mistake is left again at once.
+- **Pages:** the room (code, share, invite, members with their trophies, the host's START TOURNAMENT once 3 are present) before and between tournaments; the bracket while one runs; the champion's page once, when a final is decided. A newer `room_update` or `tournament_update` redraws the page in place, and only while it is up: it never pulls the player off home, a result or a watched match.
+- **The gate:** the bracket's own card has I'M READY and the gate's clock. A gate that opens while the player is elsewhere (watching, reading a result, at home) is called out once in a popup with I'M READY and Bracket.
+- **A match of one's own** is an ordinary room match on the table. Its result says "You go through to the semi-final", "Knocked out — watch the rest", the champion's or the runner-up's line, shows no rewards or XP ("TOURNAMENT MATCH"), and its main button is "Back to bracket". Players see how many watch (`watchers`, from the bracket).
+- **Watching:** Watch (or the HUD's Switch match) sends `spectate`; the matching `spectate_snapshot` puts the match on the table as a `SpectatorSession`: every seat remote, nobody's view, no striker for anyone, the camera on the first player's side, no countdown. The plate says "Watching A vs B", the count shows, and Bracket (or the pause menu's Stop watching) goes back and sends `spectate_stop`. Frames of a match no longer watched are dropped; a reconnect sends `spectate` again. `spectate_end` `left` and `cannot_spectate` leave the table; `over` lets the watched result show.
+- **Leaving** a running tournament the player is still in asks first ("your current or next match is lost by walkover").
+- **A stopped tournament** shows why on the room page: a restart says results so far are kept, nobody gets a trophy and the host's card came back, and the host can start again.
+- **Voice:** the room's one call, entered on every tournament page, match and watch, and left only with the room (or at home, as for any room).
+
 ## Realtime
 `GET /ws?token=<access>&platform=android&build=12&rules=2&features=tournaments` opens the WebSocket. Messages follow `core-rs/src/wire.rs`. `rules` is the app's rules version (absent means 1); see [Rules versions](#rules-versions). `features` names what the app can show (absent means none); only a socket naming `tournaments` is sent a tournament room's messages ([Tournament rooms](#tournament-rooms)).
 - **Keepalive:** the client sends `ping` every 15 s. The server closes a socket that has been silent for 45 s.

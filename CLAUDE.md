@@ -90,6 +90,19 @@ changing architecture; each ADR says what would make us reverse it.
   `409 room_needs_update` and sends no tournament message, so every new
   tournament-only message stays behind that feature. docs/api.md,
   "Tournament rooms", is the contract; ADR 0007 the why.
+- **A watched match is a `SpectatorSession` on the ordinary table.** Every
+  seat Remote and `Viewer` -1 is what makes it input-free (nobody is handed
+  the striker); `ISpectatorSession` is what keeps the camera on the first
+  player's side, skips the countdown and keeps it out of `match_start`.
+  Disposing it (switching, Bracket, home) makes the lobby send
+  `spectate_stop` only when no newer watch has replaced it: `Match.Begin`
+  disposes the old session after the new `spectate` has gone, and a stop
+  then would end the new watch. The lobby's tests feed frames through
+  `OnlineLobby.Receive`.
+- **Tournament pages redraw in place, and only while they are up**
+  (`TournamentScreens.Refresh`): watcher counts change the bracket often, and
+  a page that `Show()`ed itself would pull a player off a result, a watch or
+  home. A gate that opens elsewhere is called out in a popup instead.
 - **Wire goldens are one file per message, plus named variants.**
   `gen_wire_golden` writes `<side>_<tag>.json`, and its `variants` list adds
   `<side>_<tag>_<what>.json` for a second shape of one message (a tournament
