@@ -189,17 +189,36 @@ namespace Carrom.Game.Net
                 NetLog.Warn($"game_over listener failed: {e.Message}");
                 Crash.Report(e, "online.settled");
             }
+            string headline = null;
+            if (IsTournament && TournamentHeadline != null)
+            {
+                try
+                {
+                    headline = TournamentHeadline(g.Winners.Contains(Viewer));
+                }
+                catch (Exception e)
+                {
+                    // Words around the result; the result itself must still show.
+                    Crash.Report(e, "online.tournament_headline");
+                }
+            }
             Ended?.Invoke(new GameOverInfo
             {
                 Winners = g.Winners.ToArray(),
                 Reason = ReasonName(g.Reason),
                 RewardCoins = g.RewardCoins,
                 Friendly = IsFriendly,
-                // The result's main button goes back to where the next game starts. A resumed
-                // room match has no code, but its kind says it came from a room.
-                ContinueLabel = RoomCode != null || IsFriendly ? "Back to room" : "Online lobby",
+                Tournament = IsTournament,
+                Headline = headline,
+                // The result's main button goes back to where the next game starts: the bracket for
+                // a tournament's match, else the room. A resumed room match has no code, but its
+                // kind says it came from a room.
+                ContinueLabel = IsTournament ? BackToBracket : RoomCode != null || IsFriendly ? "Back to room" : "Online lobby",
             });
         }
+
+        /// <summary>The main button under a tournament match's result, played or watched.</summary>
+        public const string BackToBracket = "Back to bracket";
 
         void Replace(GameState state)
         {
