@@ -16,16 +16,25 @@
 //    capability, an entitlement on the app target, and AuthenticationServices
 //    linked into UnityFramework, where Plugins/iOS/CarromNative.mm compiles.
 //    Without the entitlement Apple's sheet fails at once (ASAuthorizationError
-//    1000) on every phone.
+//    1000) on every phone;
+//  - rewarded ads (docs/ads-setup.md), in an export that carries an AdMob app
+//    id (AdMobBuild): GADApplicationIdentifier, Google's SKAdNetwork ids
+//    (SKAdNetworkItems.txt), the tracking purpose string, the ads data in the
+//    privacy manifest, and the Google Mobile Ads and UMP SDKs as Swift
+//    packages of UnityFramework, where Plugins/iOS/CarromAds.mm compiles
+//    (IosAdsProject). An export with no id gets none of it.
 // The data is plain C# so EditMode tests check it. The Xcode part needs the
 // iOS module's API and compiles only for the iOS target (UNITY_IOS), which is
 // why iOS builds start the editor with -buildTarget iOS (tool/unity.sh ios).
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 #if UNITY_IOS
 using System.Globalization;
-using System.IO;
+using Carrom.Game.Services.Online;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Callbacks;
@@ -76,7 +85,7 @@ namespace Carrom.Editor
         /// <summary>The app target's entitlements file (beside the project), when Unity's project names none of its own.</summary>
         public const string EntitlementsFile = "CarromGuys.entitlements";
 
-        /// <summary>The Info.plist entries the post-process writes: strings, booleans and string lists.</summary>
+        /// <summary>The Info.plist entries the post-process writes into every export: strings, booleans and string lists.</summary>
         public static IReadOnlyDictionary<string, object> InfoPlist => new Dictionary<string, object>
         {
             ["NSMicrophoneUsageDescription"] = MicrophoneUsage,
@@ -85,6 +94,106 @@ namespace Carrom.Editor
             ["UIRequiresFullScreen"] = true,
             ["UISupportedInterfaceOrientations"] = new[] { "UIInterfaceOrientationPortrait" },
         };
+
+        /// <summary>
+        /// The text of Apple's tracking prompt, which only an adult sees, once, on a tap of WATCH
+        /// (AdTracking). Plain and true: saying no changes the ads, never the reward (App Review
+        /// refuses a prompt that pays for a yes, guideline 5.1.2(i)).
+        /// </summary>
+        public const string TrackingUsage =
+            "Carrom Guys shows ads only when you choose to watch one for a reward. If you allow it, those ads can be based on your activity in other companies' apps and websites. If not, you get the same reward with ads that are not personalised.";
+
+        /// <summary>Google's SKAdNetwork ids, one per line with their source and date: the ads SDK's attribution needs them.</summary>
+        public const string SkAdNetworkFile = "Assets/Carrom/Editor/SKAdNetworkItems.txt";
+
+        static readonly Regex SkAdNetworkShape = new Regex(@"^[a-z0-9]+\.skadnetwork$");
+
+        /// <summary>The ids in <paramref name="text"/> (SKAdNetworkItems.txt): every line but blanks and # comments; a line of any other shape throws.</summary>
+        public static IReadOnlyList<string> SkAdNetworkIds(string text)
+        {
+            var ids = new List<string>();
+            foreach (var raw in (text ?? "").Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+                if (!SkAdNetworkShape.IsMatch(line)) throw new FormatException($"{SkAdNetworkFile}: '{line}' is not an SKAdNetwork id (xxxxxxxxxx.skadnetwork)");
+                if (!ids.Contains(line)) ids.Add(line);
+            }
+            return ids;
+        }
+
+        /// <summary>The ids in SKAdNetworkItems.txt, read from the Unity project the editor has open.</summary>
+        public static IReadOnlyList<string> SkAdNetworkIds() => SkAdNetworkIds(File.ReadAllText(SkAdNetworkFile));
+
+        /// <summary>
+        /// The Info.plist entries of an export whose AdMob app id is <paramref name="adMobAppId"/>
+        /// ("" or null: no ads SDK, so none of the ads entries). Values are strings, booleans,
+        /// string lists, and lists of string dictionaries (SKAdNetworkItems).
+        /// </summary>
+        public static IReadOnlyDictionary<string, object> InfoPlistFor(string adMobAppId, IReadOnlyList<string> skAdNetworkIds)
+        {
+            var entries = new Dictionary<string, object>(InfoPlist.ToDictionary(e => e.Key, e => e.Value));
+            if (string.IsNullOrEmpty(adMobAppId)) return entries;
+            // The ads SDK reads its app id here at launch.
+            entries["GADApplicationIdentifier"] = adMobAppId;
+            // Nothing measured before the consent the first ad request waits for, as on Android.
+            entries["GADDelayAppMeasurementInit"] = true;
+            entries["NSUserTrackingUsageDescription"] = TrackingUsage;
+            entries["SKAdNetworkItems"] = skAdNetworkIds
+                .Select(id => (IReadOnlyDictionary<string, string>)new Dictionary<string, string> { ["SKAdNetworkIdentifier"] = id })
+                .ToArray();
+            return entries;
+        }
+
+        /// <summary>A Swift package of UnityFramework: its repository, the exact version, and the product linked.</summary>
+        public readonly struct SwiftPackage
+        {
+            public readonly string Url;
+            public readonly string Version;
+            public readonly string Product;
+
+            public SwiftPackage(string url, string version, string product)
+            {
+                Url = url;
+                Version = version;
+                Product = product;
+            }
+        }
+
+        /// <summary>
+        /// The ads SDKs, pinned to exact versions (Google's release notes, 31 October 2026: Google
+        /// Mobile Ads 13.11.0 of 29 September 2026, the newest; UMP 3.1.0, the newest, which 13.11.0
+        /// accepts, 1.1.0 up to 4.0.0). Both are static frameworks, linked into UnityFramework.
+        /// tool/check.sh compiles CarromAds.mm against these same versions' headers.
+        /// </summary>
+        public static readonly SwiftPackage[] AdsPackages =
+        {
+            new SwiftPackage("https://github.com/googleads/swift-package-manager-google-mobile-ads.git", "13.11.0", "GoogleMobileAds"),
+            new SwiftPackage("https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git", "3.1.0", "GoogleUserMessagingPlatform"),
+        };
+
+        /// <summary>
+        /// Linked into UnityFramework with the ads SDKs. CarromAds.mm is Objective-C++, whose
+        /// imports link nothing by themselves: AppTrackingTransparency is its own, and JavaScriptCore
+        /// is the one framework Google's module map names that its archive does not autolink (a
+        /// link without it fails on JSContext).
+        /// </summary>
+        public static readonly string[] AdsFrameworks = { "AppTrackingTransparency", "JavaScriptCore" };
+
+        /// <summary>
+        /// UnityFramework has no Swift of its own, but the ads SDK's archive does and autolinks
+        /// Swift's back-deployment libraries (swiftCompatibility56 and others): the linker finds
+        /// them only on these paths. /usr/lib/swift goes on the runpath, as Google's install steps say.
+        /// </summary>
+        public static readonly string[] SwiftLibrarySearchPaths = { "$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)", "$(SDKROOT)/usr/lib/swift" };
+
+        public const string SwiftRunPath = "/usr/lib/swift";
+
+        /// <summary>
+        /// Defined for UnityFramework with the packages: CarromAds.mm then imports the SDK's headers
+        /// for certain, and compiles to stubs without it.
+        /// </summary>
+        public const string AdsDefine = "CARROM_ADS_SDK=1";
 
         /// <summary>
         /// Required-reason APIs the game's own code reaches, with Apple's reason codes. Checked
@@ -104,7 +213,7 @@ namespace Carrom.Editor
         /// <summary>
         /// What the app sends to the server and keeps, linked to the player and never for
         /// tracking, all for running the game. Room voice is relayed live and not kept, so it
-        /// is not "collected"; there are no analytics or ads on iOS.
+        /// is not "collected"; there are no analytics on iOS. Ads add <see cref="AdsCollectedData"/>.
         /// </summary>
         public static readonly string[] CollectedData =
         {
@@ -117,21 +226,94 @@ namespace Carrom.Editor
             "NSPrivacyCollectedDataTypeOtherDataTypes",    // the age bracket the age gate asks (no voice under 13)
         };
 
+        public const string AppFunctionality = "NSPrivacyCollectedDataTypePurposeAppFunctionality";
+        public const string ThirdPartyAdvertising = "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising";
+        public const string DeveloperAdvertising = "NSPrivacyCollectedDataTypePurposeDeveloperAdvertising";
+        public const string Analytics = "NSPrivacyCollectedDataTypePurposeAnalytics";
+
+        /// <summary>One collected data type as the privacy manifest and the App Privacy label state it.</summary>
+        public readonly struct Collected
+        {
+            public readonly string Type;
+            public readonly bool Linked;
+            /// <summary>Used to track the player (Apple's sense): only the device ID, and only once the player allowed it.</summary>
+            public readonly bool Tracking;
+            public readonly string[] Purposes;
+
+            public Collected(string type, bool linked, bool tracking, params string[] purposes)
+            {
+                Type = type;
+                Linked = linked;
+                Tracking = tracking;
+                Purposes = purposes;
+            }
+        }
+
+        /// <summary>
+        /// What a build with ads adds: the Google Mobile Ads SDK's own declaration (its
+        /// PrivacyInfo.xcprivacy in 13.11.0, read 31 October 2026, and Google's App Store data
+        /// disclosure page), so the app's manifest and its label say everything in one place.
+        /// The device ID is the advertising identifier, which iOS hands over only to an app the
+        /// player allowed to track (AdTracking: adults who said yes); it is used for tracking then.
+        /// Advertising data also serves the game: the server credits a watched ad from AdMob's
+        /// callback. Check again against the SDK's manifest whenever its version changes.
+        /// </summary>
+        public static readonly Collected[] AdsCollectedData =
+        {
+            new Collected("NSPrivacyCollectedDataTypeDeviceID", true, true, ThirdPartyAdvertising, DeveloperAdvertising, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeAdvertisingData", true, false, ThirdPartyAdvertising, DeveloperAdvertising, Analytics, AppFunctionality),
+            new Collected("NSPrivacyCollectedDataTypeProductInteraction", true, false, ThirdPartyAdvertising, DeveloperAdvertising, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeCoarseLocation", true, false, ThirdPartyAdvertising, DeveloperAdvertising, Analytics),
+            new Collected("NSPrivacyCollectedDataTypePerformanceData", false, false, ThirdPartyAdvertising, DeveloperAdvertising, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeCrashData", false, false, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeOtherDiagnosticData", false, false, ThirdPartyAdvertising, DeveloperAdvertising, Analytics),
+        };
+
+        /// <summary>
+        /// Every data type a build declares, one entry per type: the app's own (<see cref="CollectedData"/>,
+        /// linked, for App Functionality) and, with ads, the ads SDK's, merged (linked or tracking if
+        /// either says so, the purposes of both).
+        /// </summary>
+        public static IReadOnlyList<Collected> CollectedFor(bool ads)
+        {
+            var all = CollectedData.Select(t => new Collected(t, true, false, AppFunctionality)).ToList();
+            if (!ads) return all;
+            foreach (var add in AdsCollectedData)
+            {
+                int i = all.FindIndex(c => c.Type == add.Type);
+                if (i < 0)
+                {
+                    all.Add(add);
+                    continue;
+                }
+                var had = all[i];
+                all[i] = new Collected(had.Type, had.Linked || add.Linked, had.Tracking || add.Tracking, had.Purposes.Concat(add.Purposes).Distinct().ToArray());
+            }
+            return all;
+        }
+
         public const string ManifestName = "PrivacyInfo.xcprivacy";
 
-        /// <summary>The app's privacy manifest, a property list.</summary>
-        public static string PrivacyManifest()
+        /// <summary>
+        /// The app's privacy manifest, a property list, for a build with or without the ads SDK.
+        /// NSPrivacyTracking stays false and no tracking domain is named even with ads: iOS blocks
+        /// every domain named there for a player who has not allowed tracking, which would stop
+        /// the ads of everyone who said no, and the app's own code tracks no one. Google's SDK
+        /// manifest names none either; the device ID's own entry says it is used for tracking.
+        /// </summary>
+        public static string PrivacyManifest(bool ads)
         {
             XElement Key(string k) => new XElement("key", k);
             XElement Str(string s) => new XElement("string", s);
+            XElement Bool(bool b) => new XElement(b ? "true" : "false");
             var apis = new XElement("array", AccessedApis.Select(a => new XElement("dict",
                 Key("NSPrivacyAccessedAPIType"), Str(a.Category),
                 Key("NSPrivacyAccessedAPITypeReasons"), new XElement("array", Str(a.Reason)))));
-            var data = new XElement("array", CollectedData.Select(type => new XElement("dict",
-                Key("NSPrivacyCollectedDataType"), Str(type),
-                Key("NSPrivacyCollectedDataTypeLinked"), new XElement("true"),
-                Key("NSPrivacyCollectedDataTypeTracking"), new XElement("false"),
-                Key("NSPrivacyCollectedDataTypePurposes"), new XElement("array", Str("NSPrivacyCollectedDataTypePurposeAppFunctionality")))));
+            var data = new XElement("array", CollectedFor(ads).Select(c => new XElement("dict",
+                Key("NSPrivacyCollectedDataType"), Str(c.Type),
+                Key("NSPrivacyCollectedDataTypeLinked"), Bool(c.Linked),
+                Key("NSPrivacyCollectedDataTypeTracking"), Bool(c.Tracking),
+                Key("NSPrivacyCollectedDataTypePurposes"), new XElement("array", c.Purposes.Select(Str)))));
             var plist = new XElement("plist", new XAttribute("version", "1.0"), new XElement("dict",
                 Key("NSPrivacyTracking"), new XElement("false"),
                 Key("NSPrivacyTrackingDomains"), new XElement("array"),
@@ -152,7 +334,9 @@ namespace Carrom.Editor
         public static void OnPostProcessBuild(BuildTarget target, string path)
         {
             if (target != BuildTarget.iOS) return;
-            EditInfoPlist(Path.Combine(path, "Info.plist"));
+            string adMobAppId = AdMobBuild.TakeIosAppId();
+            bool ads = adMobAppId.Length > 0;
+            EditInfoPlist(Path.Combine(path, "Info.plist"), InfoPlistFor(adMobAppId, ads ? SkAdNetworkIds() : Array.Empty<string>()));
 
             string projectPath = PBXProject.GetPBXProjectPath(path);
             var project = new PBXProject();
@@ -161,7 +345,8 @@ namespace Carrom.Editor
             project.AddBuildProperty(framework, "OTHER_LDFLAGS", LinkerFlag);
             foreach (var name in Frameworks) project.AddFrameworkToProject(framework, name + ".framework", false);
             foreach (var name in PluginFrameworks) project.AddFrameworkToProject(framework, name + ".framework", false);
-            AddPrivacyManifest(path, project);
+            if (ads) IosAdsProject.AddAdsSdks(project, framework);
+            AddPrivacyManifest(path, project, ads);
             string main = project.GetUnityMainTargetGuid();
             string entitlements = project.GetEntitlementFilePathForTarget(main);
             project.WriteToFile(projectPath);
@@ -173,7 +358,8 @@ namespace Carrom.Editor
             capabilities.AddSignInWithApple();
             capabilities.WriteToFile();
             bool simulator = PlayerSettings.iOS.sdkVersion == iOSSdkVersion.SimulatorSDK;
-            Debug.Log($"[carrom-build] Xcode project ready for {(simulator ? "the Simulator" : "the App Store")}: {path}");
+            Debug.Log($"[carrom-build] Xcode project ready for {(simulator ? "the Simulator" : "the App Store")}: {path}"
+                      + (ads ? $" (AdMob {adMobAppId}{(AdMobIds.IsSample(adMobAppId) ? ", Google's sample: test ads only" : "")})" : " (no ads SDK)"));
         }
 
         /// <summary>
@@ -216,27 +402,12 @@ namespace Carrom.Editor
             project.WriteToFile(projectPath);
         }
 
-        static void EditInfoPlist(string file)
+        static void EditInfoPlist(string file, IReadOnlyDictionary<string, object> entries)
         {
             var plist = new PlistDocument();
             plist.ReadFromFile(file);
             var root = plist.root;
-            foreach (var entry in InfoPlist)
-            {
-                switch (entry.Value)
-                {
-                    case string s:
-                        root.SetString(entry.Key, s);
-                        break;
-                    case bool b:
-                        root.SetBoolean(entry.Key, b);
-                        break;
-                    case string[] list:
-                        var array = root.CreateArray(entry.Key);
-                        foreach (var item in list) array.AddString(item);
-                        break;
-                }
-            }
+            IosAdsProject.SetEntries(root, entries);
             // The server's version gate reads CFBundleVersion as a whole number (ServerConfig.Build).
             string version = root["CFBundleVersion"]?.AsString();
             if (!int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out int build) || build < 1)
@@ -245,11 +416,11 @@ namespace Carrom.Editor
         }
 
         /// <summary>Writes the app's manifest into the main target, or merges it into one already there.</summary>
-        static void AddPrivacyManifest(string path, PBXProject project)
+        static void AddPrivacyManifest(string path, PBXProject project, bool ads)
         {
             string file = Path.Combine(path, ManifestName);
             var ours = new PlistDocument();
-            ours.ReadFromString(PrivacyManifest());
+            ours.ReadFromString(PrivacyManifest(ads));
             if (File.Exists(file))
             {
                 var theirs = new PlistDocument();
