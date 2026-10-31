@@ -102,7 +102,11 @@ changing architecture; each ADR says what would make us reverse it.
 - **Tournament pages redraw in place, and only while they are up**
   (`TournamentScreens.Refresh`): watcher counts change the bracket often, and
   a page that `Show()`ed itself would pull a player off a result, a watch or
-  home. A gate that opens elsewhere is called out in a popup instead.
+  home. A gate that opens elsewhere is called out in a popup instead. The
+  online lobby is the exception (`OnlineScreens.LobbyUp`): a fresh socket
+  lands there before its `room_update`, and "Create room" from it would
+  silently withdraw the player, so a tournament room's `room_update` replaces
+  it, as a friendly room's does.
 - **Wire goldens are one file per message, plus named variants.**
   `gen_wire_golden` writes `<side>_<tag>.json`, and its `variants` list adds
   `<side>_<tag>_<what>.json` for a second shape of one message (a tournament
