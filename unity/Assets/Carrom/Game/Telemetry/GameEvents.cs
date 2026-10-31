@@ -50,6 +50,8 @@ namespace Carrom.Game
             {
                 case null: return "none";
                 case IChallengeSession _: return "journey";
+                // Someone else's tournament match on this table: watching, not playing.
+                case ISpectatorSession _: return "spectate";
                 case ICareerSession _: return "career";
                 // The server's word for what the match pays: quick, friendly (a room's) or tournament.
                 case OnlineSession o: return o.KindName;
@@ -60,7 +62,9 @@ namespace Carrom.Game
         /// <summary>App.StartSession: a match is starting on the table.</summary>
         public static void MatchStarted(IMatchSession session)
         {
-            if (!Telemetry.Active || session == null) return;
+            // A watch is not a match played: it has its own event (tournament_spectate), and a
+            // match_start for it would count the players' match once per watcher.
+            if (!Telemetry.Active || session == null || session is ISpectatorSession) return;
             try
             {
                 if (_run != null && !_run.Over) MatchLeft(_run.Session, "new_match");

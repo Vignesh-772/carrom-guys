@@ -22,6 +22,15 @@ namespace Carrom.Game.Net
             }
         }
 
+        /// <summary>
+        /// Applies one server message as Tick does with each the socket delivers. The tests feed
+        /// the lobby frames through it; nothing else needs to.
+        /// </summary>
+        public void Receive(ServerMsg msg)
+        {
+            if (msg != null) Handle(msg);
+        }
+
         void Handle(ServerMsg msg)
         {
             switch (msg)
@@ -47,9 +56,15 @@ namespace Carrom.Game.Net
             switch (msg)
             {
                 case ServerMsg.RoomUpdate u:
+                    if (u.RoomId != RoomId)
+                    {
+                        Tournament = null;
+                        TournamentReceivedAtMs = -1;
+                    }
                     Room = u;
                     RoomId = u.RoomId;
                     RoomCode = u.Code;
+                    RoomKind = u.Kind ?? Carrom.Core.RoomKind.Friendly;
                     string me = _session.User?.PublicId;
                     if (me != null)
                     {
@@ -69,12 +84,26 @@ namespace Carrom.Game.Net
                     // abandoned without a game_over reaching it).
                     Begin(OnlineSession.FromMatchFound(Socket, m, Aside));
                     break;
+                case ServerMsg.TournamentUpdate t:
+                    OnTournament(t);
+                    break;
+                case ServerMsg.SpectateSnapshot snapshot:
+                    OnSnapshot(snapshot);
+                    break;
+                case ServerMsg.Spectated watched:
+                    OnSpectated(watched);
+                    break;
+                case ServerMsg.SpectateEnd end:
+                    OnSpectateEnd(end);
+                    break;
                 case ServerMsg.Error e:
                     if (e.Code == ErrorCodes.RoomClosed)
                     {
                         ClearRoom();
                         RoomClosed?.Invoke();
                     }
+                    // A watch the server refused is not coming, and the table leaves any it was showing.
+                    if (e.Code == ErrorCodes.CannotSpectate) RefusedWatch();
                     if (e.Code == ErrorCodes.AlreadyPlaying || e.Code == "bad_players") IsQueued = false;
                     Error?.Invoke(Friendly.Error(e.Code, e.Message));
                     break;
@@ -87,6 +116,7 @@ namespace Carrom.Game.Net
         void Begin(OnlineSession session)
         {
             IsQueued = false;
+            OwnMatchStarting(session);
             if (ActiveSession != null && ActiveSession != session) ActiveSession.Dispose();
             ActiveSession = session;
             MatchStarted?.Invoke(session);

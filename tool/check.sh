@@ -20,7 +20,7 @@ echo "== core-rs-v1 (rules 1, frozen for the server): fmt, clippy, the v1 corpus
 echo "== Carrom.Core (C#): corpus replay, wire goldens, AI"
 "$DOTNET" test dotnet/Carrom.Core.Tests -c Release -v q --nologo
 
-echo "== Carrom.Game's engine-free rules: the striker's gesture, the aim guide, the turn clock"
+echo "== Carrom.Game's engine-free rules: the striker's gesture, the aim guide, the turn clock, how a bracket reads"
 "$DOTNET" test dotnet/Carrom.Game.Tests -c Release -v q --nologo
 
 echo "== Telemetry (C#): Firebase's limits, consent, one report per failure, scrubbing"
