@@ -21,12 +21,17 @@ namespace Carrom.Game.UI
         /// <summary>The heading a friendly room's result shows where others show REWARDS.</summary>
         public const string FriendlyTitle = "FRIENDLY MATCH";
         public const string FriendlyLine = "Just for fun: no XP, coins or rating.\nThe room keeps the score.";
+        /// <summary>A tournament match's, played or watched: it pays nothing either, and the bracket keeps the score.</summary>
+        public const string TournamentTitle = "TOURNAMENT MATCH";
+        public const string TournamentLine = "No XP, coins or rating.\nThe bracket keeps the score; the champion takes the trophy.";
 
         /// <summary>Shows the result; returns a callback that adds grants arriving later.</summary>
         public static Action<Grant> Show(UiRoot ui, GameOverInfo info, IMatchSession session, IReadOnlyList<Grant> earlier, Action rematch, Action home)
         {
             bool stage = !string.IsNullOrEmpty(info.StageId);
-            bool friendly = info.Friendly && !stage;
+            bool tournament = info.Tournament && !stage;
+            // A tournament's match settles like a friendly: nothing paid, no XP bar.
+            bool friendly = (info.Friendly || tournament) && !stage;
             bool hasWinners = info.Winners != null && info.Winners.Length > 0;
             bool won = session.Viewer >= 0 && hasWinners && info.Winners.Contains(session.Viewer);
             string title, colour;
@@ -85,8 +90,10 @@ namespace Carrom.Game.UI
 
             if (!string.IsNullOrEmpty(info.Headline))
             {
-                var headline = Ui.Title(info.Headline, 44, Ui.Gold);
+                var headline = Ui.Title(info.Headline, info.Headline.Length > 30 ? 38 : 44, Ui.Gold);
+                headline.name = "result-headline";
                 headline.style.marginBottom = 18;
+                headline.style.whiteSpace = WhiteSpace.Normal;
                 panel.Add(headline);
             }
             else if (info.Reason == "resigned")
@@ -111,14 +118,14 @@ namespace Carrom.Game.UI
             divider.style.marginBottom = 18;
             panel.Add(divider);
 
-            var rewardsTitle = Ui.Body(friendly ? FriendlyTitle : "REWARDS", 28, Ui.Gold, semibold: true);
+            var rewardsTitle = Ui.Body(tournament ? TournamentTitle : friendly ? FriendlyTitle : "REWARDS", 28, Ui.Gold, semibold: true);
             rewardsTitle.style.letterSpacing = 4;
             panel.Add(rewardsTitle);
             var rewards = Ui.Column();
             rewards.style.alignItems = Align.Center;
             rewards.style.minHeight = 110;
             panel.Add(rewards);
-            var none = Ui.Body(friendly ? FriendlyLine : "Practice games pay no coins.\nPlay the career or the Journey to earn.", 30, Ui.Dim);
+            var none = Ui.Body(tournament ? TournamentLine : friendly ? FriendlyLine : "Practice games pay no coins.\nPlay the career or the Journey to earn.", 30, Ui.Dim);
             none.style.marginTop = 16;
             rewards.Add(none);
 

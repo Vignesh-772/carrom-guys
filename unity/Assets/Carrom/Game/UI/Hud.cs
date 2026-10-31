@@ -59,6 +59,17 @@ namespace Carrom.Game.UI
         public Action OnQuit;
         public Action OnRematch;
         public MatchController Controller;
+        /// <summary>A watcher's way back to the bracket (stops the watch); set before a spectating session starts.</summary>
+        public Action SpectatorBack;
+        /// <summary>A watcher's "Switch match": the other live matches to pick from; null hides it.</summary>
+        public Action SpectatorSwitch;
+
+        /// <summary>Names the tests find: the watcher's bar, its count and buttons, and a player's count.</summary>
+        public const string SpectatorBarName = "hud-spectator", WatchersName = "hud-watchers";
+        public const string SwitchLabel = "Switch match", BracketLabel = "Bracket", StopWatchingLabel = "Stop watching";
+
+        Label _watchers;
+        IWatchedMatch _watched;
 
         public Hud(UiRoot ui) => _ui = ui;
 
@@ -111,9 +122,13 @@ namespace Carrom.Game.UI
         {
             DevServices.Ensure();
             Popups.Watch();
+            if (_watched != null) _watched.WatchersChanged -= OnWatchers;
+            _watched = null;
+            _watchers = null;
             _session = session;
             _challenge = session as IChallengeSession;
             var career = session as ICareerSession;
+            var spectator = session as ISpectatorSession;
             _turn = -1;
             _turnEndsAtMs = -1;
             WatchGrants();
@@ -168,17 +183,41 @@ namespace Carrom.Game.UI
                 plate.name = PlateName;
                 middle.Add(plate);
             }
+            else if (spectator != null)
+            {
+                // Someone else's match: the plate says whose, so the table is never taken for one's own.
+                var plate = Widgets.Plate(spectator.Headline ?? "Watching", 100, spectator.Headline != null && spectator.Headline.Length > 24 ? 32 : 40);
+                plate.name = PlateName;
+                middle.Add(plate);
+            }
             else
             {
                 var plate = Widgets.Plate(ModeName(session.State.Config.Mode, session.Seats.Length), 100, 40);
                 plate.name = PlateName;
                 middle.Add(plate);
             }
+            // How many watch: the players of a tournament match see it, and so do its watchers.
+            if (session is IWatchedMatch watched && session.Seats.Length <= 2 && (spectator != null || (session as Net.OnlineSession)?.IsTournament == true))
+            {
+                _watched = watched;
+                var count = Ui.Row().NoPick().Bg(new Color(0, 0, 0, 0.45f)).Round(24);
+                count.name = WatchersName;
+                count.style.marginTop = 10;
+                count.Pad(4, 18);
+                count.Add(Ui.Icon("visibility", 30, Ui.Gold));
+                _watchers = Ui.Body("", 26, Ui.Gold, semibold: true);
+                _watchers.style.marginLeft = 8;
+                count.Add(_watchers);
+                middle.Add(count);
+                OnWatchers(watched.Watchers);
+                watched.WatchersChanged += OnWatchers;
+            }
             header.Add(middle);
             // The right of the header balances pause. In a room's match it holds the mic,
-            // which draws nothing outside a room, so the gap stays either way.
+            // which draws nothing outside a room, so the gap stays either way. A watcher is in
+            // the room's voice too, all through the tournament.
             var right = Ui.Space(100);
-            if (session is Net.OnlineSession) right.Add(VoiceUi.MicButton(100));
+            if (session is Net.OnlineSession || spectator != null) right.Add(VoiceUi.MicButton(100));
             header.Add(right);
             _top.Add(header);
 
@@ -241,6 +280,8 @@ namespace Carrom.Game.UI
             _placement.style.display = DisplayStyle.None;
             if (_mirrored) _placement.style.scale = new Scale(new Vector3(-1, 1, 1));
             placeRow.Add(_placement);
+            // A watcher has no striker to place: the row holds the way back and the other matches.
+            if (spectator != null) placeRow.Add(SpectatorBar());
             _bottom.Add(placeRow);
             _hint = Ui.Body("", 30, Ui.Muted, semibold: true);
             _hint.style.textShadow = new TextShadow { offset = new Vector2(0, 2), color = new Color(0, 0, 0, 0.6f) };
@@ -281,6 +322,36 @@ namespace Carrom.Game.UI
         }
 
         int Viewer() => _session.Viewer >= 0 ? _session.Viewer : 0;
+
+        /// <summary>The server's count (a watcher is in it): shown once anyone watches.</summary>
+        void OnWatchers(int n)
+        {
+            if (_watchers == null) return;
+            _watchers.text = Net.TournamentBracket.WatcherLine(n);
+            _watchers.parent.style.display = n > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        /// <summary>Under the board while watching: Bracket (back, stops the watch) and Switch match.</summary>
+        VisualElement SpectatorBar()
+        {
+            var bar = Ui.Row();
+            bar.name = SpectatorBarName;
+            bar.pickingMode = PickingMode.Ignore;
+            bar.style.alignItems = Align.Center;
+            var back = Ui.KitButton(BracketLabel, () => SpectatorBack?.Invoke(), Ui.Look.Cream, "route", 120, 40);
+            back.style.flexGrow = 1;
+            back.style.flexBasis = 0;
+            bar.Add(back);
+            if (SpectatorSwitch != null)
+            {
+                var other = Ui.KitButton(SwitchLabel, () => SpectatorSwitch?.Invoke(), Ui.Look.Secondary, "swap_horiz", 120, 40);
+                other.style.flexGrow = 1.3f;
+                other.style.flexBasis = 0;
+                other.style.marginLeft = 20;
+                bar.Add(other);
+            }
+            return bar;
+        }
 
         /// <summary>
         /// A seat's name as the panel shows it: a computer named "Guddu (5)" is shown as "Guddu",
@@ -798,6 +869,7 @@ namespace Carrom.Game.UI
             _hint.text = localTurn
                 ? "Slide to place · pull back from the striker to shoot"
                 : _session.Seats[player].Kind == SeatKind.Computer ? $"{who} is thinking…" : $"{who} is aiming…";
+            if (_session is ISpectatorSession) _hint.text = $"Watching · {who} to shoot";
             if (remainingMs >= 0)
             {
                 _turnSeconds = Mathf.Max(1, remainingMs / 1000f);
@@ -900,12 +972,19 @@ namespace Carrom.Game.UI
             }, Ui.Look.Cream, "visibility", 140, 44);
             view.style.marginTop = 22;
             box.Add(view);
-            var leave = Ui.KitButton("Leave game", () =>
+            bool watching = _session is ISpectatorSession;
+            // A watcher has nothing to resign: leaving is going back to the bracket.
+            var leave = Ui.KitButton(watching ? StopWatchingLabel : "Leave game", () =>
             {
                 close();
+                if (watching && SpectatorBack != null)
+                {
+                    SpectatorBack();
+                    return;
+                }
                 _session?.Resign();
                 OnQuit?.Invoke();
-            }, Ui.Look.Danger, "logout", 140, 44);
+            }, watching ? Ui.Look.Cream : Ui.Look.Danger, "logout", 140, 44);
             leave.style.marginTop = 22;
             box.Add(leave);
             close = _ui.Push(box);

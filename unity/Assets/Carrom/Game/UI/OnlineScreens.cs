@@ -272,7 +272,10 @@ namespace Carrom.Game.UI
         public static async Awaitable Open(App app)
         {
             AppConfigLoader.RefreshIfStale();
-            if (await Connect(app)) ShowLobby(app);
+            if (!await Connect(app)) return;
+            // Still in a tournament after a trip home: its bracket, where a gate may be waiting.
+            if (_pump.Lobby.InTournamentRoom) TournamentScreens.Show(app, _pump.Lobby);
+            else ShowLobby(app);
         }
 
         /// <summary>
@@ -335,7 +338,7 @@ namespace Carrom.Game.UI
             if (!await Connect(app)) return;
             _said = null;
             bool joined = await _pump.Lobby.JoinRoom((code ?? "").Trim().ToUpperInvariant());
-            Analytics.Event(EventNames.RoomJoin, ("via", "invite"), ("result", joined ? "ok" : "failed"));
+            Analytics.Event(EventNames.RoomJoin, ("via", "invite"), ("result", joined ? "ok" : "failed"), ("kind", RoomKindName(_pump.Lobby)));
             if (joined) ShowRoom(app, _pump.Lobby);
             else
             {
@@ -368,6 +371,7 @@ namespace Carrom.Game.UI
                 {
                     // A room's match keeps (or, after a trip home, rejoins) the room's voice.
                     if (lobby.InRoom) RoomVoice.Shared.Enter(lobby.RoomId).Forget("voice.enter");
+                    if (session.IsTournament) session.Ended += info => TournamentScreens.Played(lobby, session, info);
                     // The result's main button ("Back to room" / "Online lobby") leads to the next game.
                     app.StartSession(session, rematch: () =>
                     {
@@ -379,8 +383,29 @@ namespace Carrom.Game.UI
                 // A room_update comes straight after every game_over (the scoreboard). It must not
                 // take the screen while the match is up: the winning shot is still playing and the
                 // result has yet to be read. "Back to room" shows the room as it now stands.
-                lobby.RoomUpdated += _ => { if (lobby.InRoom && !app.Match.InMatch) ShowRoom(app, lobby); };
-                lobby.RoomClosed += () => { app.Ui.Toast("The host closed the room"); ShowLobby(app); };
+                lobby.RoomUpdated += _ =>
+                {
+                    // A tournament room's page is drawn again in place, and only while it is up: its
+                    // members come and go, and a page jumping back over home or a result would not do.
+                    if (lobby.InTournamentRoom) TournamentScreens.Refresh(app, lobby);
+                    else if (lobby.InRoom && !app.Match.InMatch) ShowRoom(app, lobby);
+                };
+                lobby.TournamentUpdated += _ => TournamentScreens.Refresh(app, lobby);
+                lobby.SpectateStarted += session => TournamentScreens.Watch(app, lobby, session);
+                lobby.SpectateEnded += (matchId, reason) =>
+                {
+                    // Over: the watched match's result is on the table. Your match: match_found follows.
+                    // Otherwise (no longer in the room, or refused) the table is left.
+                    if (reason == SpectateEndReason.Over || reason == SpectateEndReason.YourMatch) return;
+                    if (app.Match.Session is Play.ISpectatorSession watched && watched.MatchId == matchId) TournamentScreens.BackFromTable(app, lobby);
+                };
+                lobby.RoomClosed += () =>
+                {
+                    app.Ui.Toast("The host closed the room");
+                    // A watch ends with the room.
+                    if (app.Match.Session is Play.ISpectatorSession) app.Match.End();
+                    ShowLobby(app);
+                };
                 lobby.RoomLeft += () => RoomVoice.Shared.Leave();
                 VoiceUi.ShowNotices(app.Ui);
                 lobby.OfferBotGame += () => OfferComputer(app);
@@ -420,6 +445,9 @@ namespace Carrom.Game.UI
         static Mode _mode = Mode.Freestyle;
         static int _players = 2;
 
+        /// <summary>The online lobby, for screens of other rooms (a tournament's) to go back to.</summary>
+        internal static void ShowLobbyOf(App app) => ShowLobby(app);
+
         static void ShowLobby(App app)
         {
             var lobby = _pump?.Lobby;
@@ -439,6 +467,8 @@ namespace Carrom.Game.UI
                 QuickMatch = () => ComingSoon.Show("Online quick match", "Rated 1v1 matches against players across India. Friendly rooms are open now.", "bolt"),
                 CreateRoom = () => CreateRoom(app).Forget("room.create"),
                 JoinRoom = () => AskCode(app),
+                // Shown only while the server's tournaments flag is on (absent is off), on both stores.
+                CreateTournament = PlatformRules.TournamentEntry(AppConfig.Current.Tournaments) ? () => TournamentScreens.AskCreate(app, lobby) : (Action)null,
                 WatchAdForCard = AdOffer.Shown ? () => AdOffer.Watch(app, AdRewards.RoomCard, AdPlacements.Rooms).Forget("ads.watch_rooms") : (Action)null,
                 Back = () => Leave(app),
             }), "online_lobby");
@@ -453,6 +483,8 @@ namespace Carrom.Game.UI
             public int Players;
             public Action<Mode, int> Changed;
             public Action QuickMatch, CreateRoom, JoinRoom, Back;
+            /// <summary>The Tournament room entry; null hides it (the tournaments flag is off, or the server is older).</summary>
+            public Action CreateTournament;
             /// <summary>A room card for a watched ad, offered while the player has none; null where ads are off.</summary>
             public Action WatchAdForCard;
         }
@@ -570,9 +602,11 @@ namespace Carrom.Game.UI
             join.style.marginLeft = 22;
             buttons.Add(join);
             friends.Add(buttons);
-            if (PlatformRules.Teasers)
+            // Never a "Coming soon": the entry is there when tournaments are open, on Android and iOS alike.
+            if (v.CreateTournament != null)
             {
-                var tournament = Ui.KitButton("Tournament room", () => ComingSoon.Show("Tournament rooms", "Run your own knockout for your friends, with a bracket and a champion.", "emoji_events"), Ui.Look.Cream, "emoji_events", 136, 42);
+                var tournament = Ui.KitButton(TournamentScreens.EntryLabel, v.CreateTournament, Ui.Look.Cream, "emoji_events", 136, 42);
+                tournament.name = "lobby-tournament";
                 tournament.style.marginTop = 22;
                 friends.Add(tournament);
             }
@@ -986,12 +1020,21 @@ namespace Carrom.Game.UI
         static async Awaitable Join(App app, string code)
         {
             bool joined = await _pump.Lobby.JoinRoom(code);
-            Analytics.Event(EventNames.RoomJoin, ("via", "code"), ("result", joined ? "ok" : "failed"));
+            Analytics.Event(EventNames.RoomJoin, ("via", "code"), ("result", joined ? "ok" : "failed"), ("kind", RoomKindName(_pump.Lobby)));
             if (joined) ShowRoom(app, _pump.Lobby);
         }
 
+        /// <summary>"friendly" or "tournament": the room just joined, for room_join.</summary>
+        static string RoomKindName(OnlineLobby lobby) => lobby.InRoom ? (lobby.InTournamentRoom ? "tournament" : "friendly") : null;
+
         static void ShowRoom(App app, OnlineLobby lobby)
         {
+            // A tournament room has pages of its own: the room, its bracket, its champion.
+            if (lobby.InTournamentRoom)
+            {
+                TournamentScreens.Show(app, lobby);
+                return;
+            }
             var seats = new List<(string name, bool host)>();
             var seatIds = new List<string>();
             // Real names for the player card's report; the screen shows blocked players' hidden.
@@ -1304,6 +1347,9 @@ namespace Carrom.Game.UI
 
         /// <summary>The phone's share sheet with the room code (on a computer, the invite is copied instead).</summary>
         static void ShareInvite(string code) => ShareText(ClientConfig.Current.Invite(code), "Invite a friend", "Invite copied");
+
+        /// <summary>The same share, for a tournament room's page.</summary>
+        internal static void ShareRoomInvite(string code) => ShareInvite(code);
 
         /// <summary>The phone's share sheet with <paramref name="text"/>; where there is none, it is copied and <paramref name="copied"/> said.</summary>
         internal static void ShareText(string text, string chooserTitle, string copied)
