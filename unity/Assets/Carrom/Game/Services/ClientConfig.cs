@@ -2,9 +2,9 @@
 // project's client template, remoteconfig/remoteconfig.template.json). Only
 // what the app alone decides lives here: links, words, the computer's ladder,
 // lobby tips, frame rates and the device tiers' cut-offs, launch sign-in,
-// whether the iOS build offers room voice, the AdMob unit the app loads its
-// rewarded ads from, the App Store page the update screen opens, telemetry's
-// switches.
+// whether the iOS build offers room voice, the AdMob units the app loads its
+// rewarded ads from (one per platform), the App Store page the update screen
+// opens, telemetry's switches.
 // Anything the server enforces (room cards, prices, payouts, timers, feature
 // flags) is AppConfig, served by the server from its own database; never copy
 // one here, or the app could promise a rule the server does not play.
@@ -129,6 +129,17 @@ namespace Carrom.Game.Services
         /// </summary>
         public string AdMobRewardedUnitAndroid = Online.AdMobIds.OwnerRewardedUnitAndroid;
 
+        /// <summary>
+        /// The AdMob rewarded unit a release loads on the iPhone, from the iOS app's own AdMob
+        /// account entry; empty for none, which hides the ad offers there. The same rules as
+        /// Android's. The iPhone app has no Remote Config yet, so it plays by this default.
+        /// </summary>
+        public string AdMobRewardedUnitIos = Online.AdMobIds.OwnerRewardedUnitIos;
+
+        /// <summary>The rewarded unit this platform's release loads.</summary>
+        public string AdMobRewardedUnit(Online.AdPlatform platform) =>
+            platform == Online.AdPlatform.Ios ? AdMobRewardedUnitIos : AdMobRewardedUnitAndroid;
+
         /// <summary>Firebase Analytics for everyone, or for no one (crash reports are not affected).</summary>
         public bool AnalyticsEnabled = true;
         /// <summary>The share of installs, 0–100, that send the perf_* events (match_end always has its frame rate).</summary>
@@ -148,7 +159,7 @@ namespace Carrom.Game.Services
             "low_tier_ram_mb", "low_tier_cores", "low_tier_screen_px", "low_tier_gpus", "high_tier_ram_mb",
             "low_tier_render_width", "medium_tier_render_width",
             "step_down_slow_frame_ms", "step_down_after_seconds",
-            "admob_rewarded_unit_android",
+            "admob_rewarded_unit_android", "admob_rewarded_unit_ios",
             "analytics_enabled", "perf_sample_percent", "nonfatal_session_cap",
         };
 
@@ -222,6 +233,7 @@ namespace Carrom.Game.Services
             c.StepDownAfterSeconds = ReadValue("step_down_after_seconds", s => Int(s, 0, 3600)) ?? c.StepDownAfterSeconds;
 
             c.AdMobRewardedUnitAndroid = Read("admob_rewarded_unit_android", AdUnit, c.AdMobRewardedUnitAndroid);
+            c.AdMobRewardedUnitIos = Read("admob_rewarded_unit_ios", AdUnit, c.AdMobRewardedUnitIos);
             c.AnalyticsEnabled = ReadValue("analytics_enabled", Bool) ?? c.AnalyticsEnabled;
             c.PerfSamplePercent = ReadValue("perf_sample_percent", s => Int(s, 0, 100)) ?? c.PerfSamplePercent;
             c.NonfatalSessionCap = ReadValue("nonfatal_session_cap", s => Int(s, 0, 32)) ?? c.NonfatalSessionCap;
@@ -257,7 +269,7 @@ namespace Carrom.Game.Services
             && LowTierGpus.SequenceEqual(o.LowTierGpus) && HighTierRamMb == o.HighTierRamMb
             && LowTierRenderWidth == o.LowTierRenderWidth && MediumTierRenderWidth == o.MediumTierRenderWidth
             && StepDownSlowFrameMs == o.StepDownSlowFrameMs && StepDownAfterSeconds == o.StepDownAfterSeconds
-            && AdMobRewardedUnitAndroid == o.AdMobRewardedUnitAndroid
+            && AdMobRewardedUnitAndroid == o.AdMobRewardedUnitAndroid && AdMobRewardedUnitIos == o.AdMobRewardedUnitIos
             && AnalyticsEnabled == o.AnalyticsEnabled && PerfSamplePercent == o.PerfSamplePercent && NonfatalSessionCap == o.NonfatalSessionCap;
 
         // Only https: the app hands this to the system to open, and any other scheme
