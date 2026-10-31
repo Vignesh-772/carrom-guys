@@ -5,7 +5,9 @@
 # the telemetry rules, the account rules' EditMode tests over Unity
 # stand-ins, a compile of every Unity runtime script against the editor's
 # engine DLLs (as the editor, an Android player and the iOS target see
-# them), and the iOS native plugin.
+# them), the iOS native plugins (CarromAds.mm with and without the ads SDK's
+# real headers, fetched by tool/ios_ads_sdk.sh), and the iPhone's rewarded-ads
+# tests, the Xcode project edits included.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -48,11 +50,40 @@ else
   echo "== Unity scripts as the iOS target compiles them (no iOS Build Support: Xcode post-process unchecked)"
   "$DOTNET" build dotnet/Carrom.UnityCompile.iOS -v q --nologo
 fi
+GMA_FRAMEWORK=""
 if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
-  echo "== the iOS native plugin compiles against the iOS SDK"
+  echo "== the iOS native plugins compile against the iOS SDK"
   mkdir -p build
-  xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 \
-    -Wall -Wextra -Werror -c unity/Assets/Plugins/iOS/CarromNative.mm -o build/CarromNative.o
+  IOS_CXX=(xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 -Wall -Wextra -Werror)
+  "${IOS_CXX[@]}" -c unity/Assets/Plugins/iOS/CarromNative.mm -o build/CarromNative.o
+  # As an export with no AdMob app id builds it: no ads SDK, and nothing of tracking.
+  "${IOS_CXX[@]}" -c unity/Assets/Plugins/iOS/CarromAds.mm -o build/CarromAds-without-sdk.o
+  if nm -u build/CarromAds-without-sdk.o | grep -q -E 'GAD|UMP|ATTracking'; then
+    echo "CarromAds.mm without the ads SDK still references it (or App Tracking Transparency)"; exit 1
+  fi
+  echo "== ... and CarromAds.mm against the pinned Google Mobile Ads and UMP headers (IosBuild.AdsPackages)"
+  SDK_RC=0
+  SDK_SLICES="$(tool/ios_ads_sdk.sh "${CARROM_IOS_ADS_SDK_DIR:-build/ios-ads-sdk}")" || SDK_RC=$?
+  if [[ $SDK_RC -eq 0 ]]; then
+    GMA_SLICE="$(sed -n 1p <<<"$SDK_SLICES")"
+    UMP_SLICE="$(sed -n 2p <<<"$SDK_SLICES")"
+    # CARROM_ADS_SDK=1 as IosBuild defines it for UnityFramework with the packages (IosBuild.AdsDefine).
+    "${IOS_CXX[@]}" -DCARROM_ADS_SDK=1 -F "$GMA_SLICE" -F "$UMP_SLICE" -c unity/Assets/Plugins/iOS/CarromAds.mm -o build/CarromAds.o
+    nm -u build/CarromAds.o | grep -q 'GADRewardedAd' || { echo "CarromAds.mm compiled without the ads SDK's code"; exit 1; }
+    GMA_FRAMEWORK="$GMA_SLICE/GoogleMobileAds.framework"
+  elif [[ $SDK_RC -eq 2 ]]; then
+    echo "   (not checked: the ads SDK could not be downloaded; run again online)"
+  else
+    exit 1
+  fi
+fi
+
+# The iPhone's rewarded ads without Unity: the tracking decision, the plugin's order of
+# calls, Info.plist, the privacy manifest (held to the fetched SDK's own) and the Swift
+# packages written into the iOS module's own trampoline project.
+if [[ -d "$UNITY_IOS_MODULE" ]]; then
+  echo "== iPhone rewarded ads: tracking, the plugin, Info.plist, privacy manifest, Swift packages"
+  CARROM_GMA_FRAMEWORK="$GMA_FRAMEWORK" "$DOTNET" test dotnet/Carrom.IosAds.Tests -c Release -v q --nologo
 fi
 
 echo "All checks passed."

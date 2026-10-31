@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The iPhone's rewarded ads, run with no Unity install: AdMob's ids and the
+    tracking decision, IosAdNetwork's order (Google's consent, Apple's prompt,
+    the ad) over a stand-in for CarromAds.mm, the plugin's text, and the Xcode
+    export's Info.plist, privacy manifest and Swift packages. The Xcode edits
+    (Editor/IosAdsProject.cs, CARROM_XCODE) run on the iOS module's own
+    trampoline project through its real Xcode API, which needs nothing else of
+    Unity's. The same .cs files Unity compiles, at Unity's C# version, over the
+    account tests' stand-ins (Awaitable, PlayerPrefs, Debug) and IosAdsStandIns.cs.
+    tool/check.sh runs it when iOS Build Support is installed, with
+    CARROM_GMA_FRAMEWORK pointing at the pinned ads SDK it fetched, so the
+    privacy manifest is held to the SDK's own.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Unity's own async-without-await warning is off in the game's files too. -->
+    <NoWarn>CS1998</NoWarn>
+    <DefineConstants>$(DefineConstants);CARROM_XCODE</DefineConstants>
+    <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">/Applications/Unity/Hub/Editor/6000.3.25f1</UnityEditorDir>
+    <UnityIos>$(UnityEditorDir)/PlaybackEngines/iOSSupport</UnityIos>
+  </PropertyGroup>
+  <PropertyGroup><Repo>$(MSBuildThisFileDirectory)../../unity/Assets/Carrom</Repo></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Carrom.Account.Tests/UnityStandIns.cs" />
+    <Compile Include="IosAdsStandIns.cs" />
+    <Compile Include="$(Repo)/Game/Services/Online/AdMobIds.cs;$(Repo)/Game/Services/Online/AdTracking.cs;$(Repo)/Game/Services/Online/IosAdNetwork.cs;$(Repo)/Game/Services/Online/IAdNetwork.cs" />
+    <Compile Include="$(Repo)/Game/Services/Online/RewardedAds.cs;$(Repo)/Game/Services/Online/IRewardedAds.cs" />
+    <Compile Include="$(Repo)/Game/Services/ClientConfig.cs;$(Repo)/Game/Services/PlatformRules.cs" />
+    <Compile Include="$(Repo)/Game/Net/Models.cs;$(Repo)/Game/Net/AppConfig.cs;$(Repo)/Game/Net/ApiException.cs;$(Repo)/Game/Net/Friendly.cs;$(Repo)/Game/Net/LinkCode.cs;$(Repo)/Game/Net/RulesVersions.cs" />
+    <!-- What the words and the models above reach, as the account tests compile it: the core's rules version, and telemetry with no sink installed. -->
+    <Compile Include="$(Repo)/Core/**/*.cs" />
+    <Compile Include="$(Repo)/Game/Telemetry/Telemetry.cs;$(Repo)/Game/Telemetry/TelemetrySink.cs;$(Repo)/Game/Telemetry/Analytics.cs;$(Repo)/Game/Telemetry/Crash.cs;$(Repo)/Game/Telemetry/ManagedStack.cs;$(Repo)/Game/Telemetry/TelemetryScrub.cs;$(Repo)/Game/Telemetry/EventNames.cs;$(Repo)/Game/Telemetry/AwaitableExtensions.cs" />
+    <Compile Include="$(Repo)/Editor/IosBuild.cs;$(Repo)/Editor/IosAdsProject.cs" />
+    <Compile Include="$(Repo)/Tests/Progress/IosAdsTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityIos)/UnityEditor.iOS.Extensions.Xcode.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>
