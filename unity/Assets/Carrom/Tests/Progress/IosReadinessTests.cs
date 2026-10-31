@@ -2,8 +2,8 @@
 // Mac build: the icon Apple accepts, the privacy manifest and Info.plist the
 // Xcode post-process writes, a build number the server can gate, and the
 // review rules the iPhone app keeps (no text about Play Games, no coin packs
-// or ads without a store behind them, no "Coming soon" entry points, a way to
-// report and block other players).
+// without a store behind them, no "Coming soon" entry points, a way to report
+// and block other players). The iPhone's rewarded ads have IosAdsTests.
 using System;
 using System.IO;
 using System.Linq;
@@ -50,11 +50,16 @@ namespace Carrom.Progress.Tests
         [Test]
         public void ThePrivacyManifestDeclaresNoTrackingAndTheRequiredReasonApisTheGameUses()
         {
-            var dict = XDocument.Parse(IosBuild.PrivacyManifest()).Root.Element("dict");
-            var keys = dict.Elements("key").Select(k => k.Value).ToList();
+            foreach (bool ads in new[] { true, false })
+            {
+                var withOrWithout = XDocument.Parse(IosBuild.PrivacyManifest(ads)).Root.Element("dict");
+                XElement Of(string key) => (XElement)withOrWithout.Elements("key").First(k => k.Value == key).NextNode;
+                Assert.That(Of("NSPrivacyTracking").Name.LocalName, Is.EqualTo("false"),
+                    $"ads {ads}: the app's own code tracks no one; a tracking domain named here would be blocked for every player who said no");
+                Assert.That(Of("NSPrivacyTrackingDomains").Elements(), Is.Empty);
+            }
+            var dict = XDocument.Parse(IosBuild.PrivacyManifest(ads: false)).Root.Element("dict");
             XElement ValueOf(string key) => (XElement)dict.Elements("key").First(k => k.Value == key).NextNode;
-            Assert.That(ValueOf("NSPrivacyTracking").Name.LocalName, Is.EqualTo("false"), "the game tracks no one: no ads and no analytics on iOS");
-            Assert.That(ValueOf("NSPrivacyTrackingDomains").Elements(), Is.Empty);
             string text = ValueOf("NSPrivacyAccessedAPITypes").ToString();
             foreach (var (category, reason) in new[]
             {
@@ -71,21 +76,26 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
-        public void ThePrivacyManifestDeclaresNoUsageCrashOrAdDataBecauseAnIphoneSendsNone()
+        public void ThePrivacyManifestDeclaresUsageCrashAndAdDataOnlyForTheAdsSdk()
         {
-            // Telemetry installs a sink in Android players only (TelemetryHooks), and an iPhone
-            // shows no ads (PlatformRules.RewardedAds): nothing usage-, crash- or ad-shaped
-            // leaves an iPhone. The day an iOS sink or ads land, these types go into
-            // IosBuild.CollectedData and the App Privacy label together.
-            foreach (var type in new[]
+            // Telemetry installs a sink in Android players only (TelemetryHooks): the app's own
+            // code sends nothing usage- or crash-shaped from an iPhone. Only the ads SDK does, in
+            // an export that carries it (IosBuild.AdsCollectedData, IosAdsTests). The day an iOS
+            // telemetry sink lands, its types go into IosBuild.CollectedData and the App Privacy
+            // label together.
+            var types = new[]
             {
                 "NSPrivacyCollectedDataTypeProductInteraction", "NSPrivacyCollectedDataTypeCrashData",
                 "NSPrivacyCollectedDataTypePerformanceData", "NSPrivacyCollectedDataTypeAdvertisingData",
-            })
-                Assert.That(IosBuild.CollectedData, Does.Not.Contain(type), $"{type} is declared, but an iPhone sends none: the label would claim collection that never happens");
+            };
+            foreach (var type in types)
+            {
+                Assert.That(IosBuild.CollectedData, Does.Not.Contain(type), $"{type}: the app's own code sends none from an iPhone");
+                Assert.That(IosBuild.CollectedFor(ads: false).Select(c => c.Type), Does.Not.Contain(type),
+                    $"{type} in an export without ads would claim collection that never happens");
+                Assert.That(IosBuild.CollectedFor(ads: true).Select(c => c.Type), Does.Contain(type), $"{type}: the ads SDK collects it, and the label must say so");
+            }
             Assert.That(Carrom.Game.Telemetry.Active, Is.False, "outside an Android player no telemetry sink is installed, so nothing is sent");
-            PlatformRules.Ios = true;
-            Assert.That(PlatformRules.RewardedAds, Is.False, "an iPhone offers no rewarded ads");
         }
 
         [Test]
@@ -160,11 +170,11 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
-        public void TheIphoneAppShowsNoCoinPacksAdOffersOrComingSoonEntryPoints()
+        public void TheIphoneAppShowsAdOffersButNoCoinPacksOrComingSoonEntryPoints()
         {
             PlatformRules.Ios = true;
-            Assert.That((PlatformRules.CoinPacks, PlatformRules.RewardedAds, PlatformRules.Teasers), Is.EqualTo((false, false, false)),
-                "no App Store purchase or ad SDK is behind them (guideline 3.1.1), and placeholders read as an unfinished app (2.1)");
+            Assert.That((PlatformRules.CoinPacks, PlatformRules.RewardedAds, PlatformRules.Teasers), Is.EqualTo((false, true, false)),
+                "no App Store purchase is behind coin packs (guideline 3.1.1), ads have AdMob since build 10, and placeholders read as an unfinished app (2.1)");
             PlatformRules.Ios = false;
             Assert.That((PlatformRules.CoinPacks, PlatformRules.RewardedAds, PlatformRules.Teasers), Is.EqualTo((true, true, true)),
                 "Android keeps them (each still behind its server flag)");
