@@ -23,9 +23,10 @@
 // Every build sets the app icon from Assets/Carrom/Icons (painted from the
 // game's art by dotnet/Carrom.ArtPreview, "icon").
 //
-// The AdMob app id comes from -admobAppId or CARROM_ADMOB_APP_ID (AdMobBuild).
-// A release without one carries the owner's; an empty one builds with no ads;
-// one with Google's sample id fails.
+// The AdMob app id comes from -admobAppId or CARROM_ADMOB_APP_ID, and for an
+// iPhone build CARROM_ADMOB_APP_ID_IOS (AdMobBuild). A release without one
+// carries the owner's (each platform its own app's); an empty one builds with
+// no ads; one with Google's sample id, or the other platform's, fails.
 //
 // What a launch needs is set here too, so no build can lose it: the launch
 // colour behind Android's splash (LoadingScreen.Colour; the iOS launch screen's
@@ -191,6 +192,8 @@ namespace Carrom.Editor
         public static void IOSRelease()
         {
             ConfigureIos(development: false, Arg("-buildNumber") ?? throw new ArgumentException("-buildNumber is required for a release"));
+            // Refused before the long export, as missing signing is.
+            AdMobBuild.Resolve(Carrom.Game.Services.Online.AdPlatform.Ios, development: false);
             PlayerSettings.bundleVersion = Arg("-versionName") ?? PlayerSettings.bundleVersion;
             PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
             Build(Arg("-output") ?? "../build/ios", BuildOptions.None, BuildTarget.iOS);

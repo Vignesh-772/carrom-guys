@@ -9,6 +9,13 @@
 //
 // Every Android build passes through here, the build menu's included, so a
 // build that skipped BuildScript still cannot ship Google's sample id.
+//
+// The iPhone's id is settled here too, by the same rules with its own
+// environment variable (CARROM_ADMOB_APP_ID_IOS; -admobAppId still names the id
+// of whichever build it is given to): Google's iOS sample in a development
+// build, the owner's iOS app id in a release given none, no ads SDK at all
+// given an empty one. IosBuild's Xcode post-process writes it into Info.plist
+// and adds the ads SDK's Swift packages only when there is one.
 using System;
 using System.IO;
 using System.Linq;
@@ -28,27 +35,53 @@ namespace Carrom.Editor
         /// <summary>The id the build in progress carries ("" for none), settled before the build starts.</summary>
         static string _appId;
 
+        /// <summary>The same for an iOS build, until its Xcode post-process takes it.</summary>
+        static string _iosAppId;
+
         /// <summary>The app id this build was given, or null.</summary>
-        public static string Given() =>
-            BuildScript.Arg(AdMobIds.BuildArgument) ?? Environment.GetEnvironmentVariable(AdMobIds.BuildEnvironment);
+        public static string Given() => Given(AdPlatform.Android);
+
+        /// <summary>The app id a build for this platform was given, or null.</summary>
+        public static string Given(AdPlatform platform) =>
+            BuildScript.Arg(AdMobIds.BuildArgument)
+            ?? Environment.GetEnvironmentVariable(platform == AdPlatform.Ios ? AdMobIds.BuildEnvironmentIos : AdMobIds.BuildEnvironment);
 
         /// <summary>The id an Android build carries; throws when the one given must not be built.</summary>
-        public static string Resolve(bool development)
+        public static string Resolve(bool development) => Resolve(AdPlatform.Android, development);
+
+        /// <summary>The id a build for this platform carries ("" for none); throws when the one given must not be built.</summary>
+        public static string Resolve(AdPlatform platform, bool development)
         {
-            string id = AdMobIds.ForBuild(development, Given() ?? (development ? null : AdMobIds.OwnerAppIdAndroid), out string error);
+            string id = AdMobIds.ForBuild(platform, development, Given(platform) ?? (development ? null : AdMobIds.OwnerAppId(platform)), out string error);
             if (error != null) throw new BuildFailedException("AdMob: " + error);
+            return id;
+        }
+
+        /// <summary>
+        /// The id the iOS export in progress carries, for IosBuild's post-process: the one settled
+        /// before the build, or, for an export that skipped that step, settled the same way now.
+        /// </summary>
+        public static string TakeIosAppId()
+        {
+            string id = _iosAppId ?? Resolve(AdPlatform.Ios, EditorUserBuildSettings.development);
+            _iosAppId = null;
             return id;
         }
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            if (report.summary.platform != BuildTarget.Android) return;
+            var target = report.summary.platform;
+            if (target != BuildTarget.Android && target != BuildTarget.iOS) return;
+            var platform = target == BuildTarget.iOS ? AdPlatform.Ios : AdPlatform.Android;
             bool development = (report.summary.options & BuildOptions.Development) != 0;
-            _appId = Resolve(development);
-            if (_appId.Length == 0)
-                Debug.LogWarning($"[carrom-build] no AdMob app id ({AdMobIds.BuildEnvironment}): this build has no ads SDK and offers no ads");
+            string id = Resolve(platform, development);
+            if (platform == AdPlatform.Ios) _iosAppId = id;
+            else _appId = id;
+            string variable = platform == AdPlatform.Ios ? AdMobIds.BuildEnvironmentIos : AdMobIds.BuildEnvironment;
+            if (id.Length == 0)
+                Debug.LogWarning($"[carrom-build] no {platform} AdMob app id ({variable}): this build has no ads SDK and offers no ads");
             else
-                Debug.Log($"[carrom-build] AdMob app id {_appId}" + (AdMobIds.IsSample(_appId) ? " (Google's sample: test ads only)" : ""));
+                Debug.Log($"[carrom-build] {platform} AdMob app id {id}" + (AdMobIds.IsSample(id) ? " (Google's sample: test ads only)" : ""));
         }
 
         public void OnPostGenerateGradleAndroidProject(string path)

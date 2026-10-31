@@ -5,15 +5,18 @@ of the `carrom-guys` project, read by `ClientConfig.cs` through
 `RemoteConfig.androidlib`. Links, the invite text, the computer's ladder and
 names, lobby tips, the frame rates (busy and idle), the cut-offs Auto uses to
 put a phone on the Low, Medium or High graphics tier, whether a launch signs in
-with Play Games on its own, the AdMob unit rewarded ads load from
-(`docs/ads-setup.md`), whether the iPhone app offers room voice (`voice_ios`),
+with Play Games on its own, the AdMob units rewarded ads load from, one per
+platform (`admob_rewarded_unit_android`, `admob_rewarded_unit_ios`;
+`docs/ads-setup.md`), whether the iPhone app offers room voice (`voice_ios`),
 the App Store page the update screen opens (`app_store_url`), and telemetry's
 switches (`analytics_enabled`, `perf_sample_percent`, `nonfatal_session_cap`,
 docs/analytics.md).
 
 Only the Android app fetches it today. The iPhone app has no Firebase yet, so
-it plays by the compiled defaults: `voice_ios` and `app_store_url` reach
-iPhones once the iOS app fetches Remote Config. Until then the server's `voice`
+it plays by the compiled defaults: `voice_ios`, `app_store_url` and
+`admob_rewarded_unit_ios` reach iPhones once the iOS app fetches Remote Config
+(until then the iPhone loads the owner's iOS unit compiled into the build, and
+the server's `rewarded_ads` flag is the remote off switch for its ads). Until then the server's `voice`
 flag is the remote off switch for room voice, on both platforms.
 
 Nothing the server enforces goes here. Room cards, prices, payouts, timers and
