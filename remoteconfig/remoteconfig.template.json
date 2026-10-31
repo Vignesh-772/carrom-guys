@@ -186,6 +186,13 @@
           },
           "description": "The AdMob rewarded ad unit a release loads on Android: ca-app-pub-<16 digits>/<10 digits>, from the same AdMob account as the build's app id. The default is the owner's unit (AdMobIds.OwnerRewardedUnitAndroid); empty hides the ad offers. Google's sample units are refused in a release; development builds always use Google's test unit.",
           "valueType": "STRING"
+        },
+        "admob_rewarded_unit_ios": {
+          "defaultValue": {
+            "value": "ca-app-pub-9895139429144805/3657303192"
+          },
+          "description": "The AdMob rewarded ad unit a release loads on the iPhone: ca-app-pub-<16 digits>/<10 digits>, from the iOS app's AdMob account entry (the build's iOS app id). The default is the owner's iOS unit (AdMobIds.OwnerRewardedUnitIos); empty hides the ad offers on iOS. Google's sample units and the Android unit are refused in a release; development builds always use Google's test unit. The iPhone app does not fetch Remote Config yet: it plays by the compiled default until it does.",
+          "valueType": "STRING"
         }
       }
     },
