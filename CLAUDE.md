@@ -420,8 +420,9 @@ changing architecture; each ADR says what would make us reverse it.
   now", so the dashboard can close it). Coin packs show only with `iap` on and
   never on iOS, and Play Billing replaces `FakeStore` behind `IStore` before
   they open. The watch-an-ad offers show where `AdOffer.Shown` says (below).
-- **Rewarded ads are AdMob through `Ads.androidlib`, with no Unity plugin**
-  (`docs/ads-setup.md`). The SDK crashes the app at launch without an
+- **Rewarded ads are AdMob through `Ads.androidlib` (Android) and
+  `Plugins/iOS/CarromAds.mm` (iPhone, from build 10), with no Unity plugin**
+  (`docs/ads-setup.md`). The Android SDK crashes the app at launch without an
   APPLICATION_ID. The id comes from the build (`CARROM_ADMOB_APP_ID` or
   `-admobAppId`, which `AdMobBuild` writes into a Gradle property for the
   manifest placeholder); a release given none carries the owner's
@@ -439,9 +440,48 @@ changing architecture; each ADR says what would make us reverse it.
   (`AdsBridge.configuration`) are never personalised, and a test pins that.
   The request configuration is set before `MobileAds.initialize` too, because
   initialisation reads the child tags. The init callback is posted back to
-  the main thread before an ad is requested. iOS has no ad network this
-  release (`RewardedAds.NetworkFor`), and `AdOffer.Shown`, which both the shop
-  and the rooms lobby ask, also asks `PlatformRules.RewardedAds`.
+  the main thread before an ad is requested. `AdOffer.Shown`, which both the
+  shop and the rooms lobby ask, also asks `PlatformRules.RewardedAds`.
+- **AdMob's ids are per platform** (`AdMobIds`, `AdPlatform`): the iPhone is
+  its own AdMob app with its own unit (`OwnerAppIdIos`, `OwnerRewardedUnitIos`,
+  ClientConfig `admob_rewarded_unit_ios`), and its build takes its id from
+  `CARROM_ADMOB_APP_ID_IOS`, never `CARROM_ADMOB_APP_ID`, so a Mac set up for
+  Android releases cannot give the iPhone the Android app's id. Each platform
+  refuses the other's known ids. The owner must list the iOS unit
+  (3657303192) in the server's `ads.rewarded_ad_units` too, or no iPhone
+  offers an ad (`AdRules.Credits`).
+- **Apple's tracking prompt is for adults, once, on a tap** (`AdTracking`,
+  `IosAdNetwork`; owner, 31 October 2026). Order: Google's consent, then
+  Apple's prompt, then the first ad request. A preload never prompts: until
+  iOS has an answer, `GatherConsent(mayShowForm: false)` says ads may not be
+  requested, so the shop's preload waits for WATCH. Only an adult who allowed
+  tracking gets personalised ads; everyone else gets the publisher privacy
+  state Disabled plus the `npa` extra. Minors are never asked and never
+  personalised, even when an adult on the same iPhone said yes. The app asks
+  once per install (`ads.tracking_asked`) whatever iOS says after. Don't
+  create an IDFA explainer message in AdMob's Privacy & messaging: UMP would
+  then show Apple's prompt itself, to minors too.
+- **The iPhone's ads SDK is two Swift packages, added by the post-process**
+  (`IosAdsProject`, versions pinned exactly in `IosBuild.AdsPackages`), only
+  for an export that carries an AdMob app id. Unity 6000.3's PBXProject
+  writes remote package references itself, but adds a second one when asked
+  twice, so the edit skips a URL already there. Three things the link needs
+  that nothing says: `CarromAds.mm` is Objective-C++, whose `#import`s are not
+  module imports and autolink nothing, so AppTrackingTransparency and
+  JavaScriptCore (the one framework the SDK's archive does not autolink) are
+  linked by hand; the SDK's static archive contains Swift and autolinks
+  Swift's back-deployment libraries, which the linker finds only on the
+  toolchain and SDK `usr/lib/swift` paths added to UnityFramework; and the
+  plugin compiles its ads code only under `CARROM_ADS_SDK=1`, which the
+  post-process defines with the packages (with `$(inherited)`), so a header
+  Xcode failed to provide is a build error rather than a release that shows
+  no ads. Without the define the plugin is stubs and references no tracking
+  API. `tool/check.sh` compiles it both ways, the SDK way against the pinned
+  headers that `tool/ios_ads_sdk.sh` fetches into `build/ios-ads-sdk` (by the
+  checksums in Google's own `Package.swift`, so the first run needs the
+  network). Updating the SDK: change the versions in `IosBuild.AdsPackages`,
+  run `tool/check.sh` (it holds the privacy manifest to the new SDK's own),
+  and re-copy `Editor/SKAdNetworkItems.txt` from Google's quick-start page.
 - **Equipped cosmetics apply in every mode through `Cosmetics`,** the phone's
   copy of the server's answer (`/me`, `/shop/equip`), so offline modes use
   them too. Online, each player's striker is the server's word
@@ -454,21 +494,32 @@ changing architecture; each ADR says what would make us reverse it.
   rising whole number: `tool/unity.sh ios BUILD` and the Xcode post-process
   refuse anything else. The editor says `BuildNumber` (1).
 - **Store differences live in `PlatformRules`.** No "Coming soon" entry
-  points, coin packs, ad offers or hidden developer settings on iOS (App
-  Review 2.1, 3.1.1, 2.3.1), no "Share usage and crash data" switch (an
-  iPhone sends no telemetry), and no text naming Play Games, Google or Android
-  there. A screen asks `PlatformRules`, never the platform itself; tests flip
+  points, coin packs or hidden developer settings on iOS (App Review 2.1,
+  3.1.1, 2.3.1), no "Share usage and crash data" switch (an iPhone sends no
+  telemetry), and no text naming Play Games, Google or Android there (the
+  tracking prompt's text included). Ad offers show on both since iPhone
+  build 10. A screen asks `PlatformRules`, never the platform itself; tests flip
   `PlatformRules.Ios` to check the iPhone's rules in the editor.
 - **iOS builds start Unity on the iOS target** (`-buildTarget iOS`, as
   `tool/unity.sh ios` does). `Editor/IosBuild.cs`, the Xcode post-process
   (Info.plist, `-ObjC` and frameworks for LiveKit, the privacy manifest), is
   compiled only under `UNITY_IOS`, and switching targets inside the run is too
   late for it. `tool/check.sh` compiles it against the iOS module's Xcode API.
-  Keep the privacy manifest (`IosBuild.CollectedData`) equal to the App
-  Privacy label in App Store Connect (`docs/ios-release.md`). It declares no
-  usage, crash, performance or ad data because an iPhone sends none
-  (telemetry's sink and ads are Android's); an iOS sink or iOS ads add those
-  types to both, or `IosReadinessTests` fails.
+  Keep the privacy manifest (`IosBuild.CollectedFor`) equal to the App
+  Privacy label in App Store Connect (`docs/ios-release.md`). The app's own
+  code sends no usage, crash or performance data from an iPhone (telemetry's
+  sink is Android's); an export with ads adds the ads SDK's types
+  (`IosBuild.AdsCollectedData`, held to the SDK's own manifest by
+  `IosAdsTests`), and an iOS telemetry sink would add its own to both.
+  `NSPrivacyTracking` stays false even with ads: true needs tracking domains,
+  and iOS blocks those for every player who has not allowed tracking, which
+  would stop their ads. The device ID's own entry says it tracks.
+- **The iPhone's ads tests run without Unity** (`dotnet/Carrom.IosAds.Tests`,
+  in `tool/check.sh` when iOS Build Support is installed), the Xcode ones on
+  the iOS module's own trampoline project through its real Xcode API
+  (`CARROM_XCODE`). The test assembly's asmdef overrides references, so its
+  tests never name `UnityEditor.iOS.Xcode` types: they ask `IosAdsProject`'s
+  string helpers and parse plists with `XDocument`.
 - **The iOS floor is 16.0, and LiveKit sets it** (`IosBuild.MinimumIos`).
   Its WebRTC objects say minos 14, but its own C++ bridge was built for
   26.5 and imports `objc_release_x21`, which libobjc has only from iOS 16:
