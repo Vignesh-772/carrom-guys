@@ -996,6 +996,14 @@ namespace Carrom.Game.UI
             view.style.marginTop = 22;
             box.Add(view);
             bool watching = _session is ISpectatorSession;
+            if (_session is Net.OnlineSession || watching)
+            {
+                // A room's match (played or watched): where its voice is heard. Draws nothing
+                // unless the room's voice is live with somewhere else to go.
+                var output = VoiceUi.OutputMenuButton();
+                output.style.marginTop = 22;
+                box.Add(output);
+            }
             // A watcher has nothing to resign: leaving is going back to the bracket.
             var leave = Ui.KitButton(watching ? StopWatchingLabel : "Leave game", () =>
             {

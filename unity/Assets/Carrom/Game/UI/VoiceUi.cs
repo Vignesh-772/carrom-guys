@@ -1,5 +1,6 @@
-// What room voice looks like: the mic button, a ring round whoever is talking,
-// and a mute button on each other member. Every piece follows RoomVoice.Shared
+// What room voice looks like: the mic button, where the room is heard (speaker,
+// earpiece, headset, Bluetooth), a ring round whoever is talking, and a mute
+// button on each other member. Every piece follows RoomVoice.Shared
 // for as long as it is on screen, so the room screen (rebuilt on every
 // room_update) and the match HUD both stay current without being rebuilt.
 // When this build has no voice, none of it is drawn.
@@ -54,6 +55,67 @@ namespace Carrom.Game.UI
                     App.Instance?.Ui.Toast("Connecting voice chat…");
                     break;
             }
+        }
+
+        /// <summary>
+        /// Where the room is heard. Tapping moves it to the next output this phone has. Drawn only
+        /// while voice is live and there is a choice (an iPad with nothing plugged in has none).
+        /// </summary>
+        public static VisualElement OutputButton(float size = 100)
+        {
+            var holder = new VisualElement { name = "voice-output", pickingMode = PickingMode.Ignore };
+            holder.Size(size, size);
+            FollowOutput(holder, output => Ui.IconButton(IconOf(output), () =>
+            {
+                var now = RoomVoice.Shared.SwitchOutput();
+                App.Instance?.Ui.Toast("Voice chat: " + NameOf(now));
+            }, "wood", size));
+            return holder;
+        }
+
+        /// <summary>The same choice with its name on it, for the pause menu of a room's match.</summary>
+        public static VisualElement OutputMenuButton()
+        {
+            var holder = new VisualElement { name = "voice-output-menu", pickingMode = PickingMode.Ignore };
+            FollowOutput(holder, output => Ui.KitButton("Voice: " + NameOf(output), () => RoomVoice.Shared.SwitchOutput(),
+                Ui.Look.Cream, IconOf(output), 140, 44));
+            return holder;
+        }
+
+        public static string IconOf(AudioOutput output) => output switch
+        {
+            AudioOutput.Earpiece => "phone_in_talk",
+            AudioOutput.Headset => "headphones",
+            AudioOutput.Bluetooth => "bluetooth",
+            _ => "volume_up",
+        };
+
+        public static string NameOf(AudioOutput output) => output switch
+        {
+            AudioOutput.Earpiece => "Earpiece",
+            AudioOutput.Headset => "Headphones",
+            AudioOutput.Bluetooth => "Bluetooth",
+            _ => "Speaker",
+        };
+
+        /// <summary>
+        /// Draws <paramref name="build"/>'s button for the current output while there is a choice.
+        /// Rebuilt only when that changes, not on every word someone says, so a press survives.
+        /// </summary>
+        static void FollowOutput(VisualElement holder, Func<AudioOutput, VisualElement> build)
+        {
+            AudioOutput? drawn = null;
+            Follow(holder, () =>
+            {
+                var voice = RoomVoice.Shared;
+                bool shown = voice.Supported && voice.State == VoiceState.Live && voice.CanSwitchOutput;
+                AudioOutput? now = shown ? voice.Output : (AudioOutput?)null;
+                holder.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                if (now == drawn) return;
+                drawn = now;
+                holder.Clear();
+                if (now is AudioOutput output) holder.Add(build(output));
+            });
         }
 
         /// <summary>A green ring round <paramref name="face"/> while that member is talking.</summary>

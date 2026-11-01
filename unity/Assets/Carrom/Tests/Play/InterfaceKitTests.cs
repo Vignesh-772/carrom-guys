@@ -58,6 +58,8 @@ namespace Carrom.Play.Tests
                 "notifications", "person_add", "group", "content_copy", "wifi_off", "sync", "schedule", "arrow_forward", "block",
             };
             foreach (var name in used) Assert.That(Icons.Get(name), Is.Not.Empty, $"icon '{name}' must be baked into CarromIcons (tools/make_icon_font.py)");
+            foreach (AudioOutput output in System.Enum.GetValues(typeof(AudioOutput)))
+                Assert.That(Icons.Get(VoiceUi.IconOf(output)), Is.Not.Empty, $"room voice's {output} icon must be baked into CarromIcons (tools/make_icon_font.py)");
             Assert.That(Resources.Load<Font>("Carrom/UI/Fonts/CarromIcons"), Is.Not.Null, "the icon font ships in Resources");
             Assert.That(Resources.Load<Font>("Carrom/UI/Fonts/Baloo2-ExtraBold"), Is.Not.Null, "the title face ships in Resources");
             Assert.That(Resources.Load<Font>("Carrom/UI/Fonts/Poppins-Regular"), Is.Not.Null, "the body face ships in Resources");

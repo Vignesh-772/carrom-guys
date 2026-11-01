@@ -15,6 +15,10 @@
 //
 // A player this phone has blocked (Blocklist) is never heard, in any room,
 // and cannot be unmuted until unblocked.
+//
+// Where the room is heard (speaker, earpiece, headset, Bluetooth) is decided
+// here too, by AudioRouting, on every change the phone reports: the platform
+// bridges only report and apply.
 using System;
 using System.Collections.Generic;
 using Carrom.Game.Net;
@@ -45,6 +49,84 @@ namespace Carrom.Game.Services
 
         /// <summary>The connection is gone for good (LiveKit already retried). Raised on Unity's main thread.</summary>
         event Action<string> Dropped;
+
+        /// <summary>The outputs this phone has right now, the speaker always among them. Main thread.</summary>
+        IReadOnlyCollection<AudioOutput> Outputs { get; }
+
+        /// <summary>Where the room is heard right now, as the phone reports it.</summary>
+        AudioOutput Output { get; }
+
+        /// <summary>Plays the room from that output, and listens through its microphone when it has one.</summary>
+        void Route(AudioOutput output);
+
+        /// <summary>
+        /// The outputs or the route changed: a headset came or went, a phone call ended, the
+        /// system's own audio menu was used. Raised on Unity's main thread.
+        /// </summary>
+        event Action RouteChanged;
+    }
+
+    /// <summary>Where room voice is heard. The numbers are the platform bridges' (CallAudio).</summary>
+    public enum AudioOutput
+    {
+        Speaker = 0,
+        /// <summary>The phone held to an ear: only ever the player's pick.</summary>
+        Earpiece = 1,
+        /// <summary>Wired or USB.</summary>
+        Headset = 2,
+        Bluetooth = 3,
+    }
+
+    /// <summary>
+    /// Which output room voice uses. A carrom table is on a desk or in both hands, so the room
+    /// plays from the loudspeaker, never the earpiece, unless the player picks it. A headset or
+    /// Bluetooth device that turns up takes over, as it would for a phone call. The player's
+    /// pick holds while that output is there; when it goes, the room falls back to what is left.
+    /// </summary>
+    public sealed class AudioRouting
+    {
+        /// <summary>The order the output button steps through.</summary>
+        static readonly AudioOutput[] Cycle = { AudioOutput.Speaker, AudioOutput.Earpiece, AudioOutput.Headset, AudioOutput.Bluetooth };
+
+        readonly HashSet<AudioOutput> _seen = new HashSet<AudioOutput>();
+        AudioOutput? _picked;
+
+        /// <summary>Where the room should play now that the phone has <paramref name="available"/>. Call on every change.</summary>
+        public AudioOutput Follow(IEnumerable<AudioOutput> available)
+        {
+            var now = new HashSet<AudioOutput>(available) { AudioOutput.Speaker };
+            // Both at once (the room opened with both connected): the plugged-in one wins.
+            if (now.Contains(AudioOutput.Bluetooth) && !_seen.Contains(AudioOutput.Bluetooth)) _picked = AudioOutput.Bluetooth;
+            if (now.Contains(AudioOutput.Headset) && !_seen.Contains(AudioOutput.Headset)) _picked = AudioOutput.Headset;
+            _seen.Clear();
+            _seen.UnionWith(now);
+            if (_picked is AudioOutput picked && !now.Contains(picked)) _picked = null;
+            if (_picked is AudioOutput kept) return kept;
+            if (now.Contains(AudioOutput.Headset)) return AudioOutput.Headset;
+            return now.Contains(AudioOutput.Bluetooth) ? AudioOutput.Bluetooth : AudioOutput.Speaker;
+        }
+
+        /// <summary>The output button: the next output after <paramref name="current"/> that the phone has, picked.</summary>
+        public AudioOutput Next(IEnumerable<AudioOutput> available, AudioOutput current)
+        {
+            var now = new HashSet<AudioOutput>(available) { AudioOutput.Speaker };
+            int at = Array.IndexOf(Cycle, current);
+            for (int i = 1; i <= Cycle.Length; i++)
+            {
+                var next = Cycle[(at + i) % Cycle.Length];
+                if (!now.Contains(next)) continue;
+                _picked = next;
+                return next;
+            }
+            return current;
+        }
+
+        /// <summary>A new room starts from the speaker again.</summary>
+        public void Forget()
+        {
+            _picked = null;
+            _seen.Clear();
+        }
     }
 
     /// <summary>Where room voice gets its link. Null means this build has no voice.</summary>
@@ -77,8 +159,11 @@ namespace Carrom.Game.Services
         readonly HashSet<string> _muted = new HashSet<string>();
         /// <summary>The blocked ids the live link has been told not to play.</summary>
         HashSet<string> _blockedOnLink = new HashSet<string>();
+        readonly AudioRouting _routing = new AudioRouting();
+        static readonly AudioOutput[] SpeakerOnly = { AudioOutput.Speaker };
         HashSet<string> _speaking = new HashSet<string>();
         IVoiceLink _link;
+        AudioOutput? _routed;
         int _attempt;
 
         public RoomVoice(Func<string, Awaitable<RoomVoiceGrant>> grant, Func<IVoiceLink> createLink, Func<bool> supported, Blocklist blocks = null)
@@ -103,6 +188,13 @@ namespace Carrom.Game.Services
         /// <summary>What the player chose for the microphone; it goes live with the room.</summary>
         public bool MicWanted => Settings.MicOn;
         public IReadOnlyCollection<string> Speaking => _speaking;
+
+        /// <summary>The outputs this phone has while the room is live; the speaker alone otherwise.</summary>
+        public IReadOnlyCollection<AudioOutput> Outputs => State == VoiceState.Live && _link != null ? _link.Outputs : SpeakerOnly;
+        /// <summary>Where the room is heard now.</summary>
+        public AudioOutput Output => State == VoiceState.Live && _link != null ? _link.Output : AudioOutput.Speaker;
+        /// <summary>Whether there is anywhere else to send the room: the output button shows only then.</summary>
+        public bool CanSwitchOutput => Outputs.Count > 1;
 
         /// <summary>Anything above changed.</summary>
         public event Action Changed;
@@ -182,6 +274,7 @@ namespace Carrom.Game.Services
             }
             link.SpeakersChanged += OnSpeakers;
             link.Dropped += OnDropped;
+            link.RouteChanged += OnRouteChanged;
             _link = link;
             string error = await link.Connect(grant.Url, grant.Token);
             if (attempt != _attempt)
@@ -202,6 +295,8 @@ namespace Carrom.Game.Services
             foreach (var id in _muted) link.SetHeard(id, false);
             _blockedOnLink = new HashSet<string>(_blocks.All);
             foreach (var id in _blockedOnLink) link.SetHeard(id, false);
+            _routed = null;
+            FollowRoute();
             Raise();
             if (Settings.MicOn) await ApplyMicrophone(true, attempt);
         }
@@ -216,7 +311,19 @@ namespace Carrom.Game.Services
             State = VoiceState.Off;
             Reason = null;
             _muted.Clear();
+            _routing.Forget();
             if (changed) Raise();
+        }
+
+        /// <summary>The output button: the next output this phone has, kept while it is there. Returns it.</summary>
+        public AudioOutput SwitchOutput()
+        {
+            var link = _link;
+            if (State != VoiceState.Live || link == null) return Output;
+            var next = _routing.Next(link.Outputs, link.Output);
+            Send(link, next);
+            Raise();
+            return next;
         }
 
         /// <summary>The mic button: remembered, and applied at once when live.</summary>
@@ -292,6 +399,29 @@ namespace Carrom.Game.Services
             Raise();
         }
 
+        void OnRouteChanged()
+        {
+            if (State != VoiceState.Live) return;
+            FollowRoute();
+            Raise();
+        }
+
+        void FollowRoute()
+        {
+            var link = _link;
+            if (link == null) return;
+            var want = _routing.Follow(link.Outputs);
+            // Only a change is sent. Between changes the phone's route is left alone, so a pick
+            // in the system's own audio menu stands until a device comes or goes.
+            if (want != _routed) Send(link, want);
+        }
+
+        void Send(IVoiceLink link, AudioOutput output)
+        {
+            _routed = output;
+            link.Route(output);
+        }
+
         void OnDropped(string why)
         {
             Debug.Log("[carrom] voice dropped: " + why);
@@ -304,11 +434,13 @@ namespace Carrom.Game.Services
         {
             var link = _link;
             _link = null;
+            _routed = null;
             Talking = false;
             _speaking = new HashSet<string>();
             if (link == null) return;
             link.SpeakersChanged -= OnSpeakers;
             link.Dropped -= OnDropped;
+            link.RouteChanged -= OnRouteChanged;
             link.Disconnect();
         }
 

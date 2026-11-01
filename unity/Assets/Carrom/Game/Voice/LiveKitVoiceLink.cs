@@ -17,9 +17,15 @@
 // (IosNative.AfterCall), since disposing platform audio stops Unity's output
 // there; and a trip to the background rejoins the call (IosLifecycle). Info.plist's microphone purpose string and
 // the -ObjC link flag LiveKit's library needs come from Editor/IosBuild.cs.
+//
+// Where the room is heard is RoomVoice's call (AudioRouting); this side polls the
+// phone through CallAudio twice a second (a headset plugged in, Bluetooth
+// connecting, a phone call ending) and applies what RoomVoice asks for.
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Carrom.Game;
 using Carrom.Game.Services;
 using LiveKit;
 using LiveKit.Proto;
@@ -39,9 +45,29 @@ namespace Carrom.Voice
         bool _closed;
         bool _inCall;
         readonly HashSet<string> _unheard = new HashSet<string>();
+        /// <summary>CallAudio.State()'s last answer.</summary>
+        int _state;
+        AudioOutput? _routed;
+        IReadOnlyCollection<AudioOutput> _outputs = new[] { AudioOutput.Speaker };
+
+        /// <summary>How often the phone's audio route is looked at while in a room.</summary>
+        const float RoutePollSeconds = 0.5f;
 
         public event Action<IReadOnlyCollection<string>> SpeakersChanged;
         public event Action<string> Dropped;
+        public event Action RouteChanged;
+
+        public IReadOnlyCollection<AudioOutput> Outputs => _outputs;
+
+        public AudioOutput Output
+        {
+            get
+            {
+                int playing = CallAudio.Playing(_state);
+                if (playing >= 0) return (AudioOutput)playing;
+                return _routed ?? AudioOutput.Speaker;
+            }
+        }
 
         public async Awaitable<string> Connect(string url, string token)
         {
@@ -54,6 +80,9 @@ namespace Carrom.Voice
                 if (_closed) return "closed";
             }
             IosNative.BeforeCall();
+            // Before PlatformAudio: on iOS that is what makes WebRTC set the session up for the
+            // speaker; on Android the mode is in place before WebRTC opens its streams.
+            _inCall = CallAudio.Enter();
             try
             {
                 _audio = new PlatformAudio();
@@ -61,6 +90,7 @@ namespace Carrom.Voice
             catch (Exception e)
             {
                 IosNative.AfterCall();
+                Release();
                 return "platform audio: " + e.Message;
             }
             // Listening only until the player turns the mic on, so joining a room does not
@@ -70,7 +100,6 @@ namespace Carrom.Voice
                 try { _audio.StopRecording(); }
                 catch (Exception) { /* not recording */ }
             }
-            _inCall = CallAudio.Enter();
             var room = new Room();
             room.ActiveSpeakersChanged += OnSpeakers;
             room.TrackSubscribed += OnSubscribed;
@@ -90,7 +119,44 @@ namespace Carrom.Voice
                 Release();
                 return "LiveKit refused the connection";
             }
+            Poll();
+            WatchRoute(room).Forget("voice.route");
             return null;
+        }
+
+        public void Route(AudioOutput output)
+        {
+            _routed = output;
+            if (!_inCall) return;
+            CallAudio.Route((int)output);
+            // Shown at once; the next poll says whether the phone took it.
+            _state = CallAudio.WithPlaying(_state, (int)output);
+        }
+
+        async Awaitable WatchRoute(Room room)
+        {
+            try
+            {
+                while (_inCall && !_closed && _room == room)
+                {
+                    await Awaitable.WaitForSecondsAsync(RoutePollSeconds);
+                    if (_inCall && !_closed && _room == room) Poll();
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.Log("[carrom] voice route: " + e.Message);
+            }
+        }
+
+        void Poll()
+        {
+            if (!_inCall) return;
+            int state = CallAudio.State();
+            if (state == _state) return;
+            _state = state;
+            _outputs = CallAudio.Outputs(state);
+            RouteChanged?.Invoke();
         }
 
         public void Disconnect()
@@ -211,6 +277,8 @@ namespace Carrom.Voice
             }
             if (_inCall) CallAudio.Leave();
             _inCall = false;
+            _state = 0;
+            _outputs = new[] { AudioOutput.Speaker };
         }
 
         /// <summary>
@@ -232,37 +300,107 @@ namespace Carrom.Voice
     }
 
     /// <summary>
-    /// The phone's audio mode for a call, through Voice.androidlib: communication mode (so the
-    /// hardware echo canceller runs) and the loudspeaker, or a headset when one is connected.
-    /// Everywhere else the OS's own routing stands.
+    /// The phone's audio for a call: Voice.androidlib's CallAudio.java on Android (communication
+    /// mode, so the hardware echo canceller runs, and the output RoomVoice picks), and
+    /// Plugins/iOS/CallAudio.mm on iOS (WebRTC's audio session settings and the output; the
+    /// game's own session is put back by IosNative.AfterCall).
+    /// Everywhere else the OS's own routing stands and nothing is reported.
     /// </summary>
     static class CallAudio
     {
-        const string Bridge = "in.vickyapp.carromguys.voice.CallAudio";
+        /// <summary>
+        /// <see cref="State"/>'s layout, the same on both platforms: bits 0–3 the outputs the
+        /// phone has, bits 8–11 the one playing plus one (0 when none of ours), bit 16 while a
+        /// phone call has the audio (Android).
+        /// </summary>
+        const int PlayingShift = 8;
+        const int PlayingMask = 0xF << PlayingShift;
+        const int Last = (int)AudioOutput.Bluetooth;
 
-        public static bool Enter() => Call("enter");
-
-        public static void Leave() => Call("leave");
-
-        static bool Call(string method)
+        public static int Playing(int state)
         {
+            int output = ((state & PlayingMask) >> PlayingShift) - 1;
+            return output >= 0 && output <= Last ? output : -1;
+        }
+
+        public static int WithPlaying(int state, int output) => (state & ~PlayingMask) | ((output + 1) << PlayingShift);
+
+        public static IReadOnlyCollection<AudioOutput> Outputs(int state)
+        {
+            var outputs = new List<AudioOutput>();
+            for (int o = 0; o <= Last; o++)
+                if ((state & (1 << o)) != 0) outputs.Add((AudioOutput)o);
+            if (!outputs.Contains(AudioOutput.Speaker)) outputs.Insert(0, AudioOutput.Speaker);
+            return outputs;
+        }
+
 #if UNITY_ANDROID && !UNITY_EDITOR
+        const string Bridge = "in.vickyapp.carromguys.voice.CallAudio";
+        static AndroidJavaClass _bridge;
+        static AndroidJavaObject _activity;
+
+        public static bool Enter()
+        {
             try
             {
-                using var bridge = new AndroidJavaClass(Bridge);
-                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
-                bridge.CallStatic(method, activity);
+                _bridge ??= new AndroidJavaClass(Bridge);
+                if (_activity == null)
+                {
+                    using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                    _activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                }
+                _bridge.CallStatic("enter", _activity);
                 return true;
             }
             catch (Exception e)
             {
-                Debug.Log("[carrom] call audio " + method + ": " + e.Message);
+                Debug.Log("[carrom] call audio enter: " + e.Message);
                 return false;
             }
-#else
-            return false;
-#endif
         }
+
+        public static void Leave()
+        {
+            try { _bridge?.CallStatic("leave", _activity); }
+            catch (Exception e) { Debug.Log("[carrom] call audio leave: " + e.Message); }
+        }
+
+        public static void Route(int output)
+        {
+            try { _bridge?.CallStatic("route", _activity, output); }
+            catch (Exception e) { Debug.Log("[carrom] call audio route: " + e.Message); }
+        }
+
+        public static int State()
+        {
+            try { return _bridge == null ? 0 : _bridge.CallStatic<int>("state", _activity); }
+            catch (Exception) { return 0; }
+        }
+#elif UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] static extern void CarromCallAudio_Enter();
+        [DllImport("__Internal")] static extern void CarromCallAudio_Leave();
+        [DllImport("__Internal")] static extern void CarromCallAudio_Route(int output);
+        [DllImport("__Internal")] static extern int CarromCallAudio_State();
+
+        public static bool Enter()
+        {
+            CarromCallAudio_Enter();
+            return true;
+        }
+
+        public static void Leave() => CarromCallAudio_Leave();
+
+        public static void Route(int output) => CarromCallAudio_Route(output);
+
+        public static int State() => CarromCallAudio_State();
+#else
+        public static bool Enter() => false;
+
+        public static void Leave() { }
+
+        public static void Route(int output) { }
+
+        public static int State() => 0;
+#endif
     }
 }
