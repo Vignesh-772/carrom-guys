@@ -1206,7 +1206,12 @@ namespace Carrom.Game.UI
             fade.style.position = Position.Absolute;
             fade.style.left = fade.style.right = fade.style.top = fade.style.bottom = 0;
             dock.Add(fade);
-            // The mic sits by Leave, in reach of a thumb; it is not drawn when this build has no voice.
+            // Where the room is heard, then the mic, by Leave and in reach of a thumb. Neither is
+            // drawn when this build has no voice; the output only while there is a choice.
+            var output = VoiceUi.OutputButton(110);
+            output.style.marginRight = 22;
+            output.style.alignSelf = Align.FlexEnd;
+            dock.Add(output);
             var mic = VoiceUi.MicButton(110);
             mic.style.marginRight = 22;
             mic.style.alignSelf = Align.FlexEnd;
