@@ -281,7 +281,8 @@ void CarromRestoreGameAudio(void)
 {
     AVAudioSession* session = [AVAudioSession sharedInstance];
     NSError* error = nil;
-    if (![session setCategory:AVAudioSessionCategoryAmbient error:&error])
+    // The mode too: a voice-chat mode left behind keeps the call's processing and volume.
+    if (![session setCategory:AVAudioSessionCategoryAmbient mode:AVAudioSessionModeDefault options:0 error:&error])
         NSLog(@"Carrom: could not restore the audio session: %@", error.localizedDescription);
     [session setActive:YES error:nil];
 }

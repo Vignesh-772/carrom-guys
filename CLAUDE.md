@@ -329,12 +329,25 @@ changing architecture; each ADR says what would make us reverse it.
   harness (which skips `**/Voice/**`) never need the package. `RoomVoice` is
   the testable rest. Audio is LiveKit's `PlatformAudio` (WebRTC's own audio
   module, with the phone's echo canceller), not Unity's `Microphone`;
-  `Voice.androidlib` adds the permissions and `CallAudio` (communication mode
-  on the loudspeaker, or a headset). The server decides who may talk
+  `Voice.androidlib` adds the permissions and `CallAudio` (communication
+  mode). The server decides who may talk
   (`POST /rooms/{id}/voice`); the mic starts off and is remembered.
   LiveKit's `libwebrtc.jar` is reached only from native code, so its keep
   rules live in `Voice.androidlib/proguard-rules.pro`: without them R8 strips
   it and voice fails in release builds only (dev builds are not minified).
+- **Where room voice plays is `RoomVoice`'s call, not the OS's.**
+  `AudioRouting` picks speaker, earpiece, headset or Bluetooth; `CallAudio`
+  (`CallAudio.java`, `Plugins/iOS/CallAudio.mm`) only reports, polled twice a
+  second, and applies. On iOS, WebRTC sets the audio session up again from
+  `RTCAudioSessionConfiguration.webRTCConfiguration` once audio starts, and
+  that has no default-to-speaker, so every call went to the earpiece:
+  `CallAudio.mm` rewrites it, which is why `CallAudio.Enter` must run before
+  `new PlatformAudio()`. Leaving drops its speaker override, and
+  `IosNative.AfterCall` puts the game's ambient session back. On Android,
+  leaving sets `MODE_NORMAL`, never the mode found on entry. During a phone
+  call that was `MODE_IN_CALL`, which an app may not set, so the app kept
+  communication mode (earpiece and call mic for every sound) until it was
+  killed.
 - **A Play Games server auth code is spent by one request.** Ask
   `Session.PlayGamesCodes` for a fresh one per exchange or link, including
   the switch after `identity_taken`, and never retry with the same code.
