@@ -607,6 +607,11 @@ changing architecture; each ADR says what would make us reverse it.
   that out of a Simulator export: the post-process links `ffi-ios-sim-arm64`
   (arm64 Simulator only) into UnityFramework at order 998, before LiveKit's
   link-order fix (999) puts it ahead of the engine.
+- **Unity's Xcode project builds without Objective-C exceptions**
+  (`GCC_ENABLE_OBJC_EXCEPTIONS = NO`). A `@try` in a plugin compiles on its
+  own and fails only the archive, so check a selector with
+  `respondsToSelector:` instead; `tool/check.sh` compiles every
+  `Plugins/iOS/*.mm` with `-fno-objc-exceptions` to catch it.
 - **Blocking is on the phone** (`Blocklist`, by public id) until the server
   keeps one: a blocked player is unheard in voice, named "Blocked player" in
   rooms and matches, hidden from friends and the inbox, and unfriended on the

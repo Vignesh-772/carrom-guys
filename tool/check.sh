@@ -5,10 +5,10 @@
 # the telemetry rules, the account rules' EditMode tests over Unity
 # stand-ins, a compile of every Unity runtime script against the editor's
 # engine DLLs (as the editor, an Android player and the iOS target see
-# them), the iOS native plugins (CarromAds.mm and CarromFirebase.mm, each with
-# and without its SDK's real headers, fetched by tool/ios_ads_sdk.sh and
-# tool/ios_firebase_sdk.sh), and the iPhone's rewarded-ads and Firebase tests,
-# the Xcode project edits included.
+# them), the iOS native plugins (CarromNative.mm, CallAudio.mm, and CarromAds.mm
+# and CarromFirebase.mm each with and without its SDK's real headers, fetched
+# by tool/ios_ads_sdk.sh and tool/ios_firebase_sdk.sh), and the iPhone's
+# rewarded-ads and Firebase tests, the Xcode project edits included.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -60,6 +60,7 @@ if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
   # @try and @synchronized do not compile (CarromAds.mm once passed here and failed there).
   IOS_CXX=(xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -fno-objc-exceptions -arch arm64 -miphoneos-version-min=16.0 -Wall -Wextra -Werror)
   "${IOS_CXX[@]}" -c unity/Assets/Plugins/iOS/CarromNative.mm -o build/CarromNative.o
+  "${IOS_CXX[@]}" -c unity/Assets/Plugins/iOS/CallAudio.mm -o build/CallAudio.o
   # As an export with no AdMob app id builds it: no ads SDK, and nothing of tracking.
   "${IOS_CXX[@]}" -c unity/Assets/Plugins/iOS/CarromAds.mm -o build/CarromAds-without-sdk.o
   if nm -u build/CarromAds-without-sdk.o | grep -q -E 'GAD|UMP|ATTracking'; then
