@@ -5,7 +5,7 @@
 # the telemetry rules, the account rules' EditMode tests over Unity
 # stand-ins, a compile of every Unity runtime script against the editor's
 # engine DLLs (as the editor, an Android player and the iOS target see
-# them), and the iOS native plugin.
+# them), and the iOS native plugins.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -49,10 +49,13 @@ else
   "$DOTNET" build dotnet/Carrom.UnityCompile.iOS -v q --nologo
 fi
 if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
-  echo "== the iOS native plugin compiles against the iOS SDK"
+  echo "== the iOS native plugins compile against the iOS SDK, as Unity's Xcode project builds them"
   mkdir -p build
-  xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 \
-    -Wall -Wextra -Werror -c unity/Assets/Plugins/iOS/CarromNative.mm -o build/CarromNative.o
+  # No Objective-C exceptions there: a @try that builds here would fail the archive.
+  for plugin in unity/Assets/Plugins/iOS/*.mm; do
+    xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -fno-objc-exceptions -arch arm64 -miphoneos-version-min=16.0 \
+      -Wall -Wextra -Werror -c "$plugin" -o "build/$(basename "$plugin" .mm).o"
+  done
 fi
 
 echo "All checks passed."
