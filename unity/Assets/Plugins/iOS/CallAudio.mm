@@ -40,25 +40,27 @@ namespace
 
     /// WebRTC's own idea of the session, inside LiveKit's static library. Reached by name, so
     /// a LiveKit without it (or with the class renamed) only loses this fix, not the build.
+    /// Every selector is checked first: Unity's Xcode project builds without Objective-C
+    /// exceptions, so an unknown one could not be caught.
     void TellWebRtc(AVAudioSessionCategoryOptions options)
     {
         Class type = NSClassFromString(@"RTCAudioSessionConfiguration");
         SEL get = NSSelectorFromString(@"webRTCConfiguration");
         SEL set = NSSelectorFromString(@"setWebRTCConfiguration:");
+        SEL setCategory = NSSelectorFromString(@"setCategory:");
+        SEL setMode = NSSelectorFromString(@"setMode:");
+        SEL setOptions = NSSelectorFromString(@"setCategoryOptions:");
         if (type == nil || ![type respondsToSelector:get] || ![type respondsToSelector:set]) return;
         id config = ((id (*)(id, SEL))objc_msgSend)(type, get);
-        if (config == nil) return;
-        @try
+        if (config == nil || ![config respondsToSelector:setCategory] || ![config respondsToSelector:setMode] ||
+            ![config respondsToSelector:setOptions])
         {
-            [config setValue:AVAudioSessionCategoryPlayAndRecord forKey:@"category"];
-            [config setValue:AVAudioSessionModeVoiceChat forKey:@"mode"];
-            [config setValue:@(options) forKey:@"categoryOptions"];
-        }
-        @catch (NSException* e)
-        {
-            NSLog(@"[carrom] call audio: WebRTC configuration: %@", e.reason);
+            NSLog(@"[carrom] call audio: WebRTC's session configuration is not the one this was written for");
             return;
         }
+        ((void (*)(id, SEL, NSString*))objc_msgSend)(config, setCategory, AVAudioSessionCategoryPlayAndRecord);
+        ((void (*)(id, SEL, NSString*))objc_msgSend)(config, setMode, AVAudioSessionModeVoiceChat);
+        ((void (*)(id, SEL, AVAudioSessionCategoryOptions))objc_msgSend)(config, setOptions, options);
         ((void (*)(id, SEL, id))objc_msgSend)(type, set, config);
     }
 
