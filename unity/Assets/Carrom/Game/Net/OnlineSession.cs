@@ -15,7 +15,7 @@ using Carrom.Game.Play;
 
 namespace Carrom.Game.Net
 {
-    public sealed partial class OnlineSession : IMatchSession
+    public sealed partial class OnlineSession : IMatchSession, IWatchedMatch
     {
         /// <summary>Aim frames per second at most (the server relays no more than this).</summary>
         public const int AimsPerSecond = 10;
@@ -44,6 +44,29 @@ namespace Carrom.Game.Net
         /// like a friendly but is not one.
         /// </summary>
         public bool IsFriendly => Kind == MatchKind.Friendly || (Kind == null && RoomCode != null);
+
+        /// <summary>A tournament room's bracket match: it settles like a friendly, and its result leads back to the bracket.</summary>
+        public bool IsTournament => Kind == MatchKind.Tournament;
+
+        /// <summary>How many are watching this match, from the bracket (tournament matches only).</summary>
+        public int Watchers { get; private set; }
+
+        public event Action<int> WatchersChanged;
+
+        /// <summary>The bracket's count of watchers for this match (OnlineLobby, at each tournament_update).</summary>
+        public void SetWatchers(int watchers)
+        {
+            watchers = Math.Max(0, watchers);
+            if (watchers == Watchers) return;
+            Watchers = watchers;
+            WatchersChanged?.Invoke(watchers);
+        }
+
+        /// <summary>
+        /// The line under a tournament match's result, given whether this player won: through to
+        /// which round, or out. The lobby sets it, since only it holds the bracket.
+        /// </summary>
+        public Func<bool, string> TournamentHeadline;
 
         /// <summary>The kind as every match event names it (docs/analytics.md): quick, friendly or tournament.</summary>
         public string KindName => KindNameOf(Kind, RoomCode);
@@ -295,7 +318,15 @@ namespace Carrom.Game.Net
             _pending = null;
             _socket.LeaveMatch(this);
             Notice?.Invoke(text);
-            Ended?.Invoke(new GameOverInfo { Winners = new int[0], Reason = reason });
+            // A tournament's match lost this way (a restart abandons the tournament, ADR 0007) still
+            // pays nothing and still leads back to the bracket, where the room says what happened.
+            Ended?.Invoke(new GameOverInfo
+            {
+                Winners = new int[0],
+                Reason = reason,
+                Tournament = IsTournament,
+                ContinueLabel = IsTournament ? BackToBracket : null,
+            });
         }
 
         void OnConnected()

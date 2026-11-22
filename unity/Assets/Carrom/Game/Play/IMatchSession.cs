@@ -110,6 +110,11 @@ namespace Carrom.Game.Play
         /// so the result says so and shows no rewards, XP or level-up.
         /// </summary>
         public bool Friendly;
+        /// <summary>
+        /// A tournament room's match, played or watched: it settles like a friendly (no XP, coins
+        /// or rating), and the result leads back to the bracket (docs/api.md, Tournament rooms).
+        /// </summary>
+        public bool Tournament;
         /// <summary>Journey stages only: the stage played and the stars earned (0 when failed).</summary>
         public string StageId;
         public int Stars;
@@ -149,5 +154,28 @@ namespace Carrom.Game.Play
         string Headline { get; }
         /// <summary>e.g. "Board 2 of 3 · You lead 1–0"; empty for a single board.</summary>
         string Detail { get; }
+    }
+
+    /// <summary>
+    /// A match others can watch (a tournament room's): the HUD shows its players how many are.
+    /// The count is the server's, from the bracket.
+    /// </summary>
+    public interface IWatchedMatch
+    {
+        int Watchers { get; }
+        /// <summary>The count changed. Raised on the main thread.</summary>
+        event Action<int> WatchersChanged;
+    }
+
+    /// <summary>
+    /// Someone else's match, watched from this phone (a tournament room's). Every seat is
+    /// Remote and Viewer is -1, so the table hands the striker to nobody: watching has no
+    /// input at all. The camera stays on the first player's side.
+    /// </summary>
+    public interface ISpectatorSession : IMatchSession, IWatchedMatch
+    {
+        string MatchId { get; }
+        /// <summary>"Watching Asha vs Bilal".</summary>
+        string Headline { get; }
     }
 }

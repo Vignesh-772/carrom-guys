@@ -80,6 +80,38 @@ changing architecture; each ADR says what would make us reverse it.
   who may play whom. A Journey claim carries the version it was **played** on,
   stamped when the win is queued, never the app's current one: a claim queued
   before an update must still replay on the old core.
+- **Tournament rooms are server-only logic; the app draws what it is sent.**
+  `core-rs/src/bracket.rs` (draw, byes, walkovers, places) runs only on the
+  server and has no C# twin or corpus; the app renders `tournament_update`
+  and computes nothing about a bracket. Whether an app has the tournament
+  screens is not its rules version (that says how a shot plays) but its
+  `features` (`ClientFeature.Tournaments`: `&features=` on the socket,
+  `x-client-features` on REST). Without it the server refuses a join with
+  `409 room_needs_update` and sends no tournament message, so every new
+  tournament-only message stays behind that feature. docs/api.md,
+  "Tournament rooms", is the contract; ADR 0007 the why.
+- **A watched match is a `SpectatorSession` on the ordinary table.** Every
+  seat Remote and `Viewer` -1 is what makes it input-free (nobody is handed
+  the striker); `ISpectatorSession` is what keeps the camera on the first
+  player's side, skips the countdown and keeps it out of `match_start`.
+  Disposing it (switching, Bracket, home) makes the lobby send
+  `spectate_stop` only when no newer watch has replaced it: `Match.Begin`
+  disposes the old session after the new `spectate` has gone, and a stop
+  then would end the new watch. The lobby's tests feed frames through
+  `OnlineLobby.Receive`.
+- **Tournament pages redraw in place, and only while they are up**
+  (`TournamentScreens.Refresh`): watcher counts change the bracket often, and
+  a page that `Show()`ed itself would pull a player off a result, a watch or
+  home. A gate that opens elsewhere is called out in a popup instead. The
+  online lobby is the exception (`OnlineScreens.LobbyUp`): a fresh socket
+  lands there before its `room_update`, and "Create room" from it would
+  silently withdraw the player, so a tournament room's `room_update` replaces
+  it, as a friendly room's does.
+- **Wire goldens are one file per message, plus named variants.**
+  `gen_wire_golden` writes `<side>_<tag>.json`, and its `variants` list adds
+  `<side>_<tag>_<what>.json` for a second shape of one message (a tournament
+  room's `room_update`, a finished `tournament_update`). The C# round trip
+  tells client from server by the prefix alone.
 - **Three players are Freestyle only.** `team_of` is `player % 2`, so Classic
   or Disc Pool with 3 would be two against one. `GameConfig::is_supported`
   (`IsSupported` in C#) is the one rule: both cores, the server's queues and
@@ -194,8 +226,11 @@ changing architecture; each ADR says what would make us reverse it.
 - **Sound and haptics are decoration and fail silently.** A phone speaker
   plays almost nothing below 500 Hz, so knocks are built around 1–2.5 kHz.
 - **Unknown feature flags count as ON** (inherited from the shared server).
-  A new flag that must start off — `stake_tables` — has to be written as
-  `false` in the config document before any client that knows it ships.
+  A new flag that must start off — `stake_tables`, `tournaments` — has to be
+  written as `false` in the config document before any server or client that
+  knows it ships. The app reads `tournaments` the other way round (absent is
+  off: it belongs in `AppConfig`'s default-off list), so its entry stays
+  hidden against a server that does not serve the flag.
 - **Stake tables stay off** until legal advice on India's Online Gaming Act
   2025. Coins buy skins and room cards; they are never wagered by default.
 - **The progression parsers are lenient on purpose,** so a field the server

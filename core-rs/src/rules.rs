@@ -213,6 +213,18 @@ impl GameState {
         player % 2
     }
 
+    /// A player's score as the board shows it: Freestyle points, or in
+    /// Classic and Disc Pool the coins of their colour off the board, out of
+    /// 9. A tournament bracket shows each match's final score this way, so it
+    /// reads as the table did. Mirrored by `GameState.ScoreOf` in C#.
+    #[must_use]
+    pub fn score_of(&self, player: u8) -> i32 {
+        match self.config.mode {
+            Mode::Freestyle => self.scores.get(usize::from(player)).copied().unwrap_or(0),
+            Mode::Classic | Mode::DiscPool => self.own_pocketed(self.team_of(player)) as i32,
+        }
+    }
+
     #[must_use]
     pub fn next_player(&self) -> u8 {
         (self.turn + 1) % self.config.players
@@ -1017,5 +1029,33 @@ mod tests {
         );
         assert_ne!(g.pieces, before, "the break scatters the coins");
         assert_eq!(g.shot_number, 1);
+    }
+
+    #[test]
+    fn the_score_shown_is_points_in_freestyle_and_own_coins_off_the_board_otherwise() {
+        let mut g = GameState::new(GameConfig::new(Mode::Freestyle, 2));
+        g.scores = [70, 20, 0, 0];
+        assert_eq!(
+            (g.score_of(0), g.score_of(1)),
+            (70, 20),
+            "Freestyle shows points"
+        );
+        assert_eq!(
+            g.score_of(7),
+            0,
+            "a seat that does not exist scores nothing"
+        );
+
+        let mut g = GameState::new(GameConfig::new(Mode::Classic, 2));
+        g.scores = [500, 500, 0, 0];
+        // Whites are 1..10 and blacks 10..19; the queen (19) is nobody's.
+        for id in [1, 2, 3, 10, 19] {
+            g.pieces[id].on_board = false;
+        }
+        assert_eq!(
+            (g.score_of(0), g.score_of(1)),
+            (3, 1),
+            "Classic shows coins of one's colour off the board, never points"
+        );
     }
 }

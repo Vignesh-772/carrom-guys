@@ -38,9 +38,14 @@ namespace Carrom.Game.Net
             ErrorCodes.RoomClosed => "The host closed the room.",
             ErrorCodes.AlreadyPlaying => "Finish your current game first.",
             ErrorCodes.NotHost => "Only the host can start the game.",
+            ErrorCodes.TooFewPlayers => "A tournament needs at least 3 players.",
+            ErrorCodes.TournamentStarted => "That tournament has already started.",
+            ErrorCodes.CannotSpectate => "That match can't be watched right now.",
+            // Sent to apps without the tournament screens, and written to be shown as it comes.
+            ErrorCodes.RoomNeedsUpdate => string.IsNullOrEmpty(serverMessage) ? "This is a tournament room. Update Carrom Guys to join it." : Capitalise(serverMessage),
             // Classic and Disc Pool are white against black, so 3 play Freestyle only.
             "bad_players" => "3 players play Freestyle. Start as Freestyle, or wait for a fourth.",
-            "bad_seats" => "A room has 2 or 4 seats, or 3 for Freestyle.",
+            ErrorCodes.BadSeats => "A room has 2 or 4 seats, or 3 for Freestyle.",
             // The socket's carries no numbers, but its message says what it is about (a game in
             // progress, a room left, a member on another version), and is written to be shown as
             // it comes. REST's are told by RulesVersions with both numbers.

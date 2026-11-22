@@ -123,7 +123,22 @@ namespace Carrom.Game.Net
             return RoomInfo.From(await _session.Authed("POST", "/rooms", body));
         }
 
-        /// <summary>404 no_such_room, 409 room_full, 409 already_playing.</summary>
+        /// <summary>
+        /// A tournament room for 3 to 8 (docs/api.md, Tournament rooms). Free to make: the host's
+        /// one card is taken when the tournament starts. 400 bad_seats, 403 feature_disabled.
+        /// A server from before tournaments ignores the kind and makes a friendly room, so the
+        /// answer's own kind is what says whether it is one.
+        /// </summary>
+        public async Awaitable<RoomInfo> CreateTournament(int seats, Mode mode)
+        {
+            var body = new JObject { ["seats"] = seats, ["mode"] = CoreJson.ModeName(mode), ["kind"] = RoomInfo.Tournament };
+            return RoomInfo.From(await _session.Authed("POST", "/rooms", body));
+        }
+
+        /// <summary>
+        /// 404 no_such_room, 409 room_full, 409 already_playing; for a tournament room also
+        /// 409 tournament_started and 403 feature_disabled. The answer's kind says which room it is.
+        /// </summary>
         public async Awaitable<RoomInfo> JoinRoom(string code)
         {
             var body = new JObject { ["code"] = (code ?? "").Trim().ToUpperInvariant() };

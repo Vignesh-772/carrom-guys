@@ -16,7 +16,10 @@
 //    on the version reveal exists on iOS only in development builds;
 //  - no "Share usage and crash data" switch on iOS: telemetry installs no sink
 //    there this release, and a switch for collection that never happens would
-//    contradict the privacy label, which declares none.
+//    contradict the privacy label, which declares none;
+//  - tournament rooms on both stores alike, and only while they work: the
+//    entry shows when the server's `tournaments` flag is on and is hidden,
+//    never "Coming soon", when it is off (owner's item 14, 22 October 2026).
 // Owner's calls of October 2026, for the first App Store builds.
 namespace Carrom.Game.Services
 {
@@ -52,6 +55,12 @@ namespace Carrom.Game.Services
 
         /// <summary>Whether this build offers room voice at all (the server still decides who may talk).</summary>
         public static bool Voice => !Ios || ClientConfig.Current.VoiceOnIos;
+
+        /// <summary>
+        /// Whether the online lobby shows the Tournament room entry. The flag alone decides, on
+        /// Android and iOS: no teaser either way, since the entry exists only while it works.
+        /// </summary>
+        public static bool TournamentEntry(bool tournamentsFlag) => tournamentsFlag;
 
         /// <summary>Whether Settings offers the usage and crash data switches: only where telemetry sends anything.</summary>
         public static bool UsageSharing => !Ios;

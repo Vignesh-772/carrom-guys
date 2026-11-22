@@ -499,6 +499,17 @@ namespace Carrom.Core
             return n;
         }
 
+        /// <summary>
+        /// A player's score as the board shows it: Freestyle points, or in Classic and Disc Pool
+        /// the coins of their colour off the board, out of 9. A tournament bracket's scores are
+        /// this, computed by the server (core-rs's score_of), so they read as the table did.
+        /// </summary>
+        public int ScoreOf(int player)
+        {
+            if (Config.Mode != Mode.Freestyle) return OwnPocketed(TeamOf(player));
+            return player >= 0 && player < Scores.Length ? Scores[player] : 0;
+        }
+
         void DecideWinner()
         {
             if (Status.Over) return;

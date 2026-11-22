@@ -1,0 +1,178 @@
+{
+  "event": {
+    "hash": "d56eac1f34347734",
+    "outcome": {
+      "continues": false,
+      "first_contact": 7,
+      "foul": false,
+      "pocketed": [
+        18
+      ],
+      "returned": [],
+      "shooter": 0,
+      "steps": 1081
+    },
+    "player": 0,
+    "shot": {
+      "dir_x": -150,
+      "dir_y": 1000,
+      "place": 12800000,
+      "power": 870
+    },
+    "state": {
+      "config": {
+        "mode": "classic",
+        "players": 2,
+        "target_points": 160
+      },
+      "credited_to": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "dues": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pieces": [
+        {
+          "on_board": false,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "on_board": true,
+          "x": -15109922,
+          "y": 22961391
+        },
+        {
+          "on_board": true,
+          "x": 18101321,
+          "y": 17195115
+        },
+        {
+          "on_board": true,
+          "x": -13381969,
+          "y": 2265602
+        },
+        {
+          "on_board": true,
+          "x": -79192680,
+          "y": 28936488
+        },
+        {
+          "on_board": true,
+          "x": 2015875,
+          "y": 32812393
+        },
+        {
+          "on_board": true,
+          "x": -75888941,
+          "y": -49120740
+        },
+        {
+          "on_board": true,
+          "x": 55537592,
+          "y": 2714992
+        },
+        {
+          "on_board": true,
+          "x": -31492257,
+          "y": -21305240
+        },
+        {
+          "on_board": true,
+          "x": -32002248,
+          "y": 8104804
+        },
+        {
+          "on_board": true,
+          "x": -8482659,
+          "y": 38090278
+        },
+        {
+          "on_board": true,
+          "x": 5195667,
+          "y": -6970143
+        },
+        {
+          "on_board": true,
+          "x": -20917505,
+          "y": 14302758
+        },
+        {
+          "on_board": true,
+          "x": -49135242,
+          "y": 55865921
+        },
+        {
+          "on_board": true,
+          "x": 24219029,
+          "y": 38415270
+        },
+        {
+          "on_board": true,
+          "x": 24701204,
+          "y": 80322677
+        },
+        {
+          "on_board": true,
+          "x": -11523263,
+          "y": -9658816
+        },
+        {
+          "on_board": true,
+          "x": -28534146,
+          "y": -9312375
+        },
+        {
+          "on_board": false,
+          "x": -80585974,
+          "y": 88461462
+        },
+        {
+          "on_board": true,
+          "x": -606256,
+          "y": 10813481
+        }
+      ],
+      "queen": {
+        "state": "on_board"
+      },
+      "scores": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shot_number": 1,
+      "status": {
+        "state": "playing"
+      },
+      "turn": 1
+    },
+    "t": "shot_result",
+    "turn": 0
+  },
+  "match_id": "m_01HZY",
+  "t": "spectated"
+}

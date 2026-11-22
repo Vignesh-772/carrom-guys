@@ -109,6 +109,18 @@ namespace Carrom.Game.Net
         public const string AlreadyPlaying = "already_playing";
         public const string NotHost = "not_host";
 
+        // tournament rooms (docs/api.md, Tournament rooms)
+        /// <summary>A tournament start with fewer than 3 members.</summary>
+        public const string TooFewPlayers = "too_few_players";
+        /// <summary>Joining a tournament room whose tournament is running.</summary>
+        public const string TournamentStarted = "tournament_started";
+        /// <summary>A watch the server will not serve: not a live match of this player's own tournament, or they are seated in one.</summary>
+        public const string CannotSpectate = "cannot_spectate";
+        /// <summary>An app without the tournament screens in a tournament room. Its message is written to be shown as it comes.</summary>
+        public const string RoomNeedsUpdate = "room_needs_update";
+        public const string BadKind = "bad_kind";
+        public const string BadSeats = "bad_seats";
+
         /// <summary>True when the stored session cannot be refreshed and the player must sign in again.</summary>
         public static bool EndsSession(string code) =>
             code == InvalidRefreshToken || code == RefreshTokenReused || code == NoSuchUser || code == SignedOut;

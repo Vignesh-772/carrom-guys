@@ -143,30 +143,7 @@ namespace Carrom.Game.UI
             hero.style.paddingLeft = hero.style.paddingRight = 40;
             hero.Content.style.alignItems = Align.Center;
 
-            var stageLight = new VisualElement { pickingMode = PickingMode.Ignore };
-            stageLight.style.height = 300;
-            stageLight.style.width = 600;
-            stageLight.style.alignItems = Align.Center;
-            stageLight.style.justifyContent = Justify.FlexEnd;
-            stageLight.style.overflow = Overflow.Visible;
-            var rays = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("rays"), Ui.Hex("#ffcf5a", ev.Won ? 0.5f : 0.32f));
-            rays.Size(700, 700);
-            rays.style.position = Position.Absolute;
-            rays.style.left = -50;
-            rays.style.top = -230;
-            stageLight.Add(rays);
-            Tween.Spin(rays, 8);
-            var glow = Widgets.Glow(420, Ui.Hex("#ffd257", 0.45f));
-            glow.style.position = Position.Absolute;
-            glow.style.left = 90;
-            glow.style.top = -40;
-            stageLight.Add(glow);
-            // The title being played for is gold, held or not.
-            var trophy = Kit.ImageWidth("trophy_gold", 210);
-            trophy.style.marginBottom = -24;
-            stageLight.Add(trophy);
-            stageLight.Add(Kit.ImageWidth("plinth", 300));
-            hero.Add(stageLight);
+            hero.Add(TrophyStage(ev.Won));
 
             var venue = Ui.Row().NoPick();
             venue.style.marginTop = 16;
@@ -217,6 +194,38 @@ namespace Carrom.Game.UI
                 hero.Add(note);
             }
             return hero;
+        }
+
+        /// <summary>
+        /// The cup on its plinth under turning rays: what a knockout is played for. Lit brighter
+        /// once it is held. The career's events and tournament rooms share it.
+        /// </summary>
+        internal static VisualElement TrophyStage(bool held)
+        {
+            var stageLight = new VisualElement { pickingMode = PickingMode.Ignore };
+            stageLight.style.height = 300;
+            stageLight.style.width = 600;
+            stageLight.style.alignItems = Align.Center;
+            stageLight.style.justifyContent = Justify.FlexEnd;
+            stageLight.style.overflow = Overflow.Visible;
+            var rays = new VisualElement { pickingMode = PickingMode.Ignore }.Picture(Kit.Sprite("rays"), Ui.Hex("#ffcf5a", held ? 0.5f : 0.32f));
+            rays.Size(700, 700);
+            rays.style.position = Position.Absolute;
+            rays.style.left = -50;
+            rays.style.top = -230;
+            stageLight.Add(rays);
+            Tween.Spin(rays, 8);
+            var glow = Widgets.Glow(420, Ui.Hex("#ffd257", 0.45f));
+            glow.style.position = Position.Absolute;
+            glow.style.left = 90;
+            glow.style.top = -40;
+            stageLight.Add(glow);
+            // The title being played for is gold, held or not.
+            var trophy = Kit.ImageWidth("trophy_gold", 210);
+            trophy.style.marginBottom = -24;
+            stageLight.Add(trophy);
+            stageLight.Add(Kit.ImageWidth("plinth", 300));
+            return stageLight;
         }
 
         static VisualElement RoundCard(ICareer career, CareerEvent ev, CareerRound round, RoundState state)

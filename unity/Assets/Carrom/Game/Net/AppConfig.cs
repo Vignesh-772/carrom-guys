@@ -247,15 +247,24 @@ namespace Carrom.Game.Net
         /// </summary>
         public bool LinkCodes => AuthProviders != null && Flag("link_codes");
 
+        /// <summary>The server's flag for tournament rooms (docs/api.md, Tournament rooms).</summary>
+        public const string TournamentsFlag = "tournaments";
+
         /// <summary>
-        /// Unknown flags count as on, the shared server's rule, except the two whose compiled
-        /// default is off: real-money purchases and stake tables (docs/api.md, Config).
+        /// Unknown flags count as on, the shared server's rule, except those whose compiled
+        /// default is off: real-money purchases, stake tables, and tournament rooms. A server
+        /// that does not serve `tournaments` is older than them, so its absence must hide the
+        /// entry: the server reads it the other way round, which is why the owner writes it
+        /// false in the live config before the server that knows it deploys.
         /// </summary>
         public bool Flag(string name)
         {
             if (Flags.TryGetValue(name, out bool on)) return on;
-            return name != "iap" && name != "stake_tables";
+            return name != "iap" && name != "stake_tables" && name != TournamentsFlag;
         }
+
+        /// <summary>Tournament rooms are open: the flag is served and on.</summary>
+        public bool Tournaments => Flag(TournamentsFlag);
 
         /// <summary>Never throws; anything of the wrong shape reads as its default.</summary>
         public static AppConfig From(JToken t)

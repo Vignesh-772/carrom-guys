@@ -126,8 +126,9 @@ namespace Carrom.Game.Play
             _hud.Bind(session);
             _hud.ShowScores(session.State);
             FaceFor(session.State.Turn, instant: true);
-            // A Journey stage is a puzzle with no one to race: it starts at once.
-            if (!(session is IChallengeSession) && session.State.ShotNumber == 0 && CountdownSeconds > 0)
+            // A Journey stage is a puzzle with no one to race: it starts at once. A watcher joins a
+            // match already under way (its players had the countdown), so neither waits.
+            if (!(session is IChallengeSession) && !(session is ISpectatorSession) && session.State.ShotNumber == 0 && CountdownSeconds > 0)
                 Enqueue(StartCountdown);
         }
 
@@ -291,7 +292,9 @@ namespace Carrom.Game.Play
 
         void FaceFor(int player, bool instant = false)
         {
-            int viewer = _session.Viewer >= 0 ? _session.Viewer : player;
+            // A watcher keeps one side, the first player's: turning to each shooter, as pass and
+            // play does, would swing the board round on every turn of someone else's match.
+            int viewer = _session.Viewer >= 0 ? _session.Viewer : _session is ISpectatorSession ? 0 : player;
             _rig.FaceSeat(_session.State.SeatOf(viewer), instant);
         }
 
@@ -302,7 +305,7 @@ namespace Carrom.Game.Play
             Debug.Log($"[carrom] turn at shot {state.ShotNumber}: player {player} ({_session.Seats[player].Kind}), {remainingMs} ms");
             Guard(() =>
             {
-                if (_session.Viewer < 0) FaceFor(player);
+                if (_session.Viewer < 0 && !(_session is ISpectatorSession)) FaceFor(player);
                 _board.SetStrikerSkin(Cosmetics.StrikerFor(_session.Seats[player], player, _session.Viewer, Cosmetics.Striker));
                 _hud.ShowTurn(player, remainingMs, local);
             }, "showing the turn");

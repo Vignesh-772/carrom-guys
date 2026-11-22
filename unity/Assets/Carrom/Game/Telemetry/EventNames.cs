@@ -38,6 +38,18 @@ namespace Carrom.Game
         public const string RoomJoin = "room_join";
         public const string RoomStart = "room_start";
         public const string RoomLeave = "room_leave";
+        /// <summary>Create tournament answered: seats, mode, result (ok, failed).</summary>
+        public const string TournamentCreate = "tournament_create";
+        /// <summary>The host's START TOURNAMENT: players present, result (ok, too_few, failed).</summary>
+        public const string TournamentStart = "tournament_start";
+        /// <summary>A player said ready at their match's gate: round, rounds.</summary>
+        public const string TournamentReady = "tournament_ready";
+        /// <summary>A member began watching a live match: round, rounds, via (bracket, switch).</summary>
+        public const string TournamentSpectate = "tournament_spectate";
+        /// <summary>A player's own tournament match ended: round, rounds, result (through, out, champion, runner_up).</summary>
+        public const string TournamentResult = "tournament_result";
+        /// <summary>A tournament this member was in stopped: status (finished, abandoned), ended, entrants, place, champion (this player won it).</summary>
+        public const string TournamentEnd = "tournament_end";
         /// <summary>This build's replay of a server shot disagreed with the server's (once per match).</summary>
         public const string NetDesync = "net_desync";
         /// <summary>A match the server plays on another rules version than this app's: a server deployed out of order.</summary>

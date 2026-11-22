@@ -169,9 +169,7 @@ namespace Carrom.Game.Net
             try
             {
                 var room = await _economy.CreateRoom(seats, mode);
-                RoomId = room.RoomId;
-                RoomCode = room.Code;
-                IsHost = true;
+                EnterRoom(room, host: true);
                 return room.Code;
             }
             catch (ApiException e) when (RulesVersions.FromError(e) is RulesRefusal r)
@@ -194,7 +192,10 @@ namespace Carrom.Game.Net
             }
         }
 
-        /// <summary>Takes a seat in a friend's room. Lobby updates follow as RoomUpdated.</summary>
+        /// <summary>
+        /// Takes a seat in a friend's room, friendly or tournament (the answer's kind says which,
+        /// as does every room_update). Lobby updates follow as RoomUpdated.
+        /// </summary>
         public async Awaitable<bool> JoinRoom(string code)
         {
             if (!await Connect()) return false;
@@ -202,9 +203,7 @@ namespace Carrom.Game.Net
             try
             {
                 var room = await _economy.JoinRoom(code);
-                RoomId = room.RoomId;
-                RoomCode = room.Code;
-                IsHost = false;
+                EnterRoom(room, host: false);
                 return true;
             }
             catch (ApiException e) when (RulesVersions.FromError(e) is RulesRefusal r)
@@ -300,6 +299,12 @@ namespace Carrom.Game.Net
             RoomCode = null;
             Room = null;
             IsHost = false;
+            RoomKind = null;
+            RoomMode = null;
+            Tournament = null;
+            TournamentReceivedAtMs = -1;
+            // The server stops a watch when its watcher leaves the room (spectate_end left).
+            ForgetWatch();
             if (was) RoomLeft?.Invoke();
         }
 
@@ -307,6 +312,8 @@ namespace Carrom.Game.Net
         {
             // The server drops a socket's queue place with the socket; take it again.
             if (IsQueued) Socket.Send(new ClientMsg.QueueJoin { Mode = _queuedMode, Players = _queuedPlayers });
+            // A watch belongs to one socket too: ask again, and a fresh snapshot brings the table up to date.
+            if (_watching != null) Socket.Send(new ClientMsg.Spectate { MatchId = _watching });
         }
 
         void Stopped(Action specific, string code)

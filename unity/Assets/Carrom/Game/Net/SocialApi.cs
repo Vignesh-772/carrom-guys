@@ -22,6 +22,8 @@ namespace Carrom.Game.Net
         public string Avatar;
         public bool Online;
         public bool Playing;
+        /// <summary>Tournament rooms they have won; 0 from servers before tournaments.</summary>
+        public int TournamentTrophies;
 
         public static Friend From(JToken t)
         {
@@ -33,6 +35,7 @@ namespace Carrom.Game.Net
                 Avatar = Lenient.Str(o["avatar"]),
                 Online = Lenient.Bool(o["online"]) ?? false,
                 Playing = Lenient.Bool(o["playing"]) ?? false,
+                TournamentTrophies = Models.Count(o["tournament_trophies"]),
             };
         }
     }

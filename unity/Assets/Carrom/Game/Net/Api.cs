@@ -87,12 +87,17 @@ namespace Carrom.Game.Net
             throw error;
         }
 
-        /// <summary>Who this build is, on every request: what the server's gates read.</summary>
+        /// <summary>
+        /// Who this build is, on every request: what the server's gates read. x-client-features
+        /// names the screens this build has beyond what every build understood; without
+        /// `tournaments` the server refuses to seat it in a tournament room (409 room_needs_update).
+        /// </summary>
         public static (string Name, string Value)[] ClientHeaders() => new[]
         {
             ("x-client-platform", ServerConfig.Platform),
             ("x-client-build", ServerConfig.Build.ToString()),
             ("x-client-rules", RulesVersions.Mine.ToString()),
+            ("x-client-features", ServerConfig.Features),
         };
 
         /// <summary>{"error": code, "message": text}, or an http_NNN code when the body is not that.</summary>

@@ -152,11 +152,20 @@ namespace Carrom.Game.Net
         /// <summary>
         /// The full socket URL for an access token. It names the rules version too: everything
         /// the connection does (queues, rooms, matches) is played on that version's core, and a
-        /// server that does not play it closes with 4006 (docs/api.md, Rules versions).
+        /// server that does not play it closes with 4006 (docs/api.md, Rules versions). And the
+        /// features, so a tournament room's messages reach this socket.
         /// </summary>
         public static string SocketUrl(string accessToken) =>
             $"{WsRoot}/ws?token={Uri.EscapeDataString(accessToken ?? "")}" +
-            $"&platform={Uri.EscapeDataString(Platform)}&build={Build}&rules={RulesVersions.Mine}";
+            $"&platform={Uri.EscapeDataString(Platform)}&build={Build}&features={Uri.EscapeDataString(Features)}&rules={RulesVersions.Mine}";
+
+        /// <summary>
+        /// What this build can show beyond what every build understood, comma-separated: the
+        /// socket's &amp;features= and REST's x-client-features. Not the rules version, which says
+        /// how a shot plays: a server sends tournament messages only to a socket that names
+        /// tournaments (docs/api.md, Tournament rooms).
+        /// </summary>
+        public static string Features => Carrom.Core.ClientFeature.Tournaments;
 
         public static string ToWs(string httpUrl)
         {

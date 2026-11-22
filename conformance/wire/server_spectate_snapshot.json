@@ -1,0 +1,173 @@
+{
+  "match_id": "m_01HZY",
+  "players": [
+    {
+      "name": "Vicky",
+      "player": 0,
+      "public_id": "k7q2m9",
+      "striker_skin": "striker.gold",
+      "tournament_trophies": 2
+    },
+    {
+      "name": "Guest 4821",
+      "player": 1,
+      "public_id": "p3x8n4",
+      "striker_skin": null
+    }
+  ],
+  "remaining_ms": 12500,
+  "rules": 2,
+  "state": {
+    "config": {
+      "mode": "classic",
+      "players": 2,
+      "target_points": 160
+    },
+    "credited_to": [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    "dues": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "pieces": [
+      {
+        "on_board": false,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "on_board": true,
+        "x": -15109922,
+        "y": 22961391
+      },
+      {
+        "on_board": true,
+        "x": 18101321,
+        "y": 17195115
+      },
+      {
+        "on_board": true,
+        "x": -13381969,
+        "y": 2265602
+      },
+      {
+        "on_board": true,
+        "x": -79192680,
+        "y": 28936488
+      },
+      {
+        "on_board": true,
+        "x": 2015875,
+        "y": 32812393
+      },
+      {
+        "on_board": true,
+        "x": -75888941,
+        "y": -49120740
+      },
+      {
+        "on_board": true,
+        "x": 55537592,
+        "y": 2714992
+      },
+      {
+        "on_board": true,
+        "x": -31492257,
+        "y": -21305240
+      },
+      {
+        "on_board": true,
+        "x": -32002248,
+        "y": 8104804
+      },
+      {
+        "on_board": true,
+        "x": -8482659,
+        "y": 38090278
+      },
+      {
+        "on_board": true,
+        "x": 5195667,
+        "y": -6970143
+      },
+      {
+        "on_board": true,
+        "x": -20917505,
+        "y": 14302758
+      },
+      {
+        "on_board": true,
+        "x": -49135242,
+        "y": 55865921
+      },
+      {
+        "on_board": true,
+        "x": 24219029,
+        "y": 38415270
+      },
+      {
+        "on_board": true,
+        "x": 24701204,
+        "y": 80322677
+      },
+      {
+        "on_board": true,
+        "x": -11523263,
+        "y": -9658816
+      },
+      {
+        "on_board": true,
+        "x": -28534146,
+        "y": -9312375
+      },
+      {
+        "on_board": false,
+        "x": -80585974,
+        "y": 88461462
+      },
+      {
+        "on_board": true,
+        "x": -606256,
+        "y": 10813481
+      }
+    ],
+    "queen": {
+      "state": "on_board"
+    },
+    "scores": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "shot_number": 1,
+    "status": {
+      "state": "playing"
+    },
+    "turn": 1
+  },
+  "t": "spectate_snapshot",
+  "turn_seconds": 20
+}

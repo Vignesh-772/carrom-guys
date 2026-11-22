@@ -58,7 +58,7 @@ fixed per-install bucket, that send `perf_*` and `art_paint`),
 
 ## Events
 
-`kind` is one of `computer`, `pass_play`, `journey`, `career`, or for an online match its `match_found.kind`: `quick`, `friendly` (a room's; an older server's room code counts) or `tournament`.
+`kind` is one of `computer`, `pass_play`, `journey`, `career`, or for an online match its `match_found.kind`: `quick`, `friendly` (a room's; an older server's room code counts) or `tournament`. Watching someone else's tournament match is `spectate` where a kind is named (Crashlytics keys); it sends no `match_start`, `match_end` or `match_quit`, only `tournament_spectate`.
 
 | Event | When | Parameters |
 |---|---|---|
@@ -73,8 +73,14 @@ fixed per-install bucket, that send `perf_*` and `art_paint`),
 | `sign_in_result` | A sign-in or link outcome | The game's sign-in (going online): `method` (stored, device, play_games), `flow` (online, age_gate), `status` (ok, age_gate, account_deleted, play_games_unreachable, failed), `code` (the server's error code or the exception's type). A new install that came in another way before the age gate: `method` apple or link_code, `flow` way_in, `status` ok. Every Play Games step (`SignInLog.Reported`): `method` = play_games, `flow` (launch, button, sign_in: the game's sign-in taking the Play Games path), `step` (check, sign_in, code, update, exchange, link, switch), `status` (`SignInOutcome.Classification`: ok, not_signed_in, cancelled, unavailable, failed, network, misconfigured, play_services_outdated, timeout, or the server's own code such as bad_identity, provider_unavailable, identity_taken), `code` (Google's status code, or the server's HTTP status), `ui` (Google's own screen was shown), `ms`. A player declining to switch to their Play Games profile: `flow` switch, `status` kept_guest |
 | `age_gate_view` / `age_gate_done` | The age question; never the answer | done: `result` (answered, dismissed) |
 | `room_create` | Create room answered | `players`, `mode`, `result` |
-| `room_join` | Join answered | `via` (code, invite), `result` |
-| `room_start` / `room_leave` | The host's Start, anyone's Leave | `players` (seated now); start adds `seats` (the room's size: 3 of 4 starts Freestyle) and `result` (ok, not_full) |
+| `room_join` | Join answered | `via` (code, invite), `result`, `kind` (friendly, tournament: the room joined) |
+| `room_start` / `room_leave` | The host's Start, anyone's Leave | `players` (seated now); start adds `seats` (the room's size: 3 of 4 starts Freestyle) and `result` (ok, not_full); a tournament room's leave adds `kind` = tournament |
+| `tournament_create` | Create tournament answered (a server before tournaments counts as failed) | `seats` (3 to 8), `mode`, `result` (ok, failed) |
+| `tournament_start` | The host's START TOURNAMENT | `players` (present), `result` (ok, too_few, failed) |
+| `tournament_ready` | I'M READY at the player's own gate | `round` (0 first), `rounds`, `result` (ok, failed) |
+| `tournament_spectate` | Watch a live match | `round`, `rounds`, `via` (bracket, switch), `result` (ok, failed) |
+| `tournament_result` | The player's own tournament match ended | `round`, `rounds`, `result` (through, out, champion, runner_up), `reason` |
+| `tournament_end` | A tournament seen running on this phone stopped (once each) | `status` (finished, abandoned), `ended` (server_restart, closed, everyone_left), `entrants`, `place` (0 when none), `champion` (this player won it) |
 | `net_desync` | This build's replay of a server shot disagreed (once a match) | `turn`, `replay_failed` |
 | `net_rules_mismatch` | A match the server plays on another rules version than this app's: a server deployed out of order (docs/api.md, Rules versions). Also a `RulesMismatchMatch` non-fatal | `match_rules`, `app_rules`, `kind` |
 | `link_code_shown` | A link code was made and is on screen (`AccountLog.Reported`, as are the next three) | `expires_in` (seconds) |
@@ -83,7 +89,7 @@ fixed per-install bucket, that send `perf_*` and `art_paint`),
 | `apple_sign_in` | A Sign in with Apple step ended (iPhone only, so nothing is sent this release) | `step` (sheet, exchange, link, switch), `outcome` (sheet: ok, cancelled, unavailable, timeout, failed; else ok or the server's code), `code` (Apple's error code or the HTTP status) |
 | `purchase_intent` | A buy or equip button, before the server answers | `kind` (room_card, coin_pack, striker, board, coins), `item_id`, `action` (buy, equip) |
 | `rewarded_ad` | Each step of a rewarded ad (`AdFunnel.Step`) | `step` (offer_shown, started, rewarded, failed), `reward` (coins, room_card), `placement` (shop, rooms), `detail` (rewarded: credited, pending; failed: not_earned, no_fill, cap_reached, test_only, busy, unavailable, failed) |
-| `coming_soon_view` | A "Coming soon" popup: demand for what to open next | `feature` (e.g. online_quick_match, tournament_rooms, the_store) |
+| `coming_soon_view` | A "Coming soon" popup: demand for what to open next | `feature` (e.g. online_quick_match, the_store; tournament_rooms until tournaments opened behind their flag) |
 | `settings_change` | A setting changed | `setting`, `value` |
 | `report_problem` | A problem report sent | `category`, `with_log`, `result` |
 | `ui_error` | The player was shown an error for a failed action | `where`, `code` (server code, or client), `status`, `error` (client exception type) |
@@ -137,6 +143,9 @@ and `log` (anything Unity logged as an exception or error).
   `match_start` → `match_end` → a second `session_start` on another day.
 - **Online:** `screen_view`(online_lobby) ← `sign_in_result`(ok) → `room_create` or
   `room_join`(ok) → `room_start`(ok) → `match_end`(kind = friendly).
+- **Tournament rooms:** `tournament_create`(ok) or `room_join`(kind = tournament) →
+  `tournament_start`(ok) → `tournament_ready` → `match_end`(kind = tournament) →
+  `tournament_result`, with `tournament_spectate` between, → `tournament_end`(finished).
 - **Journey:** `level_start` → `level_end`(success) by `level_name`.
 - **Shop:** `screen_view`(shop) → `purchase_intent` → no `ui_error`(where = shop.action).
 - **Where it is slow:** `perf_frames` by `screen` and `device` model, `startup_timing.total_ms`
