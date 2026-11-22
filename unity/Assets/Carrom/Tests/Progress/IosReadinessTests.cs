@@ -76,26 +76,24 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
-        public void ThePrivacyManifestDeclaresUsageCrashAndAdDataOnlyForTheAdsSdk()
+        public void ThePrivacyManifestDeclaresUsageAndCrashDataForFirebaseAndAdDataOnlyForTheAdsSdk()
         {
-            // Telemetry installs a sink in Android players only (TelemetryHooks): the app's own
-            // code sends nothing usage- or crash-shaped from an iPhone. Only the ads SDK does, in
-            // an export that carries it (IosBuild.AdsCollectedData, IosAdsTests). The day an iOS
-            // telemetry sink lands, its types go into IosBuild.CollectedData and the App Privacy
-            // label together.
-            var types = new[]
+            // Since iOS build 11 every export carries Firebase (IosTelemetrySink): usage and crash
+            // data go to Analytics and Crashlytics from every iPhone that shares them, so every
+            // export declares them (IosBuild.TelemetryCollectedData, IosFirebaseTests). Advertising
+            // data is the ads SDK's alone, in an export that carries it (IosAdsTests). The App
+            // Privacy label says the same (docs/ios-release.md).
+            foreach (var type in new[] { "NSPrivacyCollectedDataTypeProductInteraction", "NSPrivacyCollectedDataTypeCrashData", "NSPrivacyCollectedDataTypePerformanceData" })
             {
-                "NSPrivacyCollectedDataTypeProductInteraction", "NSPrivacyCollectedDataTypeCrashData",
-                "NSPrivacyCollectedDataTypePerformanceData", "NSPrivacyCollectedDataTypeAdvertisingData",
-            };
-            foreach (var type in types)
-            {
-                Assert.That(IosBuild.CollectedData, Does.Not.Contain(type), $"{type}: the app's own code sends none from an iPhone");
-                Assert.That(IosBuild.CollectedFor(ads: false).Select(c => c.Type), Does.Not.Contain(type),
-                    $"{type} in an export without ads would claim collection that never happens");
-                Assert.That(IosBuild.CollectedFor(ads: true).Select(c => c.Type), Does.Contain(type), $"{type}: the ads SDK collects it, and the label must say so");
+                Assert.That(IosBuild.CollectedData, Does.Not.Contain(type), $"{type}: the game's server does not collect it; Firebase does");
+                foreach (bool ads in new[] { false, true })
+                    Assert.That(IosBuild.CollectedFor(ads).Select(c => c.Type), Does.Contain(type), $"{type}: Firebase receives it, and the label must say so");
             }
-            Assert.That(Carrom.Game.Telemetry.Active, Is.False, "outside an Android player no telemetry sink is installed, so nothing is sent");
+            const string advertising = "NSPrivacyCollectedDataTypeAdvertisingData";
+            Assert.That(IosBuild.CollectedFor(ads: false).Select(c => c.Type), Does.Not.Contain(advertising),
+                "advertising data in an export without ads would claim collection that never happens");
+            Assert.That(IosBuild.CollectedFor(ads: true).Select(c => c.Type), Does.Contain(advertising), "the ads SDK collects it, and the label must say so");
+            Assert.That(Carrom.Game.Telemetry.Active, Is.False, "outside an Android or iPhone player no telemetry sink is installed, so nothing is sent");
         }
 
         [Test]

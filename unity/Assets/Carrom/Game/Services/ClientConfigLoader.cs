@@ -1,16 +1,20 @@
 // Keeps ClientConfig.Current up to date from Firebase Remote Config, through
-// Assets/Plugins/Android/RemoteConfig.androidlib: the settings the app last
-// adopted (kept in PlayerPrefs, so even App.Awake's frame rate and quality
-// read them) before the first scene, then what the SDK activated last time,
-// then a fetch. Every failure is quiet and leaves the app on what it last
-// knew, else the compiled defaults. Anywhere but an Android player there is no
-// Remote Config and the defaults stand.
+// Assets/Plugins/Android/RemoteConfig.androidlib on Android and
+// Assets/Plugins/iOS/CarromFirebase.mm on the iPhone: the settings the app
+// last adopted (kept in PlayerPrefs, so even App.Awake's frame rate and
+// quality read them) before the first scene, then what the SDK activated last
+// time, then a fetch. Every failure is quiet and leaves the app on what it
+// last knew, else the compiled defaults. Anywhere but an Android or iPhone
+// player there is no Remote Config and the defaults stand.
 using System.Collections.Generic;
 using UnityEngine;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using System;
 using System.Threading;
 using UnityEngine.Scripting;
+#elif UNITY_IOS && !UNITY_EDITOR
+using System;
+using System.Runtime.InteropServices;
 #endif
 
 namespace Carrom.Game.Services
@@ -34,6 +38,8 @@ namespace Carrom.Game.Services
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             AfterFirstFrame.Run("Remote Config", () => AndroidRemoteConfig.Start(Adopt));
+#elif UNITY_IOS && !UNITY_EDITOR
+            AfterFirstFrame.Run("Remote Config", () => IosRemoteConfig.Start(Adopt));
 #endif
         }
 
@@ -99,6 +105,63 @@ namespace Carrom.Game.Services
                     }
                     else Debug.Log("[carrom] Remote Config: " + (args[1] as string));
                     return null;
+                }
+            }
+        }
+#endif
+
+#if UNITY_IOS && !UNITY_EDITOR
+        /// <summary>
+        /// Remote Config through CarromFirebase.mm. The plugin answers as RemoteConfigBridge does on
+        /// Android (what the last fetch activated, then a fetch), and this side reads the answers
+        /// once a frame on the main thread, as it does Sign in with Apple's: nothing calls back
+        /// into managed code.
+        /// </summary>
+        static class IosRemoteConfig
+        {
+            [DllImport("__Internal")] static extern int CarromRemoteConfigStart(double minimumFetchIntervalSeconds);
+            [DllImport("__Internal")] static extern string CarromRemoteConfigTake();
+
+            /// <summary>How long it reads answers for; Firebase gives a fetch up well before.</summary>
+            const float PatienceSeconds = 120;
+
+            public static void Start(Action<string> adopt)
+            {
+                // As on Android: every launch in a development build, at most hourly in a release.
+                double minimumIntervalSeconds = Debug.isDebugBuild ? 0 : 3600;
+                int started;
+                try
+                {
+                    started = CarromRemoteConfigStart(minimumIntervalSeconds);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("[carrom] Remote Config plugin missing: " + e.Message);
+                    Crash.Report(e, "bridge.remote_config");
+                    return;
+                }
+                if (started != 1)
+                {
+                    Debug.Log("[carrom] Remote Config: Firebase is not in this build");
+                    return;
+                }
+                Read(adopt).Forget("remote_config.ios");
+            }
+
+            static async Awaitable Read(Action<string> adopt)
+            {
+                float until = Time.realtimeSinceStartup + PatienceSeconds;
+                int answers = 0;
+                while (answers < 2 && Time.realtimeSinceStartup < until)
+                {
+                    await Awaitable.NextFrameAsync();
+                    string answer;
+                    while ((answer = CarromRemoteConfigTake()) != null)
+                    {
+                        answers++;
+                        if (answer.StartsWith("v\t", StringComparison.Ordinal)) adopt(answer.Substring(2));
+                        else Debug.Log("[carrom] Remote Config: " + (answer.Length > 2 ? answer.Substring(2) : answer));
+                    }
                 }
             }
         }

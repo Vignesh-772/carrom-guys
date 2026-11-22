@@ -1,9 +1,9 @@
-// Starts telemetry in an Android player: the Firebase sink, the hooks that
-// turn every exception and error Unity logs (and the ones nobody awaited or
-// observed) into non-fatals, the per-frame loop that drains the queue, the
-// watchdog, and the player's consent. Anywhere else (the editor, the compile
-// harness, the tests, iOS this release) nothing starts and every telemetry
-// call stops at Telemetry.Active.
+// Starts telemetry in an Android or iPhone player: the Firebase sink, the
+// hooks that turn every exception and error Unity logs (and the ones nobody
+// awaited or observed) into non-fatals, the per-frame loop that drains the
+// queue, the watchdog, and the player's consent. Anywhere else (the editor,
+// the compile harness, the tests) nothing starts and every telemetry call
+// stops at Telemetry.Active.
 //
 // The hooks only queue: they never log (a log line would come straight back
 // here) and never throw.
@@ -28,9 +28,13 @@ namespace Carrom.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Install()
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             if (Telemetry.Active) return;
+#if UNITY_ANDROID
             var sink = AndroidTelemetrySink.TryCreate();
+#else
+            var sink = IosTelemetrySink.TryCreate();
+#endif
             if (sink == null) return;
             Telemetry.Install(sink);
             StartupTimings.Begin(sink.ProcessUptimeMs, sink.CrashedLastRun);

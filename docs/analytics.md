@@ -10,16 +10,21 @@ breaks, so add a new name instead.
 
 - `Game/Telemetry/` is the whole C# side; `Plugins/Android/Telemetry.androidlib`
   (TelemetryBridge.java, Firebase BoM 34.19.0: analytics, crashlytics,
-  crashlytics-ndk) the whole Android side. There is no Firebase Unity SDK and
-  no Crashlytics Gradle plugin.
+  crashlytics-ndk) the whole Android side, and `Plugins/iOS/CarromFirebase.mm`
+  (firebase-ios-sdk 13.2.0: FirebaseAnalyticsCore, FirebaseCrashlytics, from
+  iPhone build 11) the whole iPhone side, reading the same batches. There is no
+  Firebase Unity SDK and no Crashlytics Gradle plugin. Both apps report to the
+  one Firebase project and GA4 property, each as its own data stream, so
+  GA4's `platform` dimension tells them apart; the event names and parameters
+  below are the same on both.
 - `Analytics.Event(name, params)` and `Crash.Log` / `Crash.Key` /
   `Crash.Report(e, where)` / `Crash.Failure(type, message, where)` are safe from
   any thread and never throw. They queue; `TelemetryLoop` (a player-loop
   system) drains the queue on Unity's main thread once a frame and hands the
   bridge one JSON batch (`TelemetryBatch`). Only the watchdog sends directly,
-  from its own thread attached to the JVM.
-- Anywhere but an Android player (the editor, the compile harness, the tests,
-  iOS this release) no sink is installed and every call returns at once.
+  from its own thread (on Android attached to the JVM).
+- Anywhere but an Android or iPhone player (the editor, the compile harness,
+  the tests) no sink is installed and every call returns at once.
 - `TelemetryHooks` (SubsystemRegistration) turns what nobody caught into
   non-fatals: exceptions and errors Unity logs, unobserved tasks, unhandled
   exceptions. Warnings and the game's own `[carrom]`/`[net]`/`[progress]` lines
@@ -86,7 +91,7 @@ fixed per-install bucket, that send `perf_*` and `art_paint`),
 | `link_code_shown` | A link code was made and is on screen (`AccountLog.Reported`, as are the next three) | `expires_in` (seconds) |
 | `link_code_redeemed` | This phone signed in to another phone's account with a code | `left_behind` (this phone's own account was left), `identity` (play_games, apple or none: what the redeem offered), `attached` (the providers the server attached, comma-separated) |
 | `link_code_failed` | A link-code step failed | `step` (create, check, redeem), `reason` (the server's code, network, or the exception's type), `status` (HTTP, or -1) |
-| `apple_sign_in` | A Sign in with Apple step ended (iPhone only, so nothing is sent this release) | `step` (sheet, exchange, link, switch), `outcome` (sheet: ok, cancelled, unavailable, timeout, failed; else ok or the server's code), `code` (Apple's error code or the HTTP status) |
+| `apple_sign_in` | A Sign in with Apple step ended (iPhone only, so sent from build 11) | `step` (sheet, exchange, link, switch), `outcome` (sheet: ok, cancelled, unavailable, timeout, failed; else ok or the server's code), `code` (Apple's error code or the HTTP status) |
 | `purchase_intent` | A buy or equip button, before the server answers | `kind` (room_card, coin_pack, striker, board, coins), `item_id`, `action` (buy, equip) |
 | `rewarded_ad` | Each step of a rewarded ad (`AdFunnel.Step`) | `step` (offer_shown, started, rewarded, failed), `reward` (coins, room_card), `placement` (shop, rooms), `detail` (rewarded: credited, pending; failed: not_earned, no_fill, cap_reached, test_only, busy, unavailable, failed) |
 | `coming_soon_view` | A "Coming soon" popup: demand for what to open next | `feature` (e.g. online_quick_match, the_store; tournament_rooms until tournaments opened behind their flag) |
@@ -96,7 +101,7 @@ fixed per-install bucket, that send `perf_*` and `art_paint`),
 | `perf_frames` | Per screen when the app goes to the background; per match at its end (sampled) | `screen` (or match), `kind`, `target_fps`, `frames`, `secs`, `fps_avg`, `slow_pct` (frames over 1.5 target frames), `jank` (≥100 ms), `frozen` (≥700 ms), `worst_ms`, histogram `ms_lt20`, `ms_20_33`, `ms_33_50`, `ms_50_100`, `ms_100_250`, `ms_250_700`, `ms_gt700` |
 | `perf_hitch` | A single frame over 700 ms, up to 3 a launch (sampled) | `ms`, `screen`, `in_match`, `last` (the last breadcrumb: what the game was doing) |
 | `art_paint` | A texture set painted, up to 16 a launch (sampled) | `what` (board, coins, striker…), `size`, `paint_ms` (painter thread), `upload_ms` (main thread), `ok`, `in_match` |
-| `low_memory` | Android's low-memory warning, at most once a minute | `screen`, `in_match`, `heap_mb`, `ram_mb` |
+| `low_memory` | The OS's low-memory warning (Android's, or iOS's memory warning), at most once a minute | `screen`, `in_match`, `heap_mb`, `ram_mb` |
 | `tier_step_down` | A phone on Auto played slowly long enough to drop a graphics tier (`QualityTier.StepDown`, kept until the next app version) | `from`, `to` (low, medium, high), `detected` (Auto's own pick for the phone) |
 
 Firebase also logs its own `first_open`, `session_start`, `user_engagement`,

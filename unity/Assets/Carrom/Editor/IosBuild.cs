@@ -22,7 +22,12 @@
 //    (SKAdNetworkItems.txt), the tracking purpose string, the ads data in the
 //    privacy manifest, and the Google Mobile Ads and UMP SDKs as Swift
 //    packages of UnityFramework, where Plugins/iOS/CarromAds.mm compiles
-//    (IosAdsProject). An export with no id gets none of it.
+//    (IosAdsProject). An export with no id gets none of it;
+//  - Firebase (Analytics, Crashlytics, Remote Config), in every export, as on
+//    Android: the SDKs as Swift packages of UnityFramework, where
+//    Plugins/iOS/CarromFirebase.mm compiles (IosFirebaseProject), the app's
+//    GoogleService-Info.plist in its bundle, Info.plist's collection settings,
+//    and the usage and crash data in the privacy manifest.
 // The data is plain C# so EditMode tests check it. The Xcode part needs the
 // iOS module's API and compiles only for the iOS target (UNITY_IOS), which is
 // why iOS builds start the editor with -buildTarget iOS (tool/unity.sh ios).
@@ -93,6 +98,16 @@ namespace Carrom.Editor
             ["ITSAppUsesNonExemptEncryption"] = UsesNonExemptEncryption,
             ["UIRequiresFullScreen"] = true,
             ["UISupportedInterfaceOrientations"] = new[] { "UIInterfaceOrientationPortrait" },
+            // Firebase, as Telemetry.androidlib's manifest sets it on Android. Analytics stays off
+            // until the game has read the player's consent (CarromFirebase.mm turns it on, and the
+            // SDK remembers the answer between launches); Crashlytics is on from the first instant,
+            // since a crash before Unity draws is the one most worth seeing.
+            ["FIREBASE_ANALYTICS_COLLECTION_ENABLED"] = false,
+            // No ad personalisation from Analytics' data.
+            ["GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS"] = false,
+            // The game is one view controller, which Analytics would report as every screen;
+            // UiRoot logs screen_view by hand instead.
+            ["FirebaseAutomaticScreenReportingEnabled"] = false,
         };
 
         /// <summary>
@@ -196,6 +211,46 @@ namespace Carrom.Editor
         public const string AdsDefine = "CARROM_ADS_SDK=1";
 
         /// <summary>
+        /// Firebase for the iPhone (Analytics, Crashlytics, Remote Config), pinned to one exact
+        /// version of Google's single repository (its releases, 22 November 2026: 13.2.0 of 13
+        /// November, the newest). Its Package.swift needs Swift tools 6.2: Xcode 26 or later opens
+        /// the export. tool/check.sh compiles CarromFirebase.mm against this version's headers.
+        /// </summary>
+        public const string FirebaseVersion = "13.2.0";
+
+        public const string FirebaseRepository = "https://github.com/firebase/firebase-ios-sdk.git";
+
+        /// <summary>
+        /// The Firebase products UnityFramework links, every export, as Android links them in every
+        /// build. Analytics is FirebaseAnalyticsCore: Analytics without the advertising identifier
+        /// (no AdSupport, IdentitySupport or Google Ads on-device conversion, which the plain
+        /// FirebaseAnalytics product brings), so nothing of it reaches App Tracking Transparency.
+        /// </summary>
+        public static readonly SwiftPackage[] FirebasePackages =
+        {
+            new SwiftPackage(FirebaseRepository, FirebaseVersion, "FirebaseCore"),
+            new SwiftPackage(FirebaseRepository, FirebaseVersion, "FirebaseAnalyticsCore"),
+            new SwiftPackage(FirebaseRepository, FirebaseVersion, "FirebaseCrashlytics"),
+            new SwiftPackage(FirebaseRepository, FirebaseVersion, "FirebaseRemoteConfig"),
+        };
+
+        /// <summary>
+        /// Defined for UnityFramework with the Firebase packages: CarromFirebase.mm then imports their
+        /// headers for certain, and compiles to stubs without it.
+        /// </summary>
+        public const string FirebaseDefine = "CARROM_FIREBASE_SDK=1";
+
+        /// <summary>
+        /// The iPhone app's Firebase settings, as the console gives them (the iOS app
+        /// 1:382383627088:ios:…, bundle in.vickyapp.carromguys), beside Android's
+        /// google-services.json. Not secret, as that one is not. The post-process copies it into
+        /// the app bundle, where FirebaseApp reads it at launch.
+        /// </summary>
+        public const string GoogleServicesFile = "Assets/GoogleService-Info.plist";
+
+        public const string GoogleServicesName = "GoogleService-Info.plist";
+
+        /// <summary>
         /// Required-reason APIs the game's own code reaches, with Apple's reason codes. Checked
         /// against the code: PlayerPrefs everywhere; SafeFile's File.Exists/Replace on progress
         /// files; Stopwatch and Time.realtimeSinceStartup. No disk-space query.
@@ -213,7 +268,8 @@ namespace Carrom.Editor
         /// <summary>
         /// What the app sends to the server and keeps, linked to the player and never for
         /// tracking, all for running the game. Room voice is relayed live and not kept, so it
-        /// is not "collected"; there are no analytics on iOS. Ads add <see cref="AdsCollectedData"/>.
+        /// is not "collected". Firebase adds <see cref="TelemetryCollectedData"/>, ads
+        /// <see cref="AdsCollectedData"/>.
         /// </summary>
         public static readonly string[] CollectedData =
         {
@@ -270,15 +326,45 @@ namespace Carrom.Editor
         };
 
         /// <summary>
+        /// What Firebase Analytics and Crashlytics receive from an iPhone whose player shares usage
+        /// and crash data (Settings; on unless turned off; Telemetry.Decide), as the privacy
+        /// policy's "Usage and crash data" lists it: events and screens, frame rates and start-up
+        /// times, crash reports with the last steps and the phone's model, the per-installation
+        /// ids, and the country Analytics works out from the IP address. Linked: both are given the
+        /// account's id (never an under-13's). Never for tracking: this Analytics has no
+        /// advertising identifier and no ad personalisation. Every export carries Firebase, so
+        /// every export declares these. Firebase's own manifests (Crashlytics: crash and other
+        /// diagnostic data; Installations and Remote Config: other diagnostic data) are held to
+        /// this list by IosAdsTests at the pinned version; its Analytics ships none (Google's
+        /// disclosure page), which is why this list states it.
+        /// </summary>
+        public static readonly Collected[] TelemetryCollectedData =
+        {
+            new Collected("NSPrivacyCollectedDataTypeUserID", true, false, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeDeviceID", true, false, AppFunctionality, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeProductInteraction", true, false, Analytics),
+            new Collected("NSPrivacyCollectedDataTypePerformanceData", true, false, AppFunctionality, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeCrashData", true, false, AppFunctionality, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeOtherDiagnosticData", true, false, AppFunctionality, Analytics),
+            new Collected("NSPrivacyCollectedDataTypeCoarseLocation", true, false, Analytics),
+        };
+
+        /// <summary>
         /// Every data type a build declares, one entry per type: the app's own (<see cref="CollectedData"/>,
-        /// linked, for App Functionality) and, with ads, the ads SDK's, merged (linked or tracking if
-        /// either says so, the purposes of both).
+        /// linked, for App Functionality), Firebase's (<see cref="TelemetryCollectedData"/>) and, with
+        /// ads, the ads SDK's, merged (linked or tracking if either says so, the purposes of all).
         /// </summary>
         public static IReadOnlyList<Collected> CollectedFor(bool ads)
         {
             var all = CollectedData.Select(t => new Collected(t, true, false, AppFunctionality)).ToList();
-            if (!ads) return all;
-            foreach (var add in AdsCollectedData)
+            MergeInto(all, TelemetryCollectedData);
+            if (ads) MergeInto(all, AdsCollectedData);
+            return all;
+        }
+
+        static void MergeInto(List<Collected> all, IEnumerable<Collected> more)
+        {
+            foreach (var add in more)
             {
                 int i = all.FindIndex(c => c.Type == add.Type);
                 if (i < 0)
@@ -289,7 +375,6 @@ namespace Carrom.Editor
                 var had = all[i];
                 all[i] = new Collected(had.Type, had.Linked || add.Linked, had.Tracking || add.Tracking, had.Purposes.Concat(add.Purposes).Distinct().ToArray());
             }
-            return all;
         }
 
         public const string ManifestName = "PrivacyInfo.xcprivacy";
@@ -346,6 +431,9 @@ namespace Carrom.Editor
             foreach (var name in Frameworks) project.AddFrameworkToProject(framework, name + ".framework", false);
             foreach (var name in PluginFrameworks) project.AddFrameworkToProject(framework, name + ".framework", false);
             if (ads) IosAdsProject.AddAdsSdks(project, framework);
+            IosFirebaseProject.AddFirebaseSdks(project, framework);
+            CopyGoogleServices(path);
+            IosFirebaseProject.AddGoogleServices(project, project.GetUnityMainTargetGuid());
             AddPrivacyManifest(path, project, ads);
             string main = project.GetUnityMainTargetGuid();
             string entitlements = project.GetEntitlementFilePathForTarget(main);
@@ -359,7 +447,20 @@ namespace Carrom.Editor
             capabilities.WriteToFile();
             bool simulator = PlayerSettings.iOS.sdkVersion == iOSSdkVersion.SimulatorSDK;
             Debug.Log($"[carrom-build] Xcode project ready for {(simulator ? "the Simulator" : "the App Store")}: {path}"
-                      + (ads ? $" (AdMob {adMobAppId}{(AdMobIds.IsSample(adMobAppId) ? ", Google's sample: test ads only" : "")})" : " (no ads SDK)"));
+                      + (ads ? $" (AdMob {adMobAppId}{(AdMobIds.IsSample(adMobAppId) ? ", Google's sample: test ads only" : "")})" : " (no ads SDK)")
+                      + $" (Firebase {FirebaseVersion})");
+        }
+
+        /// <summary>
+        /// GoogleService-Info.plist beside the exported project, for the app target's resources. An
+        /// export without it would start no Firebase at all (no crash reports, no Remote Config),
+        /// so it fails instead.
+        /// </summary>
+        static void CopyGoogleServices(string path)
+        {
+            string source = Path.GetFullPath(GoogleServicesFile);
+            if (!File.Exists(source)) throw new BuildFailedException($"{GoogleServicesFile} is missing: the iPhone app's Firebase settings (Firebase console, the iOS app's GoogleService-Info.plist)");
+            File.Copy(source, Path.Combine(path, GoogleServicesName), true);
         }
 
         /// <summary>

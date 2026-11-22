@@ -4,7 +4,7 @@
 // watchdog the main thread is alive, and drains the queue: the one place
 // where queued telemetry reaches JNI.
 //
-// Installed only where telemetry is (an Android player); insertion is
+// Installed only where telemetry is (an Android or iPhone player); insertion is
 // idempotent, so a second install replaces the first.
 using System;
 using System.Collections.Generic;
