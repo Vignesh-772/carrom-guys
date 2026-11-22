@@ -12,12 +12,11 @@ the App Store page the update screen opens (`app_store_url`), and telemetry's
 switches (`analytics_enabled`, `perf_sample_percent`, `nonfatal_session_cap`,
 docs/analytics.md).
 
-Only the Android app fetches it today. The iPhone app has no Firebase yet, so
-it plays by the compiled defaults: `voice_ios`, `app_store_url` and
-`admob_rewarded_unit_ios` reach iPhones once the iOS app fetches Remote Config
-(until then the iPhone loads the owner's iOS unit compiled into the build, and
-the server's `rewarded_ads` flag is the remote off switch for its ads). Until then the server's `voice`
-flag is the remote off switch for room voice, on both platforms.
+Both apps fetch it: Android always, the iPhone from build 11
+(`Plugins/iOS/CarromFirebase.mm`). iPhone builds 9 and 10 have no Firebase and
+play by the compiled defaults, so for them `voice_ios`, `app_store_url` and
+`admob_rewarded_unit_ios` change nothing: the server's `rewarded_ads` and
+`voice` flags are their remote off switches.
 
 Nothing the server enforces goes here. Room cards, prices, payouts, timers and
 feature flags are the server's config, edited on the admin dashboard

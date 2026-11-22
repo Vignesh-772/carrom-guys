@@ -132,7 +132,8 @@ namespace Carrom.Game.Services
         /// <summary>
         /// The AdMob rewarded unit a release loads on the iPhone, from the iOS app's own AdMob
         /// account entry; empty for none, which hides the ad offers there. The same rules as
-        /// Android's. The iPhone app has no Remote Config yet, so it plays by this default.
+        /// Android's. The iPhone fetches Remote Config from build 11 (CarromFirebase.mm); before
+        /// that, and until a fetch lands, it plays by this default.
         /// </summary>
         public string AdMobRewardedUnitIos = Online.AdMobIds.OwnerRewardedUnitIos;
 

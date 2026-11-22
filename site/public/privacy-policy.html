@@ -18,18 +18,18 @@
 </div></header>
 <main><div class="shell">
 <h1>Privacy policy</h1>
-<p class="stamp">Last updated 21 October 2026</p>
+<p class="stamp">Last updated 22 November 2026</p>
 <p class="lede">What Carrom Guys records about you, why, and who else can see it — written against what the app and its server actually do.</p>
 
 <h2>Playing offline</h2>
 <p>Games against the computer and pass-and-play games happen entirely on your phone: no server takes part in them. Your settings (sound, vibration, graphics) stay on the device. Unless you turn it off, the usage and crash data described below counts these games too (how long they lasted and how they ended, never the positions on the board).</p>
 
 <h2>Playing online</h2>
-<p>Online play needs an account. By default this is a <b>guest account</b> tied to a random identifier the app creates on your phone; you can link a Google account so you keep your progress on a new phone.</p>
+<p>Online play needs an account. By default this is a <b>guest account</b> tied to a random identifier the app creates on your phone; you can link a Google account (on Android) or your Apple ID (Sign in with Apple, on iPhone) so you keep your progress on a new phone.</p>
 <table>
   <tr><th>What</th><th>Why</th></tr>
   <tr><td>A random device identifier (guest accounts)</td><td>To sign you back in</td></tr>
-  <tr><td>Your Google account identifier, if you link Google</td><td>To sign you in on any phone. We do not receive your Google password.</td></tr>
+  <tr><td>Your Google or Apple account identifier, if you link one</td><td>To sign you in on any phone. We never receive your password, and we ask Apple for neither your name nor your email.</td></tr>
   <tr><td>Display name and an age bracket (under 13 / under 18 / adult — never your date of birth)</td><td>To show opponents who they play, and to apply age-appropriate settings</td></tr>
   <tr><td>Your games (moves and results)</td><td>To run the match, settle it fairly, and show your history</td></tr>
   <tr><td>Coins, room cards, items you own, and a record of every change to them</td><td>So your purchases and rewards are never lost or applied twice</td></tr>
@@ -50,18 +50,19 @@
   <tr><td>Which screens you open, and events such as a game started or finished (its mode, length, number of shots and result), a Journey stage played, a room created or joined, a shop item tapped, a sign-in that worked or failed, a "Coming soon" feature tapped, and a setting changed</td><td>To see which parts of the game are used and where players get stuck</td></tr>
   <tr><td>How fast the game runs: start-up time, frame rate on each screen and in each game, slow frames, and how long the computer and the board's painting take</td><td>To find what is slow, especially on older phones</td></tr>
   <tr><td>Crash reports and unexpected errors: what the code was doing (its stack trace), the screen, the last few steps the game took, and the app and build version</td><td>To fix crashes and errors, including ones that do not close the app</td></tr>
-  <tr><td>Your phone's model, Android version, graphics chip, memory, language and country; a per-installation identifier; and your device's advertising identifier, which Analytics reads where Android allows it</td><td>To tell which phones a problem affects. We have switched off its use for ad personalisation.</td></tr>
+  <tr><td>Your phone's model, Android or iOS version, graphics chip, memory, language and country; a per-installation identifier; and, on Android only, your device's advertising identifier, which Analytics reads where Android allows it (on iPhone, Analytics never reads it)</td><td>To tell which phones a problem affects. We have switched off its use for ad personalisation.</td></tr>
   <tr><td>Your account's internal identifier (a random code, not your name or player code), once you have played online</td><td>So a problem you report can be matched to its crash reports</td></tr>
 </table>
-<p>None of this includes your Google account, the problem reports you write to us, your voice, or the positions in your games. Crashlytics keeps crash reports for 90 days.</p>
+<p>None of this includes your Google or Apple account, the problem reports you write to us, your voice, or the positions in your games. None of it is used to track you across other companies' apps or websites. Crashlytics keeps crash reports for 90 days.</p>
 
 <h2>Who else sees it</h2>
 <ul>
   <li><b>Other players</b> in a match see your display name and your moves.</li>
   <li><b>Google Play</b> processes payments. We receive an order number, never your card details.</li>
-  <li><b>Google AdMob</b> serves the optional rewarded ads. It may use your device's advertising identifier, subject to the consent choices shown in the app (you can change them in Settings).</li>
+  <li><b>Google AdMob</b> serves the optional rewarded ads. It may use your device's advertising identifier, subject to the consent choices shown in the app (you can change them in Settings). On iPhone, only adults are asked Apple's tracking question, once; AdMob receives the advertising identifier and shows personalised ads only if you allow it, and otherwise the ads are not personalised and the reward is the same. You can change that answer in iOS Settings → Privacy &amp; Security → Tracking. Players under 18 are never asked and never shown personalised ads on iPhone.</li>
+  <li><b>Apple</b> handles Sign in with Apple if you use it. We receive only an identifier for your Apple ID.</li>
   <li><b>LiveKit</b> carries room voice chat in real time. It receives your audio while your microphone is on, your player code and display name, and does not record it.</li>
-  <li><b>Google Firebase</b> Remote Config sends the game its settings (links, tips, the computer's levels). To do that it receives a per-installation identifier, the app and Android versions, your language, country and time zone. Firebase Analytics and Crashlytics receive the usage and crash data described above, unless you turn it off.</li>
+  <li><b>Google Firebase</b> Remote Config sends the game its settings (links, tips, the computer's levels). To do that it receives a per-installation identifier, the app and Android or iOS versions, your language, country and time zone. Firebase Analytics and Crashlytics receive the usage and crash data described above, unless you turn it off.</li>
 </ul>
 <p>We do not sell your information to anyone.</p>
 

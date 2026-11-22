@@ -30,9 +30,11 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
   plays an AdMob video for coins or a room card, credited by the server as on
   Android. Adults are asked Apple's tracking question once; minors never are
   (below, "iPhone ads").
-- **No analytics or Firebase on iOS.** Remote Config does not reach the
-  iPhone app (it plays by the compiled defaults), and any telemetry stays a
-  null sink there until Firebase's iOS SDK is in.
+- **Firebase from build 11** (owner, 22 November 2026; builds 9 and 10 have
+  none and play by the compiled defaults): Remote Config, Analytics and
+  Crashlytics, as on Android (below, "Firebase on the iPhone"). Settings shows
+  "Share usage and crash data" on the iPhone too, and the App Privacy label
+  and policy change with it.
 - **Room voice ships**, with the microphone purpose string, the `-ObjC` flag and
   frameworks LiveKit needs, a permission check that handles a refusal, and the
   game's sound put back after a call or a trip to the background. Remote off
@@ -96,7 +98,37 @@ reward shows. The SDK's own "earned" credits nothing.
   player must be able to change their consent (EEA, UK). The tracking answer
   is changed in iOS Settings, as for any app.
 - **Remote off switch:** the server's `rewarded_ads` flag (it closes Android's
-  offers too). The iPhone app has no Remote Config yet.
+  offers too), and from build 11 an empty `admob_rewarded_unit_ios` in Remote
+  Config (the iPhone alone).
+
+## Firebase on the iPhone (from build 11)
+
+The same Analytics events, crash reports and Remote Config as Android
+(docs/analytics.md), one Firebase project, the iOS app
+`1:382383627088:ios:36b24084b87c91f6646a55` (registered 22 November 2026).
+
+- **No Unity plugin.** `Plugins/iOS/CarromFirebase.mm` is the native side,
+  `IosTelemetrySink` and `ClientConfigLoader` the C# side. The Xcode
+  post-process adds firebase-ios-sdk 13.2.0 (exact) as a Swift package of
+  UnityFramework with four products: FirebaseCore, FirebaseAnalyticsCore,
+  FirebaseCrashlytics and FirebaseRemoteConfig. Xcode fetches it the first
+  time it opens or builds the export (it is a large repository: the first
+  fetch takes minutes and needs the network). Its manifest needs Swift tools
+  6.2, so Xcode 26 or later.
+- **Settings file.** `unity/Assets/GoogleService-Info.plist` (from the Firebase
+  console, Project settings, the iOS app) is copied into the app bundle. An
+  export without it fails rather than ship with no crash reports.
+- **Consent** is Android's (`Telemetry.Decide`): on unless the player turns
+  "Share usage and crash data" off, crash reports only and no account id
+  under 13, no analytics from a development build unless asked. Analytics is
+  off in Info.plist until the game sends that answer; Crashlytics is on from
+  launch.
+- **No tracking.** Analytics is the product without the advertising
+  identifier (no AdSupport), with ad personalisation off, so nothing of it
+  reaches Apple's tracking prompt and the label says Analytics tracks no one.
+- **Crash symbols.** After `tool/unity.sh ios-upload`, run
+  `tool/crashlytics_upload.sh ios` to send the archive's dSYMs, or native
+  crashes stay addresses.
 
 ## Owner checklist
 
@@ -189,9 +221,29 @@ reward shows. The SDK's own "earned" credits nothing.
    contact info, purchases, browsing or search history. The manifest keeps
    `NSPrivacyTracking` false and names no tracking domain (iOS would block
    those domains for every player who refused, which stops their ads; Google's
-   SDK names none either); the Device ID's own entry says it tracks. If iOS
-   gains telemetry, or the ads SDK's version changes, update the label and
-   `IosBuild` together (`tool/check.sh` holds the manifest to the pinned SDK's).
+   SDK names none either); the Device ID's own entry says it tracks. If the
+   ads SDK's version changes, update the label and `IosBuild` together
+   (`tool/check.sh` holds the manifest to the pinned SDK's).
+
+   **Build 11 and later (Firebase).** Change the answers on the day build 11
+   goes to review. Everything of build 10 stays, and Firebase Analytics and
+   Crashlytics (`IosBuild.TelemetryCollectedData`) add, all **linked to the
+   user** (both are given the account's id) and **not used for tracking** (no
+   advertising identifier in this Analytics):
+
+   | Data type | Purposes it adds |
+   |---|---|
+   | Identifiers: User ID | Analytics |
+   | Identifiers: Device ID (Analytics' app instance id, Firebase's installation id) | Analytics |
+   | Usage Data: Product Interaction (screens, games, taps on offers) | Analytics |
+   | Location: Coarse Location (the country, from the IP address, by Google) | Analytics |
+   | Diagnostics: Performance Data (frame rates, start-up times) | App Functionality, Analytics; and now **linked** |
+   | Diagnostics: Crash Data | App Functionality, Analytics; and now **linked** |
+   | Diagnostics: Other Diagnostic Data (the last steps before a crash, the phone's model) | App Functionality, Analytics |
+
+   The tracking answer stays as build 10's (Yes, the Device ID, for the ads
+   alone). If Firebase's version changes, update the label and `IosBuild`
+   together (`tool/check.sh` holds the manifest to Firebase's own manifests).
 
    Sign in with Apple adds nothing to this list: the app asks Apple for no
    scopes, so neither the name nor the email is ever requested, and the Apple

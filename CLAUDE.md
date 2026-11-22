@@ -302,7 +302,27 @@ changing architecture; each ADR says what would make us reverse it.
   `RemoteConfig.androidlib/res/values/firebase-ids.xml` holds what the plugin
   would generate from `Assets/google-services.json`; a test keeps them equal.
   There is no Firebase Unity SDK: the androidlib's Java bridge is the whole
-  Android side, as with Play Games.
+  Android side, as with Play Games. The iPhone reads the console's own
+  `Assets/GoogleService-Info.plist`, which the post-process copies into the
+  app bundle; a test holds it to `google-services.json` (same project, the
+  Android package name as its bundle id).
+- **Firebase on the iPhone is `Plugins/iOS/CarromFirebase.mm`** (from build
+  11), the twin of the two androidlibs' bridges: `IosTelemetrySink` hands it
+  `TelemetryBatch`'s JSON, and `ClientConfigLoader` polls its Remote Config
+  answers once a frame (nothing calls back into C#). The SDKs are Swift
+  packages of one repository at one exact version (`IosBuild.FirebaseVersion`,
+  `IosFirebaseProject`), in every export as on Android, with
+  `CARROM_FIREBASE_SDK=1` defined so a missing header is a build error; check.sh
+  compiles the plugin both ways against headers `tool/ios_firebase_sdk.sh`
+  fetches. Analytics is the `FirebaseAnalyticsCore` product: the plain one
+  brings the advertising identifier and Google Ads' on-device conversion.
+  Firebase starts on UIKit's did-finish-launching notification, before any
+  C#, so Crashlytics sees the engine's start-up. Unity's Xcode project has no
+  Objective-C exceptions, so the plugin has no `@try` or `@synchronized`, and
+  checks first what would raise (a second `configure`, a missing plist).
+  Crashlytics on iOS keeps custom keys per session, not per report: a
+  report's own keys become the session's. Its dSYMs go up after an archive
+  with `tool/crashlytics_upload.sh ios`.
 - **Room voice is LiveKit behind `IVoiceLink`.** Only `Game/Voice/`
   (`Carrom.Voice`, its own asmdef) references the LiveKit package; it puts
   itself into `VoiceLinks` at start-up, so `Carrom.Game` and the compile
@@ -530,10 +550,10 @@ changing architecture; each ADR says what would make us reverse it.
   refuse anything else. The editor says `BuildNumber` (1).
 - **Store differences live in `PlatformRules`.** No "Coming soon" entry
   points, coin packs or hidden developer settings on iOS (App Review 2.1,
-  3.1.1, 2.3.1), no "Share usage and crash data" switch (an iPhone sends no
-  telemetry), and no text naming Play Games, Google or Android there (the
+  3.1.1, 2.3.1), and no text naming Play Games, Google or Android there (the
   tracking prompt's text included). Ad offers show on both since iPhone
-  build 10. A screen asks `PlatformRules`, never the platform itself; tests flip
+  build 10, and the "Share usage and crash data" switch since build 11, when
+  the iPhone started sending telemetry. A screen asks `PlatformRules`, never the platform itself; tests flip
   `PlatformRules.Ios` to check the iPhone's rules in the editor.
 - **iOS builds start Unity on the iOS target** (`-buildTarget iOS`, as
   `tool/unity.sh ios` does). `Editor/IosBuild.cs`, the Xcode post-process
@@ -541,20 +561,22 @@ changing architecture; each ADR says what would make us reverse it.
   compiled only under `UNITY_IOS`, and switching targets inside the run is too
   late for it. `tool/check.sh` compiles it against the iOS module's Xcode API.
   Keep the privacy manifest (`IosBuild.CollectedFor`) equal to the App
-  Privacy label in App Store Connect (`docs/ios-release.md`). The app's own
-  code sends no usage, crash or performance data from an iPhone (telemetry's
-  sink is Android's); an export with ads adds the ads SDK's types
-  (`IosBuild.AdsCollectedData`, held to the SDK's own manifest by
-  `IosAdsTests`), and an iOS telemetry sink would add its own to both.
+  Privacy label in App Store Connect (`docs/ios-release.md`). Every export
+  declares the usage and crash data Firebase receives
+  (`IosBuild.TelemetryCollectedData`, linked and never for tracking, held to
+  Firebase's own manifests by `IosFirebaseTests`; its Analytics ships none, so
+  the list states that part itself), and an export with ads adds the ads SDK's
+  types (`IosBuild.AdsCollectedData`, held to the SDK's own manifest by
+  `IosAdsTests`).
   `NSPrivacyTracking` stays false even with ads: true needs tracking domains,
   and iOS blocks those for every player who has not allowed tracking, which
   would stop their ads. The device ID's own entry says it tracks.
-- **The iPhone's ads tests run without Unity** (`dotnet/Carrom.IosAds.Tests`,
+- **The iPhone's ads and Firebase tests run without Unity** (`dotnet/Carrom.IosAds.Tests`,
   in `tool/check.sh` when iOS Build Support is installed), the Xcode ones on
   the iOS module's own trampoline project through its real Xcode API
   (`CARROM_XCODE`). The test assembly's asmdef overrides references, so its
   tests never name `UnityEditor.iOS.Xcode` types: they ask `IosAdsProject`'s
-  string helpers and parse plists with `XDocument`.
+  and `IosFirebaseProject`'s string helpers and parse plists with `XDocument`.
 - **The iOS floor is 16.0, and LiveKit sets it** (`IosBuild.MinimumIos`).
   Its WebRTC objects say minos 14, but its own C++ bridge was built for
   26.5 and imports `objc_release_x21`, which libobjc has only from iOS 16:
@@ -581,15 +603,16 @@ changing architecture; each ADR says what would make us reverse it.
   `Analytics.Event`, `Crash.Log`/`Key`/`Report`/`Failure` never throw and
   never log: the log hook turns Unity's exceptions and errors into
   non-fatals, so a log line from inside telemetry would report itself. Calls
-  only queue; JNI happens in `Telemetry.Drain` on Unity's main thread (the
-  player-loop system), or on the watchdog's thread after
+  only queue; JNI (on the iPhone, the plugin call) happens in
+  `Telemetry.Drain` on Unity's main thread (the player-loop system), or on
+  the watchdog's thread after
   `AndroidJNI.AttachCurrentThread`, with the bridge class the main thread
   found (an attached native thread cannot look up the app's classes). JNI
   says an attached thread must detach before it exits (ART can abort the app
   when one does not), so the watchdog parks for good after its last report
   instead of returning. No sink
-  is installed outside an Android player, so the editor, tests and iOS send
-  nothing. Consent is `Telemetry.Decide`: Settings' toggle off sends nothing,
+  is installed outside an Android or iPhone player, so the editor and tests
+  send nothing. Consent is `Telemetry.Decide`: Settings' toggle off sends nothing,
   under 13 gets crash reports only and no user id, a development build no
   analytics unless asked. Code outside `Game/Telemetry/` announces through
   events of its own (`SignInLog.Reported`, `AccountLog.Reported`,
@@ -623,7 +646,9 @@ changing architecture; each ADR says what would make us reverse it.
   `AwaitableExtensions` with the online and account code that reports
   through them, and `dotnet/Carrom.Telemetry.Tests` adds
   `TelemetryBatch`, `FrameTimes` and `ClientConfig` (with the `AdMobIds` and
-  `AppConfig` it reads). Keep UnityEngine out of those files.
+  `AppConfig` it reads); `dotnet/Carrom.IosAds.Tests` builds `TelemetryBatch`
+  too, to hold CarromFirebase.mm to every operation it writes. Keep
+  UnityEngine out of those files.
 - **Graphics tiers change the picture, never the game.** Low / Medium /
   High come from `DeviceTier.Detect` (cut-offs in `ClientConfig`), the
   player's pick in Settings, or a step-down; what each draws is `TierLook`.

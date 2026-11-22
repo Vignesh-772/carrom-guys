@@ -80,7 +80,7 @@ namespace Carrom.Play.Tests
         }
 
         [UnityTest]
-        public IEnumerator OnIosSettingsOffersNoUsageSharingBecauseNothingIsSent()
+        public IEnumerator SettingsOffersTheUsageSharingSwitchOnBothStoresBecauseBothSend()
         {
             yield return TestBoot.Main();
             var app = App.Instance;
@@ -90,8 +90,8 @@ namespace Carrom.Play.Tests
             {
                 PlatformRules.Ios = true;
                 var sheet = Screens.SettingsSheet(() => { }, null);
-                Assert.That(Labels(sheet), Has.No.Member(Screens.ShareUsageLabel),
-                    "an iPhone sends no usage or crash data (no telemetry sink), so a switch for it would promise collection the privacy label denies");
+                Assert.That(Labels(sheet), Has.Member(Screens.ShareUsageLabel),
+                    "an iPhone sends Firebase Analytics and Crashlytics (IosTelemetrySink), and the privacy policy promises the switch that stops them");
                 PlatformRules.Ios = false;
                 sheet = Screens.SettingsSheet(() => { }, null);
                 Assert.That(Labels(sheet), Has.Member(Screens.ShareUsageLabel), "Android players can turn telemetry off");

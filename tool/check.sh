@@ -5,9 +5,10 @@
 # the telemetry rules, the account rules' EditMode tests over Unity
 # stand-ins, a compile of every Unity runtime script against the editor's
 # engine DLLs (as the editor, an Android player and the iOS target see
-# them), the iOS native plugins (CarromAds.mm with and without the ads SDK's
-# real headers, fetched by tool/ios_ads_sdk.sh), and the iPhone's rewarded-ads
-# tests, the Xcode project edits included.
+# them), the iOS native plugins (CarromAds.mm and CarromFirebase.mm, each with
+# and without its SDK's real headers, fetched by tool/ios_ads_sdk.sh and
+# tool/ios_firebase_sdk.sh), and the iPhone's rewarded-ads and Firebase tests,
+# the Xcode project edits included.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
@@ -51,6 +52,7 @@ else
   "$DOTNET" build dotnet/Carrom.UnityCompile.iOS -v q --nologo
 fi
 GMA_FRAMEWORK=""
+FIREBASE_MANIFESTS=""
 if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
   echo "== the iOS native plugins compile against the iOS SDK"
   mkdir -p build
@@ -80,14 +82,33 @@ if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
   else
     exit 1
   fi
+  # As an export without Firebase's packages would build it: stubs, nothing of Firebase referenced.
+  "${IOS_CXX[@]}" -c unity/Assets/Plugins/iOS/CarromFirebase.mm -o build/CarromFirebase-without-sdk.o
+  if nm -u build/CarromFirebase-without-sdk.o | grep -q -E '_FIR[A-Z]'; then
+    echo "CarromFirebase.mm without the Firebase SDK still references it"; exit 1
+  fi
+  echo "== ... and CarromFirebase.mm against the pinned Firebase headers (IosBuild.FirebaseVersion)"
+  FB_RC=0
+  FB_PATHS="$(tool/ios_firebase_sdk.sh "${CARROM_IOS_FIREBASE_SDK_DIR:-build/ios-firebase-sdk}")" || FB_RC=$?
+  if [[ $FB_RC -eq 0 ]]; then
+    # CARROM_FIREBASE_SDK=1 as IosBuild defines it for UnityFramework with the packages (IosBuild.FirebaseDefine).
+    "${IOS_CXX[@]}" -DCARROM_FIREBASE_SDK=1 -F "$(sed -n 1p <<<"$FB_PATHS")" -I "$(sed -n 2p <<<"$FB_PATHS")" \
+      -c unity/Assets/Plugins/iOS/CarromFirebase.mm -o build/CarromFirebase.o
+    nm -u build/CarromFirebase.o | grep -q 'OBJC_CLASS_$_FIRCrashlytics' || { echo "CarromFirebase.mm compiled without Firebase's code"; exit 1; }
+    FIREBASE_MANIFESTS="$(cd "$(sed -n 3p <<<"$FB_PATHS")" && pwd)"
+  elif [[ $FB_RC -eq 2 ]]; then
+    echo "   (not checked: the Firebase SDK could not be downloaded; run again online)"
+  else
+    exit 1
+  fi
 fi
 
-# The iPhone's rewarded ads without Unity: the tracking decision, the plugin's order of
-# calls, Info.plist, the privacy manifest (held to the fetched SDK's own) and the Swift
-# packages written into the iOS module's own trampoline project.
+# The iPhone's rewarded ads and Firebase without Unity: the tracking decision, the plugins'
+# order of calls and text, Info.plist, the privacy manifest (held to the fetched SDKs' own)
+# and the Swift packages written into the iOS module's own trampoline project.
 if [[ -d "$UNITY_IOS_MODULE" ]]; then
-  echo "== iPhone rewarded ads: tracking, the plugin, Info.plist, privacy manifest, Swift packages"
-  CARROM_GMA_FRAMEWORK="$GMA_FRAMEWORK" "$DOTNET" test dotnet/Carrom.IosAds.Tests -c Release -v q --nologo
+  echo "== iPhone rewarded ads and Firebase: tracking, the plugins, Info.plist, privacy manifest, Swift packages"
+  CARROM_GMA_FRAMEWORK="$GMA_FRAMEWORK" CARROM_FIREBASE_MANIFESTS="$FIREBASE_MANIFESTS" "$DOTNET" test dotnet/Carrom.IosAds.Tests -c Release -v q --nologo
 fi
 
 echo "All checks passed."

@@ -66,7 +66,7 @@ namespace Carrom.Game
         static volatile bool _decided, _analytics, _crashes, _configPending;
         static string _userId;
 
-        /// <summary>False until a real sink is installed (an Android player, or a test): every facade stops here.</summary>
+        /// <summary>False until a real sink is installed (an Android or iPhone player, or a test): every facade stops here.</summary>
         public static bool Active => !(_sink is NullTelemetrySink);
         public static ITelemetrySink Sink => _sink;
         public static bool AnalyticsOn => _decided && _analytics;

@@ -7,12 +7,33 @@
 #   tool/unity.sh aab CODE NAME          # writes build/carrom.aab and build/crashlytics-build-id.xml
 #   tool/crashlytics_upload.sh [AAB]     # default build/carrom.aab
 #
+#   tool/unity.sh ios-upload             # writes build/carrom.xcarchive, packages in build/ios-packages
+#   tool/crashlytics_upload.sh ios [ARCHIVE]
+#
+# The iPhone needs no firebase CLI: Crashlytics' own upload-symbols, from the
+# Swift package the archive was built with, sends the archive's dSYMs
+# (UnityFramework's carries IL2CPP's code) under the app in
+# GoogleService-Info.plist. Run it once per iPhone release, online.
+#
 # Run it once per release, from a machine whose firebase CLI (npm i -g
 # firebase-tools) is logged in to the carrom-guys project with Crashlytics
 # access. The symbol upload runs Java (17 is fine) and reads ~76 MB for arm64
 # libil2cpp alone. DRY_RUN=1 builds the native symbols without sending them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+if [[ "${1:-}" == ios ]]; then
+    ARCHIVE="${2:-build/carrom.xcarchive}"
+    UPLOAD=build/ios-packages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols
+    PLIST=unity/Assets/GoogleService-Info.plist
+    [ -d "$ARCHIVE/dSYMs" ] || { echo "no dSYMs in $ARCHIVE: run tool/unity.sh ios-upload first"; exit 1; }
+    [ -x "$UPLOAD" ] || { echo "no $UPLOAD: tool/unity.sh ios-upload keeps the Swift packages there"; exit 1; }
+    ls -1 "$ARCHIVE/dSYMs"
+    if [ -n "${DRY_RUN:-}" ]; then echo "(dry run: nothing sent)"; exit 0; fi
+    "$UPLOAD" -gsp "$PLIST" -p ios "$ARCHIVE/dSYMs"
+    exit 0
+fi
+
 AAB="${1:-build/carrom.aab}"
 OUT="build/crashlytics"
 ID_XML="$(dirname "$AAB")/crashlytics-build-id.xml"
