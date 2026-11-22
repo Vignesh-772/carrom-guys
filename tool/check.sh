@@ -70,7 +70,9 @@ if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
     # CARROM_ADS_SDK=1 as IosBuild defines it for UnityFramework with the packages (IosBuild.AdsDefine).
     "${IOS_CXX[@]}" -DCARROM_ADS_SDK=1 -F "$GMA_SLICE" -F "$UMP_SLICE" -c unity/Assets/Plugins/iOS/CarromAds.mm -o build/CarromAds.o
     nm -u build/CarromAds.o | grep -q 'GADRewardedAd' || { echo "CarromAds.mm compiled without the ads SDK's code"; exit 1; }
-    GMA_FRAMEWORK="$GMA_SLICE/GoogleMobileAds.framework"
+    # Absolute: dotnet test runs the tests from their bin folder, where a relative path finds
+    # nothing and the manifest test quietly skips itself.
+    GMA_FRAMEWORK="$(cd "$GMA_SLICE" && pwd)/GoogleMobileAds.framework"
   elif [[ $SDK_RC -eq 2 ]]; then
     echo "   (not checked: the ads SDK could not be downloaded; run again online)"
   else
