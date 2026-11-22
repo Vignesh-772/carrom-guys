@@ -9,6 +9,9 @@
 // written on the main thread only (UIKit's, which on iOS is Unity's too), and
 // each call answers exactly once, with one of the status words below. Nothing
 // here throws back into Unity: an ad that fails costs a reward, never the game.
+// Unity's Xcode project compiles without Objective-C exceptions, so nothing here
+// may @try: errors arrive as NSError, and an SDK that raised would take the app
+// with it, as in any app (tool/check.sh compiles this file as Unity does).
 //
 // The reward is not this file's business. The ad carries the server's ticket as
 // server-side-verification custom data, AdMob tells the server when it was
@@ -322,7 +325,6 @@ int CarromAdsGatherConsent(int underAgeOfConsent, int mayShowForm)
 #if CARROM_ADS
     if (CarromAdsAvailable())
     {
-        @try
         {
             UMPRequestParameters* parameters = [[UMPRequestParameters alloc] init];
             parameters.tagForUnderAgeOfConsent = underAgeOfConsent != 0;
@@ -341,10 +343,6 @@ int CarromAdsGatherConsent(int underAgeOfConsent, int mayShowForm)
                                                                                                        CarromAdsDescribe(formError));
                                                                                    }];
                                        }];
-        }
-        @catch (NSException* e)
-        {
-            CarromAdsAnswer(call, CarromAdsFailed, nil, e.reason);
         }
         return call;
     }
@@ -457,12 +455,10 @@ int CarromAdsLoad(const char* unit, const char* audience, int personalised)
             return call;
         }
         carromAdsWaitingForLoad[key] = [NSMutableArray arrayWithObject:@(call)];
-        @try
         {
             // Before the SDK starts too: a child's first ad must not start it without the tags.
             CarromAdsConfigure(who, personal);
             CarromAdsStart(^{
-                @try
                 {
                     // Again just before this request: another audience's load may have set its own since.
                     CarromAdsConfigure(who, personal);
@@ -493,16 +489,7 @@ int CarromAdsLoad(const char* unit, const char* audience, int personalised)
                                       else dispatch_async(dispatch_get_main_queue(), done);
                                   }];
                 }
-                @catch (NSException* e)
-                {
-                    CarromAdsLoadFinished(key, CarromAdsFailed, nil, e.reason);
-                }
             });
-        }
-        @catch (NSException* e)
-        {
-            // Answers every call waiting on this load, not just this one, or they wait for ever.
-            CarromAdsLoadFinished(key, CarromAdsFailed, nil, e.reason);
         }
         return call;
     }
@@ -533,7 +520,6 @@ int CarromAdsShow(const char* userId, const char* customData)
             CarromAdsAnswer(call, CarromAdsNotReady, nil, @"no ad loaded");
             return call;
         }
-        @try
         {
             GADServerSideVerificationOptions* ssv = [[GADServerSideVerificationOptions alloc] init];
             ssv.userIdentifier = CarromAdsString(userId);
@@ -555,10 +541,6 @@ int CarromAdsShow(const char* userId, const char* customData)
                      userDidEarnRewardHandler:^{
                          showing.earned = YES;
                      }];
-        }
-        @catch (NSException* e)
-        {
-            CarromAdsAnswer(call, CarromAdsFailed, nil, e.reason);
         }
         return call;
     }
