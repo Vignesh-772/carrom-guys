@@ -54,7 +54,9 @@ GMA_FRAMEWORK=""
 if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
   echo "== the iOS native plugins compile against the iOS SDK"
   mkdir -p build
-  IOS_CXX=(xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -arch arm64 -miphoneos-version-min=16.0 -Wall -Wextra -Werror)
+  # -fno-objc-exceptions: Unity's Xcode project sets GCC_ENABLE_OBJC_EXCEPTIONS = NO, where
+  # @try and @synchronized do not compile (CarromAds.mm once passed here and failed there).
+  IOS_CXX=(xcrun -sdk iphoneos clang++ -x objective-c++ -fobjc-arc -fno-objc-exceptions -arch arm64 -miphoneos-version-min=16.0 -Wall -Wextra -Werror)
   "${IOS_CXX[@]}" -c unity/Assets/Plugins/iOS/CarromNative.mm -o build/CarromNative.o
   # As an export with no AdMob app id builds it: no ads SDK, and nothing of tracking.
   "${IOS_CXX[@]}" -c unity/Assets/Plugins/iOS/CarromAds.mm -o build/CarromAds-without-sdk.o

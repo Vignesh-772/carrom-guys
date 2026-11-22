@@ -459,6 +459,14 @@ namespace Carrom.Progress.Tests
         }
 
         [Test]
+        public void ThePluginNeedsNoObjectiveCExceptions()
+        {
+            string code = Regex.Replace(Read(PluginPath), @"//[^\n]*", "");
+            Assert.That(code, Does.Not.Contain("@try").And.Not.Contain("@catch").And.Not.Contain("@synchronized"),
+                "Unity's Xcode project compiles without Objective-C exceptions: the iPhone build fails on @try and @synchronized");
+        }
+
+        [Test]
         public void ThePluginIsBuiltIntoTheIphonePlayerOnly()
         {
             string meta = Read(PluginPath + ".meta");
