@@ -4,6 +4,7 @@
 #   tool/unity.sh apk         development APK  -> build/carrom-dev.apk
 #   tool/unity.sh aab CODE    signed release AAB -> build/carrom.aab (needs CARROM_KEYSTORE…; CARROM_ADMOB_APP_ID= builds it without ads)
 #   tool/unity.sh capture     render the game to build/screens/*.png (PlayMode Capture tests)
+#   tool/unity.sh capture-ios the interface as App Store screenshots -> build/screens-ios (1206x2622, iPhone rules)
 #   tool/unity.sh open        open the project in the editor
 #   tool/unity.sh ios BUILD [VERSION]  App Store Xcode project -> build/ios (needs CARROM_APPLE_TEAM_ID)
 #   tool/unity.sh ios-dev [sim]        development Xcode project -> build/ios-dev (sim: for the Simulator)
@@ -42,6 +43,16 @@ case "${1:-}" in
       -testResults "$PWD/build/capture.xml" -logFile build/unity-capture.log || true
     grep -o 'result="[A-Za-z]*"' build/capture.xml | head -1
     ls -1 build/screens 2>/dev/null
+    ;;
+  capture-ios)
+    # The interface at the iPhone size App Store Connect takes (1206x2622, its "medium
+    # display" slot) under the iPhone's rules: the store screenshots, in build/screens-ios.
+    rm -rf build/screens-ios
+    CARROM_CAPTURE_IPHONE=1 "$UNITY" -batchmode -projectPath unity -runTests -testPlatform PlayMode \
+      -testFilter Carrom.Play.Tests.CaptureInterface \
+      -testResults "$PWD/build/capture-ios.xml" -logFile build/unity-capture-ios.log || true
+    grep -o 'result="[A-Za-z]*"' build/capture-ios.xml | head -1
+    ls -1 build/screens-ios 2>/dev/null
     ;;
   open)
     "$UNITY" -projectPath unity &
