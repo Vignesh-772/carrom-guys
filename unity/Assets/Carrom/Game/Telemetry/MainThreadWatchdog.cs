@@ -4,7 +4,9 @@
 // the beat TelemetryLoop gives every frame; when the app has focus and no
 // frame has finished for HangSeconds, it reports a MainThreadHang non-fatal
 // itself, through the sink's direct path (the queue drains on the very thread
-// that is stuck), with the screen and the last breadcrumbs.
+// that is stuck), with the screen and the last breadcrumbs. On the iPhone,
+// Unity's main thread is UIKit's, so a stuck frame freezes the screen just the
+// same, and iOS's own watchdog only judges launches.
 //
 // The direct path calls JNI from this thread: AndroidTelemetrySink attaches it
 // to the JVM first and reuses the bridge class the main thread looked up. An

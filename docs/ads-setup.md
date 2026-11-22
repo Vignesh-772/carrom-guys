@@ -47,7 +47,7 @@ credits, after AdMob's signed callback.
 | AdMob app id, Android | `ca-app-pub-9895139429144805~3704187033` | `AdMobIds.OwnerAppIdAndroid`: every release carries it unless the build names another (`CARROM_ADMOB_APP_ID=…` or `-admobAppId …`). `CARROM_ADMOB_APP_ID=` (empty) builds a release without the ads SDK. |
 | AdMob app id, iOS | `ca-app-pub-9895139429144805~1222711540` | `AdMobIds.OwnerAppIdIos`: every iPhone release carries it in Info.plist (`GADApplicationIdentifier`) unless the build names another (`CARROM_ADMOB_APP_ID_IOS=…` or `-admobAppId …`; never `CARROM_ADMOB_APP_ID`, which is Android's). `CARROM_ADMOB_APP_ID_IOS=` (empty) builds an iPhone release without the ads SDK. |
 | Rewarded ad unit, Android | `ca-app-pub-9895139429144805/4634125324` | Compiled in (`AdMobIds.OwnerRewardedUnitAndroid`) and the template's default for Remote Config `admob_rewarded_unit_android` (the unit the app loads; change it there without a build). Also the admin dashboard's `ads.rewarded_ad_units` (the units whose callbacks the server credits): `4634125324`. |
-| Rewarded ad unit, iOS | `ca-app-pub-9895139429144805/3657303192` | Compiled in (`AdMobIds.OwnerRewardedUnitIos`) and the template's default for Remote Config `admob_rewarded_unit_ios` (the iPhone app does not fetch Remote Config yet, so the compiled one is what it loads). Also the admin dashboard's `ads.rewarded_ad_units`: `3657303192`, beside Android's. |
+| Rewarded ad unit, iOS | `ca-app-pub-9895139429144805/3657303192` | Compiled in (`AdMobIds.OwnerRewardedUnitIos`) and the template's default for Remote Config `admob_rewarded_unit_ios` (what an iPhone loads: the compiled one until its first fetch, and always before build 11, which brought Remote Config to the iPhone). Also the admin dashboard's `ads.rewarded_ad_units`: `3657303192`, beside Android's. |
 | SSV callback URL | `https://api.vickyapp.in/carrom/v1/ads/ssv` | On every rewarded unit in AdMob (below), both platforms'. |
 | Consent message | | AdMob → Privacy & messaging (below). |
 
@@ -109,9 +109,9 @@ its own app.
   While the list is empty, the server credits any unit and logs a warning on
   every callback. Fill it before launch.
 - `flags.rewarded_ads`: switches every offer off without a build, on both
-  platforms. It is the only remote off switch for the iPhone's ads until the
-  iPhone app fetches Remote Config (an empty `admob_rewarded_unit_ios` would
-  then close them there alone).
+  platforms. From iPhone build 11, which fetches Remote Config, an empty
+  `admob_rewarded_unit_ios` closes them on the iPhone alone; for builds 9
+  and 10 this flag is the only remote off switch.
 - `economy.ad_coins`, `economy.ad_room_cards`, `economy.ad_daily_cap`:
   what a watched ad pays, and how many a day. The app's words come from
   these values.
@@ -124,8 +124,8 @@ its own app.
   and the iOS unit. Development builds always load Google's test unit,
   whatever is set here.
 - `admob_rewarded_unit_ios`: the same for the iPhone, which refuses the
-  Android unit. Not fetched yet: the iPhone app has no Firebase, so it loads
-  the compiled default (the owner's iOS unit) until it does.
+  Android unit. Fetched from build 11 (`CarromFirebase.mm`); builds 9 and 10
+  have no Firebase and load the compiled default (the owner's iOS unit).
 
 ### app-ads.txt
 

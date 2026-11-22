@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>382383627088-k0a2norjcv2b6in8p4be3qeblrub4g4k.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.382383627088-k0a2norjcv2b6in8p4be3qeblrub4g4k</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>382383627088-4kcip4krl1fp2gcc4rnaj8inp5jcan3d.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyDyby89bkPRqt6TmvqIxQ9criFgqPFGdx8</string>
+	<key>GCM_SENDER_ID</key>
+	<string>382383627088</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>in.vickyapp.carromguys</string>
+	<key>PROJECT_ID</key>
+	<string>carrom-guys</string>
+	<key>STORAGE_BUCKET</key>
+	<string>carrom-guys.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:382383627088:ios:36b24084b87c91f6646a55</string>
+</dict>
+</plist>

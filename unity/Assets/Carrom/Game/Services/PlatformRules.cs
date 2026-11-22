@@ -14,9 +14,9 @@
 //  - no hidden developer settings in an App Store build: App Review refuses
 //    hidden features (guideline 2.3.1), so the server field that seven taps
 //    on the version reveal exists on iOS only in development builds;
-//  - no "Share usage and crash data" switch on iOS: telemetry installs no sink
-//    there this release, and a switch for collection that never happens would
-//    contradict the privacy label, which declares none;
+//  - the "Share usage and crash data" switch on both: since iOS build 11 the
+//    iPhone sends Firebase Analytics and Crashlytics too (IosTelemetrySink), so
+//    its players get the same off switch the privacy label and policy promise;
 //  - tournament rooms on both stores alike, and only while they work: the
 //    entry shows when the server's `tournaments` flag is on and is hidden,
 //    never "Coming soon", when it is off (owner's item 14, 22 October 2026).
@@ -62,8 +62,11 @@ namespace Carrom.Game.Services
         /// </summary>
         public static bool TournamentEntry(bool tournamentsFlag) => tournamentsFlag;
 
-        /// <summary>Whether Settings offers the usage and crash data switches: only where telemetry sends anything.</summary>
-        public static bool UsageSharing => !Ios;
+        /// <summary>
+        /// Whether Settings offers the usage and crash data switches: wherever telemetry sends
+        /// anything, which since iOS build 11 is both stores.
+        /// </summary>
+        public static bool UsageSharing => true;
 
         /// <summary>Whether Settings may reveal the developers' server field, in a build of that kind.</summary>
         public static bool DeveloperServer(bool developmentBuild) => developmentBuild || !Ios;

@@ -1,7 +1,8 @@
-// Where telemetry goes. Anywhere but an Android player (the editor, the
-// compile harness, the tests, iOS for now) nothing is installed and every call
-// stops at Telemetry.Active; on Android the sink is AndroidTelemetrySink, which
-// hands the Firebase SDKs one JSON batch per frame (TelemetryBatch).
+// Where telemetry goes. Anywhere but an Android or iPhone player (the editor,
+// the compile harness, the tests) nothing is installed and every call stops at
+// Telemetry.Active; on Android the sink is AndroidTelemetrySink and on the
+// iPhone IosTelemetrySink, each handing the Firebase SDKs one JSON batch per
+// frame (TelemetryBatch).
 //
 // Pure managed code with no Unity API: the net check compiles it with the
 // online layer that reports through it.

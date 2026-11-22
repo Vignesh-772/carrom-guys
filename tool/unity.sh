@@ -73,8 +73,11 @@ case "${1:-}" in
       AUTH=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "${ASC_KEY_ID:?}" -authenticationKeyIssuerID "${ASC_ISSUER_ID:?}")
     fi
     rm -rf build/carrom.xcarchive build/ios-export
+    # The Swift packages in a known place: Crashlytics' upload-symbols comes with them
+    # (tool/crashlytics_upload.sh ios, after this).
     xcodebuild -project build/ios/Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
       -destination 'generic/platform=iOS' -archivePath build/carrom.xcarchive \
+      -clonedSourcePackagesDirPath build/ios-packages \
       -allowProvisioningUpdates ${AUTH[@]+"${AUTH[@]}"} DEVELOPMENT_TEAM="$CARROM_APPLE_TEAM_ID" archive
     cp tool/ios-export.plist build/ios-export.plist
     plutil -replace teamID -string "$CARROM_APPLE_TEAM_ID" build/ios-export.plist

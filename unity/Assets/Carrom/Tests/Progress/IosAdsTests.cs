@@ -108,7 +108,7 @@ namespace Carrom.Progress.Tests
         {
             Assert.That(ClientConfig.Keys, Does.Contain("admob_rewarded_unit_ios"));
             Assert.That(ClientConfig.Defaults.AdMobRewardedUnitIos, Is.EqualTo(AdMobIds.OwnerRewardedUnitIos),
-                "the iPhone app has no Remote Config yet, so the compiled default is what every iPhone loads");
+                "what every iPhone loads until its first Remote Config fetch lands (and every iPhone before build 11)");
             Assert.That(ClientConfig.Defaults.AdMobRewardedUnit(AdPlatform.Ios), Is.EqualTo(AdMobIds.OwnerRewardedUnitIos));
             Assert.That(ClientConfig.Defaults.AdMobRewardedUnit(AdPlatform.Android), Is.EqualTo(AdMobIds.OwnerRewardedUnitAndroid));
 
@@ -551,9 +551,10 @@ namespace Carrom.Progress.Tests
             Assert.That(IosBuild.CollectedFor(true).Select(c => c.Type), Is.Unique, "one entry per data type");
 
             var plain = DataTypes(IosBuild.PrivacyManifest(ads: false));
-            foreach (var type in new[] { "NSPrivacyCollectedDataTypeAdvertisingData", "NSPrivacyCollectedDataTypeProductInteraction", "NSPrivacyCollectedDataTypeCrashData" })
-                Assert.That(plain.ContainsKey(type), Is.False, $"an export without ads collects no {type}: the label would claim what never happens");
-            Assert.That(ValueOf(plain["NSPrivacyCollectedDataTypeDeviceID"], "NSPrivacyCollectedDataTypeTracking").Name.LocalName, Is.EqualTo("false"));
+            Assert.That(plain.ContainsKey("NSPrivacyCollectedDataTypeAdvertisingData"), Is.False,
+                "an export without ads collects no advertising data: the label would claim what never happens");
+            Assert.That(plain.Values.Select(t => ValueOf(t, "NSPrivacyCollectedDataTypeTracking").Name.LocalName), Has.All.EqualTo("false"),
+                "and tracks no one: Firebase's Analytics has no advertising identifier");
         }
 
         /// <summary>
