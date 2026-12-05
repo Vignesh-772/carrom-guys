@@ -564,7 +564,7 @@ namespace Carrom.Play.Tests
             var seats = new[]
             {
                 new SeatInfo { Name = Settings.PlayerName, Kind = SeatKind.Local },
-                new SeatInfo { Name = "Nisha", Kind = SeatKind.Computer, Level = 4, Style = "steady", CharacterId = "nisha" },
+                new SeatInfo { Name = "Kashvi", Kind = SeatKind.Computer, Level = 4, Style = "steady", CharacterId = "nisha" },
             };
             return new DevCareerSession(new LocalSession(new GameConfig(Mode.Classic, 2), seats), "d3", "Tondiarpet Trophy · Semi-final", "");
         }
