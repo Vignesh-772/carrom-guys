@@ -138,6 +138,33 @@ namespace Carrom.Play.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator TheLoadingViewsLogoKeepsCarromOnOneLineOnAnIphone()
+        {
+            yield return TestBoot.Main();
+            var app = Object.FindAnyObjectByType<App>();
+            // An iPhone 15's screen: the panel lays out 1080 wide at a scale of 1179/1080.
+            var rt = new RenderTexture(1179, 2556, 0, RenderTextureFormat.ARGB32);
+            app.Ui.Panel.targetTexture = rt;
+            var loading = LoadingScreen.Show(app.Ui);
+            try
+            {
+                for (int i = 0; i < 20; i++) yield return null;
+                var word = loading.View.Query<Label>().Where(l => l.text == "CARROM").First();
+                Assert.That(word, Is.Not.Null, "the loading view shows the lobby's logo");
+                Assert.That(word.resolvedStyle.whiteSpace, Is.EqualTo(WhiteSpace.NoWrap), "CARROM is one word and must never break");
+                var oneLine = word.MeasureTextSize(word.text, float.NaN, VisualElement.MeasureMode.Undefined, float.NaN, VisualElement.MeasureMode.Undefined);
+                Assert.That(word.layout.height, Is.EqualTo(oneLine.y).Within(1f),
+                    "the logo's word is drawn on one line: in a box that shrinks to it, the M used to wrap onto a second line on the iPhone");
+            }
+            finally
+            {
+                loading.Remove();
+                app.Ui.Panel.targetTexture = null;
+                rt.Release();
+            }
+        }
+
         sealed class Stub : IProgression
         {
             public LevelInfo Level => new LevelInfo();
