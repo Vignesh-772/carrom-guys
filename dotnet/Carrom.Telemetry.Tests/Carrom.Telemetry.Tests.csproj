@@ -19,6 +19,8 @@
     <!-- ClientConfig checks its AdMob unit with AdMobIds, which reads the server's unit list from AppConfig: all three are pure. -->
     <Compile Include="../../unity/Assets/Carrom/Game/Services/ClientConfig.cs;../../unity/Assets/Carrom/Game/Services/Online/AdMobIds.cs;../../unity/Assets/Carrom/Game/Net/AppConfig.cs" />
     <Compile Include="../../unity/Assets/Carrom/Tests/Telemetry/TelemetryTests.cs" />
+    <!-- ClientConfig's own pure rules, while it is compiled here anyway. -->
+    <Compile Include="../../unity/Assets/Carrom/Tests/Progress/ComputerNamesTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

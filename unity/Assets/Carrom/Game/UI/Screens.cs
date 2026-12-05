@@ -2,6 +2,7 @@
 // themselves live in HomeScreen, SetupSheet and friends; everything here works
 // with no account and no network.
 using System;
+using System.Collections.Generic;
 using Carrom.Core;
 using Carrom.Game.Play;
 using Carrom.Game.Services;
@@ -43,11 +44,23 @@ namespace Carrom.Game.UI
             _ => "Pocket your colour, then cover the queen. Relaxed classic rules.",
         };
 
-        public static SeatInfo[] Seats(SetupChoice c, bool vsComputer)
+        static readonly System.Random NameDraw = new System.Random();
+
+        /// <summary>One game's computer opponents' names, drawn from Remote Config's list (ClientConfig.DrawComputerNames).</summary>
+        public static IReadOnlyList<string> ComputerNames(SetupChoice c) =>
+            ClientConfig.Current.DrawComputerNames(Math.Max(0, c.Players - 1), Settings.PlayerName, NameDraw);
+
+        /// <summary>
+        /// The seats of a local game. Against the computer, <paramref name="computerNames"/> names its
+        /// seats in order (a rematch passes the first game's, so the opponents stay who they were);
+        /// without them a fresh set is drawn.
+        /// </summary>
+        public static SeatInfo[] Seats(SetupChoice c, bool vsComputer, IReadOnlyList<string> computerNames = null)
         {
             var seats = new SeatInfo[c.Players];
             string[] names = { Settings.PlayerName, "Player 2", "Player 3", "Player 4" };
-            var bots = ClientConfig.Current.ComputerNames;
+            var bots = vsComputer ? computerNames ?? ComputerNames(c) : null;
+            if (bots != null && bots.Count == 0) bots = ClientConfig.Defaults.ComputerNames;
             for (int p = 0; p < c.Players; p++)
             {
                 if (!vsComputer)
