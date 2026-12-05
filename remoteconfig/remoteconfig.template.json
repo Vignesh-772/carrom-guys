@@ -45,9 +45,9 @@
         },
         "computer_names": {
           "defaultValue": {
-            "value": "[\"Chotu\",\"Munna\",\"Guddu\"]"
+            "value": "[\"Samyutha\",\"Siddhu\",\"Aadhi\",\"Senthu\",\"Diya\",\"Johan\",\"Kashvi\",\"Krishita\",\"Rufus\",\"Nithya Priya\",\"Srinath\",\"Deepak\",\"Ramya\",\"Yukesh\",\"Kamalesh\",\"Gokulnath\"]"
           },
-          "description": "Names of computer opponents, given out in seat order: 1 to 8 names, up to 14 characters.",
+          "description": "Names of computer opponents: each game draws its own at random, none twice in a game and never the player's own name. 1 to 32 names, up to 14 characters. Builds before December 2026 took at most 8 and give out the first ones in seat order; a longer list leaves them on their own defaults.",
           "valueType": "JSON"
         }
       }

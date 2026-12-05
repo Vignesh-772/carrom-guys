@@ -356,7 +356,9 @@ namespace Carrom.Game
             Ui.Show(Screens.Setup(vsComputer, choice =>
             {
                 var config = new GameConfig(choice.Mode, choice.Players);
-                void Play() => StartSession(new LocalSession(config, Screens.Seats(choice, vsComputer)));
+                // Drawn once: a rematch is against the same opponents, not a new set of names.
+                var computerNames = vsComputer ? Screens.ComputerNames(choice) : null;
+                void Play() => StartSession(new LocalSession(config, Screens.Seats(choice, vsComputer, computerNames)));
                 _rematch = Play;
                 Play();
             }, GoHome), vsComputer ? "setup_computer" : "setup_pass");

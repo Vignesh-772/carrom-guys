@@ -48,6 +48,12 @@ namespace Carrom.Game.Services
         /// <summary>The setup sheet lays its cards out in one row; more than this do not fit.</summary>
         public const int MaxComputerLevels = 5;
 
+        /// <summary>The most computer names the console may list (each game draws from them).</summary>
+        public const int MaxComputerNames = 32;
+
+        /// <summary>The longest computer name the console may set.</summary>
+        public const int LongestComputerName = 14;
+
         public string PrivacyUrl = "https://carrom-guys.web.app/privacy";
         public string TermsUrl = "https://carrom-guys.web.app/terms";
         /// <summary>
@@ -67,8 +73,37 @@ namespace Carrom.Game.Services
             new ComputerLevel(7, "Expert"),
             new ComputerLevel(10, "Master"),
         };
-        /// <summary>The computer opponents' names, given out in seat order.</summary>
-        public IReadOnlyList<string> ComputerNames = new[] { "Chotu", "Munna", "Guddu" };
+        /// <summary>The computer opponents' names (owner's list, 5 December 2026); each game draws its own (<see cref="DrawComputerNames"/>).</summary>
+        public IReadOnlyList<string> ComputerNames = new[]
+        {
+            "Samyutha", "Siddhu", "Aadhi", "Senthu", "Diya", "Johan", "Kashvi", "Krishita",
+            "Rufus", "Nithya Priya", "Srinath", "Deepak", "Ramya", "Yukesh", "Kamalesh", "Gokulnath",
+        };
+
+        /// <summary>
+        /// Names for one game's <paramref name="count"/> computer seats, drawn at random from
+        /// <see cref="ComputerNames"/>: none twice in a game and none the player's own, while the
+        /// list has enough. With fewer names than seats the draw starts over, so a name repeats
+        /// rather than a seat going unnamed. In seat order, the human's seat not counted.
+        /// </summary>
+        public IReadOnlyList<string> DrawComputerNames(int count, string playerName, Random random)
+        {
+            string player = playerName?.Trim() ?? "";
+            var pool = ComputerNames.Where(n => !string.Equals(n, player, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            // Every name is the player's (a console list of one): better a namesake than nobody.
+            if (pool.Count == 0) pool = ComputerNames.ToList();
+            var drawn = new List<string>(Math.Max(0, count));
+            var bag = new List<string>();
+            for (int i = 0; i < count; i++)
+            {
+                if (bag.Count == 0) bag.AddRange(pool);
+                int k = random.Next(bag.Count);
+                drawn.Add(bag[k]);
+                bag.RemoveAt(k);
+            }
+            return drawn;
+        }
 
         public IReadOnlyList<string> MatchmakingTips = new[]
         {
@@ -214,7 +249,7 @@ namespace Carrom.Game.Services
             c.InviteMessage = Read("invite_message", Invitation, c.InviteMessage);
 
             c.ComputerLevels = Read("computer_levels", Levels, c.ComputerLevels);
-            c.ComputerNames = Read("computer_names", s => Strings(s, 8, 14), c.ComputerNames);
+            c.ComputerNames = Read("computer_names", s => Strings(s, MaxComputerNames, LongestComputerName), c.ComputerNames);
             c.MatchmakingTips = Read("matchmaking_tips", s => Strings(s, 20, 200), c.MatchmakingTips);
             c.MatchmakingTipSeconds = ReadValue("matchmaking_tip_seconds", s => Int(s, 2, 60)) ?? c.MatchmakingTipSeconds;
 
