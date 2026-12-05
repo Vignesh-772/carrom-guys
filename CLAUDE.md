@@ -198,6 +198,11 @@ changing architecture; each ADR says what would make us reverse it.
   Don't rely on default UI Toolkit styling — without a theme there is none.
   Board touches arrive through `UiRoot`'s full-screen layer; any overlay
   element must set `pickingMode = Ignore` or it will swallow aiming.
+- **`Ui` labels wrap by default** (`WhiteSpace.Normal`). A word that must
+  stay whole in a box that shrinks to fit it needs `WhiteSpace.NoWrap`: the
+  measured width can come up a fraction short of the drawn word (outline,
+  letter spacing, the iPhone's 1179/1080 scale), and the loading view's
+  CARROM broke its M onto a second line that way.
 - **Input System only.** `activeInputHandler` is the new Input System; the
   legacy `UnityEngine.Input` throws. Code that touches `UnityEngine.InputSystem`
   goes inside `#if ENABLE_INPUT_SYSTEM` so the compile harness (which has no

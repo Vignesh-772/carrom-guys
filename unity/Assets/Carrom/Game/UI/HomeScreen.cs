@@ -123,6 +123,11 @@ namespace Carrom.Game.UI
             carrom.style.unityTextOutlineWidth = 4;
             carrom.style.unityTextOutlineColor = Ui.Hex("#5e2503");
             carrom.style.letterSpacing = 4;
+            // One word, never two lines. The loading view shrinks to its content, and the width it
+            // measured came up a fraction short of the word as drawn (outline, letter spacing, an
+            // iPhone's 1179/1080 scale), so the M wrapped onto a line of its own.
+            carrom.style.whiteSpace = WhiteSpace.NoWrap;
+            carrom.style.flexShrink = 0;
             word.Add(carrom);
             box.Add(word);
             var guys = Widgets.Ribbon("GUYS", "red", 430 * k, 54 * k);
