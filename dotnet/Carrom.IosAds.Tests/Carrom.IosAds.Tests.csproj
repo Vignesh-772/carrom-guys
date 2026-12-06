@@ -39,7 +39,7 @@
     <Compile Include="$(Repo)/Core/**/*.cs" />
     <Compile Include="$(Repo)/Game/Telemetry/Telemetry.cs;$(Repo)/Game/Telemetry/TelemetrySink.cs;$(Repo)/Game/Telemetry/Analytics.cs;$(Repo)/Game/Telemetry/Crash.cs;$(Repo)/Game/Telemetry/ManagedStack.cs;$(Repo)/Game/Telemetry/TelemetryScrub.cs;$(Repo)/Game/Telemetry/EventNames.cs;$(Repo)/Game/Telemetry/AwaitableExtensions.cs;$(Repo)/Game/Telemetry/TelemetryBatch.cs" />
     <Compile Include="$(Repo)/Editor/IosBuild.cs;$(Repo)/Editor/IosAdsProject.cs;$(Repo)/Editor/IosFirebaseProject.cs" />
-    <Compile Include="$(Repo)/Tests/Progress/IosAdsTests.cs;$(Repo)/Tests/Progress/IosFirebaseTests.cs" />
+    <Compile Include="$(Repo)/Tests/Progress/IosAdsTests.cs;$(Repo)/Tests/Progress/IosFirebaseTests.cs;$(Repo)/Tests/Progress/IosCallAudioTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(UnityIos)/UnityEditor.iOS.Extensions.Xcode.dll" />

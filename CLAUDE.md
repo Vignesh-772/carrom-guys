@@ -342,8 +342,13 @@ changing architecture; each ADR says what would make us reverse it.
   `RTCAudioSessionConfiguration.webRTCConfiguration` once audio starts, and
   that has no default-to-speaker, so every call went to the earpiece:
   `CallAudio.mm` rewrites it, which is why `CallAudio.Enter` must run before
-  `new PlatformAudio()`. Leaving drops its speaker override, and
-  `IosNative.AfterCall` puts the game's ambient session back. On Android,
+  `new PlatformAudio()`. The class is found by the end of its name, since a
+  WebRTC build may prefix its classes (`LKRTC…` in LiveKit's Swift SDK).
+  Because `RoomVoice` routes only when outputs come or go, the iPhone's poll
+  itself puts the pick back when anything leaves a room on an earpiece nobody
+  picked (WebRTC reconfiguring as the mic starts, an interruption). Leaving
+  drops its speaker override, and `IosNative.AfterCall` puts the game's
+  ambient session back. On Android,
   leaving sets `MODE_NORMAL`, never the mode found on entry. During a phone
   call that was `MODE_IN_CALL`, which an app may not set, so the app kept
   communication mode (earpiece and call mic for every sound) until it was
@@ -610,8 +615,9 @@ changing architecture; each ADR says what would make us reverse it.
 - **Unity's Xcode project builds without Objective-C exceptions**
   (`GCC_ENABLE_OBJC_EXCEPTIONS = NO`). A `@try` in a plugin compiles on its
   own and fails only the archive, so check a selector with
-  `respondsToSelector:` instead; `tool/check.sh` compiles every
-  `Plugins/iOS/*.mm` with `-fno-objc-exceptions` to catch it.
+  `respondsToSelector:` instead. `tool/check.sh` compiles each plugin with
+  `-fno-objc-exceptions` to catch it, by name: a new `Plugins/iOS/*.mm` goes
+  on its list there.
 - **Blocking is on the phone** (`Blocklist`, by public id) until the server
   keeps one: a blocked player is unheard in voice, named "Blocked player" in
   rooms and matches, hidden from friends and the inbox, and unfriended on the
