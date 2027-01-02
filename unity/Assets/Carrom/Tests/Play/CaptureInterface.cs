@@ -5,7 +5,11 @@
 // opponent's card, a story beat, the Journey map and a stage intro, rewards,
 // the profile, the level-up and badge popups, the shop, settings and online.
 // This is how the look of the interface is reviewed without a person at the
-// editor. Scenes are staged
+// editor. With CARROM_CAPTURE_IPHONE=1 (tool/unity.sh capture-ios) the same
+// screens render at the size App Store Connect's iPhone slot takes ("iPhone
+// with Dynamic Island, medium display": 1206×2622) under the iPhone's rules
+// (PlatformRules.Ios), into build/screens-ios: store screenshots that show
+// exactly what the iPhone app shows. Scenes are staged
 // with the dev career and progression services (UI/Dev), which install
 // themselves when no real service is registered.
 using System.Collections;
@@ -30,11 +34,27 @@ namespace Carrom.Play.Tests
 {
     public class CaptureInterface
     {
-        const int Width = 1080, Height = 2400; // a 20:9 phone
+        static readonly bool Iphone = System.Environment.GetEnvironmentVariable("CARROM_CAPTURE_IPHONE") == "1";
 
-        static string OutDir => Path.GetFullPath(Path.Combine(Application.dataPath, "../../build/screens"));
+        // A 20:9 Android phone, or the iPhone size App Store Connect takes (and scales down
+        // for smaller iPhones).
+        static int Width => Iphone ? 1206 : 1080;
+        static int Height => Iphone ? 2622 : 2400;
+
+        static string OutDir => Path.GetFullPath(Path.Combine(Application.dataPath, Iphone ? "../../build/screens-ios" : "../../build/screens"));
 
         RenderTexture _world, _ui;
+        bool _wasIos;
+
+        [SetUp]
+        public void AsTheStoreBeingShot()
+        {
+            _wasIos = PlatformRules.Ios;
+            PlatformRules.Ios = Iphone;
+        }
+
+        [TearDown]
+        public void BackToThisEditor() => PlatformRules.Ios = _wasIos;
 
         [UnityTest, Category("Capture")]
         public IEnumerator CaptureTheInterface()
@@ -213,6 +233,9 @@ namespace Carrom.Play.Tests
             {
                 app.GoHome();
                 yield return Wait(0.6f);
+                // Home again, with this test's wallet and a career mid-District: the lobby as a
+                // player who has been playing sees it (the store's first screenshot).
+                yield return Save("ui-09c-home-playing.png");
 
                 // 10. The ladder, District lit.
                 CareerMap.ShowLadder(app);
