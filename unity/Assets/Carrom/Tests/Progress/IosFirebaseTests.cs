@@ -1,4 +1,4 @@
-// Firebase on the iPhone (from build 11). What they protect: every export
+// Firebase on the iPhone (from build 10). What they protect: every export
 // links Firebase's pinned packages into UnityFramework (Analytics without the
 // advertising identifier) and puts the iOS app's GoogleService-Info.plist in
 // the app bundle; Info.plist keeps Analytics off until the player's consent and

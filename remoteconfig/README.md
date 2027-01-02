@@ -12,11 +12,11 @@ the App Store page the update screen opens (`app_store_url`), and telemetry's
 switches (`analytics_enabled`, `perf_sample_percent`, `nonfatal_session_cap`,
 docs/analytics.md).
 
-Both apps fetch it: Android always, the iPhone from build 11
-(`Plugins/iOS/CarromFirebase.mm`). iPhone builds 9 and 10 have no Firebase and
-play by the compiled defaults, so for them `voice_ios`, `app_store_url` and
-`admob_rewarded_unit_ios` change nothing: the server's `rewarded_ads` and
-`voice` flags are their remote off switches.
+Both apps fetch it: Android always, the iPhone from build 10
+(`Plugins/iOS/CarromFirebase.mm`). iPhone build 9 has no Firebase and plays by
+the compiled defaults, so for it `voice_ios`, `app_store_url` and
+`admob_rewarded_unit_ios` change nothing: the server's `voice` flag is its
+remote off switch.
 
 Nothing the server enforces goes here. Room cards, prices, payouts, timers and
 feature flags are the server's config, edited on the admin dashboard

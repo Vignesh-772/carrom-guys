@@ -108,7 +108,7 @@ namespace Carrom.Progress.Tests
         {
             Assert.That(ClientConfig.Keys, Does.Contain("admob_rewarded_unit_ios"));
             Assert.That(ClientConfig.Defaults.AdMobRewardedUnitIos, Is.EqualTo(AdMobIds.OwnerRewardedUnitIos),
-                "what every iPhone loads until its first Remote Config fetch lands (and every iPhone before build 11)");
+                "what every iPhone loads until its first Remote Config fetch lands (and every iPhone before build 10)");
             Assert.That(ClientConfig.Defaults.AdMobRewardedUnit(AdPlatform.Ios), Is.EqualTo(AdMobIds.OwnerRewardedUnitIos));
             Assert.That(ClientConfig.Defaults.AdMobRewardedUnit(AdPlatform.Android), Is.EqualTo(AdMobIds.OwnerRewardedUnitAndroid));
 

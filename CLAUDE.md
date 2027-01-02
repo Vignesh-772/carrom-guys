@@ -312,7 +312,7 @@ changing architecture; each ADR says what would make us reverse it.
   app bundle; a test holds it to `google-services.json` (same project, the
   Android package name as its bundle id).
 - **Firebase on the iPhone is `Plugins/iOS/CarromFirebase.mm`** (from build
-  11), the twin of the two androidlibs' bridges: `IosTelemetrySink` hands it
+  10), the twin of the two androidlibs' bridges: `IosTelemetrySink` hands it
   `TelemetryBatch`'s JSON, and `ClientConfigLoader` polls its Remote Config
   answers once a frame (nothing calls back into C#). The SDKs are Swift
   packages of one repository at one exact version (`IosBuild.FirebaseVersion`,
@@ -574,9 +574,9 @@ changing architecture; each ADR says what would make us reverse it.
 - **Store differences live in `PlatformRules`.** No "Coming soon" entry
   points, coin packs or hidden developer settings on iOS (App Review 2.1,
   3.1.1, 2.3.1), and no text naming Play Games, Google or Android there (the
-  tracking prompt's text included). Ad offers show on both since iPhone
-  build 10, and the "Share usage and crash data" switch since build 11, when
-  the iPhone started sending telemetry. A screen asks `PlatformRules`, never the platform itself; tests flip
+  tracking prompt's text included). Ad offers and the "Share usage and crash
+  data" switch show on both since iPhone build 10, which brought the ads and
+  Firebase. A screen asks `PlatformRules`, never the platform itself; tests flip
   `PlatformRules.Ios` to check the iPhone's rules in the editor.
 - **iOS builds start Unity on the iOS target** (`-buildTarget iOS`, as
   `tool/unity.sh ios` does). `Editor/IosBuild.cs`, the Xcode post-process

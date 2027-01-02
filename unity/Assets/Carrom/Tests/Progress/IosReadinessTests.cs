@@ -78,7 +78,7 @@ namespace Carrom.Progress.Tests
         [Test]
         public void ThePrivacyManifestDeclaresUsageAndCrashDataForFirebaseAndAdDataOnlyForTheAdsSdk()
         {
-            // Since iOS build 11 every export carries Firebase (IosTelemetrySink): usage and crash
+            // Since iOS build 10 every export carries Firebase (IosTelemetrySink): usage and crash
             // data go to Analytics and Crashlytics from every iPhone that shares them, so every
             // export declares them (IosBuild.TelemetryCollectedData, IosFirebaseTests). Advertising
             // data is the ads SDK's alone, in an export that carries it (IosAdsTests). The App

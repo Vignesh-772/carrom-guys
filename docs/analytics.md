@@ -12,7 +12,7 @@ breaks, so add a new name instead.
   (TelemetryBridge.java, Firebase BoM 34.19.0: analytics, crashlytics,
   crashlytics-ndk) the whole Android side, and `Plugins/iOS/CarromFirebase.mm`
   (firebase-ios-sdk 13.2.0: FirebaseAnalyticsCore, FirebaseCrashlytics, from
-  iPhone build 11) the whole iPhone side, reading the same batches. There is no
+  iPhone build 10) the whole iPhone side, reading the same batches. There is no
   Firebase Unity SDK and no Crashlytics Gradle plugin. Both apps report to the
   one Firebase project and GA4 property, each as its own data stream, so
   GA4's `platform` dimension tells them apart; the event names and parameters
@@ -91,7 +91,7 @@ fixed per-install bucket, that send `perf_*` and `art_paint`),
 | `link_code_shown` | A link code was made and is on screen (`AccountLog.Reported`, as are the next three) | `expires_in` (seconds) |
 | `link_code_redeemed` | This phone signed in to another phone's account with a code | `left_behind` (this phone's own account was left), `identity` (play_games, apple or none: what the redeem offered), `attached` (the providers the server attached, comma-separated) |
 | `link_code_failed` | A link-code step failed | `step` (create, check, redeem), `reason` (the server's code, network, or the exception's type), `status` (HTTP, or -1) |
-| `apple_sign_in` | A Sign in with Apple step ended (iPhone only, so sent from build 11) | `step` (sheet, exchange, link, switch), `outcome` (sheet: ok, cancelled, unavailable, timeout, failed; else ok or the server's code), `code` (Apple's error code or the HTTP status) |
+| `apple_sign_in` | A Sign in with Apple step ended (iPhone only, so sent from build 10) | `step` (sheet, exchange, link, switch), `outcome` (sheet: ok, cancelled, unavailable, timeout, failed; else ok or the server's code), `code` (Apple's error code or the HTTP status) |
 | `purchase_intent` | A buy or equip button, before the server answers | `kind` (room_card, coin_pack, striker, board, coins), `item_id`, `action` (buy, equip) |
 | `rewarded_ad` | Each step of a rewarded ad (`AdFunnel.Step`) | `step` (offer_shown, started, rewarded, failed), `reward` (coins, room_card), `placement` (shop, rooms), `detail` (rewarded: credited, pending; failed: not_earned, no_fill, cap_reached, test_only, busy, unavailable, failed) |
 | `coming_soon_view` | A "Coming soon" popup: demand for what to open next | `feature` (e.g. online_quick_match, the_store; tournament_rooms until tournaments opened behind their flag) |

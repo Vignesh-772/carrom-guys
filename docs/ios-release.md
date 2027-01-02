@@ -30,8 +30,8 @@ Owner's decisions of October 2026, enforced in code (`Services/PlatformRules.cs`
   plays an AdMob video for coins or a room card, credited by the server as on
   Android. Adults are asked Apple's tracking question once; minors never are
   (below, "iPhone ads").
-- **Firebase from build 11** (owner, 22 November 2026; builds 9 and 10 have
-  none and play by the compiled defaults): Remote Config, Analytics and
+- **Firebase from build 10** (owner, 22 November 2026; build 9 has none and
+  plays by the compiled defaults): Remote Config, Analytics and
   Crashlytics, as on Android (below, "Firebase on the iPhone"). Settings shows
   "Share usage and crash data" on the iPhone too, and the App Privacy label
   and policy change with it.
@@ -98,10 +98,10 @@ reward shows. The SDK's own "earned" credits nothing.
   player must be able to change their consent (EEA, UK). The tracking answer
   is changed in iOS Settings, as for any app.
 - **Remote off switch:** the server's `rewarded_ads` flag (it closes Android's
-  offers too), and from build 11 an empty `admob_rewarded_unit_ios` in Remote
+  offers too), and from build 10 an empty `admob_rewarded_unit_ios` in Remote
   Config (the iPhone alone).
 
-## Firebase on the iPhone (from build 11)
+## Firebase on the iPhone (from build 10)
 
 The same Analytics events, crash reports and Remote Config as Android
 (docs/analytics.md), one Firebase project, the iOS app
@@ -198,22 +198,32 @@ The same Analytics events, crash reports and Remote Config as Android
    data and advertising data, location, contacts, contact info, purchases
    (coins are earned in play, not bought).
 
-   **Build 10 and later (rewarded ads).** "Do you or your third-party
+   **Build 10 and later (rewarded ads and Firebase).** Change the answers on
+   the day build 10 goes to review: the label belongs to the app, and must
+   never claim less than the live build collects. "Do you or your third-party
    partners use data for tracking purposes?" **Yes**: the Device ID (the
    advertising identifier, which iOS hands over only when an adult allowed
-   tracking). Everything of build 9 stays, and the ads SDK (Google's own
-   privacy manifest in 13.11.0, and Google's App Store data disclosure guide)
-   adds:
+   tracking, for the ads alone). The full label, as the build's privacy
+   manifest states it (`IosBuild.CollectedFor(ads: true)`: the app's own data,
+   the ads SDK's from Google's manifest in 13.11.0, and Firebase Analytics and
+   Crashlytics', `IosBuild.TelemetryCollectedData`). Everything is **linked to
+   the user**: the server keeps it with the account, and Analytics and
+   Crashlytics are given the account's id.
 
-   | Data type | Linked to the user | Used for tracking | Purposes |
-   |---|---|---|---|
-   | Identifiers: Device ID | Yes | **Yes** | App Functionality (the vendor-ID hash, as before), Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
-   | Usage Data: Advertising Data | Yes | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality (the server credits a watched ad from AdMob's callback) |
-   | Usage Data: Product Interaction | Yes | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
-   | Location: Coarse Location (from the IP address, by Google) | Yes | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
-   | Diagnostics: Performance Data | No | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
-   | Diagnostics: Crash Data | No | No | Analytics |
-   | Diagnostics: Other Diagnostic Data | Yes (the report log, as before) | No | App Functionality, Third-Party Advertising, Developer's Advertising or Marketing, Analytics |
+   | Data type | Used for tracking | Purposes |
+   |---|---|---|
+   | Identifiers: User ID | No | App Functionality, Analytics |
+   | Identifiers: Device ID (the vendor-ID hash; Analytics' app instance id and Firebase's installation id; the ads' advertising identifier) | **Yes** | App Functionality, Analytics, Third-Party Advertising, Developer's Advertising or Marketing |
+   | User Content: Gameplay Content | No | App Functionality |
+   | User Content: Other User Content | No | App Functionality |
+   | User Content: Customer Support | No | App Functionality |
+   | Usage Data: Product Interaction (screens, games, taps on offers) | No | Analytics, Third-Party Advertising, Developer's Advertising or Marketing |
+   | Usage Data: Advertising Data | No | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality (the server credits a watched ad from AdMob's callback) |
+   | Location: Coarse Location (from the IP address, by Google) | No | Analytics, Third-Party Advertising, Developer's Advertising or Marketing |
+   | Diagnostics: Crash Data | No | App Functionality, Analytics |
+   | Diagnostics: Performance Data (frame rates, start-up times) | No | App Functionality, Analytics, Third-Party Advertising, Developer's Advertising or Marketing |
+   | Diagnostics: Other Diagnostic Data (the report log, the last steps before a crash, the phone's model) | No | App Functionality, Analytics, Third-Party Advertising, Developer's Advertising or Marketing |
+   | Other Data: Other Data Types (the age bracket) | No | App Functionality |
 
    The User ID is also handed to Google with each ad (server-side
    verification sends it back to the server); that is App Functionality,
@@ -222,28 +232,8 @@ The same Analytics events, crash reports and Remote Config as Android
    `NSPrivacyTracking` false and names no tracking domain (iOS would block
    those domains for every player who refused, which stops their ads; Google's
    SDK names none either); the Device ID's own entry says it tracks. If the
-   ads SDK's version changes, update the label and `IosBuild` together
-   (`tool/check.sh` holds the manifest to the pinned SDK's).
-
-   **Build 11 and later (Firebase).** Change the answers on the day build 11
-   goes to review. Everything of build 10 stays, and Firebase Analytics and
-   Crashlytics (`IosBuild.TelemetryCollectedData`) add, all **linked to the
-   user** (both are given the account's id) and **not used for tracking** (no
-   advertising identifier in this Analytics):
-
-   | Data type | Purposes it adds |
-   |---|---|
-   | Identifiers: User ID | Analytics |
-   | Identifiers: Device ID (Analytics' app instance id, Firebase's installation id) | Analytics |
-   | Usage Data: Product Interaction (screens, games, taps on offers) | Analytics |
-   | Location: Coarse Location (the country, from the IP address, by Google) | Analytics |
-   | Diagnostics: Performance Data (frame rates, start-up times) | App Functionality, Analytics; and now **linked** |
-   | Diagnostics: Crash Data | App Functionality, Analytics; and now **linked** |
-   | Diagnostics: Other Diagnostic Data (the last steps before a crash, the phone's model) | App Functionality, Analytics |
-
-   The tracking answer stays as build 10's (Yes, the Device ID, for the ads
-   alone). If Firebase's version changes, update the label and `IosBuild`
-   together (`tool/check.sh` holds the manifest to Firebase's own manifests).
+   ads SDK's or Firebase's version changes, update the label and `IosBuild`
+   together (`tool/check.sh` holds the manifest to both SDKs' own).
 
    Sign in with Apple adds nothing to this list: the app asks Apple for no
    scopes, so neither the name nor the email is ever requested, and the Apple
